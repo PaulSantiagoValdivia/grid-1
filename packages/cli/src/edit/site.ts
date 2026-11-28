@@ -9,9 +9,9 @@
  * Sides are the drawing's, as in rooms text and every edit (C4: north is up the drawing); the
  * reading of them is rooms text's own (`rooms/site.ts`), so the two read a side the same way.
  */
-import { groundSurface, metresText, pointInPolygon, SITE_THING_WORDS, tolerance } from '@ongrid/floorplan/geometry'
+import { areaText, groundSurface, metresText, pointInPolygon, SITE_THING_WORDS, tolerance, waterFigures } from '@ongrid/floorplan/geometry'
 import { northWordsOf, plotCorners, siteEdges, type SetbackWords } from '@ongrid/floorplan/rooms'
-import { SiteSchema, SiteThingSchema, boundaryEdgeCount, type FallToward, type FloorPlan, type Site, type SiteThing, type SiteThingKind } from '@ongrid/floorplan/types/floorplan'
+import { SiteSchema, SiteThingSchema, WaterBodySchema, boundaryEdgeCount, type FallToward, type FloorPlan, type Site, type SiteThing, type SiteThingKind, type WaterBody } from '@ongrid/floorplan/types/floorplan'
 import { english, name, said as sentence } from '@ongrid/floorplan/messages'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch } from './edits'
@@ -21,7 +21,7 @@ import { textProblem } from '../command/planText'
 type Pair = [number, number]
 
 /** The fields `grid_set_site` can take out. */
-export const SITE_FIELDS = ['boundary', 'streets', 'setbacks', 'north', 'origin', 'location', 'elevation', 'ground', 'groundSides', 'fall', 'groundEdges', 'spotLevels', 'country', 'address', 'name', 'things'] as const
+export const SITE_FIELDS = ['boundary', 'streets', 'setbacks', 'north', 'origin', 'location', 'elevation', 'ground', 'groundSides', 'fall', 'groundEdges', 'spotLevels', 'country', 'address', 'name', 'things', 'water'] as const
 export type SiteField = (typeof SITE_FIELDS)[number]
 
 export interface SiteRequest {
@@ -279,10 +279,20 @@ export function setSite(survey: Survey, request: SiteRequest): Patch {
 export const SITE_ACTIONS = ['add', 'move', 'resize', 'remove'] as const
 export type SiteAction = (typeof SITE_ACTIONS)[number]
 
+/** VEW-91: what `grid_change_site` adds besides the things: a pond or lake. */
+export const WATER_KIND = 'water'
+
 export interface ThingRequest {
   readonly action: SiteAction
   readonly id?: string
-  readonly kind?: SiteThingKind
+  readonly kind?: SiteThingKind | typeof WATER_KIND
+  /** VEW-91: a pond's or lake's normal water level, the top of its bank, its bottom, its sides' slope and its shelf. */
+  readonly level?: number
+  readonly bank?: number
+  readonly bottom?: number
+  readonly slope?: number
+  readonly shelfWidth?: number
+  readonly shelfDepth?: number
   readonly points?: readonly Pair[]
   readonly at?: Pair
   readonly by?: Pair
@@ -339,6 +349,12 @@ function checkedThing(thing: Record<string, unknown>): SiteThing {
 /** One of the site's things added, moved, resized or removed. */
 export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
   const plan = survey.plan
+  // VEW-91: a pond or lake is the site's water, beside its things.
+  const waterFields = [request.level, request.bank, request.bottom, request.slope, request.shelfWidth, request.shelfDepth].some((v) => v !== undefined)
+  if (request.kind === WATER_KIND || (request.action !== 'add' && (plan.site?.water ?? []).some((w) => w.id === request.id))) return changeWater(plan, request)
+  if (waterFields) throw new EditRefused('level, bank, bottom, slope, shelf_width and shelf_depth are a pond\'s or lake\'s: give kind water, or the id of one.')
+  if (request.kind === undefined && request.action === 'add') throw new EditRefused(`To add a thing, give its kind: ${[...Object.keys(SITE_THING_WORDS), WATER_KIND].join(', ')}.`)
+  const kind = request.kind as SiteThingKind | undefined
   const things = plan.site?.things ?? []
   const named = (): SiteThing => {
     if (request.id === undefined) throw new EditRefused(`To ${request.action} a thing, name it by id. ${things.length === 0 ? 'The site has none.' : `The site's things: ${things.slice(0, 20).map((t) => `${t.id} (${word(t.kind)})`).join(', ')}${things.length > 20 ? ` and ${things.length - 20} more` : ''}.`}`)
@@ -355,17 +371,17 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
   const after = (thing: SiteThing, line: string): string[] => [line, ...[outsideLine(plan, thing)].filter((l): l is string => l !== null)]
 
   if (request.action === 'add') {
-    if (request.kind === undefined) throw new EditRefused(`To add a thing, give its kind: ${Object.keys(SITE_THING_WORDS).join(', ')}.`)
+    if (kind === undefined) throw new EditRefused(`To add a thing, give its kind: ${Object.keys(SITE_THING_WORDS).join(', ')}.`)
     if (request.by !== undefined || request.to !== undefined) throw new EditRefused('by and to move a thing already on the site; a new one is placed by points or at.')
     let id = request.id
     if (id === undefined) {
-      let n = things.filter((t) => t.kind === request.kind).length + 1
-      while (things.some((t) => t.id === `${request.kind}-${n}`)) n++
-      id = `${request.kind}-${n}`
+      let n = things.filter((t) => t.kind === kind).length + 1
+      while (things.some((t) => t.id === `${kind}-${n}`)) n++
+      id = `${kind}-${n}`
     } else if (things.some((t) => t.id === id)) throw new EditRefused(`The site has a thing with the id ${id} already: give the new one its own, or move or resize that one.`)
     const thing = checkedThing({
       id,
-      kind: request.kind,
+      kind: kind,
       ...(request.points === undefined ? {} : { points: request.points }),
       ...(request.at === undefined ? {} : { at: request.at }),
       ...(request.width === undefined ? {} : { width: request.width }),
@@ -381,7 +397,7 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
   if (request.action === 'remove') {
     return { ...emptyPatch([`Took the ${word(thing.kind)} ${thing.id} off the site.`]), plan: withThings(things.filter((t) => t !== thing)), extra: { thing: thing.id } }
   }
-  if (request.kind !== undefined && request.kind !== thing.kind) throw new EditRefused(`${thing.id} is a ${word(thing.kind)}; a thing keeps its kind. Remove it and add a ${word(request.kind)} in its place.`)
+  if (kind !== undefined && kind !== thing.kind) throw new EditRefused(`${thing.id} is a ${word(thing.kind)}; a thing keeps its kind. Remove it and add a ${word(kind)} in its place.`)
   let change: Record<string, unknown>
   let line: string
   if (request.action === 'move') {
@@ -414,4 +430,75 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
   }
   const next = checkedThing({ ...thing, ...change })
   return { ...emptyPatch(after(next, line)), parts: new Map([['site.things', new Map([[thing.id, change]])]]), extra: { thing: thing.id } }
+}
+
+/** VEW-91: a water body as a line: its id, its level and its figures. */
+function waterLine(water: WaterBody): string {
+  const f = waterFigures(water)
+  return `${water.id}, water level ${M(water.level)}: ${areaText(f.area)} m² of water, its shoreline ${M(f.shoreline)}${f.bankArea === null ? '' : `, ${areaText(f.bankArea)} m² inside the top of its bank`}`
+}
+
+/** VEW-91: a pond or lake added, moved, resized or removed: the site's water, never a room. */
+function changeWater(plan: FloorPlan, request: ThingRequest): Patch {
+  const bodies = plan.site?.water ?? []
+  const things = plan.site?.things ?? []
+  const withWater = (list: readonly WaterBody[]): Patch['plan'] => {
+    const site: Record<string, unknown> = { ...(plan.site ?? {}) }
+    if (list.length === 0) delete site['water']
+    else site['water'] = list
+    return { site: Object.keys(site).length === 0 ? null : site }
+  }
+  const checked = (body: Record<string, unknown>): WaterBody => {
+    const read = WaterBodySchema.safeParse(body)
+    if (read.success) return read.data
+    const issue = read.error.issues[0]!
+    throw new EditRefused(`The water would not be read: ${issue.path.length === 0 ? '' : `${issue.path.join('.')} `}${issue.message}.`)
+  }
+  const shelfOf = (was?: WaterBody['shelf']): Record<string, unknown> => {
+    if (request.shelfWidth === undefined && request.shelfDepth === undefined) return {}
+    const width = request.shelfWidth ?? was?.width
+    const depth = request.shelfDepth ?? was?.depth
+    if (width === undefined || depth === undefined) throw new EditRefused('A shelf needs shelf_width and shelf_depth: how wide it runs and how far under the water it lies.')
+    return { shelf: { width, depth } }
+  }
+  const fields = (): Record<string, unknown> => ({
+    ...(request.points === undefined ? {} : { points: request.points.map((p) => [p[0], p[1]]) }),
+    ...(request.level === undefined ? {} : { level: request.level }),
+    ...(request.bank === undefined ? {} : { bank: request.bank }),
+    ...(request.bottom === undefined ? {} : { bottom: request.bottom }),
+    ...(request.slope === undefined ? {} : { slope: request.slope }),
+    ...(request.label === undefined ? {} : { label: request.label }),
+  })
+  if (request.width !== undefined || request.canopy !== undefined || request.height !== undefined || request.at !== undefined) throw new EditRefused('A pond or lake takes points (its shoreline), level, bank, bottom, slope, shelf_width, shelf_depth and label, not width, canopy, height or at.')
+
+  if (request.action === 'add') {
+    if (request.by !== undefined || request.to !== undefined) throw new EditRefused('by and to move a pond or lake already on the site; a new one is placed by its points.')
+    if (request.points === undefined || request.points.length < 3) throw new EditRefused('To add a pond or lake, give points, three or more round its shoreline at its normal water level, and level, that water level.')
+    if (request.level === undefined) throw new EditRefused("To add a pond or lake, give level: its normal water level, in metres from the ground floor's floor level.")
+    let id = request.id
+    const taken = (candidate: string): boolean => bodies.some((w) => w.id === candidate) || things.some((t) => t.id === candidate)
+    if (id === undefined) {
+      let n = bodies.length + 1
+      while (taken(`water-${n}`)) n++
+      id = `water-${n}`
+    } else if (taken(id)) throw new EditRefused(`The site has a thing or water with the id ${id} already: give the new one its own, or resize that one.`)
+    const body = checked({ id, ...fields(), ...shelfOf() })
+    return { ...emptyPatch([`Added the water ${waterLine(body)}. grid_measure what=site gives its shelf band and volumes.`]), plan: withWater([...bodies, body]), extra: { thing: id } }
+  }
+  const found = bodies.find((w) => w.id === request.id)
+  if (found === undefined) throw new EditRefused(`The site has no pond or lake with the id ${request.id ?? '(none given)'}. ${bodies.length === 0 ? 'It has none.' : `Its water: ${bodies.slice(0, 20).map((w) => w.id).join(', ')}.`}`)
+  if (request.action === 'remove') return { ...emptyPatch([`Took the water ${found.id} off the site.`]), plan: withWater(bodies.filter((w) => w !== found)), extra: { thing: found.id } }
+  let next: WaterBody
+  if (request.action === 'move') {
+    if ((request.by === undefined) === (request.to === undefined)) throw new EditRefused('To move a pond or lake, give by (how far, x,y) or to (where its middle goes, x,y), one of them.')
+    const xs = found.points.map((p) => p[0])
+    const ys = found.points.map((p) => p[1])
+    const [dx, dy] = request.by ?? [request.to![0] - (Math.min(...xs) + Math.max(...xs)) / 2, request.to![1] - (Math.min(...ys) + Math.max(...ys)) / 2]
+    next = checked({ ...found, points: found.points.map((p) => [Math.round((p[0] + dx) * 1e6) / 1e6 + 0, Math.round((p[1] + dy) * 1e6) / 1e6 + 0]) })
+  } else {
+    const change = { ...fields(), ...shelfOf(found.shelf) }
+    if (Object.keys(change).length === 0) throw new EditRefused('To resize a pond or lake, give its points, level, bank, bottom, slope, shelf_width, shelf_depth or label: what changes.')
+    next = checked({ ...found, ...change })
+  }
+  return { ...emptyPatch([`${request.action === 'move' ? 'Moved' : 'Changed'} the water ${waterLine(next)}.`]), plan: withWater(bodies.map((w) => (w === found ? next : w))), extra: { thing: found.id } }
 }

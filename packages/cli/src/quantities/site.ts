@@ -9,12 +9,12 @@
  * a distance is enough. The ways are read by the plan's north, and a plan that states none is
  * answered with north as the top of the drawing, said first (`northLine`).
  */
-import { areaText as areaFigure, isOutdoor, metresText, outdoorRoofed, planFacing, siteMeasures, siteThingsText, type BuildingSite, type EdgeDistance, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
+import { areaText as areaFigure, isOutdoor, metresText, outdoorRoofed, planFacing, siteMeasures, siteThingsText, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
 import { english, name, said, type Said } from '@ongrid/floorplan/messages'
 import type { Display } from '@ongrid/floorplan/types/units'
 import { FIGURES_HEADING } from '../brief/brief'
 import { northData, northLine } from './facing'
-import { areaText, lengthText } from './units'
+import { areaText, FT_PER_M, lengthText } from './units'
 import { siteFigureData, siteFigureLine, siteFigures } from './siteFigures'
 
 export const SITE_RULE =
@@ -55,13 +55,62 @@ function coverageCountsLine(plan: FloorPlan): string {
   return `The coverage counts the enclosed building and roofed outdoor space (a porch, a carport); open outdoor space (a deck, a terrace, a balcony, a garden) is left out.${roofed.length === 0 ? '' : ` Counted here: ${named(roofed)}.`}${open.length === 0 ? '' : ` Left out here: ${named(open)}.`}`
 }
 
+/** VEW-91: a volume in cubic metres, or on a plan shown in feet in cubic feet with its acre-feet. */
+export function waterVolumeText(m3: number, display: Display): string {
+  if (display.length !== 'ft-in' && display.area !== 'ft2') return `${(settle(m3 * 10) / 10 + 0).toFixed(1)} m³`
+  const feet = m3 * FT_PER_M ** 3
+  const acreFeet = m3 / (M2_PER_ACRE * 0.3048)
+  return `${Math.round(feet)} ft³ (${acreFeet < 10 ? acreFeet.toFixed(acreFeet < 1 ? 3 : 2) : acreFeet.toFixed(1)} acre-ft)`
+}
+
+/** VEW-91: the site's ponds and lakes, a line each, and their figures as data; `levels` adds the volume between two levels. */
+function waterAnswer(plan: FloorPlan, display: Display, levels?: readonly [number, number]): { lines: string[]; data: Record<string, unknown>[] } {
+  const bodies = plan.site?.water ?? []
+  if (bodies.length === 0) return { lines: [], data: [] }
+  const L = (v: number): string => lengthText(v, display)
+  const A = (v: number): string => areaText(v, display)
+  const V = (v: number): string => waterVolumeText(v, display)
+  const lines = [english(said('site.water.heading'))]
+  const data = bodies.map((body) => {
+    const f = waterFigures(body)
+    const between = levels === undefined ? null : waterVolumeBetween(body, levels[0], levels[1])
+    const parts: Said[] = [said('site.water.line', { water: name(body.label ?? body.id), level: L(f.level), area: A(f.area), acres: acresText(f.area, display), shoreline: L(f.shoreline) })]
+    if (f.shelfBand !== null && body.shelf !== undefined) parts.push(said('site.water.shelf', { area: A(f.shelfBand), width: L(body.shelf.width), depth: L(body.shelf.depth) }))
+    if (f.bankArea !== null && f.bank !== null) parts.push(said('site.water.bank', { level: L(f.bank), area: A(f.bankArea), acres: acresText(f.bankArea, display) }))
+    if (f.volumeBelow !== null && f.bottom !== null) parts.push(said('site.water.below', { volume: V(f.volumeBelow), bottom: L(f.bottom) }))
+    else parts.push(said('site.water.noBottom'))
+    if (f.volumeAbove !== null) parts.push(said('site.water.above', { volume: V(f.volumeAbove) }))
+    if (between !== null && levels !== undefined) parts.push(said('site.water.between', { volume: V(between), low: L(Math.min(...levels)), high: L(Math.max(...levels)) }))
+    lines.push(`  ${parts.map((part) => english(part)).join('; ')}.`)
+    const r = (v: number | null): number | null => (v === null ? null : round(v))
+    return {
+      id: f.id,
+      ...(f.label === null ? {} : { label: f.label }),
+      level: f.level,
+      bank: f.bank,
+      bottom: f.bottom,
+      slope: f.slope,
+      area: r(f.area),
+      acres: round(f.area / M2_PER_ACRE),
+      shoreline: r(f.shoreline),
+      shelfBand: r(f.shelfBand),
+      bankArea: r(f.bankArea),
+      bankAcres: f.bankArea === null ? null : round(f.bankArea / M2_PER_ACRE),
+      volumeBelow: r(f.volumeBelow),
+      volumeAbove: r(f.volumeAbove),
+      ...(between === null || levels === undefined ? {} : { between: { low: Math.min(...levels), high: Math.max(...levels), volume: round(between) } }),
+    }
+  })
+  return { lines, data }
+}
+
 export interface SiteAnswer {
   readonly lines: readonly string[]
   readonly data: Record<string, unknown>
 }
 
 /** The whole answer about the plot. */
-export function siteAnswer(plan: FloorPlan, display: Display): SiteAnswer {
+export function siteAnswer(plan: FloorPlan, display: Display, options: { readonly levels?: readonly [number, number] } = {}): SiteAnswer {
   const site = siteMeasures(plan)
   const facing = planFacing(plan)
   const L = (v: number): string => lengthText(v, display)
@@ -112,6 +161,9 @@ export function siteAnswer(plan: FloorPlan, display: Display): SiteAnswer {
   for (const f of [figures.site, ...figures.buildings]) lines.push(`  ${english(siteFigureLine(f, display, percentText))}`)
   lines.push(english(said('site.figures.rule')))
   if (things.length > 0) lines.push(`The site's things, drawn only and never measured: ${siteThingsText(things)}.`)
+  // VEW-91: the ponds and lakes, measured.
+  const water = waterAnswer(plan, display, options.levels)
+  lines.push(...water.lines)
 
   const data = {
     measures: 'geometry, set against the person\'s own set-backs',
@@ -155,6 +207,7 @@ export function siteAnswer(plan: FloorPlan, display: Display): SiteAnswer {
     // CNT-56: always, for the whole site and each building.
     figures: { plot: figures.plot === null ? null : round(figures.plot), site: siteFigureData(figures.site), buildings: figures.buildings.map(siteFigureData) },
     things: things.map((t) => ({ id: t.id, kind: t.kind, ...(t.label === undefined ? {} : { label: t.label }) })),
+    ...(water.data.length === 0 ? {} : { water: water.data }),
     // LVL-23: only on a plan that names buildings.
     ...(site.buildings === undefined
       ? {}
