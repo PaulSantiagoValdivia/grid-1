@@ -14,7 +14,7 @@ hide whole. Sheets draw the same sections and elevations, so they show them too.
 - `packages/floorplan/src/geometry/elevations.ts`: `undersideOver(envelope, elevations)`, the
   lowest underside over a point of a floor's plan (another floor's slab, a flat roof), read the
   same way `wallTopsUnder` reads it for a wall's middle.
-- `packages/floorplan/src/geometry/columns.ts`: `columnStands(plan, column, over)`, how high a
+- `packages/floorplan/src/geometry/columns.ts`: `columnStanding(plan, column, over)`, how high a
   column stands in a drawing: from its own floor's level to its stated height over the floor it
   rises `through` (or its own), else up to the underside over it there, else that floor's storey
   height. The 3D view's `columnRise` is left as it is.
