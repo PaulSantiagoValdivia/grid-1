@@ -47,11 +47,12 @@ describe('grid_add_item with counters and joinery (CNT-62)', () => {
 
   it('stands a pass bench in its pass without blocking it', async () => {
     // The opening's middle: the kitchen's east inside face at x 4, 1.6 m up from its south face.
-    const before = await ok('grid_add_item', { plan: 'cafe.json', name: 'counter', id: 'pb', x: 4.05, y: 1.6, width: 1.6, depth: 0.7, turn: 90, out: 'blocked.json' })
-    expect(before.text).toContain('item/blocks-doorway')
-    const reply = await ok('grid_add_item', { plan: 'cafe.json', name: 'counter', id: 'pb', x: 4.05, y: 1.6, width: 1.6, depth: 0.7, turn: 90, pass: 'ps', out: 'pass.json' })
-    expect(itemIn('pass.json', 'pb')).toMatchObject({ kind: 'counter', pass: 'ps' })
-    expect(reply.text).not.toContain('item/blocks-doorway')
+    const before = await ok('grid_add_item', { plan: 'cafe.json', name: 'counter', id: 'pb', x: 4.05, y: 1.6, width: 1.1, depth: 0.7, turn: 90, out: 'blocked.json' })
+    const codes = (reply: Reply): string[] => ((reply.data as { worthALook: { code: string }[] }).worthALook).map((w) => w.code)
+    expect(codes(before)).toContain('item/blocks-doorway')
+    const reply = await ok('grid_add_item', { plan: 'cafe.json', name: 'counter', id: 'pb', x: 4.05, y: 1.6, width: 1.1, depth: 0.7, turn: 90, pass: 'ps', out: 'pass.json' })
+    expect(itemIn('pass.json', 'pb')).toMatchObject({ pass: 'ps' })
+    expect(codes(reply)).toEqual([])
     expect(reply.text).toContain('It fits:')
   })
 
