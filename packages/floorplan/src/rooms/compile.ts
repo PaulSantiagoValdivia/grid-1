@@ -299,6 +299,8 @@ export type WrittenPlan = Omit<FloorPlan, 'walls'> & { walls: WrittenWall[] }
 type Box = readonly [number, number, number, number]
 
 const KINDS: readonly WallKind[] = WallKindSchema.options
+/** WRT-89: the words a wall line knows besides a kind and a thickness, so a word after 'retaining' that is none of them names a room. */
+const WALL_SAY_WORDS: ReadonlySet<string> = new Set(['virtual', 'railing', 'height', 'top', 'to', 'id', 'reversed', 'retaining'])
 const USES: readonly string[] = ROOM_USES
 const TENURES: readonly string[] = ROOM_TENURES
 const BUILDINGS: readonly string[] = BUILDING_TYPES
@@ -582,6 +584,10 @@ interface WallSay {
   reversed: boolean
   /** WRT-76: the wall is a railing. */
   railing?: boolean
+  /** WRT-89: its height at its east end (north, for a wall running north-south): `height` is at its west (south) end. */
+  heightTo?: number
+  /** WRT-89: the wall holds earth back: on the side of the room named, or, with none, `true`. */
+  retaining?: string | true
   line: number
 }
 
@@ -858,6 +864,10 @@ interface RawWall {
   railing?: boolean
   /** LVL-26: its height is its wall line's, which no room's height changes. */
   stated?: boolean
+  /** WRT-89: its height at its east (north) end, where its top slopes. */
+  heightTo?: number
+  /** WRT-89: the way toward the earth it holds back, across it. */
+  earth?: P
   wantId: string | null
   reversed: boolean
   rooms: RoomDraft[]
@@ -882,6 +892,8 @@ interface DerivedWall {
   virtual: boolean
   height: number | null
   railing?: boolean
+  heightTo?: number
+  earth?: P
   base: P
   a: P
   b: P
@@ -1905,6 +1917,11 @@ class Compiler {
         place.inside = t[i + 1]!
         place.corner = t[i + 3]!
         i += 4
+      } else if (w === 'open' && t[i + 1] === 'above' && !(ctx?.local.has('above') || fl.rooms.has('above'))) {
+        // WRT-89: a ramp or a cutting open to the sky: open air, with no roof or slab over it.
+        room.outdoor = room.outdoor ?? 'other'
+        room.roofed = false
+        i += 2
       } else if (w === 'open' && OPEN_SIDES.includes(t[i + 1] ?? '') && t[i + 2] !== 'of' && !(ctx?.local.has(t[i + 1]!) || fl.rooms.has(t[i + 1]!))) {
         // WRT-76: unit expansion has already mirrored the side word.
         room.openSides = [...(room.openSides ?? []), t[i + 1]!]
@@ -2539,6 +2556,32 @@ class Compiler {
       } else if (w === 'height' && i + 1 < words.length) {
         say.height = numberOf(words[i + 1]!, at, this.plain)
         i += 2
+        // WRT-89: 'height <h> to <h>', a top sloping from the west (south) end to the east (north).
+        if (words[i] === 'to' && i + 1 < words.length) {
+          say.heightTo = numberOf(words[i + 1]!, at, this.plain)
+          i += 2
+        }
+      } else if (w === 'top' && i + 1 < words.length) {
+        // WRT-89: 'top <level> [to <level>]', the level of its top, as a height over its floor.
+        const base = this.floorDatum(at)
+        const from = numberOf(words[i + 1]!, at, this.plain)
+        i += 2
+        const to = words[i] === 'to' && i + 1 < words.length ? numberOf(words[i + 1]!, at, this.plain) : null
+        if (to !== null) i += 2
+        for (const level of to === null ? [from] : [from, to]) {
+          if (!(level - base > eps())) this.stop('rooms/syntax', at, english(said('rooms.wall.topBelow', { line: at, level: num(f2(level)), floor: num(f2(base)) })))
+        }
+        say.height = from - base
+        if (to !== null) say.heightTo = to - base
+      } else if (w === 'retaining') {
+        // WRT-89: 'retaining [<room>]', the wall holds earth back on that room's side.
+        say.retaining = true
+        i++
+        const next = words[i]
+        if (next !== undefined && !WALL_SAY_WORDS.has(next) && !KINDS.includes(next as WallKind) && !isNumberWord(next)) {
+          say.retaining = next
+          i++
+        }
       } else if (w === 'id' && i + 1 < words.length) {
         say.id = words[i + 1]!
         i += 2
@@ -2553,7 +2596,35 @@ class Compiler {
         this.stop('rooms/syntax', at, english(said('rooms.wall.unknownWord', { line: at, word: w, kinds: `${KINDS.join(', ')}, virtual, railing` })))
       }
     }
+    if (say.retaining !== undefined && (say.kind === 'virtual' || say.railing === true)) this.stop('rooms/syntax', at, english(said('rooms.wall.retainingOpen', { line: at })))
     return say
+  }
+
+  /** WRT-89: the level of the floor being written, from the floors' datum, for a wall's 'top'; refused when it is not known yet. */
+  private floorDatum(at: number): number {
+    const fl = this.floor()
+    if (fl.elevation !== null) return fl.elevation
+    if (fl.level === 0) return 0
+    this.stop('rooms/syntax', at, english(said('rooms.wall.topLevel', { line: at, floor: fl.id })))
+  }
+
+  /**
+   * WRT-89: the way toward the earth a wall between two rooms holds back: toward the room the
+   * line names, else the one whose floor stands higher. `n` is the first room's side's outward way.
+   */
+  private earthBetween(spec: WallSay, A: RoomDraft, B: RoomDraft, n: P): P | undefined {
+    if (spec.retaining === undefined) return undefined
+    let toward: RoomDraft
+    if (spec.retaining !== true) {
+      if (spec.retaining !== A.id && spec.retaining !== B.id) this.stop('rooms/syntax', spec.line, english(said('rooms.wall.retainingRoom', { line: spec.line, room: spec.retaining, a: A.id, b: B.id })))
+      toward = spec.retaining === A.id ? A : B
+    } else {
+      const a = A.floorOffset ?? 0
+      const b = B.floorOffset ?? 0
+      if (Math.abs(a - b) <= tolerance('sameFloorLevel')) this.stop('rooms/syntax', spec.line, english(said('rooms.wall.retainingLevel', { line: spec.line, a: A.id, b: B.id })))
+      toward = a > b ? A : B
+    }
+    return toward === A ? mul(n, -1) : n
   }
 
   /**
@@ -3508,6 +3579,8 @@ class Compiler {
           height: virtual ? (spec?.height ?? 0) : (spec?.height ?? height),
           ...(spec?.railing === true && !virtual ? { railing: true } : {}),
           ...(spec !== undefined && spec.height !== null ? { stated: true } : {}),
+          ...(spec?.heightTo !== undefined && !virtual ? { heightTo: spec.heightTo } : {}),
+          ...(spec !== undefined && !virtual && spec.retaining !== undefined ? { earth: this.earthBetween(spec, A, B, e.n)! } : {}),
           wantId: spec?.id ?? null,
           reversed: spec?.reversed ?? false,
           rooms: [A, B],
@@ -3553,6 +3626,9 @@ class Compiler {
           height: side.height,
           ...(side.railing ? { railing: true } : {}),
           ...(say !== null && say.height !== null ? { stated: true } : {}),
+          // WRT-89: a sloping top, and the earth outside an outside wall holding it back.
+          ...(say?.heightTo !== undefined && !side.virtual ? { heightTo: say.heightTo } : {}),
+          ...(say?.retaining !== undefined && !side.virtual ? { earth: e.n } : {}),
           wantId: say?.id ?? null,
           reversed: say?.reversed ?? false,
           rooms: [A],
@@ -3853,7 +3929,7 @@ class Compiler {
       if (d[0] < -tolerance('noLength') || (Math.abs(d[0]) < tolerance('noLength') && d[1] < 0)) d = [-d[0], -d[1]]
       r.d = d
       const off = cross(d, r.a)
-      const key = [Math.atan2(d[1], d[0]).toFixed(6), off.toFixed(4), r.t.toFixed(4), r.kind, r.virtual, r.railing === true, r.height === null ? '-' : r.height.toFixed(4)].join('|')
+      const key = [Math.atan2(d[1], d[0]).toFixed(6), off.toFixed(4), r.t.toFixed(4), r.kind, r.virtual, r.railing === true, r.height === null ? '-' : r.height.toFixed(4), r.heightTo === undefined ? '-' : r.heightTo.toFixed(4), r.earth === undefined ? '-' : cross(d, r.earth) > 0 ? 'l' : 'r'].join('|')
       const list = groups.get(key)
       if (list) list.push(r)
       else groups.set(key, [r])
@@ -3915,7 +3991,7 @@ class Compiler {
           curId = curId ?? r.wantId
         } else {
           curId = r.wantId
-          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), base: rs[0]!.a } as DerivedWall
+          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), ...(r.heightTo !== undefined ? { heightTo: r.heightTo } : {}), ...(r.earth !== undefined ? { earth: r.earth } : {}), base: rs[0]!.a } as DerivedWall
           walls.push(cur)
         }
       }
@@ -4046,10 +4122,27 @@ class Compiler {
         ...(w.virtual ? { virtual: true } : {}),
         ...(w.railing === true ? { railing: true } : {}),
         ...(this.explicitFloors ? { floor: fl.id } : {}),
+        ...Compiler.wallTop(w, fix),
       }
       w.json = json
     }
     return walls
+  }
+
+  /**
+   * WRT-89: a wall's sloping top and the side it holds earth on, as its file states them: the
+   * line's first height is at its west (south) end, so its `height` is at whichever end it starts.
+   */
+  private static wallTop(w: DerivedWall, fix: (n: number) => number): Partial<Pick<WrittenWall, 'height' | 'heightEnd' | 'retains'>> {
+    const out: Partial<Pick<WrittenWall, 'height' | 'heightEnd' | 'retains'>> = {}
+    const d = sub(w.end, w.start)
+    if (w.earth !== undefined) out.retains = cross(d, w.earth) > 0 ? 'left' : 'right'
+    if (w.heightTo !== undefined && w.height !== null && Math.abs(w.heightTo - w.height) > tolerance('diffLength')) {
+      const fromWest = d[0] > tolerance('noLength') || (Math.abs(d[0]) <= tolerance('noLength') && d[1] > 0)
+      out.height = fix(fromWest ? w.height : w.heightTo)
+      out.heightEnd = fix(fromWest ? w.heightTo : w.height)
+    }
+    return out
   }
 
   /**
