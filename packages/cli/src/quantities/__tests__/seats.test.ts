@@ -21,6 +21,12 @@ describe('ARE-67: the seats one piece gives', () => {
     expect(itemSeats({ kind: 'sofa', size: [0.5, 0.8] }).seats).toBe(1)
   })
 
+  it('gives a bench one seat per seat width, and a counter one seat per stool it states (CNT-62)', () => {
+    expect(itemSeats({ kind: 'bench', size: [1.8, 0.45] })).toEqual({ seats: 3, from: 'width' })
+    expect(itemSeats({ kind: 'counter', size: [3, 0.6], stools: 5 })).toEqual({ seats: 5, from: 'stools' })
+    expect(itemSeats({ kind: 'counter', size: [3, 0.6] })).toEqual({ seats: 0, from: null })
+  })
+
   it('reads the seats a label states first', () => {
     expect(labelSeats('3-seat sofa')).toBe(3)
     expect(labelSeats('Banquette, 6 seats')).toBe(6)

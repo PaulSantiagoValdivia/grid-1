@@ -913,7 +913,7 @@ export const TOLERANCES = {
     value: 0.4,
     unit: 'm',
     decides:
-      'Grid\'s own size, not a code figure. How wide each stool a counter states (`stools`) is drawn, ' +
+      'How wide each stool a counter states (`stools`) is drawn, ' +
       'in front of the counter and spread evenly along its length. The stools are drawn and counted ' +
       'as seats; they take no floor and no check measures them.',
     basis: own

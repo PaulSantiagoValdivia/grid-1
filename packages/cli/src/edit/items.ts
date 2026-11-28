@@ -11,7 +11,7 @@
  *
  * Pure: a survey in, a patch out.
  */
-import { floorOf, indexPlan, isPointKind, itemKindWord, itemRoom, roomShapes, validatePlan, type FloorPlan, type Item } from '@ongrid/floorplan/geometry'
+import { floorOf, indexPlan, isPointKind, itemCurveFault, itemKindWord, itemRoom, roomShapes, validatePlan, type FloorPlan, type Item } from '@ongrid/floorplan/geometry'
 import type { FactValue } from '@ongrid/floorplan/types/floorplan'
 import type { Library } from '@ongrid/floorplan/library'
 import { itemsFollowWalls, ItemRefused, layRow, placeItem, rowItemId, type ClearSides, type ItemMade, type ItemSide, type ItemWords, type RowWords } from '@ongrid/floorplan/rooms'
@@ -54,10 +54,37 @@ export interface AddItemRequest extends ItemPlace {
   readonly row?: RowWords
   /** CNT-52: facts of the person's own it carries (`properties`): an extinguisher's type, a sensor's address. */
   readonly facts?: Readonly<Record<string, FactValue>>
+  /** CNT-62: the curve it is bent to, a curved bar or bench; its width is then its length along its middle line. */
+  readonly curve?: { readonly radius: number; readonly centre?: 'behind' | 'front' }
+  /** CNT-62: how many stools stand along its front. */
+  readonly stools?: number
+  /** CNT-62: the opening it stands in as a serving pass. */
+  readonly pass?: string
 }
 
-/** CNT-52: an item's record with the facts the call gives, when it gives any. */
-const withFacts = <T extends object>(record: T, request: AddItemRequest): T => (request.facts === undefined || Object.keys(request.facts).length === 0 ? record : { ...record, properties: { ...request.facts } })
+/** CNT-52: an item's record with the facts the call gives, when it gives any; CNT-62: and its curve, stools and pass. */
+const withFacts = <T extends object>(record: T, request: AddItemRequest): T => {
+  const shaped = {
+    ...record,
+    ...(request.curve === undefined ? {} : { curve: { ...request.curve } }),
+    ...(request.stools === undefined ? {} : { stools: request.stools }),
+    ...(request.pass === undefined ? {} : { pass: request.pass }),
+  }
+  return request.facts === undefined || Object.keys(request.facts).length === 0 ? shaped : { ...shaped, properties: { ...request.facts } }
+}
+
+/** CNT-62: a curve the item cannot be bent to, or a pass the plan has no opening for, refused before it is placed. */
+function shapeRefusal(plan: FloorPlan, request: AddItemRequest, size: Pair): void {
+  if (request.curve !== undefined) {
+    const fault = itemCurveFault({ size: [size[0], size[1]], curve: request.curve })
+    if (fault === 'tight') throw new EditRefused(`A curve of radius ${n2(request.curve.radius)} m cannot hold a depth of ${n2(size[1])} m: give a radius more than half its depth.`)
+    if (fault === 'past-turn') throw new EditRefused(`${n2(size[0])} m along a curve of radius ${n2(request.curve.radius)} m runs past a whole turn: give a larger radius or a shorter length.`)
+  }
+  if (request.pass !== undefined && !plan.openings.some((o) => o.id === request.pass)) {
+    const meant = likelyId(request.pass, plan.openings.map((o) => o.id))
+    throw new EditRefused(`The plan has no opening ${quoted(request.pass)} for a pass${meant === null ? '' : `: did you mean ${quoted(meant)}?`}`)
+  }
+}
 
 /** What a call says about an item to move: a new place, or a distance to move it by. */
 export interface MoveItemRequest extends ItemPlace {
@@ -156,6 +183,7 @@ export function addItem(survey: Survey, library: Library, request: AddItemReques
     ...(request.clearSides === undefined ? {} : { clearSides: request.clearSides }),
     ...placeWords(request),
   }, library)
+  shapeRefusal(plan, request, made.item.size)
   const patch: Patch = { ...emptyPatch([]), addItems: [withFacts({ ...made.record }, request)], ...(made.copy.length === 0 ? {} : { addLibrary: made.copy.map((entry) => ({ ...entry })) }) }
   const after = readingAfter(plan, patch)
   const item = (after.items ?? []).find((i) => i.id === id) ?? made.item
@@ -204,6 +232,7 @@ function addRow(survey: Survey, library: Library, request: AddItemRequest, row: 
     throw error
   }
   const first = made[0]!
+  shapeRefusal(plan, request, first.item.size)
   const copy = first.copy
   const patch: Patch = { ...emptyPatch([]), addItems: made.map((one) => withFacts({ ...one.record }, request)), ...(copy.length === 0 ? {} : { addLibrary: copy.map((entry) => ({ ...entry })) }) }
   const after = readingAfter(plan, patch)
