@@ -61,6 +61,8 @@
  *                edge open|railing <h>|wall [<h>]  the sides no room faces: open, a railing, or a
  *                                 wall of the room's own `walls <t>` (WRT-76, `edges.ts`)
  *                open <north|south|east|west>  that side open onto whatever room is there, or none
+ *                open above  a ramp or cutting open to the sky (WRT-89): outdoor space (`other`
+ *                                 unless it states its kind) and unroofed, with its use kept
  *                conditioned|unconditioned  heated or cooled or not, so in the living area under air
  *                                 or out of it (ARE-60); unstated, a parking room is not
  *                void       the room is a void, open to the floor below (LVL-4, LVL-28); also as the
@@ -80,6 +82,14 @@
  *   wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>] [reversed]
  *   wall <room> <side> [<t>] [kind|virtual|railing] [height <h>] [id <id>] [reversed]  an outside wall,
  *       an open edge or a railing (WRT-76)
+ *       WRT-89, on either: retaining [<room>]  the wall holds earth back (`retains`): outside an
+ *                outside wall, else on the side of the room named or, with none, of the room whose
+ *                floor stands higher (refused when they stand level); its retained height is
+ *                worked out from the ground (`planEarth`), never written
+ *                height <h> to <h>  a top sloping from its west end to its east end (south to north
+ *                for a wall running north-south): `height` at its start, `heightEnd` at its end
+ *                top <level> [to <level>]  the same as levels in the floors' datum, less the floor's
+ *                stated elevation (or 0 at level 0; refused when it is not known)
  *   wall <room> <side> curve radius <r> [inward] [<t>] [kind] [height <h>]   the room's one straight
  *       side facing that way bowed out (or in) to an arc of that radius (WRT-78)
  *   door|window|opening <id> ["<name>"] between <room> and <room>, <place>, <w> wide [...]

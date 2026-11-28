@@ -5,7 +5,7 @@
 An agent writing rooms text can say three things it could not before, and the drawings and the
 take-off read them as what they are:
 
-- A wall holds earth back on one side: `retaining` on a wall line (or on a room's `walls`). Its
+- A wall holds earth back on one side: `retaining [<room>]` on a wall line. Its
   retained height is worked out from the ground, never typed: from the level of the earth on its
   earth side (the floor of the room there, a raised garden, or else the site's ground at the
   wall's two ends) down to the level on its other side. The take-off lists it with the retaining
@@ -40,12 +40,15 @@ take-off read them as what they are:
   (`wall/above-storey`): a retaining wall counts like a wall a room's own height raises: only
   when the floor has no other wall.
 - `packages/floorplan/src/rooms/compile.ts`: the words `retaining [<room>]`, `height <h> to <h>`,
-  `top <level> [to <level>]` on wall lines and a room's `walls`, and `open above` on a room line;
+  `top <level> [to <level>]` on wall lines, and `open above` on a room line;
   the header documents them. The earth side of an outside wall is the outside; between two
   rooms it is the room named, else the one whose floor stands higher, and refused when they
   stand level.
-- `packages/floorplan/src/rooms/read.ts`: the read-back writes them back (the raw wall where it
-  has no words).
+- `packages/floorplan/src/rooms/read.ts`: unchanged; a wall with these fields is written back as a
+  raw wall, which loses nothing (words for them in the read-back are left for later).
+- `packages/floorplan/src/geometry/section.ts`: an open cutting whose floor is below the ground is
+  dug out of the earth, and a wall stating `retains` is marked retaining.
+- `packages/cli/src/mcp/roomsGrammar.ts` and `docs/rooms-first.md`: the topic "Earth and wall tops".
 - Words in `messages/en.ts` and `es.ts`; docs in `docs/rooms-first.md` and the take-off's page.
 - Decisions: the retaining kind is a field beside `kind`, not a new `kind`, so every reader of a
   wall's kind (types' defaults, the IFC, the checks) is unchanged; `top` levels are converted to

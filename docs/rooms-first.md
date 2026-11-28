@@ -701,6 +701,22 @@ opening o1 between genkan and living, centred, 0.9 wide
 opening proscenium between living and stage, centred, 3.6 wide
 ```
 
+### Earth and wall tops
+
+retaining [<room>] on a wall line makes the wall hold earth back: on an outside wall the earth is outside, between two rooms it is on the side of the room named, else of the one whose floor stands higher (a garden behind a terrace). Never type its retained height or name it as a wall type: Grid works it out from the ground (ground lines) or the floor of the room on the earth side, lists it in the takeoff by that height and never asks about it as a wall taller than its storey. height <h> to <h> on a wall line slopes its top from its west end to its east end (south to north for a wall running north-south); top <level> [to <level>] gives the level of its top in the floors' datum instead, on a floor whose elevation is stated or at level 0: the walls of a cutting whose tops follow a falling street. open above on a room line makes a ramp or cutting open to the sky: outdoor space with no roof or slab over it, its use kept, dug out of the earth in section.
+
+```rooms
+walls outside 0.3 inside 0.1 height 3
+ground 0
+floor basement "Basement" level -1 elevation -3
+room park "Car park" parking 12 x 12 at 0,0
+room ramp "Ramp" parking 4 x 12 east of park open above
+wall ramp east 0.3 retaining top 0 to -2.5
+wall ramp north 0.3 retaining
+floor ground "Ground" level 0
+room hall "Hall" office 12 x 12 at 0,0
+```
+
 ### Voids
 
 void on a room line, after its use or as its use (room atrium "Hall void" void 6 x 8 at 0,0), makes the room a void, open to the floor below: an atrium, a double-height space, a stair well, a pole drop. It has no floor, in 3D or in the files, adds no area and needs no door; its storey's slab is open over it and the room under it rises through it. Write it on the upper floor, over the room it opens onto: on the lowest floor, or with outdoor, floor <m> or conditioned, it is refused. A void is open to the rooms it touches and to the room it is placed beside or cut out of, with no wall between: its open edge. wall between <void> and <room> railing height <h> puts a guard there instead, and wall <t> after its place a wall.
