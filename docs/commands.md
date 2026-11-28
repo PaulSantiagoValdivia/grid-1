@@ -1134,6 +1134,13 @@ Everything on it is the model's own, as the 3D view, the IFC and the take-off re
   cut across shows its height, with the run against the far wall beyond it. A cut item is drawn
   in paper with a light outline, over the cut and never joined to it, so it never reads as
   structure.
+- **Columns** (VEW-90) are structure: a column the line crosses is cut solid with the walls and
+  slabs, from the floor it stands on up to the underside of the slab or flat roof over it (or its
+  own stated height), and a column through floors is cut once, whole. A column beyond the cut is
+  seen, its faces that turn toward you in the lighter line. An elevation shows a column that
+  stands clear of the walls, under a canopy or on an open ground floor, as a face of its own, and
+  leaves out one the walls in front of it hide. Under a sloped roof a column stops at its
+  storey's height.
 - **The ground** is a facade's ground line, the heaviest pen, at the site's ground level, or at
   the ground floor's level when the site states none. It runs out to the picture's edges, and
   stops only where the building stands through the ground: it runs on under a house on its plinth

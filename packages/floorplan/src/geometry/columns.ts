@@ -145,6 +145,30 @@ export function columnRise(plan: FloorPlan, column: Column): number {
   return Math.max(0, top.floorLevel + height - own.floorLevel)
 }
 
+/** VEW-90: where a column stands in a section or an elevation: its foot and its top, in metres from the datum. */
+export interface ColumnStanding {
+  readonly bottom: number
+  readonly top: number
+}
+
+/**
+ * VEW-90: how high a column stands in a drawing, slab to slab: from its own floor's level up to
+ * its stated `height` over the floor it rises through (or its own), else to the underside over its
+ * middle on that floor (`over`, `undersideOver`), else to that floor's storey height. Null for a
+ * column whose floors have no level. A column of the whole plan, not a slice's.
+ */
+export function columnStanding(plan: FloorPlan, column: Column, over: (floor: string, point: Vec2) => number | null): ColumnStanding | null {
+  const levels = floorElevations(plan).floors
+  const floors = columnFloorIds(plan, column)
+  const own = levels.get(floors[0]!)
+  const topFloor = floors[floors.length - 1]!
+  const top = levels.get(topFloor)
+  if (own === undefined || top === undefined) return null
+  const under = column.height === undefined ? over(topFloor, { x: column.at[0], y: column.at[1] }) : null
+  const high = column.height !== undefined ? top.floorLevel + column.height : (under ?? top.floorLevel + top.clearHeight)
+  return high - own.floorLevel > tolerance('noLength') ? { bottom: own.floorLevel, top: high } : null
+}
+
 // ── The room it stands in, and the floor it takes ───────────────────────────────────────────
 
 /** The rooms a column may stand in: every room whose outline closes, zones aside, with its shape. */

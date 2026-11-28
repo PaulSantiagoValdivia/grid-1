@@ -47,7 +47,10 @@
  * wall's face the nearer faces hide whole is left out, and so is a door or window they hide whole
  * (VEW-25), so `walls` and `openings` list what is seen.
  * `outline` is the facade's silhouette above the ground. Stairs stand inside the building and are
- * not seen.
+ * not seen. VEW-90: each column (CNT-16) is a face of its own, as wide as it is across the view at
+ * its nearest point and as high as it stands (`columnStanding`), left out when the faces in front
+ * of it hide it whole, so a column of an open ground floor or a porch is seen and one behind a
+ * solid wall is not (`columns` lists those seen).
  *
  * Opening patterns (C12) are expanded first (`withPatterns`). A curved wall (C21) is seen by the
  * straight pieces the outline follows it by, each standing for the wall. Pure, and never throws.
@@ -58,7 +61,8 @@ import type { MultiPolygon, Polygon } from 'polygon-clipping'
 import polygonClipping from 'polygon-clipping'
 import type { FloorPlan, Opening, Wall } from './plan'
 import { COMPASS_SIDES, type WindowKind } from '../types/floorplan'
-import { floorElevations, isFiniteWall, wallTopsUnder } from './elevations'
+import { floorElevations, isFiniteWall, undersideOver, wallTopsUnder } from './elevations'
+import { columnFootprint, columnStanding, soundColumns } from './columns'
 import { planEnvelope, roofFacetsOver } from './envelope'
 import { floorOf, planFloors, planForFloor } from './floors'
 import { indexPlan } from './plan'
@@ -95,9 +99,9 @@ const SIDE_DIRECTION: Readonly<Record<FacadeSide, Vec2>> = {
 /**
  * What a face of a facade is: a wall's outside face, the edge of a slab, a roof or a parapet, the
  * surface of a sloped roof's plane (`roof-plane`, LVL-6), or the plinth a floor stands on down to
- * the ground (`plinth`, VEW-16).
+ * the ground (`plinth`, VEW-16), or a column's front (`column`, VEW-90).
  */
-export type FacadeFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'roof-plane' | 'plinth'
+export type FacadeFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'roof-plane' | 'plinth' | 'column'
 
 /** VEW-71: extend exposed edges in plan, keeping the edges cut by the building above. */
 function roofOverhang(roof: MultiPolygon, outline: MultiPolygon): MultiPolygon {
@@ -213,8 +217,10 @@ export interface FacadeWindow {
 export interface FacadeFace {
   readonly kind: FacadeFaceKind
   readonly floor: string
-  /** The wall it is the outside face of; null for a slab, a roof, a parapet or a plinth. */
+  /** The wall it is the outside face of; null for a slab, a roof, a parapet, a plinth or a column. */
   readonly wall: string | null
+  /** VEW-90: for a column's face, the column's id. */
+  readonly column?: string
   readonly u0: number
   readonly u1: number
   readonly bottom: number
@@ -285,6 +291,8 @@ export interface Facade {
   /** The walls and the openings it shows, by id, in plan order. */
   readonly walls: readonly string[]
   readonly openings: readonly string[]
+  /** VEW-90: the columns it shows, by id, in plan order. */
+  readonly columns: readonly string[]
 }
 
 type Pair = readonly [number, number]
@@ -317,6 +325,7 @@ interface Seen {
   readonly kind: FacadeFaceKind
   readonly floor: string
   readonly wall: string | null
+  readonly column?: string
   /** Its corners in order: each a point on the plan and its height. */
   readonly points: readonly { readonly p: Vec2; readonly z: number }[]
   readonly openings: readonly FacadeOpening[]
@@ -722,6 +731,8 @@ function seenWalls(faces: readonly FacadeFace[]): (FacadeFace | null)[] {
   const near = tolerance('facadeOnFace')
   const within = (a: FacadeFace, b: FacadeFace): boolean => b.u0 <= a.u0 + near && a.u1 <= b.u1 + near && b.bottom <= a.bottom + near && a.top <= b.top + near
   return faces.map((face, i) => {
+    // VEW-90: a column's face is left out when the faces in front of it hide it whole.
+    if (face.kind === 'column') return hiddenBy(closedRing(face.outline), face, faces.filter((other) => other.depth < face.depth - tolerance('facadeSameDepth'))) ? null : face
     if (face.kind !== 'wall') return face
     const twin = faces.find((other, j) => j !== i && other.kind === 'wall' && other.wall === face.wall && other.floor === face.floor && Math.abs(other.depth - face.depth) <= near && within(face, other) && (!within(other, face) || j < i))
     if (twin !== undefined) return null
@@ -848,7 +859,7 @@ function joinRun(run: readonly DrawnFace[]): DrawnFace[] {
   return [{ s: { ...nearest.s, order }, face, depth: nearest.depth }]
 }
 
-const KIND_ORDER: Readonly<Record<FacadeFaceKind, number>> = { plinth: 0, slab: 1, wall: 2, roof: 3, 'roof-plane': 4, parapet: 5 }
+const KIND_ORDER: Readonly<Record<FacadeFaceKind, number>> = { plinth: 0, slab: 1, column: 2, wall: 3, roof: 4, 'roof-plane': 5, parapet: 6 }
 
 /** The facade of one side of the building. See the module's header. */
 export function planFacade(stated: FloorPlan, side: FacadeSide): Facade {
@@ -889,7 +900,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
       return { level: 0, stated: false }
     }
   })()
-  const empty: Facade = { side, direction, across, compass, faces: [], outline: [], ground, levels: [], marks: [], extent: null, walls: [], openings: [] }
+  const empty: Facade = { side, direction, across, compass, faces: [], outline: [], ground, levels: [], marks: [], extent: null, walls: [], openings: [], columns: [] }
 
   let floors: ReturnType<typeof planFloors>
   try {
@@ -1025,6 +1036,19 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
       }
     }
   }
+  // VEW-90: each column as it is seen from the side: its width across the view at its nearest
+  // point, from its own floor up to the underside over it. The faces in front hide it, or not.
+  const columnTops = undersideOver(envelope, elevations)
+  for (const column of soundColumns(plan)) {
+    const standing = columnStanding(plan, column, columnTops)
+    if (standing === null) continue
+    const footprint = columnFootprint(column)
+    const us = footprint.map((p) => dot(p, across))
+    const near = Math.max(...footprint.map((p) => dot(p, direction)))
+    const at = (u: number): Vec2 => ({ x: across.x * u + direction.x * near, y: across.y * u + direction.y * near })
+    const [a, b] = [at(Math.min(...us)), at(Math.max(...us))]
+    add({ kind: 'column', floor: floorOf(column), wall: null, column: column.id, points: [{ p: a, z: standing.bottom }, { p: b, z: standing.bottom }, { p: b, z: standing.top }, { p: a, z: standing.top }], openings: [] })
+  }
   // VEW-47: a wall rising through floors (C19) is one face with one window: its stretch on each
   // floor is joined, the window's parts are one opening, and no slab band crosses it.
   const joined = joinThroughWalls(seen, plan, across)
@@ -1062,6 +1086,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
         kind: s.kind,
         floor: s.floor,
         wall: s.wall,
+        ...(s.column === undefined ? {} : { column: s.column }),
         u0: Math.min(...us),
         u1: Math.max(...us),
         bottom: Math.min(...zs),
@@ -1104,6 +1129,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
   const marks = facadeMarks(plan, faces, levels, ground.level, u0, u1)
   const wallIds = new Set(faces.flatMap((f) => (f.wall === null ? [] : [f.wall])))
   const openingIds = new Set(faces.flatMap((f) => f.openings.map((o) => o.id)))
+  const columnIds = new Set(faces.flatMap((f) => (f.column === undefined ? [] : [f.column])))
   return {
     side,
     direction,
@@ -1121,7 +1147,8 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
       top: Math.max(...faces.map((f) => f.top))
     },
     walls: plan.walls.filter((w) => wallIds.has(w.id)).map((w) => w.id).filter((id, i, all) => all.indexOf(id) === i),
-    openings: plan.openings.filter((o) => openingIds.has(o.id)).map((o) => o.id)
+    openings: plan.openings.filter((o) => openingIds.has(o.id)).map((o) => o.id),
+    columns: (plan.columns ?? []).filter((c) => columnIds.has(c.id)).map((c) => c.id)
   }
 }
 
