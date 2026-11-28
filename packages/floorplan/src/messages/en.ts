@@ -3446,6 +3446,15 @@ export const en = {
   'site.face.stops': '{face} {length} long: {distance} to {other}, which stands in front of it; {edge} is {beyond} away.',
   'site.face.stopsNoEdge': '{face} {length} long: {distance} to {other}, which stands in front of it.',
   'site.edge.nearest': 'The nearest building is {building}.',
+  // VEW-91: the site's ponds and lakes, measured.
+  'site.water.heading': "The site's ponds and lakes, measured from their shoreline, levels and slopes as stated (levels from the ground floor's floor level):",
+  'site.water.line': '{water}: water level {level}; {area}{acres} of water; shoreline {shoreline}',
+  'site.water.shelf': 'shelf band {area}, the water no deeper than the shelf ({width} wide, {depth} down)',
+  'site.water.bank': 'top of bank {level}, {area}{acres} inside it',
+  'site.water.below': '{volume} from the bottom at {bottom} up to the water level',
+  'site.water.above': '{volume} from the water level up to the top of the bank',
+  'site.water.between': '{volume} between {low} and {high}',
+  'site.water.noBottom': 'no bottom stated, so no volume under the water',
   'site.apart.heading': 'How far the buildings stand apart, seen from above:',
   'site.apart.line': '{a} and {b}: {distance}.',
   'site.apart.touch': '{a} and {b}: they touch or overlap.',
@@ -3533,6 +3542,9 @@ export const en = {
   'drawing.site.key.boundary': 'Plot boundary',
   'drawing.site.key.street': 'Edge on a street',
   'drawing.site.key.setback': 'Set-back line, your figure',
+  // VEW-91: a pond or lake on the site plan.
+  'drawing.site.water': 'water level {level}',
+  'drawing.site.key.water': 'Water, the top of its bank dashed round it',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Section {label}–{label}',
   'drawing.section.title.one': '{section} through {count} room',

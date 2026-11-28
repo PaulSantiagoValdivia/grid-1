@@ -275,6 +275,18 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
     )
   }
 
+  // VEW-91: the site's ponds and lakes the line runs through: their water down to the bed, over the earth.
+  const water = section.water ?? []
+  if (water.length > 0) {
+    nodes.push(el('g', { 'data-part': 'section-water-group' }, water.map((w, i) => {
+      const ring = [...w.bed.map(([x, y]) => ({ x, y })).reverse(), { x: w.x0, y: w.level }, { x: w.x1, y: w.level }]
+      return el('g', { 'data-part': 'section-water', 'data-id': w.id }, [
+        el('path', { 'data-part': 'section-water-body', d: pathOf(ring), fill: look.site.poolFill, stroke: look.site.poolEdge, 'stroke-width': n(lines.width('elevationBack')), 'stroke-linejoin': 'round' }),
+        el('path', { 'data-part': 'section-water-level', d: lineOf({ x: w.x0, y: w.level }, { x: w.x1, y: w.level }), fill: 'none', stroke: look.site.poolEdge, 'stroke-width': n(lines.width('elevationGround')) }),
+      ], `water:${i}`)
+    })))
+  }
+
   // The cut: solid, under the heavy outline in a paper look.
   const cutPath = piecesPath(section.cut)
   if (cutPath !== '') {

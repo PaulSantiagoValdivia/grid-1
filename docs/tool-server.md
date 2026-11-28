@@ -1198,10 +1198,29 @@ resizes and removes the site's things one at a time: `{"action": "move", "id": "
 ["4,0", "5,0"]}`. A point is text, `"x,y"`, as rooms text writes it, in metres or with a unit
 (`"40ft,0"`). A jetty or a boardwalk is a path, never a room.
 
+A pond, lake or basin (VEW-91) is `kind: "water"`: `points` round its shoreline at its normal water
+level, `level` (that level, in metres from the ground floor's floor level), and when known `bank`
+(the top of its bank), `bottom`, `slope` (metres across per metre up or down its sides: 3 for 3:1;
+upright when left out) and `shelf_width` with `shelf_depth` (a level shelf under the water round
+its edge): `{"action": "add", "kind": "water", "id": "lake", "points": ["20,0", "40,0", "40,20",
+"20,20"], "level": -1.2, "bank": -0.2, "bottom": -3.5, "slope": 3, "shelf_width": 3,
+"shelf_depth": 0.3}`. A bank below the water, a bottom above it or a shelf as deep as the bottom is
+refused with nothing written; move, resize and remove work on it by id. It is drawn as water in the
+site plan (its shelf's edge and the top of its bank dashed, its name and water level written), in a
+section through it (its water down to its bed) and in 3D, and the answer's `water` gives its
+figures. `grid_measure what=site` gives each one: its area at its water level, its shoreline, the
+shelf band (the water no deeper than the shelf), the area inside the top of its bank, and the volume
+from its bottom to its water and from its water to the top of its bank, in the plan's units, with
+acres and acre-feet on a plan in feet; `levels` (`"-2 -0.5"`) adds the volume between two levels.
+Above the water the bank rises at its slope; below it the side falls at its slope to the shelf, the
+shelf runs level, and the side falls on to the bottom; its corners round, as graded ground does.
+
 The data holds `boundary` (`area`, `acres`, `problem`, and each edge's `edge`, `from`, `to`, `length`,
 `faces`, `bearing`, `street`, `name`, `setback`, `distance`, `past`, `short`, `face` and
 `floor`), `footprint` (`area`, `floors`), `coverage` (`ratio`, `percent`, `covered`, `plot`),
-`faces`, `figures`, `things` and, with buildings, `buildings` and `apart`. `grid_check` gives the same shortfall as a finding,
+`faces`, `figures`, `things`, `water` when the site has ponds or lakes (`id`, `level`, `bank`,
+`bottom`, `slope`, `area`, `acres`, `shoreline`, `shelfBand`, `bankArea`, `bankAcres`,
+`volumeBelow`, `volumeAbove`, and with `levels` `between`) and, with buildings, `buildings` and `apart`. `grid_check` gives the same shortfall as a finding,
 `plan/setback-short`. The geometry is `siteMeasures` in `@ongrid/floorplan`
 (`src/geometry/site.ts`).
 

@@ -3436,6 +3436,15 @@ export const es: Messages = {
   'site.face.stops': '{face} de {length}: {distance} hasta {other}, que tiene delante; {edge} queda a {beyond}.',
   'site.face.stopsNoEdge': '{face} de {length}: {distance} hasta {other}, que tiene delante.',
   'site.edge.nearest': 'El edificio más cercano es {building}.',
+  // VEW-91: los estanques y lagos de la parcela, medidos.
+  'site.water.heading': 'Los estanques y lagos de la parcela, medidos desde su orilla, sus niveles y sus taludes tal como se dan (niveles desde el suelo de la planta baja):',
+  'site.water.line': '{water}: nivel del agua {level}; {area}{acres} de agua; orilla de {shoreline}',
+  'site.water.shelf': 'banda de berma {area}, el agua no más honda que la berma ({width} de ancho, {depth} de hondo)',
+  'site.water.bank': 'coronación del talud {level}, {area}{acres} dentro',
+  'site.water.below': '{volume} desde el fondo a {bottom} hasta el nivel del agua',
+  'site.water.above': '{volume} desde el nivel del agua hasta la coronación del talud',
+  'site.water.between': '{volume} entre {low} y {high}',
+  'site.water.noBottom': 'sin fondo dado, así que sin volumen bajo el agua',
   'site.apart.heading': 'A qué distancia están los edificios entre sí, vistos desde arriba:',
   'site.apart.line': '{a} y {b}: {distance}.',
   'site.apart.touch': '{a} y {b}: se tocan o se solapan.',
@@ -3523,6 +3532,9 @@ export const es: Messages = {
   'drawing.site.key.boundary': 'Límite de la parcela',
   'drawing.site.key.street': 'Lado a la calle',
   'drawing.site.key.setback': 'Línea de retranqueo, su cifra',
+  // VEW-91: un estanque o lago en el plano de situación.
+  'drawing.site.water': 'nivel del agua {level}',
+  'drawing.site.key.water': 'Agua, con la coronación del talud a trazos',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Sección {label}–{label}',
   'drawing.section.title.one': '{section}, que corta {count} estancia',
