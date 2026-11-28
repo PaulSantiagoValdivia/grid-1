@@ -46,6 +46,7 @@ import { floorOf } from './floors'
 import { planWallSides } from './exposure'
 import { roomFloorOffset } from './steps'
 import { wallLength } from './wall'
+import { outdoorRoofed } from './outdoor'
 import type { FloorPlan } from './plan'
 import type { Vec2 } from './vec2'
 
@@ -192,6 +193,8 @@ export function planEarth(stated: FloorPlan, floors?: readonly string[]): PlanEa
 
   const retaining: RetainingFace[] = statedRetaining(plan, wanted, levelOf, ground.groundAt)
   const statedWalls = new Set(retaining.map((face) => face.wall))
+  // WRT-89: a face onto an open cutting or ramp (outdoor space open to the sky) faces air, not earth.
+  for (const wall of wallsOntoOpenAir(plan)) statedWalls.add(wall)
   for (const shell of planShell(stated)) {
     if (!wanted(shell.floor) || !shellKnown(shell)) continue
     const level = levelOf(shell.floor)
@@ -243,6 +246,17 @@ export function planEarth(stated: FloorPlan, floors?: readonly string[]): PlanEa
   const excavation = dig.reduce((sum, d) => sum + d.volume, 0)
   const inEarth = retaining.length > 0 || buried.length > 0 || dig.length > 0 || bearing.some((b) => !b.base)
   return { retaining, buried, bearing, dig, excavation, inEarth }
+}
+
+/** WRT-89: the walls with an outdoor space open to the sky on a face: the cuttings and ramps no earth fills. */
+function wallsOntoOpenAir(plan: FloorPlan): Set<string> {
+  const open = new Set(plan.rooms.filter((r) => outdoorRoofed(r) === false).map((r) => r.id))
+  const found = new Set<string>()
+  if (open.size === 0) return found
+  for (const [wall, sides] of planWallSides(indexPlan(plan))) {
+    if (sides.stretches.some((s) => [...s.left, ...s.right].some((id) => open.has(id)))) found.add(wall)
+  }
+  return found
 }
 
 /** WRT-89: the walls that state the side they hold earth back on, each as a retaining face. */

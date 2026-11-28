@@ -12,6 +12,7 @@ import { floorElevations } from '../../geometry/elevations'
 import { planEnvelope } from '../../geometry/envelope'
 import { validatePlan } from '../../geometry/validate'
 import { indexPlan } from '../../geometry/plan'
+import { planSection } from '../../geometry/section'
 
 function write(text: string): FloorPlan {
   const written = compileRoomsText(text)
@@ -157,5 +158,24 @@ describe('a ramp or cutting open to the sky', () => {
     // The ground is 3 m over the basement's floor; the top falls from 3 m to 0.5 m, and holds it all.
     expect(face.retained).toBeCloseTo(3, 6)
     expect(face.area).toBeCloseTo(face.length * 1.75, 6)
+    // The wall between the car park and the open ramp faces air, so it holds no earth.
+    const between = wallOf(plan, (w) => w.id.includes('park-ramp'))
+    expect(earth.retaining.some((f) => f.wall === between.id)).toBe(false)
+  })
+
+  it('is drawn in section with no roof over it, dug out of the earth, its walls cut to their falling tops', () => {
+    const across = { from: { x: -2, y: 6 }, to: { x: 20, y: 6 }, toward: 'left' as const }
+    const open = planSection(write(CUTTING.join('\n')), across)
+    const covered = planSection(write(CUTTING.map((l) => l.replace(' open above', '')).join('\n')), across)
+    const roofsPast = (s: typeof open): number => s.parts.filter((p) => p.kind === 'roof' && p.rings.flat().some((q) => q.x > 15)).length
+    expect(roofsPast(covered)).toBeGreaterThan(0)
+    expect(roofsPast(open)).toBe(0)
+    // No earth stands over the ramp's floor in the cut: its middle, 16.4 m along, is dug.
+    const earthOver = (s: typeof open): boolean => s.ground.earth.pieces.some((p) => p.outline.some((q) => q.x > 15 && q.x < 18 && q.y > -2.9))
+    expect(earthOver(open)).toBe(false)
+    const east = open.parts.find((p) => p.kind === 'wall' && p.id === 'basement-ext-east')!
+    expect(east.retaining).toBe(true)
+    // Its top halfway along falls from 3 m to 0.5 m: about 1.75 m over the basement floor at -3.
+    expect(Math.max(...east.rings.flat().map((q) => q.y))).toBeCloseTo(-1.25, 1)
   })
 })
