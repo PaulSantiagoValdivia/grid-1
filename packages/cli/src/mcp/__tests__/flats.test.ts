@@ -66,7 +66,7 @@ describe('CNT-4 flats in the tool server', () => {
   it('gives a mix by type for one flat type placed four times, two of them mirrored', async () => {
     const reply = await b.call('grid_schedule', { plan: 'row.json', of: 'flats' })
     expect(reply.isError, reply.text).toBe(false)
-    const mix = reply.data!['mix'] as { type: string; name: string; flats: number; mirrored: number; share: number; area: number; each: number }[]
+    const mix = reply.data!['mix'] as { type: string; name: string; flats: number; mirrored: number; share: number; area: number; each: number; beds: number; perBed: number }[]
     expect(mix).toHaveLength(1)
     expect(mix[0]).toMatchObject({ type: 'one', name: 'One bedroom', flats: 4, mirrored: 2, share: 1 })
     expect(mix[0]!.area).toBeCloseTo(128, 6)
@@ -78,10 +78,18 @@ describe('CNT-4 flats in the tool server', () => {
       [3, 'B1', true, 2, 1],
       [4, 'B2', true, 2, 1],
     ])
-    expect(reply.text).toContain('Mix by type:\n  "One bedroom": 4 flats (2 mirrored), 1 bedroom each, 100.0% of the flats, 128.00 m², 32.00 m² each on average')
+    expect(reply.text).toContain('Mix by type:\n  "One bedroom": 4 flats (2 mirrored), 1 bedroom each, 100.0% of the flats, 128.00 m², 32.00 m² each on average; 4 beds, 32.00 m² per bed')
+    // ARE-83: a bedroom with no bed drawn holds one bed: the beds of each flat, the type and all flats.
+    expect((reply.data!['rows'] as { beds: number }[]).map((r) => r.beds)).toEqual([1, 1, 1, 1])
+    expect(mix[0]).toMatchObject({ beds: 4 })
+    expect(mix[0]!.perBed).toBeCloseTo(32, 6)
+    expect(reply.data!['total']).toMatchObject({ flats: 4, beds: 4 })
+    expect(reply.text).toContain(', 1 bedroom, 1 bed, 32.00 m²')
+    expect(reply.text).toMatch(/All flats: 4 flats, 128\.00 m²[^;]*; 4 beds, 32\.00 m² per bed\./)
     const csv = (await b.call('grid_schedule', { plan: 'row.json', of: 'flats', format: 'csv' })).text.split('\n')
-    expect(csv[0]).toBe('row,number,id,name,type,mirrored,floors,rooms,bedrooms,flats,mirrored flats,area m2,area sq ft,state')
-    expect(csv.find((line) => line.startsWith('mix,'))).toMatch(/^mix,,one,One bedroom,One bedroom,,,,1,4,2,128,/)
+    expect(csv[0]).toBe('row,number,id,name,type,mirrored,floors,rooms,bedrooms,beds,flats,mirrored flats,area m2,area sq ft,state')
+    expect(csv.find((line) => line.startsWith('mix,'))).toMatch(/^mix,,one,One bedroom,One bedroom,,,,1,4,4,2,128,/)
+    expect(csv.find((line) => line.startsWith('total,,,All flats'))).toMatch(/^total,,,All flats,,,,,,4,4,,128,/)
   })
 
   it('gives the mix of the four-flat floor by its two types, and each room\'s flat in the room schedule', async () => {
@@ -170,6 +178,6 @@ describe('CNT-4 flats on the check set and in the CSV', () => {
     const header = (plan: unknown): string => roomScheduleCsv(roomSchedule(surveyPlan(parseFloorPlan(plan)))).split('\n')[0]!
     expect(header(duplexHouse())).toBe('number,room id,name,use,area m2,area sq ft,height m,floor,state,flat')
     expect(header(TWO_BED)).toBe('number,room id,name,use,area m2,area sq ft,height m,floor,state')
-    expect(flatScheduleCsv(flatSchedule(surveyPlan(parseFloorPlan(duplexHouse())))).split('\n')[1]).toMatch(/^flat,1,D1,Duplex 1,Two-storey flat,no,Ground floor; First floor,4,0,,,/)
+    expect(flatScheduleCsv(flatSchedule(surveyPlan(parseFloorPlan(duplexHouse())))).split('\n')[1]).toMatch(/^flat,1,D1,Duplex 1,Two-storey flat,no,Ground floor; First floor,4,0,0,,,/)
   })
 })

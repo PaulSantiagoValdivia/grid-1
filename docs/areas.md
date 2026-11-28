@@ -219,7 +219,20 @@ Given who the building is for, `people` in the call or in the brief
 area per one: per pupil, per key, per cover. A figure for named rooms (80 covers in the dining
 hall) is measured on those rooms' net only. With no figure, the covers and desks counted from the
 furniture ([tool-server.md](tool-server.md#seats-desks-and-covers-counted-from-the-furniture)) give
-theirs, said as counted. The figure is the person's, never an occupancy Grid works out.
+theirs, and the beds counted in the plan ([below](#beds)) theirs, said as counted. The figure is
+the person's, never an occupancy Grid works out.
+
+### Beds
+
+ARE-83 (`planBeds` in `packages/cli/src/quantities/beds.ts`): each bed drawn (furniture of kind
+`bed`) is one bed, whatever its size, counted in the room that holds the middle of it, a zone's
+bed in its room. A room with no bed drawn holds one bed for each of its zones used as a bedroom,
+else one when it is used as a bedroom itself, so a plan drawn without furniture still has its
+beds. The beds give the area per bed with no figure given, and a figure of beds for the whole
+building, given or counted, gives the support area per bed too (`per.support`): the net of the
+rooms that hold no bed, over the beds. `grid_compare` says each option's beds beside its bedrooms
+(`beds`), and the flat schedule and its mix give their beds (below). It is Grid's own count of
+what is drawn, never how many people a room may hold.
 
 ### Frontage zones
 
@@ -391,7 +404,9 @@ another's printed text.
   bedrooms and its area as above, then all flats and the rooms in no flat, and the unit mix by
   type: for each flat type the plan states, how many flats of it, how many of those mirrored, the
   bedrooms of each when they all have as many (ARE-15), their share of the flats, their area and
-  the area of one on average. On such a plan the room schedule
+  the area of one on average. Each flat, each type and all flats carry their [beds](#beds) and,
+  where there is a bed, the area per bed (`beds`, `perBed`; a `beds` column in the CSV, ARE-83).
+  On such a plan the room schedule
   gives each room's flat, and its CSV a `flat` column. `grid sheet --layout check` ends with the
   flat schedule and the mix.
 - **The opening schedule** (`grid_schedule` with `of=openings`): every door, window and doorless

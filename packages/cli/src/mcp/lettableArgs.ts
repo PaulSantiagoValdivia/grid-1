@@ -34,7 +34,7 @@ export const PEOPLE_ARG: ArgSpec = {
   type: 'object',
   description:
     `Who the building, or some of its rooms, is for, when the person says it: ${PEOPLE_KINDS.join(', ')}, each a whole number or a count with the rooms it is for. `
-    + 'The answer gives the gross internal, gross external, net and lettable area per one (per pupil, per key, per cover); for named rooms, their net per one. Left out, the brief\'s people, else the covers and desks counted from the furniture.',
+    + 'The answer gives the gross internal, gross external, net and lettable area per one (per pupil, per key, per cover); for named rooms, their net per one; per bed, the support area too. Left out, the brief\'s people, else the covers and desks counted from the furniture and the beds counted in the plan.',
   examples: [{ pupils: 420 }, { keys: 120, covers: { count: 80, rooms: ['restaurant'] } }],
   schema: PEOPLE_SCHEMA,
   read(value) {
