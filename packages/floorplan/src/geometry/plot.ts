@@ -194,7 +194,7 @@ export function plotBoundary(plan: Pick<FloorPlan, 'site' | 'north' | 'yAxis'>):
 }
 
 /** A path's strip: each stretch of its middle line as wide as the path, the bends filled, joined. */
-function pathRings(points: readonly Vec2[], width: number): Vec2[][] {
+export function pathRings(points: readonly Vec2[], width: number): Vec2[][] {
   const half = width / 2
   const pieces: Polygon[] = []
   const ends: Vec2[][] = []
