@@ -5,7 +5,11 @@
  * the bank's top 1 m up.
  */
 import { describe, expect, it } from 'vitest'
-import { SiteSchema, WaterBodySchema, type WaterBody } from '../../types/floorplan'
+import { sitePlanFixture } from '../../test-support/sitePlan'
+import { SiteSchema, WaterBodySchema, type FloorPlan, type WaterBody } from '../../types/floorplan'
+import { planSite } from '../plot'
+import { planSection } from '../section'
+import { poolOutlines, siteScene } from '../siteScene'
 import { bedLevelAt, waterCrossings, waterDrawing, waterFigures, waterVolumeBetween } from '../water'
 
 const POND: WaterBody = {
@@ -89,5 +93,32 @@ describe('VEW-91 a water body drawn', () => {
     expect(crossing!.x1).toBeCloseTo(30, 6)
     expect(crossing!.bed[0]).toEqual([10, 0])
     expect(Math.min(...crossing!.bed.map((p) => p[1]))).toBe(-2)
+  })
+})
+
+describe('VEW-91 a water body in the site plan, the 3D site and a section', () => {
+  const plan = (): FloorPlan => {
+    const base = sitePlanFixture()
+    return { ...base, site: { ...base.site, water: [{ ...POND, id: 'pond', label: 'Pond', points: [[31, 12], [38, 12], [38, 18], [31, 18]], level: -0.5, bank: 0, bottom: -2, slope: 2, shelf: { width: 1, depth: 0.3 } }] } }
+  }
+
+  it('gives the site plan its water, with its level and where its name goes', () => {
+    const [water] = planSite(plan())!.water!
+    expect(water).toMatchObject({ id: 'pond', label: 'Pond', level: -0.5 })
+    expect(water!.bankTop).toHaveLength(1)
+    expect(water!.labelAt.x).toBeCloseTo(34.5, 1)
+  })
+
+  it('draws its water in 3D from its bottom to its level, the ground cut over it', () => {
+    const block = siteScene(plan()).blocks.find((b) => b.id === 'pond')
+    expect(block).toMatchObject({ kind: 'water', bottom: -2, top: -0.5 })
+    expect(poolOutlines(plan()).length).toBe(1)
+  })
+
+  it('gives a section through it its water', () => {
+    const section = planSection(plan(), { from: { x: 29, y: 15 }, to: { x: 39.5, y: 15 }, toward: 'left' })
+    expect(section.water).toHaveLength(1)
+    expect(section.water![0]!.level).toBe(-0.5)
+    expect(planSection(sitePlanFixture(), { from: { x: 29, y: 15 }, to: { x: 39.5, y: 15 }, toward: 'left' }).water).toBeUndefined()
   })
 })

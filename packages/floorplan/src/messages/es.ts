@@ -3521,6 +3521,9 @@ export const es: Messages = {
   'drawing.site.key.boundary': 'Límite de la parcela',
   'drawing.site.key.street': 'Lado a la calle',
   'drawing.site.key.setback': 'Línea de retranqueo, su cifra',
+  // VEW-91: un estanque o lago en el plano de situación.
+  'drawing.site.water': 'nivel del agua {level}',
+  'drawing.site.key.water': 'Agua, con la coronación del talud a trazos',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Sección {label}–{label}',
   'drawing.section.title.one': '{section}, que corta {count} estancia',

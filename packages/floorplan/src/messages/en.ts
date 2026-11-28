@@ -3531,6 +3531,9 @@ export const en = {
   'drawing.site.key.boundary': 'Plot boundary',
   'drawing.site.key.street': 'Edge on a street',
   'drawing.site.key.setback': 'Set-back line, your figure',
+  // VEW-91: a pond or lake on the site plan.
+  'drawing.site.water': 'water level {level}',
+  'drawing.site.key.water': 'Water, the top of its bank dashed round it',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Section {label}–{label}',
   'drawing.section.title.one': '{section} through {count} room',

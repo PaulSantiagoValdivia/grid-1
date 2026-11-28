@@ -22,6 +22,8 @@ import type { Vec2 } from './vec2'
 import { fromTuple, signedArea } from './vec2'
 import { english, joined, said, sayValue, type Said, type Value } from '../messages/say'
 import { ringProblem } from './ring'
+import { poleOfInaccessibility } from './innerPoint'
+import { waterDrawing } from './water'
 
 /** Where a set-back an edge takes was asked for: for that edge, for the street edges, or for every edge. */
 export type SetbackFrom = 'edge' | 'street' | 'all'
@@ -80,6 +82,23 @@ export interface PlanSiteThing {
   readonly tree: { readonly at: Vec2; readonly radius: number | null } | null
 }
 
+/**
+ * VEW-91: a pond or lake as a view draws it, in plan metres: its water at its normal level, the
+ * shelf's inner edge under it and the top of its bank round it, each ring open (not closed back).
+ */
+export interface PlanSiteWater {
+  readonly id: string
+  /** The person's word for it; empty when they gave none. */
+  readonly label: string
+  /** Its normal water level, metres from the ground floor's floor level. */
+  readonly level: number
+  readonly shoreline: readonly Vec2[]
+  readonly shelfEdge: readonly (readonly Vec2[])[]
+  readonly bankTop: readonly (readonly Vec2[])[]
+  /** Where its words are written: the middle of its water. */
+  readonly labelAt: Vec2
+}
+
 /** The site as a view draws it: the boundary, its street edges, and its things. */
 export interface PlanSite {
   /** The boundary's corners, closed back to the first by the view; null when the plan states none. */
@@ -87,6 +106,8 @@ export interface PlanSite {
   /** The edges on a street, each from its first point to its second. */
   readonly streets: readonly (readonly [Vec2, Vec2])[]
   readonly things: readonly PlanSiteThing[]
+  /** VEW-91: the ponds and lakes; none when left out. */
+  readonly water?: readonly PlanSiteWater[]
 }
 
 /** The words for each kind of thing, in Grid's own words. */
@@ -203,17 +224,28 @@ function siteThing(thing: SiteThing): PlanSiteThing | null {
 export function planSite(plan: Pick<FloorPlan, 'site' | 'north' | 'yAxis'>): PlanSite | null {
   const boundary = plotBoundary(plan)
   const things = (plan.site?.things ?? []).flatMap((thing) => siteThing(thing) ?? [])
-  if (boundary === null && things.length === 0) return null
+  const water = (plan.site?.water ?? []).map(siteWater)
+  if (boundary === null && things.length === 0 && water.length === 0) return null
   return {
     boundary: boundary === null ? null : boundary.points,
     streets: boundary === null ? [] : boundary.edges.filter((e) => e.street).map((e) => [e.from, e.to] as const),
     things,
+    ...(water.length === 0 ? {} : { water }),
   }
+}
+
+/** VEW-91: a water body's rings as points. */
+function siteWater(body: NonNullable<NonNullable<FloorPlan['site']>['water']>[number]): PlanSiteWater {
+  const drawn = waterDrawing(body)
+  const points = (ring: readonly (readonly [number, number])[]): Vec2[] => ring.map(fromTuple)
+  const shoreline = points(drawn.shoreline)
+  return { id: drawn.id, label: drawn.label, level: drawn.level, shoreline, shelfEdge: drawn.shelfEdge.map(points), bankTop: drawn.bankTop.map(points), labelAt: poleOfInaccessibility(shoreline).point }
 }
 
 /** Every point the site reaches, for framing a view: a tree by its crown's box. */
 export function siteExtent(site: PlanSite): Vec2[] {
   const points: Vec2[] = [...(site.boundary ?? [])]
+  for (const water of site.water ?? []) points.push(...water.shoreline, ...water.bankTop.flat())
   for (const thing of site.things) {
     for (const ring of thing.rings) points.push(...ring)
     for (const line of thing.lines) points.push(...line)
