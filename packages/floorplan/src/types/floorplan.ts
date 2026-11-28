@@ -2137,6 +2137,38 @@ export const SiteThingSchema = z
     if (thing.kind === 'tree') need(thing.at !== undefined, 'at, where its trunk stands', 'at')
   })
 
+/**
+ * VEW-91: a shelf under the water round a water body's edge: `width` across, level, at `depth`
+ * below its normal water level.
+ */
+export const WaterShelfSchema = z.object({ width: finite().positive(), depth: finite().positive() })
+
+/**
+ * VEW-91: a pond or lake on the site, the site's own and never a room: `points` (three or more)
+ * its shoreline at its normal water `level`, in the site's ground datum (metres from the ground
+ * floor's floor level). Above it the bank rises at `slope` (metres across per metre up) to `bank`,
+ * the level of its top; below it the side falls at `slope` to the `shelf`, which runs level inward,
+ * and on at `slope` to the `bottom`. With no slope the sides are upright. `label` is the person's
+ * word for it.
+ */
+export const WaterBodySchema = z
+  .object({
+    id: text('id').pipe(z.string().min(1)),
+    points: z.array(Vec2).min(3).max(BOUNDARY_MAX),
+    level: finite(),
+    bank: finite().optional(),
+    bottom: finite().optional(),
+    slope: finite().min(0).optional(),
+    shelf: WaterShelfSchema.optional(),
+    label: text('name').optional(),
+  })
+  .superRefine((water, ctx) => {
+    const say = (path: string, message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
+    if (water.bank !== undefined && water.bank < water.level) say('bank', `is below the water's level (${water.level}): the top of the bank is at or above it`)
+    if (water.bottom !== undefined && water.bottom >= water.level) say('bottom', `is not below the water's level (${water.level})`)
+    if (water.shelf !== undefined && water.bottom !== undefined && water.level - water.shelf.depth <= water.bottom) say('shelf', 'is as deep as the bottom or deeper: a shelf lies above it')
+  })
+
 /** BRF-3: who a set-back is from, in WRT-6's words (`MARK_SOURCES`): `given` by the person, or `assumed`, for them to confirm. */
 export const SETBACK_SOURCES = ['given', 'assumed'] as const
 
@@ -2222,6 +2254,10 @@ export function boundaryEdgeCount(points: readonly (readonly [number, number])[]
  * VEW-88: `streetNames`, the name of the street an edge is on ("Harbour Road"), each on an edge
  * `streets` names, once; plan text kept as written. The site plan writes it along the edge.
  *
+ * VEW-91: `water`, the ponds and lakes on the site (`WaterBodySchema`), drawn as water in the site
+ * plan, the sections and 3D, and measured by `geometry/water.ts`. Their ids and the things' are one
+ * set.
+ *
  * CNT-50: `address` and `name`, the site's address and its own name ("Harbour House") as the
  * person gives them, free text kept as written. Grid never looks an address up: `latitude` and
  * `longitude` are the only place on the earth it reads.
@@ -2252,6 +2288,8 @@ export const SiteSchema = z
     setbacks: z.array(SetbackSchema).max(BOUNDARY_MAX).optional(),
     // BRF-3: the site's own things: fences, gates, paths, paving, trees and pools.
     things: z.array(SiteThingSchema).max(PARTS_MAX).optional(),
+    // VEW-91: the ponds and lakes on the site.
+    water: z.array(WaterBodySchema).max(PARTS_MAX).optional(),
     // CNT-49: the ground at the building's sides, a fall, and the ground along edges of the plot.
     groundSides: GroundSidesSchema.optional(),
     fall: GroundFallSchema.optional(),
@@ -2310,6 +2348,10 @@ export const SiteSchema = z
     site.things?.forEach((thing, i) => {
       if (ids.has(thing.id)) say(['things', i, 'id'], 'is the id of another of the site\'s things: give each its own')
       ids.add(thing.id)
+    })
+    site.water?.forEach((water, i) => {
+      if (ids.has(water.id)) say(['water', i, 'id'], 'is the id of another of the site\'s things or water: give each its own')
+      ids.add(water.id)
     })
   })
 
@@ -3075,6 +3117,7 @@ export type SketchItem = z.infer<typeof SketchItemSchema>
 export type Front = z.infer<typeof FrontSchema>
 export type Site = z.infer<typeof SiteSchema>
 export type SiteThing = z.infer<typeof SiteThingSchema>
+export type WaterBody = z.infer<typeof WaterBodySchema>
 export type Setback = z.infer<typeof SetbackSchema>
 export type Mark = z.infer<typeof MarkSchema>
 export type View = z.infer<typeof ViewSchema>

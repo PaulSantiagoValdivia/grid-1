@@ -1593,6 +1593,27 @@ export const TOLERANCES = {
     decides: 'How far below the ground a pool\'s water is drawn in the 3D views and the GLB, so it reads as sunk into the ground.',
     basis: own
   },
+  waterDrawnDepth: {
+    kind: 'limit',
+    value: 1,
+    unit: 'm',
+    decides: 'How deep a pond or lake is drawn below its water level in the sections, the 3D views and the GLB, when the site states no bottom for it. It is never measured: a volume below the water needs the bottom.',
+    basis: own
+  },
+  waterCornerSteps: {
+    kind: 'limit',
+    value: 16,
+    unit: 'count',
+    decides: 'How many straight pieces a full turn of a water body\'s rounded corner is drawn and measured with, where its bank or bed is worked out at a distance from its shoreline, and how many steps a section draws its bed across it in.',
+    basis: own
+  },
+  waterVolumeSteps: {
+    kind: 'limit',
+    value: 8,
+    unit: 'count',
+    decides: 'How many even steps of level a water body\'s volume is summed over in each stretch of its sides (Simpson\'s rule), between the levels where its sides change.',
+    basis: own
+  },
 
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {

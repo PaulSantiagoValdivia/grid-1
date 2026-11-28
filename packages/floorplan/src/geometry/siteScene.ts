@@ -19,6 +19,9 @@
  *   thick on the ground.
  * - A pool is its water, sunk into the ground: from `poolDrawnDepth` below the ground to
  *   `poolWaterBelowEdge` below it. The ground is cut away over it (`sceneGround`).
+ * - VEW-91: a pond or lake (`site.water`) is its water, its shoreline from its bottom (else
+ *   `waterDrawnDepth` below its level) up to its normal water level, in the site's datum; the
+ *   ground is cut away over its shoreline too.
  * - A tree is a trunk (`treeDrawnTrunk` across) up to its crown, and a crown its canopy across
  *   (else `treeDrawnCanopy`) from `treeCrownBase` of its height (else `treeDrawnHeight`) to its top,
  *   traced with `canopySides` sides, as its shadow is (CNT-58).
@@ -172,12 +175,18 @@ export function siteScene(plan: FloorPlan, elevations: BuildingElevations = floo
       // Left out: a thing that cannot be drawn.
     }
   }
+  // VEW-91: the ponds and lakes, their water at its level.
+  for (const water of plan.site?.water ?? []) push(water.id, 'water', ccw(water.points), water.bottom ?? water.level - limit('waterDrawnDepth'), water.level)
   return { blocks }
 }
 
-/** CNT-60: the pools' edges on plan, counter-clockwise, which the ground is cut away over. */
+/** CNT-60: the pools' edges on plan, and VEW-91's ponds' and lakes' shorelines, counter-clockwise, which the ground is cut away over. */
 export function poolOutlines(plan: FloorPlan): Vec2[][] {
   const out: Vec2[][] = []
+  for (const water of plan.site?.water ?? []) {
+    const ring = ccw(water.points)
+    if (usable(ring)) out.push(ring)
+  }
   for (const thing of plan.site?.things ?? []) {
     if (thing.kind !== 'pool' || (thing.points?.length ?? 0) < 3) continue
     const ring = ccw(thing.points!)

@@ -138,7 +138,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-41: the plot's and the site's things' receipts and refusals.
   // CNT-49: seven more, the ground on a slope set, said and refused.
   // VEW-88: eight more, the streets' names set, kept, dropped and refused.
-  'packages/cli/src/edit/site.ts': [52, 'notYet'],
+  // VEW-91: fourteen more, a pond or lake added, moved, resized and removed, and its refusals.
+  'packages/cli/src/edit/site.ts': [66, 'notYet'],
   // VEW-67: the trace image's receipts and refusals.
   'packages/cli/src/edit/trace.ts': [21, 'notYet'],
   // CNT-46: the bays' and the ramp's receipts and refusals.
@@ -244,7 +245,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-87: twelve more, grid_view's format, width, scale and aspect, their refusals and the svg line.
   // SHT-27: one more, grid_view's line for the access marks.
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
-  'packages/cli/src/mcp/readTools.ts': [432, 'tools'],
+  // VEW-91: two more, grid_measure's levels and its refusal.
+  'packages/cli/src/mcp/readTools.ts': [434, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -288,7 +290,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
   // CNT-50: two more, the site's address and its own name.
   // VEW-88: two more, street_names's help and its refusal.
-  'packages/cli/src/mcp/siteTools.ts': [62, 'tools'],
+  // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
+  'packages/cli/src/mcp/siteTools.ts': [69, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -465,7 +468,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-29: four more, what the roof overhang, roof part and brise-soleil figures decide.
   // ARE-81: three more, what the step along a room's sides for its farthest point decides.
   // WRT-88: two more, what a bay window's figures decide when its line states none.
-  'packages/floorplan/src/geometry/tolerances.ts': [451, 'developer'],
+  // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
+  'packages/floorplan/src/geometry/tolerances.ts': [454, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -513,7 +517,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-59: one more, a guid that is not a GlobalId.
   // VEW-88: two more, a street name on an edge not on a street or named twice.
   // LVL-29: one more, the most parts one roof lists, as the dormers' is worded.
-  'packages/floorplan/src/types/floorplan.ts': [68, 'notYet'],
+  // VEW-91: four more, a water body's schema refusals.
+  'packages/floorplan/src/types/floorplan.ts': [72, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],

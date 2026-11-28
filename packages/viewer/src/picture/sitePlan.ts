@@ -106,7 +106,14 @@ export function sitePlanNodes(drawn: SitePlan, look: Look, mpp: number, words: D
       ...(shape.name === null ? [] : [haloText(look, centre(shape.points), mpp, [shape.name], 'context-name', TEXT_PX.siteLabel)]),
     ])))
   }
-  if (drawn.site !== null && options.plot !== false) nodes.push(...siteNodes(drawn.site, paint, mpp))
+  if (drawn.site !== null && options.plot !== false) {
+    nodes.push(...siteNodes(drawn.site, paint, mpp))
+    // VEW-91: each pond's or lake's water level, under its name.
+    for (const water of drawn.site.water ?? []) {
+      const below = water.label.trim() === '' ? 0 : (TEXT_PX.siteLabel + 4) * mpp
+      nodes.push(haloText(look, { x: water.labelAt.x, y: water.labelAt.y - below }, mpp, [drawingText(words, 'drawing.site.water', { level: showLength(water.level, units) })], 'site-water-level', TEXT_PX.siteLabel))
+    }
+  }
   // The set-back lines, dashed inside the plot, each with the person's figure along it.
   for (const setback of drawn.setbacks) {
     const middle = { x: (setback.from.x + setback.to.x) / 2, y: (setback.from.y + setback.to.y) / 2 }
@@ -171,6 +178,7 @@ function siteKey(drawn: SitePlan, look: Look, words: DrawingWords): KeyEntry[] {
   if (drawn.site?.boundary != null) entries.push({ swatch: 'dash', color: look.site.boundary, words: drawingText(words, 'drawing.site.key.boundary') })
   if (drawn.streets.length > 0) entries.push({ swatch: 'line', color: look.site.street, words: drawingText(words, 'drawing.site.key.street') })
   if (drawn.setbacks.length > 0) entries.push({ swatch: 'dash', color: look.colors.dimension, words: drawingText(words, 'drawing.site.key.setback') })
+  if ((drawn.site?.water ?? []).length > 0) entries.push({ swatch: 'fill', color: look.site.poolFill, words: drawingText(words, 'drawing.site.key.water') })
   return entries
 }
 

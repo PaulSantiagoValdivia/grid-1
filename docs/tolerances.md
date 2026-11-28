@@ -194,6 +194,9 @@ is not asked whether it was typed in feet.
 | `treeDrawnTrunk` | limit | 0.3 m | How wide a tree's trunk is drawn in 3D (CNT-60) and in the DXF (CMD-56) |
 | `poolDrawnDepth` | limit | 1.5 m | How deep a pool is drawn below the ground in 3D (CNT-60) |
 | `poolWaterBelowEdge` | limit | 0.15 m | How far below the ground a pool's water is drawn in 3D, so it reads as sunk (CNT-60) |
+| `waterDrawnDepth` | limit | 1 m | How deep a pond or lake is drawn below its water level in the sections and 3D when the site states no bottom; never measured (VEW-91) |
+| `waterCornerSteps` | limit | 16 count | How many straight pieces a full turn of a water body's rounded corner is drawn and measured with, where its bank or bed is worked out from its shoreline, and how many steps a section draws its bed in (VEW-91) |
+| `waterVolumeSteps` | limit | 8 count | How many even steps of level a water body's volume is summed over in each stretch of its sides, by Simpson's rule (VEW-91) |
 | `largest` | limit | 10000000 m | The largest coordinate or size Grid accepts (10,000 km); past it the part is refused |
 | `farFromOrigin` | limit | 500 m | A plan reaching further from the origin gets a warning: from `site.origin` where the plan states one, else from (0, 0) (HND-11) |
 | `cameraTilt` | limit | 89 degree | How far a camera may look down at, or up to, what it is pointed at, from level; straight down or up a picture has no up, so a camera turned further is refused (VEW-3) |

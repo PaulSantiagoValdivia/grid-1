@@ -91,6 +91,7 @@ import { METRES, showLength, type Display } from '../types/units'
 import type { Vec2 } from './vec2'
 import { add, dot, length, perp, scale, signedArea, sub } from './vec2'
 import type { Bounds } from './floorplan'
+import { waterCrossings, type WaterCrossing } from './water'
 import { english, joined as joinedValues, name, num, said, withSentence, type Name, type Said, type Value } from '../messages/say'
 
 /** Which side of the line the section looks toward, walking from its first point to its second. */
@@ -321,6 +322,8 @@ export interface PlanSection {
     readonly fall?: SectionGroundFall
     readonly profile?: GroundProfile
   }
+  /** VEW-91: the stretches of the line through the site's ponds and lakes, each its water's level and its bed; none when left out. */
+  readonly water?: readonly WaterCrossing[]
   /** Every floor's level, lowest first. */
   readonly levels: readonly SectionLevel[]
   /** The top of each roof the line cuts, by the floor it covers. */
@@ -1491,8 +1494,11 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     ...itemParts.flatMap((p) => p.rings.flat()),
     ...faces.flatMap((f) => (f.edge === null ? f.pieces.flatMap((p) => p.outline) : [...f.edge]))
   ]
+  // VEW-91: the site's water the line runs through.
+  const water = waterCrossings(plan, [pointAt(0).x, pointAt(0).y], [pointAt(lineLength).x, pointAt(lineLength).y])
   const points: Vec2[] = [
     ...drawn,
+    ...water.flatMap((w) => w.bed.map(([x, y]) => ({ x, y }))),
     ...segments.flatMap(([a, b]) => sectionGroundLine(lineGround, a, b).map(([x, y]) => ({ x, y }))),
     { x: 0, y: groundAt(0) },
     { x: lineLength, y: groundAt(lineLength) },
@@ -1519,6 +1525,7 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     openings: cutOpenings,
     beyond: faces,
     ground: { level: ground.level, stated: ground.stated, segments, earth, ...(fall === undefined ? {} : { fall }), ...(profile === undefined ? {} : { profile }) },
+    ...(water.length === 0 ? {} : { water }),
     levels: levels.map((level) => withSpan(level, floorSpan(level.floor))).sort((a, b) => a.level - b.level),
     roofs,
     rooms: shownRooms,
