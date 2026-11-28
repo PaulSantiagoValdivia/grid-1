@@ -907,6 +907,17 @@ export const TOLERANCES = {
       'ceiling. Past it, the fixture is named with both heights.',
     basis: own
   },
+  // CNT-62: the stools along a counter's front.
+  stoolSize: {
+    kind: 'limit',
+    value: 0.4,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How wide each stool a counter states (`stools`) is drawn, ' +
+      'in front of the counter and spread evenly along its length. The stools are drawn and counted ' +
+      'as seats; they take no floor and no check measures them.',
+    basis: own
+  },
 
   // ── Use indicators round the fixtures (CNT-13) ────────────────────────────────────────────
   // Measured on the plan, never a rule: each answer says what it measured and the width it set

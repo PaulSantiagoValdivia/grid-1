@@ -574,6 +574,9 @@ export const CODES = {
   'plan/column-in-opening': {},
   'plan/column-in-partition': {},
   'item/clearance-blocked': {},
+  // CNT-62: a curve an item cannot be bent to, and a serving pass it names but does not stand in.
+  'item/bad-curve': {},
+  'item/pass-astray': {},
   // CNT-13: use indicators the drawing's check gives. The found is the check's own sentence:
   // what was measured, with what depth, and that it is an indicator.
   'item/blocks-doorway': {

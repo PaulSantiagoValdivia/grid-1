@@ -121,6 +121,7 @@ is not asked whether it was typed in feet.
 | `itemLeavesRoom` | tolerance | 0.005 m² | How much of an item's floor may lie outside its room, where no wall stands; past it, `item/leaves-room` names the room and the floor outside |
 | `itemRaised` | tolerance | 1 m | How high an item's underside may be above the floor and still stand on it; from it up, the item hangs above the plan's cut, is drawn dashed, takes no floor and stands in no clear floor another keeps |
 | `itemAboveRoom` | tolerance | 0.001 m | How far a fixture may rise past the height of its room; past it, `item/too-tall` names both heights |
+| `stoolSize` | limit | 0.4 m | Grid's own size, not a code figure: how wide each stool a counter states is drawn, in front of it and spread along its length; the stools are drawn and counted as seats, and take no floor (CNT-62) |
 | `useOpenLeaf` | limit | 0.05 m | Grid's own size, not a code figure: what an open door leaf and its stop take of a doorway; the clear width a door leaves is its hole less this (CNT-13) |
 | `useApproachDepth` | limit | 0.3 m | Grid's own size, not a code figure: a fixture within this of a doorway's or a window's hole, across its width, stands in front of it (`item/blocks-doorway`, `item/blocks-window`) |
 | `windowGlassKept` | limit | 1.2 m | Grid's own size, not a code figure: how much of a window's height must stay clear above a fixture in front of it; a fixture higher than the sill leaving less than this blocks it (`item/blocks-window`, CNT-29) |

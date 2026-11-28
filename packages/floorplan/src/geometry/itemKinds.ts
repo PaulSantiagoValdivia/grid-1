@@ -27,6 +27,7 @@ import type { Severity } from './validate'
 import { EQUIPMENT_KIND_DEFINITIONS } from './equipmentKinds'
 import { POINT_KIND_DEFINITIONS } from './pointKinds'
 import { FITTING_KIND_DEFINITIONS } from './fittingKinds'
+import { JOINERY_KIND_DEFINITIONS } from './joineryKinds'
 
 /**
  * A fixture takes the floor it stands on from its room's free floor; furniture can be moved and
@@ -58,6 +59,12 @@ export interface SymbolPen {
   circle(u: number, v: number, r: number, steps?: number): Vec2[]
   /** A box with corners rounded to `r` metres. */
   roundedBox(u0: number, v0: number, u1: number, v1: number, r: number, steps?: number): Vec2[]
+  /**
+   * CNT-62: a line along the item at `v`, from `u0` (-0.5 when unstated) to `u1` (0.5): its two
+   * ends when it is straight, and on a curved item enough points between to follow its curve.
+   * Every `box` follows the curve too; a line drawn from `point` to `point` is straight.
+   */
+  along(v: number, u0?: number, u1?: number): Vec2[]
 }
 
 /**
@@ -361,6 +368,8 @@ export const ITEM_KIND_DEFINITIONS: readonly ItemKindDefinition[] = [
   ...EQUIPMENT_KIND_DEFINITIONS,
   // CNT-55: the bathroom's and the kitchen's, after the equipment (`fittingKinds.ts`).
   ...FITTING_KIND_DEFINITIONS,
+  // CNT-62: the counters and the joinery, after them (`joineryKinds.ts`).
+  ...JOINERY_KIND_DEFINITIONS,
   // CNT-52: the points, last (`pointKinds.ts`).
   ...POINT_KIND_DEFINITIONS,
 ]
