@@ -276,6 +276,44 @@ export function roofOver(storeys: ReadonlyMap<string, StoreyLevel>): BuildingEle
   return { bottom, top: bottom + SLAB_THICKNESS }
 }
 
+/**
+ * VEW-90: the lowest underside over a point of a floor's plan, above that floor's level: the slab
+ * of another floor over it (its sunken parts too), or a flat roof Grid lays, as `wallTopsUnder`
+ * reads it for a wall's middle. Null where nothing is over the point, the floor is unknown or its
+ * roof slopes (a sloped roof's underside is not read here). Pure; never throws.
+ */
+export function undersideOver(envelope: PlanEnvelope, elevations: BuildingElevations): (floor: string, point: { readonly x: number; readonly y: number }) => number | null {
+  const same = tolerance('sameFloorLevel')
+  const over: { floor: string; underside: number; pieces: MultiPolygon }[] = []
+  const sloped = new Set<string>()
+  for (const shell of envelope.floors) {
+    const slab = shell.slab
+    if (slab !== null && slab.thickness >= 0) {
+      over.push({ floor: shell.floor, underside: slab.top - slab.thickness, pieces: slab.body })
+      for (const sunk of slab.sunken) over.push({ floor: shell.floor, underside: slab.top + sunk.offset - slab.thickness, pieces: sunk.pieces })
+    }
+    if (shell.roof !== null) {
+      if (shell.roof.shape === null) over.push({ floor: `\u0000roof`, underside: shell.roof.bottom, pieces: shell.roof.pieces })
+      else sloped.add(shell.floor)
+    }
+  }
+  return (floor, point) => {
+    try {
+      const storey = elevations.floors.get(floor)
+      if (storey === undefined || sloped.has(floor)) return null
+      let lowest: number | null = null
+      for (const o of over) {
+        if (o.floor === floor) continue
+        if (o.underside <= storey.floorLevel + same || (lowest !== null && o.underside >= lowest)) continue
+        if (inPieces(o.pieces, point)) lowest = o.underside
+      }
+      return lowest
+    } catch {
+      return null
+    }
+  }
+}
+
 /** VEW-33: what a wall rises to, under the slab or the roof over it. */
 export interface WallTopUnder {
   /** The underside of what is over the wall, in metres from the ground floor's floor level: the wall's top as drawn. */

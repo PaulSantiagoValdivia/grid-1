@@ -235,6 +235,7 @@ export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, 
         'data-kind': face.kind,
         'data-floor': face.floor,
         ...(face.wall === null ? {} : { 'data-wall': face.wall }),
+        ...(face.column === undefined ? {} : { 'data-column': face.column }),
         ...(face.edge === null ? {} : { 'data-edge': face.edge }),
         'data-tier': face.tier
       },

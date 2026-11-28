@@ -581,7 +581,7 @@ agent can edit the plan from it. A floor laid out like an earlier one is said on
 sill heights are one line: the usual height and the exceptions. What the plan cannot say,
 such as where north is, the kind of building when the plan does not say it, how floors connect
 when no stair joins them and which rooms make each flat, is said as such; a kind the plan states
-is said after the first line. The stairs that join the floors are one line, with the risers and
+is said after the first line. A floor below the ground says how deep its floor is under the ground round it, as a range on a slope (ARE-82). The stairs that join the floors are one line, with the risers and
 going Grid worked out. Directions are on the drawing, with north at the top. A plan that states
 its real north or its front gets a few more lines: that north, which way each side of the drawing
 really faces, and which rooms face each way
@@ -1134,6 +1134,13 @@ Everything on it is the model's own, as the 3D view, the IFC and the take-off re
   cut across shows its height, with the run against the far wall beyond it. A cut item is drawn
   in paper with a light outline, over the cut and never joined to it, so it never reads as
   structure.
+- **Columns** (VEW-90) are structure: a column the line crosses is cut solid with the walls and
+  slabs, from the floor it stands on up to the underside of the slab or flat roof over it (or its
+  own stated height), and a column through floors is cut once, whole. A column beyond the cut is
+  seen, its faces that turn toward you in the lighter line. An elevation shows a column that
+  stands clear of the walls, under a canopy or on an open ground floor, as a face of its own, and
+  leaves out one the walls in front of it hide. Under a sloped roof a column stops at its
+  storey's height.
 - **The ground** is a facade's ground line, the heaviest pen, at the site's ground level, or at
   the ground floor's level when the site states none. It runs out to the picture's edges, and
   stops only where the building stands through the ground: it runs on under a house on its plinth
