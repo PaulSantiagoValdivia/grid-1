@@ -2900,7 +2900,12 @@ export const en = {
   'rooms.door.meant.inSecond': "into '{room}', the room named second",
   'rooms.door.alongShared': "Line {line}: '{id}' is measured from the {comp} end of the {length} m of wall '{a}' and '{b}' share: measured from the {comp} end of the room's side, it would not stand in that wall.",
   'rooms.window.outsideStretch': "Line {line}: window '{id}' goes in the outside stretch of {room}'s {side} side ({length} m), placed along that stretch: the rest of that side is the wall to {rooms}.",
-  'rooms.wall.unknownWord': "Line {line}: '{word}' is not understood on a wall line. Known: the thickness as a bare number, such as 0.2 (or with its unit, 200mm); {kinds}; height <m>; id <id>; reversed.",
+  'rooms.wall.unknownWord': "Line {line}: '{word}' is not understood on a wall line. Known: the thickness as a bare number, such as 0.2 (or with its unit, 200mm); {kinds}; height <m> [to <m>]; top <level> [to <level>]; retaining [<room>]; id <id>; reversed.",
+  'rooms.wall.topLevel': "Line {line}: 'top' gives the level of the wall's top from the floors' datum, but floor '{floor}' states no elevation, so its level is not known yet. State it on the floor line ('elevation <m>'), or give the wall's 'height' over its floor instead.",
+  'rooms.wall.topBelow': "Line {line}: a top at {level} m stands no higher than the floor the wall stands on, at {floor} m. A wall's top is above its floor: give the level of its top, not of its foot.",
+  'rooms.wall.retainingOpen': "Line {line}: an open edge or a railing holds no earth back. Leave out 'retaining', or make it a wall.",
+  'rooms.wall.retainingRoom': "Line {line}: 'retaining {room}' names a room this wall does not stand beside. Name '{a}' or '{b}', whichever the earth is on.",
+  'rooms.wall.retainingLevel': "Line {line}: the wall between '{a}' and '{b}' holds earth back, but both rooms' floors stand at one level, so Grid cannot tell which side the earth is on. Write 'retaining <room>' with the room on the earth's side.",
   'rooms.wallOnLine': "Line {line}: the wall between '{a}' and '{b}' stands on the line where the two rooms touch, {thickness} m thick, so each is {half} m smaller there than written. To keep both sizes, leave {thickness} m between the rooms.",
   'rooms.touching':
     "Rooms '{a}' (line {aLine}) and '{b}' (line {bLine}) touch along {along} m with no wall between them (the gap is {gap} mm). If the space is open-plan, {open}. If there is a wall, leave its thickness between the rooms, or write 'wall between {a} and {b}' to stand one on the line they share.",

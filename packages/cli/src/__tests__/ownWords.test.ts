@@ -283,7 +283,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-79: nine more, the roofs and columns topics and the plinth line.
   // WRT-81: eight more, the phases topic.
   // LVL-29: one more, the brise-soleil line in the roofs example.
-  'packages/cli/src/mcp/roomsGrammar.ts': [127, 'tools'],
+  'packages/cli/src/mcp/roomsGrammar.ts': [132, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
@@ -718,6 +718,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // their receipts and refusals (edit/site.ts 8), within the ceiling (odd/tasks/VEW-88.md).
     // and WRT-88 3: what a bay window's cheek angle and pier decide (geometry/tolerances.ts 2) and its line in the
     // grammar (mcp/roomsGrammar.ts 1) (odd/tasks/WRT-88.md).
+    // and WRT-89 5: the earth and wall tops topic of the grammar (mcp/roomsGrammar.ts 5), within the ceiling
+    // (odd/tasks/WRT-89.md).
     expect(left).toBeLessThanOrEqual(2805)
   })
 
