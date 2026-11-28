@@ -298,12 +298,26 @@ function fencedOn(plan: FloorPlan, floor: string): ReadonlySet<string> {
 export function wallTopProfile(plan: FloorPlan, wall: Wall): readonly WallTopPoint[] | null {
   if (wall.virtual === true || !(wall.height > 0)) return null
   const shape = floorRoofShape(plan, floorOf(wall))
-  if (shape === null) return null
+  // WRT-89: a wall that states its height at its end has a sloping top of its own.
+  if (shape === null) return slopingTop(wall)
   const cached = profiles.get(wall)
   if (cached !== undefined && cached.shape === shape) return cached.profile
   const profile = profileOf(shape, wall, risesToRoof(plan, wall) ? Math.max(wall.height, shape.top) : wall.height)
   profiles.set(wall, { shape, profile })
   return profile
+}
+
+/** WRT-89: whether a wall's top slopes: it states a height at its end other than its height at its start. */
+export function hasSlopingTop(wall: Wall): boolean {
+  return wall.heightEnd !== undefined && Number.isFinite(wall.heightEnd) && wall.heightEnd > 0 && Math.abs(wall.heightEnd - wall.height) > tolerance('joint')
+}
+
+/** WRT-89: the straight top of a wall from its height at its start to its height at its end, or null when it does not slope. */
+function slopingTop(wall: Wall): readonly WallTopPoint[] | null {
+  if (!hasSlopingTop(wall)) return null
+  const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1])
+  if (!(length > tolerance('noLength')) || wall.arc !== undefined) return null
+  return [{ u: 0, z: wall.height }, { u: length, z: wall.heightEnd! }]
 }
 
 function profileOf(shape: RoofShapeOverFloor, wall: Wall, height: number): readonly WallTopPoint[] | null {
@@ -313,10 +327,12 @@ function profileOf(shape: RoofShapeOverFloor, wall: Wall, height: number): reado
   } catch {
     return null
   }
-  if (!underRoof(shape, axis.start) || !underRoof(shape, axis.end)) return null
+  if (!underRoof(shape, axis.start) || !underRoof(shape, axis.end)) return slopingTop(wall)
   const length = axis.length
+  // WRT-89: a sloping top of its own is one more bound, rising or falling along the wall.
+  const own = hasSlopingTop(wall) && length > 0 ? (wall.heightEnd! - wall.height) / length : 0
   // Each bound as a line along the wall: a + b·u.
-  const lines = [...boundingPlanes(shape).map((plane) => ({ a: planeAt(plane, axis.start), b: plane.gx * axis.dir.x + plane.gy * axis.dir.y })), { a: height, b: 0 }]
+  const lines = [...boundingPlanes(shape).map((plane) => ({ a: planeAt(plane, axis.start), b: plane.gx * axis.dir.x + plane.gy * axis.dir.y })), { a: height, b: height > wall.height ? 0 : own }]
   const at = (u: number): number => Math.min(...lines.map((l) => l.a + l.b * u))
   const cuts = new Set<number>([0, length])
   for (let i = 0; i < lines.length; i++) {

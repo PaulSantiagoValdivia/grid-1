@@ -1080,6 +1080,12 @@ export const WallSchema = z.preprocess(
       // CNT-6 (C23): what lies past its side with no room drawn on it, along every stretch with a
       // room on one side only. Optional and never defaulted (version 1).
       beyond: BeyondWallSchema.optional(),
+      // WRT-89: the wall holds earth back on this side, seen from its start to its end; how much
+      // it holds is worked out from the ground (`planEarth`). Optional and never defaulted (version 1).
+      retains: z.enum(['left', 'right']).optional(),
+      // WRT-89: its height at its end: `height` is then its height at its start, and its top runs
+      // straight between (`wallTopProfile`). Optional and never defaulted (version 1).
+      heightEnd: finite().positive().optional(),
       // HND-11 (C1, reopened): start→end is this face of the wall, not its centre line. The
       // reading moves the wall to its centre line (`withWallDefaults`), so a wall Grid read has
       // `placedBy` in its place. Optional and never defaulted (version 1).

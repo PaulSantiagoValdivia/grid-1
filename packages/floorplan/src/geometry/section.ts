@@ -27,7 +27,8 @@
  *   read with `sectionGroundAt` and `sectionGroundLine`), bending at each and stepping where two
  *   lines of them stand close, and a floor under the high side stands in its hole, shown;
  * - VEW-65: the earth under the ground, in the cut, less the building's part below the ground, so a
- *   basement stands in its hole, the walls cut below the ground with the outside on one face holding
+ *   basement stands in its hole (WRT-89: and an open cutting or ramp, outdoor space open to the sky
+ *   whose floor is below the ground, is dug out from its floor up), the walls cut below the ground with the outside on one face holding
  *   it back (`retaining`); `sectionEarth` runs it, and the ground line, out to a picture's edges;
  * - the plinth under a floor on the ground whose slab stands clear of that ground (VEW-16,
  *   `plinthUnder`): its outside walls carried down to the ground, the band they stand on
@@ -1316,6 +1317,23 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
       for (const [from, to] of inside(frame, ringsOf(sunk.pieces))) bodies.push({ from, to, foot: foot + Math.min(0, sunk.offset), top })
     }
   }
+  // WRT-89: an open cutting or ramp (outdoor space open to the sky) is dug out too, from its floor up.
+  for (const floor of floors) {
+    const storey = elevations.floors.get(floor.id)
+    if (storey === undefined) continue
+    const slice = planForFloor(plan, floor.id)
+    const index = indexPlan(slice)
+    for (const room of slice.rooms) {
+      if (outdoorRoofed(room) !== false || floorOf(room) !== floor.id) continue
+      const shape = tryRoomShape(room, index)
+      if (shape === null || shape.polygon.length < 3) continue
+      const foot = storey.floorLevel + roomFloorOffset(room)
+      for (const [from, to] of inside(frame, [shape.polygon, ...shape.holes])) {
+        // Only where its floor is below the ground: a garden at the ground keeps its ground line.
+        if (groundAt((from + to) / 2) - foot > tolerance('sameFloorLevel')) bodies.push({ from, to, foot, top: storey.floorLevel + storey.clearHeight })
+      }
+    }
+  }
 
   // The ground line, from x = 0 to the line's length, the cut's own extent: wherever no floor stands
   // through the ground, its foot at or under it (no plinth, VEW-16) and its top over it. So it runs on
@@ -1367,8 +1385,11 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     open: { start: !touches(0), end: !touches(lineLength) }
   }
   // A wall cut below the ground with the outside on one face holds the earth back.
+  // WRT-89: and so does a wall that states it holds earth back, whatever lies on its faces.
+  const holding = new Set(plan.walls.filter((w) => w.retains !== undefined).map((w) => w.id))
   parts.forEach((part, i) => {
-    if (part.kind !== 'wall' || part.outside == null) return
+    if (part.kind === 'wall' && holding.has(part.id)) parts[i] = { ...part, retaining: true }
+    if (part.kind !== 'wall' || part.outside == null || holding.has(part.id)) return
     if (part.rings.some((ring) => ring.some((p) => p.y < groundAt(p.x) - tolerance('sameFloorLevel')))) parts[i] = { ...part, retaining: true }
   })
 

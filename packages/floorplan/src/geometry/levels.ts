@@ -289,6 +289,8 @@ function wallsAboveStorey(plan: FloorPlan, floors: readonly Floor[], broken: Rea
     // LVL-5: a part of a wall through floors runs through its floor's slab by design; the wall
     // itself is asked about on the whole plan, against the floor it rises through.
     if (sharedPart(wall) !== null) continue
+    // WRT-89: a wall holding earth back stands as high as the earth needs, past its storey or not.
+    if (wall.retains !== undefined) continue
     const storey = stated.get(storeyFloorOf(plan, wall))
     if (storey === undefined || wall.height <= storey + tolerance('wallAboveStorey')) continue
     // LVL-26: a wall no higher than a room it bounds, which states its height, stands to that room.
