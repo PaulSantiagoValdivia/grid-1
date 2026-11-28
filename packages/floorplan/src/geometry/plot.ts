@@ -13,7 +13,7 @@
  * Pure: a plan in, plain data out. No AI, no file, no network.
  */
 import type { MultiPolygon, Polygon } from 'polygon-clipping'
-import type { SiteThing, SiteThingKind } from '../types/floorplan'
+import { SITE_THING_SHAPES, type SiteThing, type SiteThingKind } from '../types/floorplan'
 import type { FloorPlan } from './plan'
 import { bearingOf, compassPoint, planOrientation, type CompassPoint } from './orientation'
 import { convexHull, cutOutline, piecesAsRings, strip } from './polygons'
@@ -80,6 +80,8 @@ export interface PlanSiteThing {
   readonly lines: readonly (readonly Vec2[])[]
   /** A tree: its trunk, and its crown's radius when the plan states its canopy. */
   readonly tree: { readonly at: Vec2; readonly radius: number | null } | null
+  /** WRT-90: a thing at a point (a lighting point, an assembly point): where it stands. */
+  readonly mark?: Vec2
 }
 
 /**
@@ -118,6 +120,25 @@ export const SITE_THING_WORDS: Readonly<Record<SiteThingKind, readonly [string, 
   paving: ['paved area', 'paved areas'],
   tree: ['tree', 'trees'],
   pool: ['pool', 'pools'],
+  // WRT-90: the rest of the ground round a building.
+  parking: ['car park', 'car parks'],
+  'bike-store': ['bike store', 'bike stores'],
+  lawn: ['lawn', 'lawns'],
+  courtyard: ['courtyard', 'courtyards'],
+  planting: ['planting bed', 'planting beds'],
+  deck: ['deck', 'decks'],
+  steps: ['set of steps', 'sets of steps'],
+  pergola: ['pergola', 'pergolas'],
+  pond: ['pond', 'ponds'],
+  road: ['road', 'roads'],
+  street: ['street', 'streets'],
+  hedge: ['hedge', 'hedges'],
+  kerb: ['kerb', 'kerbs'],
+  edging: ['edging', 'edgings'],
+  'retaining-wall': ['retaining wall', 'retaining walls'],
+  light: ['lighting point', 'lighting points'],
+  'assembly-point': ['assembly point', 'assembly points'],
+  other: ['other thing', 'other things'],
 }
 
 const finitePair = (p: readonly [number, number]): boolean => Number.isFinite(p[0]) && Number.isFinite(p[1])
@@ -203,20 +224,27 @@ function pathRings(points: readonly Vec2[], width: number): Vec2[][] {
 const ccw = (points: readonly Vec2[]): Vec2[] => (signedArea(points) >= 0 ? [...points] : [...points].reverse())
 
 /** One thing as a view draws it, or null when it holds a number Grid cannot use. */
-function siteThing(thing: SiteThing): PlanSiteThing | null {
+export function siteThing(thing: SiteThing): PlanSiteThing | null {
   const base = { id: thing.id, kind: thing.kind, label: thing.label ?? SITE_THING_WORDS[thing.kind][0], rings: [] as Vec2[][], lines: [] as Vec2[][], tree: null }
   const points = (thing.points ?? []).filter(finitePair).map(fromTuple)
-  switch (thing.kind) {
-    case 'fence':
-    case 'gate':
+  const at = thing.at !== undefined && finitePair(thing.at) ? fromTuple(thing.at) : null
+  const area = (): PlanSiteThing | null => (points.length >= 3 && Math.abs(signedArea(points)) > tolerance('noArea') ? { ...base, rings: [ccw(points)] } : null)
+  if (thing.kind === 'tree') return at === null ? null : { ...base, tree: { at, radius: thing.canopy === undefined ? null : thing.canopy / 2 } }
+  // WRT-90: every other kind by its shape; a hedge with a width is drawn as its strip.
+  switch (SITE_THING_SHAPES[thing.kind]) {
+    case 'line':
+      if (thing.width !== undefined && points.length >= 2) return { ...base, rings: pathRings(points, thing.width) }
       return points.length >= 2 ? { ...base, lines: [points] } : null
-    case 'path':
+    case 'strip':
       return points.length >= 2 && thing.width !== undefined ? { ...base, rings: pathRings(points, thing.width) } : null
-    case 'paving':
-    case 'pool':
-      return points.length >= 3 && Math.abs(signedArea(points)) > tolerance('noArea') ? { ...base, rings: [ccw(points)] } : null
-    case 'tree':
-      return thing.at !== undefined && finitePair(thing.at) ? { ...base, tree: { at: fromTuple(thing.at), radius: thing.canopy === undefined ? null : thing.canopy / 2 } } : null
+    case 'area':
+      return area()
+    case 'point':
+      return at === null ? null : { ...base, mark: at }
+    case 'any':
+      if (points.length >= 3) return area()
+      if (points.length === 2) return { ...base, lines: [points] }
+      return at === null ? null : { ...base, mark: at }
   }
 }
 
@@ -249,6 +277,7 @@ export function siteExtent(site: PlanSite): Vec2[] {
   for (const thing of site.things) {
     for (const ring of thing.rings) points.push(...ring)
     for (const line of thing.lines) points.push(...line)
+    if (thing.mark !== undefined) points.push(thing.mark)
     if (thing.tree !== null) {
       const { at, radius } = thing.tree
       const r = radius ?? 0
