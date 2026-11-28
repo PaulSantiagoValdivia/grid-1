@@ -11,6 +11,11 @@
  *   slope), so the depth of earth between its two ends is a straight line, held to the wall's
  *   height; the face below the ground is its area, and the most it holds is its retained height.
  *   A depth within `sameFloorLevel` is no earth.
+ * - WRT-89: a wall that states the side it holds earth back on (`retains`) is a retaining wall
+ *   whatever the shell says. The earth on that side stands at the floor of the room there (a
+ *   garden raised behind a terrace), else at the ground at the wall's two ends; the other side
+ *   stands at the floor of the room there, else at the wall's foot. Its retained height is the most
+ *   earth between them, held to the wall's top, which may slope (`heightEnd`).
  * - A buried slab is the slab over the part of a floor that the ground covers: the roof Grid does
  *   not lay there (`FloorEnvelope.buried`, LVL-13), and the flat roof over a floor whose floor is
  *   below the ground at the roof's middle when its top stands no more than `buriedSlabAboveGround` above it (a basement
@@ -36,6 +41,11 @@ import { planShell, shellKnown } from './shell'
 import { groundLevel } from './ground'
 import { cutOutline, multiArea, ringArea } from './polygons'
 import { tolerance } from './tolerances'
+import { indexPlan } from './plan'
+import { floorOf } from './floors'
+import { planWallSides } from './exposure'
+import { roomFloorOffset } from './steps'
+import { wallLength } from './wall'
 import type { FloorPlan } from './plan'
 import type { Vec2 } from './vec2'
 
@@ -53,6 +63,8 @@ export interface RetainingFace {
   readonly area: number
   /** The share of the wall's face below the ground: `area` over its length times its height. */
   readonly share: number
+  /** WRT-89: the wall states the side it holds earth back on. */
+  readonly stated?: true
 }
 
 /** A slab with the earth on it. */
@@ -120,6 +132,20 @@ export function meanHeld(a: number, b: number, h: number): number {
   return sum
 }
 
+/**
+ * WRT-89: the mean over 0..1 of `f`, a function that is straight between the cuts given (and 0
+ * and 1): exact, as each piece's mean is its middle's value.
+ */
+function meanOfPieces(f: (t: number) => number, cuts: readonly number[]): number {
+  const ts = [0, 1, ...cuts.filter((t) => t > 0 && t < 1)].sort((a, b) => a - b)
+  let sum = 0
+  for (let i = 0; i + 1 < ts.length; i++) sum += (ts[i + 1]! - ts[i]!) * f((ts[i]! + ts[i + 1]!) / 2)
+  return sum
+}
+
+/** Where a straight line from `a` (at 0) to `b` (at 1) crosses `at`, or nothing. */
+const crossing = (a: number, b: number, at: number): number[] => (a === b ? [] : [(at - a) / (b - a)])
+
 /** The middle of some pieces, by area, or null when they have none. */
 export function piecesMiddle(pieces: MultiPolygon): Vec2 | null {
   let total = 0
@@ -164,13 +190,14 @@ export function planEarth(stated: FloorPlan, floors?: readonly string[]): PlanEa
     return middle === null ? ground.groundOf(floor) : ground.groundAt(floor, middle)
   }
 
-  const retaining: RetainingFace[] = []
+  const retaining: RetainingFace[] = statedRetaining(plan, wanted, levelOf, ground.groundAt)
+  const statedWalls = new Set(retaining.map((face) => face.wall))
   for (const shell of planShell(stated)) {
     if (!wanted(shell.floor) || !shellKnown(shell)) continue
     const level = levelOf(shell.floor)
     for (const face of shell.faces) {
       const wall = walls.get(face.wall)
-      if (wall === undefined || !(face.height > 0) || !(face.length > 0)) continue
+      if (wall === undefined || statedWalls.has(wall.id) || !(face.height > 0) || !(face.length > 0)) continue
       const a = ground.groundAt(shell.floor, at(wall.start)) - level
       const b = ground.groundAt(shell.floor, at(wall.end)) - level
       const retained = Math.min(face.height, Math.max(0, a, b))
@@ -216,4 +243,48 @@ export function planEarth(stated: FloorPlan, floors?: readonly string[]): PlanEa
   const excavation = dig.reduce((sum, d) => sum + d.volume, 0)
   const inEarth = retaining.length > 0 || buried.length > 0 || dig.length > 0 || bearing.some((b) => !b.base)
   return { retaining, buried, bearing, dig, excavation, inEarth }
+}
+
+/** WRT-89: the walls that state the side they hold earth back on, each as a retaining face. */
+function statedRetaining(
+  plan: FloorPlan,
+  wanted: (floor: string) => boolean,
+  levelOf: (floor: string) => number,
+  groundAt: (floor: string, p: Vec2) => number
+): RetainingFace[] {
+  const held = plan.walls.filter((w) => w.retains !== undefined && w.virtual !== true && Number.isFinite(w.height) && w.height > 0 && wanted(floorOf(w)))
+  if (held.length === 0) return []
+  const sides = planWallSides(indexPlan(plan))
+  const rooms = new Map(plan.rooms.map((r) => [r.id, r] as const))
+  const same = tolerance('sameFloorLevel')
+  const out: RetainingFace[] = []
+  for (const wall of held) {
+    const floor = floorOf(wall)
+    const level = levelOf(floor)
+    const length = wallLength(wall)
+    if (!(length > 0)) continue
+    const stretches = sides.get(wall.id)?.stretches ?? []
+    const floorsOn = (side: 'left' | 'right'): number[] =>
+      [...new Set(stretches.flatMap((s) => s[side]))].flatMap((id) => {
+        const room = rooms.get(id)
+        return room === undefined ? [] : [roomFloorOffset(room)]
+      })
+    const earthRooms = floorsOn(wall.retains!)
+    const lowRooms = floorsOn(wall.retains === 'left' ? 'right' : 'left')
+    // Heights over the wall's foot, at its start (0) and its end (1).
+    const earthA = earthRooms.length > 0 ? Math.max(...earthRooms) : groundAt(floor, { x: wall.start[0], y: wall.start[1] }) - level
+    const earthB = earthRooms.length > 0 ? Math.max(...earthRooms) : groundAt(floor, { x: wall.end[0], y: wall.end[1] }) - level
+    const low = lowRooms.length > 0 ? Math.max(0, Math.min(...lowRooms)) : 0
+    const topA = wall.height
+    const topB = wall.heightEnd !== undefined && Number.isFinite(wall.heightEnd) ? wall.heightEnd : wall.height
+    const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+    const depth = (t: number): number => Math.max(0, Math.min(lerp(topA, topB, t), lerp(earthA, earthB, t)) - low)
+    const retained = Math.max(depth(0), depth(1))
+    if (!(retained > same)) continue
+    const cuts = [...crossing(topA - earthA, topB - earthB, 0), ...crossing(earthA, earthB, low), ...crossing(topA, topB, low)]
+    const mean = meanOfPieces(depth, cuts)
+    const height = Math.max(topA, topB)
+    out.push({ floor, wall: wall.id, length, height, retained, area: length * mean, share: Math.min(1, mean / height), stated: true })
+  }
+  return out
 }

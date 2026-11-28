@@ -155,8 +155,11 @@ function wallQuestions(wall: Wall, typicalHeight: number | null, building: Build
     storey === undefined
       ? said('issue.wall/size-question.stands', { height: sized(wall.height) })
       : said('issue.wall/size-question.stated', { height: sized(storey) })
-  // Against the other walls first: that names what the wall most likely should be.
-  if (typicalHeight !== null && wall.height >= typicalHeight * limit('wallHigherThanTypical')) {
+  // Against the other walls first: that names what the wall most likely should be. WRT-89: a wall
+  // holding earth back is as high as the earth it holds, so its height is not asked about.
+  if (wall.retains !== undefined) {
+    // Nothing to ask about its height.
+  } else if (typicalHeight !== null && wall.height >= typicalHeight * limit('wallHigherThanTypical')) {
     asked.push(
       said(storey === undefined ? 'issue.wall/size-question.typical' : 'issue.wall/size-question.typicalStated', {
         wall: id,
@@ -295,7 +298,8 @@ export function validatePlausibility(
   const heightsOf = new Map<string, { list: readonly Wall[]; sorted: number[]; times: Map<Wall, number> }>()
   for (const [floor, list] of byFloor) {
     // ARE-50: the typical wall is a storey wall: balustrades and rails are not counted.
-    const storeyWalls = list.filter((w) => !isBalustrade(w))
+    // WRT-89: nor are the walls holding earth back.
+    const storeyWalls = list.filter((w) => !isBalustrade(w) && w.retains === undefined)
     const times = new Map<Wall, number>()
     for (const w of storeyWalls) times.set(w, (times.get(w) ?? 0) + 1)
     heightsOf.set(floor, { list: storeyWalls, sorted: storeyWalls.map((w) => w.height).sort((a, b) => a - b), times })

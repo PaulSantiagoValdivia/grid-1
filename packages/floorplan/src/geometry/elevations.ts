@@ -188,7 +188,8 @@ export function tallestDrawnWall(plan: FloorPlan, floor: Floor): number {
       // LVL-6: a wall the floor's roof cuts is as tall as the roof leaves it.
       if (!isDrawnWall(wall, broken) || open.has(wall.id)) continue
       const peak = wallPeak(slice, wall)
-      if (raisedByRoom(wall, index)) ownRooms = Math.max(ownRooms, peak)
+      // WRT-89: so is a wall holding earth back, which may stand past its storey up the hill.
+      if (raisedByRoom(wall, index) || wall.retains !== undefined) ownRooms = Math.max(ownRooms, peak)
       else tallest = Math.max(tallest, peak)
     }
     return tallest > 0 ? tallest : ownRooms
