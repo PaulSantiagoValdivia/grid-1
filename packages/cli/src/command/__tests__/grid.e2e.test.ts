@@ -664,6 +664,9 @@ describe('the built file', () => {
     // 1,100 kB since CMD-58: main's cards since (site plans, spot levels, work measures and more)
     // took it to 1,064,404 bytes, again with no new dependency. The cap leaves room to grow; raise
     // it on purpose, with a line here, never quietly.
-    expect(statSync(bundle).size).toBeLessThan(1_100_000)
+    // 1,150 kB since CMD-59: main's cards since (access marks, routes from a point, bays, depths
+    // below the ground, columns in sections, water) took it to 1,089,700 bytes, again with no new
+    // dependency. Raised on purpose, as CMD-58 says.
+    expect(statSync(bundle).size).toBeLessThan(1_150_000)
   })
 })
