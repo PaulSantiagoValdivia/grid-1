@@ -17,6 +17,9 @@
  *   its treads and risers over a waist with the soffit beneath, each landing a slab, nothing
  *   solid down to the floor the stair leaves;
  * - the floor of each raised room (LVL-7), solid from its storey's floor up;
+ * - VEW-90: the columns (CNT-16), each once, whole, from its own floor up to the underside of the
+ *   slab or flat roof over it (`columnStanding`): cut with the walls where the line crosses one,
+ *   its faces beyond the cut seen;
  * - the ground the site states (LVL-4), and which side of each cut wall is outside (MSG-13, CNT-3);
  *   CNT-49: on a slope the ground along the line is sloped (`ground.fall`, read with
  *   `sectionGroundAt`), and the earth, the ground line and the walls holding it back follow it;
@@ -61,7 +64,8 @@ import type { Floor, FloorPlan, Opening, RoofShape, Wall } from './plan'
 import { indexPlan, openingsOf } from './plan'
 import { floorOf, planFloors, planForFloor } from './floors'
 import { wholeWall } from './through'
-import { floorElevations, isFiniteWall, wallTopsUnder, type WallTopUnder } from './elevations'
+import { floorElevations, isFiniteWall, undersideOver, wallTopsUnder, type WallTopUnder } from './elevations'
+import { columnFootprint, columnStanding, soundColumns } from './columns'
 import { planEnvelope } from './envelope'
 import { KEPT_DRAWN, keptIn } from './kept'
 import { groundLevel, plinthUnder } from './ground'
@@ -105,12 +109,12 @@ export interface SectionPiece {
   readonly holes: readonly (readonly Vec2[])[]
 }
 
-export type SectionPartKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'floor' | 'plinth' | 'item'
+export type SectionPartKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'floor' | 'plinth' | 'item' | 'column'
 
 /** One part of the model the line cuts, as rectangles (a wall, a slab) or blocks (a stair). */
 export interface SectionPart {
   readonly kind: SectionPartKind
-  /** The wall's or the stair's id, the floor's for a slab, roof, parapet or plinth (a canopy's or brise-soleil's own, LVL-29), the room's for a raised floor, the item's for an item. */
+  /** The wall's or the stair's id, the floor's for a slab, roof, parapet or plinth (a canopy's or brise-soleil's own, LVL-29), the room's for a raised floor, the item's for an item, the column's for a column (VEW-90). */
   readonly id: string
   readonly floor: string
   /** The rectangles it is cut into along the line, each counter-clockwise. */
@@ -145,7 +149,7 @@ export interface SectionEarth {
   readonly open: { readonly start: boolean; readonly end: boolean }
 }
 
-export type SectionFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'plinth' | 'item'
+export type SectionFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'plinth' | 'item' | 'column'
 
 /** A face beyond the cut that faces the person looking: a piece to paint over what lies behind it. */
 export interface SectionFace {
@@ -288,7 +292,7 @@ export interface PlanSection {
   readonly look: Vec2
   /** The cut parts, joined: connected shapes, each the walls, slabs, roofs and stairs that touch. */
   readonly cut: readonly SectionPiece[]
-  /** Every part cut, one by one, in plan order: walls, then slabs and roofs, then stairs. */
+  /** Every part cut, one by one, in plan order: walls, then slabs and roofs, then stairs, then columns (VEW-90). */
   readonly parts: readonly SectionPart[]
   /** VEW-23: the walls of a glazed type the line cuts, apart from `cut`: glass in a frame, never solid. */
   readonly glass: readonly SectionPart[]
@@ -1283,6 +1287,18 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     const ring = profileRing(profile, xa, sa, xb, sb, snap)
     if (ring.length < 3) return
     faces.push({ kind: 'stair', id: stair.id, floor: stair.lower.floor, depth: (da + db) / 2, pieces: [{ outline: ring, holes: [] }], edge: null })
+  }
+
+  // VEW-90: each column, once, whole, from its own floor up to the underside over it (slab to
+  // slab): cut where the line crosses it, joined with the walls and slabs; its faces beyond seen.
+  const columnTops = undersideOver(envelope, elevations)
+  for (const column of soundColumns(plan)) {
+    const standing = columnStanding(plan, column, columnTops)
+    if (standing === null) continue
+    const footprint = columnFootprint(column)
+    const rings = inside(frame, [footprint]).map(([x0, x1]) => rect(snap, x0, x1, standing.bottom, standing.top))
+    if (rings.length > 0) parts.push({ kind: 'column', id: column.id, floor: floorOf(column), rings })
+    ringFaces('column', column.id, floorOf(column), footprint, standing.bottom, standing.top)
   }
 
   // VEW-65: each floor's body along the line: from its foot (its slab's underside, a sunken room's

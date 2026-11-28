@@ -2934,6 +2934,8 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
       levels: facade.levels,
       walls: facade.walls,
       openings: facade.openings,
+      // VEW-90: the columns seen, standing clear of the walls.
+      columns: facade.columns,
       extent: facade.extent,
     },
   }
