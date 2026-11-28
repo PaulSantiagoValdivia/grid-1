@@ -65,7 +65,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
   // CMD-54: one more, the refusal of --dry-run beside --layout, --scan or --from.
-  'packages/cli/src/command/main.ts': [67, 'command'],
+  // CMD-60: one more, grid copy's summary.
+  'packages/cli/src/command/main.ts': [68, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
   // CMD-30: one more, the refusal of an invisible character.
@@ -206,6 +207,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/finishesTool.ts': [23, 'tools'],
   // WRT-75: grid_start_fit_out, its help, its arguments and its refusals.
   'packages/cli/src/mcp/fitOutTool.ts': [13, 'tools'],
+  // CMD-60: grid_copy_plan, its help, its arguments, its answer and its refusals.
+  'packages/cli/src/mcp/copyTool.ts': [14, 'tools'],
   // CMD-42: grid_set, its help and its argument checks.
   // WRT-79: two more, the roof argument and its refusal.
   // LVL-29: six more, the roofPart argument, its refusals and the overhang in the roof argument.
@@ -720,7 +723,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // grammar (mcp/roomsGrammar.ts 1) (odd/tasks/WRT-88.md).
     // and WRT-89 5: the earth and wall tops topic of the grammar (mcp/roomsGrammar.ts 5), within the ceiling
     // (odd/tasks/WRT-89.md).
-    expect(left).toBeLessThanOrEqual(2805)
+    // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
+    expect(left).toBeLessThanOrEqual(2806)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {

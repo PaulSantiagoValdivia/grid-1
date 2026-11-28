@@ -380,6 +380,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'base', call: tool('grid_start_fit_out', { base: '@', plan: 'fit-out.json', replace: true }), given: asIs },
     { arg: 'plan', call: tool('grid_start_fit_out', { base: PLAN, plan: '@.json', replace: true }), given: (p) => `${p}.json` },
   ],
+  // CMD-60: a plan copied reads the plan and writes the copy.
+  grid_copy_plan: [
+    { arg: 'plan', call: tool('grid_copy_plan', { plan: '@', out: 'copy.json', replace: true }), given: asIs },
+    { arg: 'out', call: tool('grid_copy_plan', { plan: PLAN, out: '@.json', replace: true }), given: (p) => `${p}.json` },
+  ],
   // WRT-36: grid tidy on the tool server.
   grid_tidy: [
     { arg: 'plan', call: tool('grid_tidy', { plan: '@' }), given: asIs },
