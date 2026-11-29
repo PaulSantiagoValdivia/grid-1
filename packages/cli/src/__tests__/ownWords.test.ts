@@ -140,7 +140,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-49: seven more, the ground on a slope set, said and refused.
   // VEW-88: eight more, the streets' names set, kept, dropped and refused.
   // VEW-91: fourteen more, a pond or lake added, moved, resized and removed, and its refusals.
-  'packages/cli/src/edit/site.ts': [66, 'notYet'],
+  // LVL-30: five more, the breaklines' and pads' receipts and a level inside a pad not met.
+  'packages/cli/src/edit/site.ts': [71, 'notYet'],
   // VEW-67: the trace image's receipts and refusals.
   'packages/cli/src/edit/trace.ts': [21, 'notYet'],
   // CNT-46: the bays' and the ramp's receipts and refusals.
@@ -298,7 +299,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-88: two more, street_names's help and its refusal.
   // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
   // WRT-90: two more, the rest of the ground's kinds and what measures them.
-  'packages/cli/src/mcp/siteTools.ts': [71, 'tools'],
+  // LVL-30: five more, the breaklines and pads arguments, their refusals and the tool's words on them.
+  'packages/cli/src/mcp/siteTools.ts': [76, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -480,7 +482,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
   // VEW-93: four more, the presentation look's posts, shadow and tilt.
-  'packages/floorplan/src/geometry/tolerances.ts': [466, 'developer'],
+  // LVL-30: one more, what groundSplitsMost decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [467, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -530,7 +533,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-29: one more, the most parts one roof lists, as the dormers' is worded.
   // VEW-91: four more, a water body's schema refusals.
   // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
-  'packages/floorplan/src/types/floorplan.ts': [75, 'notYet'],
+  // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
+  'packages/floorplan/src/types/floorplan.ts': [79, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -734,6 +738,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/WRT-89.md).
     // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
     // within the ceiling (odd/tasks/WRT-90.md).
+    // and LVL-30 15: breaklines and pads set and said (edit/site.ts 5, mcp/siteTools.ts 5), the schema's
+    // refusals (types/floorplan.ts 4) and what groundSplitsMost decides (geometry/tolerances.ts 1),
+    // within the ceiling (odd/tasks/LVL-30.md).
     // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
     expect(left).toBeLessThanOrEqual(2806)
   })

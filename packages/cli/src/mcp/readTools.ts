@@ -2923,7 +2923,7 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const profile = facade.extent === null ? undefined : facade.ground.profile
   const along = profile === undefined || facade.extent === null ? null : facadeGroundLine(facade, facade.extent.u0, facade.extent.u1).map(([, z]) => z)
   const ground = along !== null
-    ? `The ground follows the spot levels the site states along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
+    ? `The ground follows the levels the site states (its spot levels, breaklines and pads) along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
     : ends !== null
     ? `The ground falls along this face, from ${levelText(ends[0]!, units)} at its left to ${levelText(ends[1]!, units)} at its right, the slope the site states.`
     : facade.ground.stated ? `The ground line is at ${levelText(facade.ground.level, units)}, the level the site states.` : "The site states no ground level: the ground line is drawn at the ground floor's floor level. " + english(said('site.ground.how'))

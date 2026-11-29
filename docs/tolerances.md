@@ -204,6 +204,7 @@ is not asked whether it was typed in feet.
 | `presentationTilt` | limit | 15 degree | How far down a presentation still looks when no tilt is asked, so the sky shows (VEW-93) |
 | `siteThingUnder` | tolerance | 0.05 m² | How much of the building's footprint one of the site's things must share before it is said to stand under the building, or a tree's canopy to reach over it (WRT-90) |
 | `siteThingPast` | tolerance | 0.1 m | How far one of the site's things must reach past the plot's boundary before it is said to (WRT-90) |
+| `groundSplitsMost` | limit | 2000 count | How many points the ground's triangles may add on the middles of the breaklines and pad edges they miss, so each is an edge of a triangle (LVL-30) |
 | `largest` | limit | 10000000 m | The largest coordinate or size Grid accepts (10,000 km); past it the part is refused |
 | `farFromOrigin` | limit | 500 m | A plan reaching further from the origin gets a warning: from `site.origin` where the plan states one, else from (0, 0) (HND-11) |
 | `cameraTilt` | limit | 89 degree | How far a camera may look down at, or up to, what it is pointed at, from level; straight down or up a picture has no up, so a camera turned further is refused (VEW-3) |

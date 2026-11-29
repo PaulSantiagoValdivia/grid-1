@@ -82,7 +82,9 @@
  *   `site.groundEdges`, the levels at the two corners of an edge of the plot (C13), a falling
  *   street. Grid takes the one even slope that fits every stated level. VEW-86 adds
  *   `site.spotLevels`, the ground's level at points of the plan; with them the ground passes
- *   through every stated level instead. CNT-50 adds
+ *   through every stated level instead. LVL-30 adds `site.breaklines` (a level at each point of a
+ *   line: a bank's top or toe, a kerb) and `site.pads` (an area flat at one level), which the
+ *   ground's triangles follow with the spot levels. CNT-50 adds
  *   `site.address` and `site.name`, the site's address and its own name in the person's words:
  *   one line each, kept as written and never looked up or checked against a map. All of them are
  *   optional and never defaulted, so a plan that states none reads exactly as before (version 1):
@@ -2282,6 +2284,47 @@ export const GroundEdgeSchema = z.object({ edge: z.number().int().min(1), start:
 export const SpotLevelSchema = z.object({ at: Vec2, level: finite() })
 
 /**
+ * LVL-30 (C7): a breakline, a line along the ground with its level at each point (`[x, y, level]`,
+ * two or more): the top of a bank, its toe, a kerb, the edge of a lake bed. The ground bends along
+ * it and runs straight between its points. `label` is the person's word for it.
+ */
+export const BreaklineSchema = z.object({
+  points: z.array(z.tuple([finite(), finite(), finite()])).min(2).max(BOUNDARY_MAX),
+  label: text('name').optional(),
+})
+
+/**
+ * LVL-30 (C7): a level pad, an area of the ground cut or filled flat at one `level`: its corners
+ * `points` (three or more) in order round it. The ground inside it is at its level and falls or
+ * rises from its edge to the levels round it. `label` is the person's word for it.
+ */
+export const GroundPadSchema = z.object({
+  points: z.array(Vec2).min(3).max(BOUNDARY_MAX),
+  level: finite(),
+  label: text('name').optional(),
+})
+
+/** LVL-30: whether two pieces of line cross each other at a point inside both (touching at an end is not crossing). */
+function piecesCross(a: readonly [number, number], b: readonly [number, number], c: readonly [number, number], d: readonly [number, number]): boolean {
+  const side = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+  const [s1, s2, s3, s4] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)]
+  return s1 * s2 < 0 && s3 * s4 < 0
+}
+
+/** LVL-30: the pieces of the site's breaklines and pad edges, each with where it is stated. */
+function groundLinePieces(site: { breaklines?: readonly { points: readonly (readonly [number, number, number])[] }[] | undefined; pads?: readonly { points: readonly (readonly [number, number])[] }[] | undefined }): { a: readonly [number, number]; b: readonly [number, number]; path: (string | number)[]; name: string }[] {
+  const out: { a: readonly [number, number]; b: readonly [number, number]; path: (string | number)[]; name: string }[] = []
+  site.breaklines?.forEach((line, i) => {
+    for (let k = 1; k < line.points.length; k++) out.push({ a: [line.points[k - 1]![0], line.points[k - 1]![1]], b: [line.points[k]![0], line.points[k]![1]], path: ['breaklines', i, 'points'], name: `breakline ${i + 1}` })
+  })
+  site.pads?.forEach((pad, i) => {
+    const n = boundaryEdgeCount(pad.points)
+    for (let k = 0; k < n; k++) out.push({ a: pad.points[k]!, b: pad.points[(k + 1) % n]!, path: ['pads', i, 'points'], name: `pad ${i + 1}` })
+  })
+  return out
+}
+
+/**
  * BRF-3: how many edges a boundary has: one per point, the last running back to the first. A
  * last point written on the first again closes the shape and adds no edge.
  */
@@ -2320,6 +2363,13 @@ export function boundaryEdgeCount(points: readonly (readonly [number, number])[]
  * of them down a street), in the same datum. With them stated the ground passes through every
  * stated level, a surface of triangles, not one slope, and the sections and elevations draw it as
  * its true profile. They state the ground's shape, so a `fall` beside them is refused.
+ *
+ * LVL-30: `breaklines`, lines along the ground with a level at each point (the top of a bank, its
+ * toe, a kerb), and `pads`, areas of the ground flat at one level (a house pad, a terrace), in the
+ * same datum. With the spot levels they make one surface of triangles: every breakline and pad
+ * edge is an edge of the triangles, so the ground bends along them and lies flat on each pad, and
+ * the sections, the elevations, the 3D ground and the ground-floor rule all read it. Two of their
+ * lines that cross are refused (the ground cannot take two levels there), and so is a `fall`.
  *
  * BRF-3 (C13): `boundary`, `streets`, `setbacks` and `things`, the plot and what is on it.
  * A fault in one street, set-back or thing leaves that one out alone (`readParts.ts`).
@@ -2369,6 +2419,9 @@ export const SiteSchema = z
     groundEdges: z.array(GroundEdgeSchema).max(BOUNDARY_MAX).optional(),
     // VEW-86: the ground's level at points of the plan: a corner of the building, a line of them.
     spotLevels: z.array(SpotLevelSchema).min(1).max(BOUNDARY_MAX).optional(),
+    // LVL-30: breaklines and level pads, the ground's shape with the spot levels.
+    breaklines: z.array(BreaklineSchema).min(1).max(BOUNDARY_MAX).optional(),
+    pads: z.array(GroundPadSchema).min(1).max(BOUNDARY_MAX).optional(),
   })
   .superRefine((site, ctx) => {
     const say = (path: (string | number)[], message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message })
@@ -2417,6 +2470,24 @@ export const SiteSchema = z
       spots.add(key)
     })
     if (site.spotLevels !== undefined && site.fall !== undefined) say(['fall'], 'is stated with spot levels, which give the ground its shape: give one or the other')
+    // LVL-30: breaklines and pads give the ground its shape too; a pad has an area; no two lines cross.
+    else if ((site.breaklines !== undefined || site.pads !== undefined) && site.fall !== undefined) say(['fall'], 'is stated with breaklines or pads, which give the ground its shape: give one or the other')
+    site.pads?.forEach((pad, i) => {
+      const n = boundaryEdgeCount(pad.points)
+      let twice = 0
+      for (let k = 0; k < n; k++) twice += pad.points[k]![0] * pad.points[(k + 1) % n]![1] - pad.points[(k + 1) % n]![0] * pad.points[k]![1]
+      if (!(Math.abs(twice) > 0)) say(['pads', i, 'points'], 'has no area: give its corners in order round it')
+    })
+    const pieces = groundLinePieces(site)
+    let crossing = false
+    for (let i = 0; i < pieces.length && !crossing; i++) {
+      for (let j = i + 1; j < pieces.length && !crossing; j++) {
+        const [p, q] = [pieces[i]!, pieces[j]!]
+        if (!piecesCross(p.a, p.b, q.a, q.b)) continue
+        crossing = true
+        say(q.path, p.name === q.name ? 'crosses itself: the ground cannot take two levels where it crosses' : `crosses ${p.name}: the ground cannot take two levels where they cross; end both at the crossing, with one level there`)
+      }
+    }
     const ids = new Set<string>()
     site.things?.forEach((thing, i) => {
       if (ids.has(thing.id)) say(['things', i, 'id'], 'is the id of another of the site\'s things: give each its own')
