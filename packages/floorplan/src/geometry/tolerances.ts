@@ -1625,6 +1625,13 @@ export const TOLERANCES = {
     decides: 'How many even steps of level a water body\'s volume is summed over in each stretch of its sides (Simpson\'s rule), between the levels where its sides change.',
     basis: own
   },
+  groundSplitsMost: {
+    kind: 'limit',
+    value: 2000,
+    unit: 'count',
+    decides: 'How many points the ground\'s triangles may add, on the middles of the breaklines and pad edges they miss, to make every one of them an edge of a triangle; past it a piece still missed is crossed by the triangles as it lies (LVL-30).',
+    basis: own
+  },
 
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {
