@@ -1404,6 +1404,18 @@ an earlier version. A plan kept is frozen, so no call can change what another is
 `PLAN_VERSIONS_KEPT` (4) versions are kept, the least recently used dropped first, and a plan that
 is refused is not kept.
 
+A change re-checks only what it touched (MSG-38,
+`packages/floorplan/src/geometry/sameContent.ts`). The plan after the change is worked out once
+and frozen, so the new problems, the counts to look at, the area verdict and the brief all read
+one check of it. A plan's validation and its area figures are kept by the plan's content as well
+as with the plan object, and so is each floor's check: a floor whose own parts the change left as
+they were is given the check it had before, and the plan the last change wrote, read again for
+the next one, is not checked again. A floor's check is kept this way only when it read that floor
+alone: one that read another floor (a stair between two, a flat over two, a wall through floors)
+is worked out again. Nothing kept changes an answer, and nothing is kept while the tolerance table
+is changed for a call. A rename on a plan of 49 floors and over a thousand rooms no longer checks
+every floor again.
+
 The plan's validation is worked out when an answer first needs it, so a call refused for its
 arguments is refused at once, before any geometry: a floor the plan does not have, and a measure
 of `grid_measure` that needs a room (`room`, `use`, `frontage`, `fit` and `route`) without one.
