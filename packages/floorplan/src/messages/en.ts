@@ -3850,6 +3850,8 @@ export const en = {
   'edit.curved.doing.stretch': 'stretching the plan',
   'edit.curved.doing.thickness': 'changing a wall\'s thickness',
   'edit.curved.along': 'Wall {wall} is curved: a place along it is measured from its start or its end, along the curve, not from {from}.',
+  'edit.curved.carried.one': 'Curved wall {walls} moved whole: its curve, and the doors and windows along it, are as they were.',
+  'edit.curved.carried.many': 'Curved walls {walls} moved whole: their curves, and the doors and windows along them, are as they were.',
   'edit.square.curvedLeft.one': 'Curved wall {walls} is left as it is: squaring turns straight walls only.',
   'edit.square.curvedLeft.many': 'Curved walls {walls} are left as they are: squaring turns straight walls only.',
   'edit.square.onlyCurved': 'Only curved walls are marked to square ({walls}), and squaring turns straight walls only: nothing would move.',

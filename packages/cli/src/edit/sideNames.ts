@@ -90,18 +90,47 @@ const outOf = (edge: RoomEdge): Vec2 => {
 interface Group {
   readonly edges: RoomEdge[]
   readonly out: Vec2
+  /** WRT-91: a whole circle's pieces, which have no chord to face one way by. */
+  readonly round?: true
+}
+
+/** WRT-91: the way out of the room across a curved wall's chord, from its first piece to its last; null for a whole circle. */
+function chordOut(run: readonly RoomEdge[]): Vec2 | null {
+  const meets = (a: Vec2, b: Vec2): boolean => Math.hypot(a.x - b.x, a.y - b.y) <= tolerance('noLength')
+  const first = run.find((e) => !run.some((o) => o !== e && meets(o.to, e.from)))
+  const last = run.find((e) => !run.some((o) => o !== e && meets(o.from, e.to)))
+  if (first === undefined || last === undefined) return null
+  const d = sub(last.to, first.from)
+  const length = Math.hypot(d.x, d.y)
+  return length <= tolerance('noLength') ? null : { x: d.y / length, y: -d.x / length }
 }
 
 function grouped(edges: readonly RoomEdge[]): Group[] {
   const groups: Group[] = []
+  const curves = new Map<string, RoomEdge[]>()
   for (const edge of edges) {
     if (edge.length <= 0) continue
+    // A curved wall's pieces are one side, the wall (the edit that would bend it refuses it by name).
+    if (edge.wall !== null && edge.wall.arc !== undefined) {
+      curves.set(edge.wall.id, [...(curves.get(edge.wall.id) ?? []), edge])
+      continue
+    }
     const out = outOf(edge)
-    // A curved wall's pieces are one side, the wall (the edit that moves it refuses it by name).
-    const curved = edge.wall !== null && edge.wall.arc !== undefined ? edge.wall.id : null
-    const group = groups.find((g) => (curved !== null ? g.edges[0]!.wall?.id === curved : g.edges[0]!.wall?.arc === undefined && dot(g.out, out) > SAME_WAY_COS && Math.abs(dot(sub(edge.from, g.edges[0]!.from), g.out)) < SAME_LINE_M))
+    const group = groups.find((g) => dot(g.out, out) > SAME_WAY_COS && Math.abs(dot(sub(edge.from, g.edges[0]!.from), g.out)) < SAME_LINE_M)
     if (group) group.edges.push(edge)
     else groups.push({ edges: [edge], out })
+  }
+  // WRT-91: a curve faces the way its chord does, and one whose chord lies in line with a straight
+  // side facing that way (a bay between two pieces of a front) is part of that side.
+  for (const run of curves.values()) {
+    const out = chordOut(run)
+    if (out === null) {
+      groups.push({ edges: run, out: outOf(run[0]!), round: true })
+      continue
+    }
+    const line = groups.find((g) => g.round !== true && g.edges[0]!.wall?.arc === undefined && dot(g.out, out) > SAME_WAY_COS && Math.abs(dot(sub(run[0]!.from, g.edges[0]!.from), g.out)) < SAME_LINE_M)
+    if (line) line.edges.push(...run)
+    else groups.push({ edges: run, out })
   }
   // From the west, then the south, as rooms text counts `east.2`.
   const middle = (g: Group): Vec2 => {
@@ -110,6 +139,9 @@ function grouped(edges: readonly RoomEdge[]): Group[] {
   }
   return groups.sort((a, b) => middle(a).x - middle(b).x || middle(a).y - middle(b).y)
 }
+
+/** Whether a side faces within a cosine of a way: a whole circle when any of its pieces does. */
+const faces = (group: Group, toward: Vec2, cos: number): boolean => (group.round === true ? group.edges.some((e) => dot(outOf(e), toward) > cos) : dot(group.out, toward) > cos)
 
 /** The word rooms text gives each side of the room, with its length and its wall: "se (2.12 m, wall "w-3")". */
 function sidesListed(edges: readonly RoomEdge[]): string {
@@ -159,9 +191,10 @@ export function roomSide(survey: Survey, roomId: string, given: string): NamedSi
   const word = compassWord(counted ? counted[1]! : text)
   if (word !== null) {
     const toward = COMPASS8[word]
-    const cone = onWalls.filter((e) => dot(outOf(e), toward) > FACING_COS)
-    const exact = cone.filter((e) => dot(outOf(e), toward) > EXACT_COS)
-    const groups = grouped(exact.length > 0 ? exact : cone)
+    // WRT-91: the room's sides first, then those facing that way, so a curve is judged by its chord.
+    const cone = grouped(onWalls).filter((g) => faces(g, toward, FACING_COS))
+    const exact = cone.filter((g) => faces(g, toward, EXACT_COS))
+    const groups = exact.length > 0 ? exact : cone
     const label = counted ? `${word}.${counted[2]}` : word
     let group: Group
     if (counted) {
