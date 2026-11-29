@@ -171,6 +171,11 @@ const COMMAND_SLOTS: Readonly<Record<string, readonly CommandSlot[]>> = {
     { label: 'the plan', args: (p) => ['edit', 'rename', p, '--room', 'lounge', '--name', 'Lounge'], given: asIs },
     { label: '--out', args: (p) => ['edit', 'rename', PLAN, '--room', 'lounge', '--name', 'Lounge', '--out', `${p}.json`], given: (p) => `${p}.json` },
   ],
+  // CMD-60: grid copy reads the plan and writes the copy.
+  copy: [
+    { label: 'the plan', args: (p) => ['copy', p, '--out', 'copy.json', '--replace'], given: asIs },
+    { label: '--out', args: (p) => ['copy', PLAN, '--out', `${p}.json`, '--replace'], given: (p) => `${p}.json` },
+  ],
   // CMD-48: the reading tools' commands read the plan as their tools do; takeoff reads a rates file too.
   areas: [{ label: 'the plan', args: (p) => ['areas', p], given: asIs }],
   schedule: [{ label: 'the plan', args: (p) => ['schedule', p], given: asIs }],
@@ -379,6 +384,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   grid_start_fit_out: [
     { arg: 'base', call: tool('grid_start_fit_out', { base: '@', plan: 'fit-out.json', replace: true }), given: asIs },
     { arg: 'plan', call: tool('grid_start_fit_out', { base: PLAN, plan: '@.json', replace: true }), given: (p) => `${p}.json` },
+  ],
+  // CMD-60: a plan copied reads the plan and writes the copy.
+  grid_copy_plan: [
+    { arg: 'plan', call: tool('grid_copy_plan', { plan: '@', out: 'copy.json', replace: true }), given: asIs },
+    { arg: 'out', call: tool('grid_copy_plan', { plan: PLAN, out: '@.json', replace: true }), given: (p) => `${p}.json` },
   ],
   // WRT-36: grid tidy on the tool server.
   grid_tidy: [

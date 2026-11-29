@@ -2,7 +2,7 @@
  * BRF-3 (lab EL-16): grid_measure what=site. The lab's G series house in a 15 × 30 m plot, with
  * 3 m asked from every edge. Its outside face runs from x 3 to 12 and y 10 to 20: 90 m² on 450 m²,
  * 20%, and 3.00, 10.00, 3.00 and 10.00 m from the edges by hand; slid 2 m east, 1.00 m from the
- * east edge. The site's things are drawn only: they change no figure here.
+ * east edge. The site's things change no figure of the building's here; WRT-90 measures them.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { approvalWords, GENERAL_GUIDANCE_LABEL } from '@ongrid/rules'
@@ -66,12 +66,19 @@ describe('the plot (grid_measure what=site)', () => {
     for (const line of lines) expect(approvalWords(line), line).toEqual([])
   })
 
-  it('reads 20% for 90 m² on 450 m², with the fence, trees and pool drawn only', async () => {
+  it('reads 20% for 90 m² on 450 m², with the fence, trees and pool measured on their own', async () => {
     const at = await site('at.json')
     const things = await site('things.json')
     expect(at.text).toContain("Plot coverage: 20%, the building's 90.00 m² on the 450.00 m² plot.")
-    expect(things.text.split('\n').filter((l) => !l.startsWith("The site's things"))).toEqual(at.text.split('\n'))
-    expect(things.text).toContain("The site's things, drawn only and never measured: 1 fence, 3 trees and 1 pool.")
+    const added = things.text.split('\n').filter((l) => !at.text.split('\n').includes(l))
+    expect(added).toEqual([
+      "The site's things, measured as drawn and never taken as building: 1 fence, 3 trees and 1 pool.",
+      'The external works as drawn, quantities for an estimate (never a price):',
+      '  fences and gates: 90.00 m (1)',
+      '  pools and ponds: 32.00 m² (1)',
+      'The soft remainder of the plot: 328.00 m², the plot less the building and its paving, paths, roads, parking, water and structures.',
+    ])
+    expect(things.text.split('\n').filter((l) => !added.includes(l))).toEqual(at.text.split('\n'))
     // CMD-41: each file has its own revision; the areas are what must match.
     const areas = async (plan: string): Promise<Record<string, unknown>> => {
       const data = { ...(await b.call('grid_areas', { plan })).data! }
@@ -90,5 +97,40 @@ describe('the plot (grid_measure what=site)', () => {
 
   it('answers in the units asked', async () => {
     expect((await site('slid.json', { units: 'cm' })).text).toContain('Edge 2: 100.0 cm from the east boundary; you asked for 300.0 cm: 200.0 cm short.')
+  })
+})
+
+describe('the external works and where the site\'s things stand (WRT-90)', () => {
+  let w: Bench
+  beforeAll(() => {
+    w = bench({
+      'works.json': house(0, {
+        things: [
+          { id: 'cp', kind: 'parking', points: [[1, 1], [9, 1], [9, 6], [1, 6]], bays: 6 },
+          { id: 'drive', kind: 'path', points: [[12, 3], [14, 3]], width: 1 },
+          { id: 'hedge', kind: 'hedge', points: [[0, 22], [15, 22]] },
+          { id: 'oak', kind: 'tree', at: [7, 15], canopy: 3 },
+          { id: 'beach', kind: 'other', label: 'beach', points: [[0, 30], [15, 30], [15, 40], [0, 40]] },
+        ],
+      }),
+    })
+  })
+  afterAll(() => w.close())
+
+  it('gives the estimate lines, the bays, the soft remainder and the things placed wrong, as lines and data', async () => {
+    const reply = await w.call('grid_measure', { what: 'site', plan: 'works.json' })
+    expect(reply.text).toContain('  hedges: 15.00 m (1)')
+    expect(reply.text).toContain('  roads, streets and parking: 40.00 m² (1)')
+    expect(reply.text).toContain('  paving, paths, courtyards, decks and steps: 2.00 m² (1)')
+    expect(reply.text).toContain('  parking bays: 6, as the car parks state them')
+    expect(reply.text).toContain('The soft remainder of the plot: 318.00 m²')
+    expect(reply.text).toContain('  The site\'s tree "oak" stands under the building: it stands inside the footprint.')
+    expect(reply.text).toContain('  The site\'s other thing "beach" reaches 10.00 m past the plot\'s boundary.')
+    const answer = reply.data!['answer'] as Record<string, unknown>
+    expect(answer['bays']).toBe(6)
+    expect(answer['softRemainder']).toBe(318)
+    expect(answer['placing']).toEqual([{ id: 'oak', kind: 'tree', what: 'under', amount: 0 }, { id: 'beach', kind: 'other', what: 'past', amount: 10 }])
+    expect((answer['things'] as Record<string, unknown>[])[0]).toEqual({ id: 'cp', kind: 'parking', length: 26, area: 40, bays: 6 })
+    expect(reply.text).not.toContain('drawn only')
   })
 })

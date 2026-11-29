@@ -65,7 +65,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
   // CMD-54: one more, the refusal of --dry-run beside --layout, --scan or --from.
-  'packages/cli/src/command/main.ts': [67, 'command'],
+  // CMD-60: one more, grid copy's summary.
+  'packages/cli/src/command/main.ts': [68, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
   // CMD-30: one more, the refusal of an invisible character.
@@ -206,6 +207,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/finishesTool.ts': [23, 'tools'],
   // WRT-75: grid_start_fit_out, its help, its arguments and its refusals.
   'packages/cli/src/mcp/fitOutTool.ts': [13, 'tools'],
+  // CMD-60: grid_copy_plan, its help, its arguments, its answer and its refusals.
+  'packages/cli/src/mcp/copyTool.ts': [14, 'tools'],
   // CMD-42: grid_set, its help and its argument checks.
   // WRT-79: two more, the roof argument and its refusal.
   // LVL-29: six more, the roofPart argument, its refusals and the overhang in the roof argument.
@@ -246,7 +249,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // SHT-27: one more, grid_view's line for the access marks.
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
   // VEW-91: two more, grid_measure's levels and its refusal.
-  'packages/cli/src/mcp/readTools.ts': [435, 'tools'],
+  // WRT-90: one more, a site thing measured that cannot be drawn.
+  'packages/cli/src/mcp/readTools.ts': [436, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -291,7 +295,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-50: two more, the site's address and its own name.
   // VEW-88: two more, street_names's help and its refusal.
   // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
-  'packages/cli/src/mcp/siteTools.ts': [69, 'tools'],
+  // WRT-90: two more, the rest of the ground's kinds and what measures them.
+  'packages/cli/src/mcp/siteTools.ts': [71, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -377,7 +382,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-67: four more, the zone, seats, desks and covers fields.
   // CNT-51: five more, the finish fields.
   // VEW-80: eight more, the geometry fields' descriptions and the refusals of a test, a group and a sum of coordinates.
-  'packages/cli/src/quantities/query.ts': [58, 'tools'],
+  // WRT-90: two more, the site thing's kind and bays fields.
+  'packages/cli/src/quantities/query.ts': [60, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   'packages/cli/src/quantities/seats.ts': [4, 'notYet'],
@@ -386,7 +392,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/schedule.ts': [12, 'notYet'],
   // CNT-41: two more, what the coverage counts.
   // CNT-56: one fewer, the face lines now come from the message files.
-  'packages/cli/src/quantities/site.ts': [22, 'notYet'],
+  // WRT-90: one fewer, the things line now comes from the message files.
+  'packages/cli/src/quantities/site.ts': [21, 'notYet'],
   'packages/cli/src/quantities/sun.ts': [13, 'notYet'],
   // CNT-58: the sun's path, the faces it is on, the shares in sun and the shadow plan.
   'packages/cli/src/quantities/sunPath.ts': [36, 'notYet'],
@@ -469,7 +476,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-81: three more, what the step along a room's sides for its farthest point decides.
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
-  'packages/floorplan/src/geometry/tolerances.ts': [458, 'developer'],
+  // WRT-90: four more, what siteThingUnder and siteThingPast decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [462, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -518,7 +526,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-88: two more, a street name on an edge not on a street or named twice.
   // LVL-29: one more, the most parts one roof lists, as the dormers' is worded.
   // VEW-91: four more, a water body's schema refusals.
-  'packages/floorplan/src/types/floorplan.ts': [72, 'notYet'],
+  // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
+  'packages/floorplan/src/types/floorplan.ts': [75, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -720,7 +729,10 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // grammar (mcp/roomsGrammar.ts 1) (odd/tasks/WRT-88.md).
     // and WRT-89 5: the earth and wall tops topic of the grammar (mcp/roomsGrammar.ts 5), within the ceiling
     // (odd/tasks/WRT-89.md).
-    expect(left).toBeLessThanOrEqual(2805)
+    // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
+    // within the ceiling (odd/tasks/WRT-90.md).
+    // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
+    expect(left).toBeLessThanOrEqual(2806)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
