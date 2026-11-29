@@ -4,7 +4,7 @@
  * `edit/move.ts`.
  */
 import { moveParts, type MoveAxis } from '../edit/move'
-import { DECIMAL_IN_ARG, listSchema, PLAN_ARG, STRING, ToolRefusal, type GridTool } from './toolkit'
+import { DECIMAL_IN_ARG, listSchema, PLAN_ARG, STRING, ToolRefusal, type ArgSpec, type GridTool } from './toolkit'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 
 const LIMIT = 100_000
@@ -18,7 +18,7 @@ function axisOf(args: Record<string, unknown>, by: string, sides: readonly ['wes
   return name === by ? { by: args[name] as number } : { side: name as 'west', line: args[name] as number }
 }
 
-const line = (side: string, axis: 'x' | 'y'): Record<string, unknown> => ({ type: 'number', length: true, description: `Put the ${side} side of the moved walls' outside faces on the line ${axis} = this; in place of d${axis}.`, examples: [axis === 'x' ? 4 : 12.25], minimum: -LIMIT, maximum: LIMIT })
+const line = (side: string, axis: 'x' | 'y'): ArgSpec => ({ type: 'number', length: true, description: `Put the ${side} side of the moved walls' outside faces on the line ${axis} = this; in place of d${axis}.`, examples: [axis === 'x' ? 4 : 12.25], minimum: -LIMIT, maximum: LIMIT })
 
 export const moveTool: GridTool = {
   name: 'grid_move',

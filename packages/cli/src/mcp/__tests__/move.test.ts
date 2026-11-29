@@ -73,7 +73,7 @@ describe('grid_move: rooms and flats', () => {
     expect(reply.text).toContain('Moved room shed 1.5 m east and 0.5 m south: 1 room, 4 walls, 1 opening, 1 item, 1 column and 1 note, each keeping its id. Nothing else in the plan moved.')
     // The check after it, as every change gives.
     expect(reply.text).toMatch(/To look at: (\d+) → \1, of them problems in the drawing 0 → 0\./)
-    expect(reply.data['moved']).toEqual([1.5, -0.5])
+    expect(reply.data?.['moved']).toEqual([1.5, -0.5])
     const after = file('shed.json')
     expect(byId(after, 'walls', 'x1')).toMatchObject({ start: [21.5, -0.5], end: [25.5, -0.5], thickness: 0.3 })
     expect(byId(after, 'walls', 'x4')).toMatchObject({ start: [21.5, 3.5], end: [21.5, -0.5] })
@@ -109,7 +109,7 @@ describe('grid_move: rooms and flats', () => {
   it('puts a side of the walls\' outside faces on a line', async () => {
     // The shed's west faces are at x = 19.85 (a 0.3 m wall on x = 20): put them on x = 30.
     const reply = await call({ plan: 'flats.json', ids: ['shed'], west: 30, south: '2m', out: 'line.json' })
-    expect(reply.data['moved']).toEqual([10.15, 2.15])
+    expect(reply.data?.['moved']).toEqual([10.15, 2.15])
     expect(byId(file('line.json'), 'walls', 'x4')).toMatchObject({ start: [30.15, 6.15], end: [30.15, 2.15] })
   })
 
@@ -149,7 +149,7 @@ describe('grid_move: buildings', () => {
     const before = file('site.json')
     const reply = await call({ plan: 'site.json', ids: ['b', 'c'], dy: -12.25, out: 'back.json' })
     expect(reply.text).toMatch(/Moved buildings b and c 12\.25 m south: 8 rooms, \d+ walls, 6 openings and 2 stairs, each keeping its id\./)
-    expect(reply.data['buildings']).toEqual(['b', 'c'])
+    expect(reply.data?.['buildings']).toEqual(['b', 'c'])
     const after = file('back.json')
     const floorsOf = (ids: string[]) => (p: Part): boolean => ids.includes(p['floor'] as string)
     for (const w of list(before, 'walls')) {
