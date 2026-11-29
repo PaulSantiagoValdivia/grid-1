@@ -301,6 +301,17 @@ about: a WC used as a bathroom, a dining room used as living, a study as an offi
 utility room or a garage. Each is a question in Grid's own figures, never a rule, and the check's
 record and count are unchanged. The measures are `packages/cli/src/quantities/homes.ts`.
 
+Grid also asks (ARE-84) when the only way into a home passes through a bedroom, a bathroom or a
+toilet, every one of its ways in leading into such a room while it has another room to be entered
+by, and when the only way to a room of a home does, from the home's ways in (on an upper floor,
+its stair): a kitchen whose only door a split gave to a bedroom, or a bedroom behind another. Each
+such room on the way is named, nearest the way in first. A room reads as a bedroom, bathroom or
+toilet by its use, or by its name when it states no use. An en-suite, a toilet or a store reached
+through its bedroom is the usual layout and is not asked about, nor is a room of no known use, nor
+a studio whose every room is a bedroom or a bathroom. A change to the plan (`grid_split_room` and
+the other edit tools) says in its answer, "Worth a look after this change: …", and in
+`homesCaused`, each such way that it made.
+
 ## The first plan with no brief
 
 When a plan is first written (`grid_write_rooms` or `grid write` on a plan that is not there, is
