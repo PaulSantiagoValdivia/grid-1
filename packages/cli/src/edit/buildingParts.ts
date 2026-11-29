@@ -144,8 +144,8 @@ export function renamedIds<T>(value: T, map: ReadonlyMap<string, string>): T {
 }
 
 /** The keys that hold one point, and those that hold a list of points, in plan metres. */
-const POINT = new Set(['start', 'end', 'centre', 'at', 'from', 'to', 'origin'])
-const POINTS = new Set(['points', 'run', 'outline'])
+export const POINT: ReadonlySet<string> = new Set(['start', 'end', 'centre', 'at', 'from', 'to', 'origin'])
+export const POINTS: ReadonlySet<string> = new Set(['points', 'run', 'outline'])
 const isPoint = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number'
 
 /** VEW-22: a coordinate moved, cleaned of floating noise only. */

@@ -51,6 +51,8 @@ export const EDIT_VERBS = {
   'fit-out': 'grid_start_fit_out',
   // CMD-60: a plan copied to a new option file; grid copy runs it too.
   copy: 'grid_copy_plan',
+  // CMD-65: buildings, flats or rooms moved by an offset or to a line.
+  move: 'grid_move',
 } as const
 
 type Verb = keyof typeof EDIT_VERBS

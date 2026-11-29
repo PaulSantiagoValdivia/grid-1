@@ -46,6 +46,7 @@ import { CONTEXT_TOOLS } from './contextTools'
 import { setPlanTool } from './planTool'
 import { STAIR_TOOLS } from './stairTools'
 import { BUILDING_TOOLS } from './buildingTools'
+import { moveTool } from './moveTool'
 import { setLevelsTool } from './levelsTool'
 import { ITEM_TOOLS } from './itemTools'
 import { PARKING_TOOLS } from './parkingTools'
@@ -105,6 +106,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...STAIR_TOOLS,
   // LVL-23: which floors are each building's, and the ground each stands on.
   ...BUILDING_TOOLS,
+  // CMD-65: buildings, flats or rooms moved by an offset or to a line, after placing a copy of one.
+  moveTool,
   // LVL-24: the floors' floor-to-floor, stacked as their levels.
   setLevelsTool,
   // CNT-45: fixtures and furniture added against a wall, moved and taken out.
