@@ -198,13 +198,14 @@ export const setSiteTool: GridTool = {
 
 export const changeSiteTool: GridTool = {
   name: 'grid_change_site',
-  title: 'Add, move, resize or remove a tree, path, pool, pond, fence or gate',
+  title: 'Add, move, resize or remove a tree, path, pool, pond, fence, lawn, car park or other site thing',
   hint: 'change-plan',
   description:
     'Use this when the person asks to change what stands on the site, outside the building: "move the tree 2 m east", "widen the path to 3 m", "add a gate in the fence", "a pool behind the house", "take the old fence out", "an 80 m jetty". '
     + 'One call is one change of one thing: action add (kind, and points or at), move (id, and by: how far, or to: where its middle goes), resize (id, and its new width, canopy, height, points, at or label) or remove (id). A fence is a line through points, a gate the two posts it hangs between, a path its middle line through points with its width (a jetty or boardwalk is a path), paving and a pool a shape through three or more points, and a tree its trunk at a point with its canopy across. '
+    + 'The rest of the ground is its own kind, never a room behind thin walls: parking (with bays, the bays it holds), bike-store, lawn, courtyard, planting, deck, steps, pergola and pond are shapes; road and street a middle line with its width; hedge, kerb, edging and retaining-wall lines; light and assembly-point a point at; other anything else, with its label. '
     + 'A pond, lake or basin is kind water: points round its shoreline at its normal water level, level (that water level, from the ground floor\'s floor level), and when known bank (the top of its bank), bottom, slope (metres across per metre up or down its sides: 3 for 3:1) and shelf_width with shelf_depth (a shelf under the water round its edge); it is drawn as water in the site plan, the sections and 3D, and grid_measure what=site gives its area, shoreline, shelf band, area inside the top of its bank and volumes, so a lake is never drawn as a room. '
-    + 'Things are drawn only: they add no wall, room or area, and change no figure. It answers with what changed, and says when a thing stands outside the plot\'s boundary. '
+    + 'Things add no wall, room or floor area: grid_measure what=site measures them for the external works (fences in metres, paving in square metres, the bays) and the soft remainder of the plot, and grid_check says one under the building or past the boundary. It answers with what changed, and says when a thing stands outside the plot\'s boundary. '
     + 'Do not use for the plot, its streets, set-backs or north (grid_set_site), or for a terrace or deck that is outdoor space of the building (a room, outdoor). It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
   args: {
     plan: PLAN_ARG,
@@ -219,6 +220,7 @@ export const changeSiteTool: GridTool = {
     width: number('How wide a walk, drive or jetty is, across its middle line.', [1.2, 3], 0.05, 1000),
     canopy: number('A tree\'s canopy, across its crown.', [5], 0.1, 200),
     height: number('A fence\'s, a gate\'s or a tree\'s height, drawn only.', [1.8], 0.05, 200),
+    bays: number('Parking: how many bays the car park holds, a whole number, counted in grid_measure what=site.', [24], 0, 100000, false),
     label: { type: 'string', maxLength: NAME_MAX, description: 'The person\'s word for it.', examples: ['Old oak', 'Jetty'] },
     // VEW-91: a pond's or lake's levels, slope and shelf.
     level: number('Water: its normal water level, from the ground floor\'s floor level.', [-1.2], -LARGEST, LARGEST),
@@ -250,12 +252,13 @@ export const changeSiteTool: GridTool = {
         ...(args['width'] === undefined ? {} : { width: args['width'] as number }),
         ...(args['canopy'] === undefined ? {} : { canopy: args['canopy'] as number }),
         ...(args['height'] === undefined ? {} : { height: args['height'] as number }),
+        ...(args['bays'] === undefined ? {} : { bays: args['bays'] as number }),
         ...(args['label'] === undefined ? {} : { label: args['label'] as string }),
       })
     )
     const { loaded } = readPlan(context, changed.data['written'])
     const things = loaded.plan.site?.things ?? []
-    const line = things.length === 0 ? ((loaded.plan.site?.water ?? []).length === 0 ? 'The site has no things now.' : null) : `The site's things, drawn only: ${siteThingsText(things)}.`
+    const line = things.length === 0 ? ((loaded.plan.site?.water ?? []).length === 0 ? 'The site has no things now.' : null) : `The site's things: ${siteThingsText(things)}.`
     // VEW-91: the ponds and lakes, measured, as grid_measure what=site gives them.
     const water = siteAnswer(loaded.plan, displayFor(undefined, undefined, loaded.plan)).data['water'] as Record<string, unknown>[] | undefined
     return { text: [changed.text, ...(line === null ? [] : [line])].join('\n'), data: { ...changed.data, things: things.map((t) => t.id), ...(water === undefined ? {} : { water }) } }

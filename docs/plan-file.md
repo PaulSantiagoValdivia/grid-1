@@ -2264,12 +2264,33 @@ wall, no area, no note and no storey height, and the roof stays where the walls 
 | `paving` | `points`, three or more, round it |
 | `pool` | `points`, three or more, round its edge |
 | `tree` | `at`, its trunk; `canopy`, across its crown, and `height` if known |
+| `parking` | `points`, three or more, round it; `bays`, the bays it holds, if known (WRT-90) |
+| `bike-store`, `lawn`, `courtyard`, `planting`, `deck`, `steps`, `pergola`, `pond` | `points`, three or more, round it (WRT-90) |
+| `road`, `street` | `points`, two or more, along its middle, and its `width` (WRT-90) |
+| `hedge`, `kerb`, `edging`, `retaining-wall` | `points`, two or more, along it; `width` and `height` if known (WRT-90) |
+| `light`, `assembly-point` | `at`, where it stands (WRT-90) |
+| `other` | `at`, or `points`, two or more; its `label` says what it is (WRT-90) |
+
+A thing of a kind Grid does not know is read as `other`, its word kept as its `label`, so it is
+drawn and measured instead of being left out (WRT-90).
 
 The site is the ground: it is drawn on the ground floor's plan, in every look, in its own style:
 the boundary in a long dash and a dot, its street edges heavier, paving and paths a pale fill, a
 pool its water, a tree its crown, a fence a fine line and a gate its posts, all under the building.
-The view frames the whole plot. The 3D views and the exports do not show it yet; `grid check`
-says once that the site's things are drawn only (`plan/site-things-drawn-only`).
+The view frames the whole plot. `grid check` says once what the site holds
+(`plan/site-things-drawn-only`).
+
+The site's things are measured as drawn (WRT-90), never as building: a line's length, a strip's
+area and length along its middle, a shape's area and its edge. `grid_measure what=site` totals
+them for an estimate of the external works: fences and gates, hedges, kerbs and edging and
+retaining walls in metres; paving, paths, courtyards, decks and steps, roads, streets and
+parking, lawn and planting, pools and ponds, bike stores and pergolas in square metres; the bays
+the car parks state; and the soft remainder of the plot, the plot less the building and its hard
+surfaces (paving, paths, roads, parking, water and structures). Each is a quantity, never a
+price. `grid check` names a thing that stands under the building (a tree's trunk or a pool inside
+the footprint, or a shape sharing more than `siteThingUnder` with it), one that reaches more than
+`siteThingPast` past the boundary (never a road or a street, which run outside the plot), and a
+tree whose stated canopy reaches over the building, each worth a look.
 
 Grid measures the building against the plot from its outside face: the outer faces of the walls
 of every floor at or above the ground floor, joined into one shape seen from above. A basement is
@@ -2300,7 +2321,10 @@ it reaches; nothing outside the walls, such as eaves or steps, is drawn to measu
 | `plan/over-boundary` | The building reaches past an edge of the boundary, out of the plot |
 | `plan/boundary-crosses` | The boundary crosses itself or encloses no ground: nothing is measured from it |
 | `plan/not-checked-boundary` | The building has no outline to measure from, so no distance was measured |
-| `plan/site-things-drawn-only` | The site's things are drawn only, never measured or checked |
+| `plan/site-things-drawn-only` | What the site holds: its things, measured as drawn, never building |
+| `plan/site-thing-under-building` | One of the site's things stands under the building (WRT-90) |
+| `plan/site-thing-past-boundary` | One of the site's things reaches past the plot's boundary (WRT-90) |
+| `plan/site-canopy-over-building` | A tree's canopy reaches over the building (WRT-90) |
 
 ## The place
 

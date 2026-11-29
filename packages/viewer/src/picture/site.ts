@@ -50,33 +50,39 @@ export function sitePaints(look: Look, line: LineMetres) {
 export type SitePaints = ReturnType<typeof sitePaints>
 
 /** The order things are drawn in: the ground first, then what stands on it. */
-const ORDER: Readonly<Record<PlanSiteThing['kind'], number>> = { paving: 0, path: 1, pool: 2, tree: 3, fence: 4, gate: 5 }
+const ORDER: Readonly<Record<PlanSiteThing['kind'], number>> = {
+  lawn: 0, planting: 0, courtyard: 0, parking: 0, road: 0, street: 0,
+  paving: 0, deck: 0, steps: 0, 'bike-store': 0, pergola: 0, other: 0,
+  path: 1, kerb: 1, edging: 1, pool: 2, pond: 2, hedge: 3, tree: 3,
+  fence: 4, 'retaining-wall': 4, gate: 5, light: 6, 'assembly-point': 6,
+}
+
+/** WRT-90: the fill each kind's shapes take: water, green, a path's or paving's. */
+type FillPaint = 'pool' | 'tree' | 'path' | 'paving'
+const FILL: Readonly<Partial<Record<PlanSiteThing['kind'], FillPaint>>> = {
+  pool: 'pool', pond: 'pool', lawn: 'tree', planting: 'tree', hedge: 'tree', path: 'path', road: 'path', street: 'path', kerb: 'path', edging: 'path',
+}
 
 function thingNode(thing: PlanSiteThing, paint: SitePaints, mpp: number, index: number): SvgNode {
   const attrs = { 'data-part': 'site-thing', 'data-kind': thing.kind, 'data-id': thing.id, 'pointer-events': 'none' }
   const key = `site:${thing.id}:${index}`
   const children: SvgNode[] = []
-  switch (thing.kind) {
-    case 'paving':
-    case 'path':
-    case 'pool':
-      thing.rings.forEach((ring, i) => children.push(el('path', { d: closed(ring), ...paint[thing.kind] }, [], String(i))))
-      break
-    case 'fence':
-      thing.lines.forEach((line, i) => children.push(el('path', { d: open(line), ...paint.fence }, [], String(i))))
-      break
-    case 'gate':
-      thing.lines.forEach((line, i) => {
-        children.push(el('path', { d: open(line), ...paint.gate }, [], `g${i}`))
-        for (const [j, post] of [line[0]!, line.at(-1)!].entries()) children.push(el('circle', { cx: n(post.x), cy: n(-post.y), r: n(TRUNK_PX * mpp), ...paint.post }, [], `p${i}:${j}`))
-      })
-      break
-    case 'tree': {
-      const tree = thing.tree!
-      children.push(el('circle', { cx: n(tree.at.x), cy: n(-tree.at.y), r: n(tree.radius ?? CROWN_PX * mpp), ...paint.tree }, [], 'crown'))
-      children.push(el('circle', { cx: n(tree.at.x), cy: n(-tree.at.y), r: n(TRUNK_PX * mpp), ...paint.trunk }, [], 'trunk'))
-      break
-    }
+  thing.rings.forEach((ring, i) => children.push(el('path', { d: closed(ring), ...paint[FILL[thing.kind] ?? 'paving'] }, [], String(i))))
+  if (thing.kind === 'gate') {
+    thing.lines.forEach((line, i) => {
+      children.push(el('path', { d: open(line), ...paint.gate }, [], `g${i}`))
+      for (const [j, post] of [line[0]!, line.at(-1)!].entries()) children.push(el('circle', { cx: n(post.x), cy: n(-post.y), r: n(TRUNK_PX * mpp), ...paint.post }, [], `p${i}:${j}`))
+    })
+  } else thing.lines.forEach((line, i) => children.push(el('path', { d: open(line), ...paint.fence }, [], `l${i}`)))
+  if (thing.tree !== null) {
+    const tree = thing.tree
+    children.push(el('circle', { cx: n(tree.at.x), cy: n(-tree.at.y), r: n(tree.radius ?? CROWN_PX * mpp), ...paint.tree }, [], 'crown'))
+    children.push(el('circle', { cx: n(tree.at.x), cy: n(-tree.at.y), r: n(TRUNK_PX * mpp), ...paint.trunk }, [], 'trunk'))
+  }
+  // WRT-90: a thing at a point, a ringed dot.
+  if (thing.mark !== undefined) {
+    children.push(el('circle', { cx: n(thing.mark.x), cy: n(-thing.mark.y), r: n(TRUNK_PX * 2 * mpp), ...paint.fence }, [], 'ring'))
+    children.push(el('circle', { cx: n(thing.mark.x), cy: n(-thing.mark.y), r: n(TRUNK_PX * mpp), ...paint.post }, [], 'dot'))
   }
   return el('g', attrs, children, key)
 }
@@ -104,6 +110,7 @@ const sqr = (v: Vec2, w: Vec2): number => (v.x - w.x) ** 2 + (v.y - w.y) ** 2
 /** Where a thing's name is written: a shape's pole, a tree's trunk, the middle of a line's longest piece. */
 function labelAt(thing: PlanSiteThing): Vec2 | null {
   if (thing.tree !== null) return thing.tree.at
+  if (thing.mark !== undefined) return thing.mark
   const ring = [...thing.rings].sort((a, b) => b.length - a.length)[0]
   if (ring !== undefined) return poleOfInaccessibility(ring).point
   const line = [...thing.lines].sort((a, b) => sqr(b[0]!, b.at(-1)!) - sqr(a[0]!, a.at(-1)!))[0]

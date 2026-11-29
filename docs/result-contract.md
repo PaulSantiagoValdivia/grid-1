@@ -210,7 +210,7 @@ display chooses a point. Names from the plan are never translated.
 | `plan/out-of-range` | {thing} has a value out of range | {wanted} at {place} |
 | `plan/not-in-format` | {thing} has a field the format cannot read | {wanted} at {place} |
 | `plan/unknown-field` | {thing} has a field Grid does not know, "{field}" | one of the fields of {part}: … |
-| `plan/site-things-drawn-only` | The site's things are drawn only: {1 fence, 3 trees and 1 pool}, not measured or checked, and never taken as a wall, a room or a storey's height | nothing: the site's things are for the drawing |
+| `plan/site-things-drawn-only` | The site's things are the site's own: {1 fence, 3 trees and 1 pool}, measured as drawn and checked only for where they stand, never taken as a wall, a room or a storey's height | nothing: the site's things are measured with the site |
 | `plan/not-checked-boundary` | No distance to the plot's boundary was measured: {why the building has no outline} | walls that close the building's outline, on a floor at or above the ground floor |
 | `plan/boundary-crosses` | The site's boundary is not one closed shape, so no distance to it and no plot coverage is measured | the plot's corners in order round it, each edge meeting only the next |
 | `plan/note-no-place` | Note "{id}" names a room the plan does not have, so it is not drawn | a room id from the plan, or a point (at) |
