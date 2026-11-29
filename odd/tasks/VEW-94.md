@@ -25,9 +25,10 @@ and a second chain for the bath's line.
 - The second chain keeps the kind `wall`: nothing that draws or exports a dimension reads its kind
   but for rooms and radii, so no new kind is needed and no reader changes. Its ids are
   `wall-<side>-jog-<n>`, beside the first chain's `wall-<side>-<n>`, so a reader can tell the two
-  apart.
-- `wallMarks`: a centre-line mark of a thin wall that falls inside the faces of a thicker wall
-  meeting the facade at the same place is dropped, so the corner of a jog is one figure, not a
+  apart. A second chain that says no more than the first (two blocks side by side, as deep) is
+  left out, so a plan without a true jog draws as before.
+- `wallMarks`: a mark that falls inside the faces of a thick wall meeting the facade (a thin
+  wall's centre line, or the facade wall's own end cut at the corner) is dropped, so the corner of a jog is one figure, not a
   50 and a 130.
 - Angled facades and wings (`groupDimensions`) are unchanged. No tolerance is added: the line rule
   is the wall's own thickness, as before.
