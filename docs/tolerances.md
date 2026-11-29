@@ -209,6 +209,7 @@ is not asked whether it was typed in feet.
 | `pictureLongestSide` | limit | 4096 count | The most pixels a view picture may have along either side, its scale included (4K); larger is refused (VEW-87) |
 | `pictureNarrowest` | limit | 200 count | The fewest pixels across a view picture may be asked at; narrower is refused (VEW-87) |
 | `pictureScaleMost` | limit | 4 ratio | The most pixels per picture pixel a view may be drawn at; more is refused (VEW-87) |
+| `drawingReadableSide` | limit | 1600 count | The most pixels an elevation or a section takes along its longer side from its own shape when no size is asked; a taller drawing is framed shorter, so its words stay readable (VEW-92) |
 | `wallThinnest` | limit | 0.02 m | A thinner solid wall is questioned; a line with no substance should be virtual |
 | `wallThickest` | limit | 3 m (1.5 in a home) | A thicker wall is questioned |
 | `wallLowest` | limit | 0.1 m | A lower solid wall is questioned |

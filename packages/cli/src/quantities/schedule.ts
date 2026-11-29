@@ -8,6 +8,7 @@ import { factText, type DoorType, type Facts, type FloorPlan, type Opening, type
 import { english, said, type Said } from '@ongrid/floorplan/messages'
 import { planFacts, type FloorFacts, type OpeningFacts, type PlanFacts } from '../describe/facts'
 import { AREA_RULES, FLAT_RULE, notCounted, planAreas, type RoomNotCounted } from './areas'
+import { bedsIn, planBeds } from './beds'
 import { flatOfRoom, planFlatTypes, planFlats } from '@ongrid/floorplan/geometry'
 import { HEIGHT_RULE, roomHeight } from './measure'
 import { joinStates, type AreaState, type NumberState } from './state'
@@ -690,6 +691,8 @@ export interface FlatScheduleRow {
   readonly rooms: number
   /** Its rooms used as a bedroom. */
   readonly bedrooms: number
+  /** ARE-83: its beds, as `planBeds` counts them: the bed items in its rooms, else one per bedroom. */
+  readonly beds: number
   /** Net, in m², as grid_areas measures a flat. */
   readonly area: number
   readonly state: NumberState
@@ -704,18 +707,23 @@ export interface FlatMixRow {
   readonly mirrored: number
   /** ARE-15: the bedrooms of each flat of the type, when they all have as many; null when they differ or none is placed. */
   readonly bedrooms: number | null
+  /** ARE-83: the beds of all the flats of the type. */
+  readonly beds: number
   /** The share of all flats, 0 to 1. */
   readonly share: number
   readonly area: number
   /** The area of one flat of the type, on average; null with none placed. */
   readonly each: number | null
+  /** ARE-83: the type's area over its beds; null with no bed. */
+  readonly perBed: number | null
 }
 
 export interface FlatSchedule {
   readonly rows: readonly FlatScheduleRow[]
   /** By type: the plan's flat types in their order, then any type it names but does not state, then the flats with none. */
   readonly mix: readonly FlatMixRow[]
-  readonly total: { readonly flats: number; readonly area: number; readonly state: AreaState }
+  /** ARE-83: with the beds of all flats and their area per bed (null with no bed). */
+  readonly total: { readonly flats: number; readonly area: number; readonly beds: number; readonly perBed: number | null; readonly state: AreaState }
   /** The net area of the rooms in no flat: the common parts. */
   readonly notInFlats: number
   readonly rules: readonly string[]
@@ -729,6 +737,7 @@ export function flatSchedule(survey: Survey, options: { floors?: readonly string
   const areas = planAreas(survey, { floors: order.map((f) => f.id) })
   const names = new Map(order.map((f) => [f.id, f.name] as const))
   const uses = new Map(survey.plan.rooms.map((room) => [room.id, room.use] as const))
+  const counted = planBeds(survey)
   const rows: FlatScheduleRow[] = [...areas.flats]
     .sort((a, b) => compareIds(a.id, b.id))
     .map((flat, i) => ({
@@ -741,6 +750,7 @@ export function flatSchedule(survey: Survey, options: { floors?: readonly string
       floors: flat.floors.map((id) => names.get(id) ?? id),
       rooms: flat.rooms.length,
       bedrooms: flat.rooms.filter((id) => uses.get(id) === 'bedroom').length,
+      beds: bedsIn(counted, flat.rooms),
       area: flat.net,
       state: flat.state.state,
     }))
@@ -754,16 +764,19 @@ export function flatSchedule(survey: Survey, options: { floors?: readonly string
   const mix = kinds.map(({ type, name }): FlatMixRow => {
     const of = rows.filter((row) => row.type === type)
     const area = of.reduce((sum, row) => sum + row.area, 0)
-    const beds = [...new Set(of.map((row) => row.bedrooms))]
-    return { type, name, flats: of.length, mirrored: of.filter((row) => row.mirrored).length, bedrooms: beds.length === 1 ? beds[0]! : null, share: rows.length === 0 ? 0 : of.length / rows.length, area, each: of.length === 0 ? null : area / of.length }
+    const bedrooms = [...new Set(of.map((row) => row.bedrooms))]
+    const beds = of.reduce((sum, row) => sum + row.beds, 0)
+    return { type, name, flats: of.length, mirrored: of.filter((row) => row.mirrored).length, bedrooms: bedrooms.length === 1 ? bedrooms[0]! : null, beds, share: rows.length === 0 ? 0 : of.length / rows.length, area, each: of.length === 0 ? null : area / of.length, perBed: beds === 0 ? null : area / beds }
   })
   const state = joinStates(areas.flats.map((flat) => flat.state))
+  const area = rows.reduce((sum, row) => sum + row.area, 0)
+  const beds = rows.reduce((sum, row) => sum + row.beds, 0)
   return {
     rows,
     mix,
-    total: { flats: rows.length, area: rows.reduce((sum, row) => sum + row.area, 0), state },
+    total: { flats: rows.length, area, beds, perBed: beds === 0 ? null : area / beds, state },
     notInFlats: areas.notInFlats ?? areas.net,
-    rules: [FLAT_SCHEDULE_RULE, FLAT_RULE],
+    rules: [FLAT_SCHEDULE_RULE, FLAT_RULE, ...(beds === 0 ? [] : [english(said('beds.rule'))])],
   }
 }
 
@@ -774,11 +787,11 @@ export function flatScheduleCsv(schedule: FlatSchedule): string {
     const n = i + 1
     return [
       'flat', numberCell(name, n, 'number', r.number, false), textCell(name, n, 'flat id', r.id), textCell(name, n, 'name', r.name), r.typeName,
-      r.mirrored ? 'yes' : 'no', r.floors.join('; '), r.rooms, r.bedrooms, null, null, numberCell(name, n, 'area', r.area, false), sqFt(r.area), r.state,
+      r.mirrored ? 'yes' : 'no', r.floors.join('; '), r.rooms, r.bedrooms, r.beds, null, null, numberCell(name, n, 'area', r.area, false), sqFt(r.area), r.state,
     ]
   })
-  rows.push(['total', null, '', 'All flats', null, null, null, null, null, schedule.total.flats, null, schedule.total.area, sqFt(schedule.total.area), schedule.total.state.state])
-  rows.push(['total', null, '', 'In no flat', null, null, null, null, null, null, null, schedule.notInFlats, sqFt(schedule.notInFlats), null])
-  for (const m of schedule.mix) rows.push(['mix', null, m.type ?? '', m.name, m.name, null, null, null, m.bedrooms, m.flats, m.mirrored, m.area, sqFt(m.area), null])
-  return csv(['row', 'number', 'id', 'name', 'type', 'mirrored', 'floors', 'rooms', 'bedrooms', 'flats', 'mirrored flats', 'area m2', 'area sq ft', 'state'], rows)
+  rows.push(['total', null, '', 'All flats', null, null, null, null, null, schedule.total.beds, schedule.total.flats, null, schedule.total.area, sqFt(schedule.total.area), schedule.total.state.state])
+  rows.push(['total', null, '', 'In no flat', null, null, null, null, null, null, null, null, schedule.notInFlats, sqFt(schedule.notInFlats), null])
+  for (const m of schedule.mix) rows.push(['mix', null, m.type ?? '', m.name, m.name, null, null, null, m.bedrooms, m.beds, m.flats, m.mirrored, m.area, sqFt(m.area), null])
+  return csv(['row', 'number', 'id', 'name', 'type', 'mirrored', 'floors', 'rooms', 'bedrooms', 'beds', 'flats', 'mirrored flats', 'area m2', 'area sq ft', 'state'], rows)
 }

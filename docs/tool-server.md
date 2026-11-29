@@ -76,6 +76,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_start_works` | Marks every wall, door, window and room that states no phase as `existing`, so the plan as it stands is the building before the work and each change after it is the work; a part that states a phase keeps it |
 | `grid_phase_from` | Writes one plan with phases from two plans, `before` and `after`, paired by id: only in the first is demolished, only in the second is new, the same in both is existing, and a part that changed is new beside its old self `<id>-before`, demolished; writes `out`, changes neither plan |
 | `grid_start_fit_out` | Starts a fit-out on a base plan (`base`): writes a new plan (`plan`) that names the base and has the base's rooms, ids and names, as its own on the base's walls, which are read in as existing and stay read-only; a plan that holds parts is refused unless `replace`. The edits then change it, and rooms text written with a `base` line writes it again ([plan-file.md](plan-file.md#a-fit-out-on-a-base-plan)) |
+| `grid_copy_plan` | Copies the plan file (`plan`), as written, to a new file (`out`) to start another option from it; the edits then change the copy by naming it as `plan`, and the plan is never changed. `name` gives the copy a plan name of its own, the only thing it changes. The brief beside the plan is copied beside the copy unless it has one; the markers, seen marks and change log stay with the plan, and the copy's change log starts with the copy. A plan already at `out` is refused unless `replace`, and `grid_undo` on the copy takes a replace back (CMD-60) |
 | `grid_tidy` | Lists the faults where walls meet, each with its id and the fix Grid offers, and writes nothing; with `apply` (fault ids) or `all`, makes those fixes on the plan or `out`, and says what was made, what was skipped and why, and the faults left. A wall across a corner of a room at an angle is taken as the room's new face; a fix that would leave a room with no way in says so and lists those rooms in `seals` ([commands.md](commands.md#walls-that-do-not-meet-grid-tidy)) |
 | `grid_set` | Sets fields (`set`, each its whole value as the plan file holds it, lengths in metres) or takes them out (`unset`) on walls, rooms, floors, columns, stairs, ramps, bays and structural grids named by id (`parts`; `kind` when one id is used by two kinds): a wall's `height` or `arc`, a room's `floorOffset` or `height`, a floor's `elevation` or `outline`, a column's size. The plan schema checks every value and the drawing's checks the change, with nothing written when either refuses; a field another tool sets (facts, phases, a room's name, use and walls, a wall's thickness, ends and type) is refused naming it, and doors, windows and the site are left to their own tools. Answers with what each field was and is now, and the area verdict |
 | `grid_set_facts` | Sets facts of the person's own (`set`), takes them out (`unset`) or gives one room its number (`number`, `none` to leave it to Grid's count), on parts named by id (`parts`) or picked as `grid_find` picks them (`kind`, `floor`, `room`, `where`), and says what changed on which parts and what was so already ([below](#asking-across-the-parts-fields-find-and-count)) |
@@ -186,7 +187,7 @@ and every tool when `--tools` is left out. A group Grid does not know is refused
 |---|---|---|
 | `view` | describe, view, check, compare, diff, report a problem, the preview and its page's call, export, sheet, the seen mark, Grid's words and saved views | 7,900 tokens |
 | `areas` | areas, take-off, schedules, fields, find, count and measure | 5,800 tokens |
-| `write` | write rooms, the brief, set and write a building, levels, a fit-out, the plan's settings, the site and the trace image | 6,600 tokens |
+| `write` | write rooms, the brief, set and write a building, levels, a fit-out, a copy of the plan, the plan's settings, the site and the trace image | 6,600 tokens |
 | `edit` | every other change: openings, walls, types, rooms, items, stairs, parking, phases, facts, finishes, tidy, the start marker, undo and restore | 20,200 tokens |
 
 A tool another change adds and the table does not name goes in the group of its hint: a reading
@@ -531,6 +532,25 @@ Every `grid_view` picture takes the same four arguments (VEW-87):
 No side of a picture may pass 4096 px, its scale included; a larger one is refused before it is
 drawn when its size is known, and after when its height follows the plan's shape. `floor` `all`
 takes none of the four.
+
+### Elevations and sections at a paper scale
+
+An elevation (`kind=facade`) or a section (`kind=section`) takes `paper_scale` (VEW-92): `1:50`,
+`1:100` or `1:200`. It is laid out at that scale as a sheet lays it out, one picture pixel 0.6 pt
+on the paper (so 1:100 is about 47 px a metre), and every elevation and section drawn at one
+`paper_scale` has the same pixels per metre, whichever side or cut, so a set can be laid side by
+side and measured. Pass the same one to each drawing of a set. Under the drawing it carries its
+title and a scale bar about 50 mm long on the paper. An elevation's title is the way its side
+faces by the plan's stated north, and names the front when the plan's front faces it ("North
+(front) elevation 1:100"); with no north stated it names the side of the drawing ("Elevation of
+the drawing's north side"). A section is "Section A–A 1:100". The facade answer gives the title
+with or without a paper scale. `paper_scale` does not go with `width` or `aspect`, and a drawing
+too large for a picture at that scale is refused with the scales at which it fits.
+
+Left to its own shape (no `width`, `aspect` or `paper_scale`), an elevation or a section is
+framed no taller than 1600 px (`drawingReadableSide`), so a tower's drawing stays short enough
+that a reader that shrinks large pictures keeps its words readable; the bands under it are as
+before.
 
 ## A camera you can set, and saved views
 

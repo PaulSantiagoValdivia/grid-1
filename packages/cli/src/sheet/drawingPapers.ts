@@ -19,6 +19,8 @@ export const PAPER_NAMES = Object.keys(PAPERS) as PaperName[]
 export const SCALES_TRIED = [100, 200, 500] as const
 /** The scales offered when a floor does not fit: the usual ones for a building. */
 export const COMMON_SCALES = [20, 25, 50, 100, 200, 250, 500, 1000] as const
+/** VEW-92: the scales an agent may draw an elevation or a section at in `grid_view`, as N in 1:N. */
+export const VIEW_PAPER_SCALES = [50, 100, 200] as const
 /** The largest N a scale may have: 1:1000, as the DXF's sheet allows. */
 export const SCALE_MAX = 1000
 

@@ -80,7 +80,8 @@ describe('ARE-15 the unit mix (done when 1)', () => {
     expect(total.area).toBeCloseTo(mix[0]!.area + mix[1]!.area, 1)
     expect(reply.text).toContain('Mix by type:\n  "One bedroom": 2 flats (1 mirrored), 1 bedroom each, 50.0% of the flats, 136.53 m²')
     expect(reply.text).toContain('  "Two bedrooms": 2 flats (1 mirrored), 2 bedrooms each, 50.0% of the flats, 198.46 m²')
-    expect(reply.text).toContain('All flats: 4 flats, 335.00 m². In no flat: 84.49 m².')
+    // ARE-83: with the beds of all flats, one per bedroom with no bed drawn, and the area per bed.
+    expect(reply.text).toContain('All flats: 4 flats, 335.00 m²; 6 beds, 55.83 m² per bed. In no flat: 84.49 m².')
   })
 })
 

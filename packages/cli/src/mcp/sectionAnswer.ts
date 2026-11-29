@@ -7,7 +7,10 @@ import type { PixelTransform } from '../draw/pictureTransform'
 import type { FloorPlan } from '@ongrid/floorplan/geometry'
 import { levelText, sectionGroundLine, type PlanSection, type SectionLine } from '@ongrid/floorplan/geometry/section'
 import type { SectionChain } from '@ongrid/floorplan/geometry/sectionDimensions'
-import { sectionView, type PictureSize } from '../draw/views'
+import { sectionPaperPixels, sectionView, type PictureSize } from '../draw/views'
+import { sectionTitle } from '@ongrid/viewer/src/picture/sideTitle'
+import { ENGLISH_WORDS } from '@ongrid/viewer/src/picture/words'
+import { checkPaperFits } from './paperScale'
 import { drawingLook, type LookName } from '../draw/viewNames'
 import { m, type Answer } from './toolkit'
 import type { Display } from '@ongrid/floorplan/types/units'
@@ -39,6 +42,9 @@ function chainLines(chains: readonly SectionChain[]): string[] {
 /** MSG-11: the picture's own words are in `language`; the answer's text stays the tool's English, as a facade's does. */
 export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: LookName, language?: Language, display?: Display, size?: PictureSize, dimensions = true): Promise<Answer & { readonly image: NonNullable<Answer['image']>; readonly picture: { readonly svg?: () => string; readonly bounds: null; readonly pixelToMetres?: PixelTransform } }> {
   const look = asked === drawingLook(asked) ? asked : `${drawingLook(asked)} (asked as ${asked})`
+  // VEW-92: refused before it is drawn when it would be too large at the paper scale asked.
+  const paper = size?.paperScale
+  if (paper !== undefined) checkPaperFits(paper, (scale) => sectionPaperPixels(plan, line, scale, { ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), dimensions }), size?.scale)
   const view = await sectionView(plan, line, asked, language, display, size, dimensions)
   const { section, chains } = view
   const walls = section.parts.filter((p) => p.kind === 'wall').length
@@ -46,6 +52,7 @@ export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: L
   const columns = section.parts.filter((p) => p.kind === 'column').length
   const lines = [
     `Section from (${m(line.from.x)}, ${m(line.from.y)}) to (${m(line.to.x)}, ${m(line.to.y)}), looking to the ${line.toward} of the line, ${look}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. Across the picture, x runs from its left; levels and heights are in ${display?.length ?? plan.display?.length ?? 'm'} from the ground floor's floor level (the data below is in metres). Look at the picture before you describe it.`,
+    ...(paper === undefined ? [] : [say(DEFAULT_LANGUAGE, 'view.paperScale.drawn', { scale: `1:${paper}`, px: view.pxPerMetre.toFixed(1), title: sectionTitle('A', ENGLISH_WORDS, paper) })]),
     section.parts.length === 0
       ? 'The line cuts nothing of the building: draw it across the walls.'
       : `It cuts ${count(walls, 'wall')}${stairs > 0 ? `, ${count(stairs, 'stair')}` : ''}${columns > 0 ? `, ${count(columns, 'column')}` : ''} and ${count(section.rooms.length, 'room')}; the cut parts join into ${count(section.cut.length, 'shape')}.`,

@@ -65,7 +65,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
   // CMD-54: one more, the refusal of --dry-run beside --layout, --scan or --from.
-  'packages/cli/src/command/main.ts': [67, 'command'],
+  // CMD-60: one more, grid copy's summary.
+  'packages/cli/src/command/main.ts': [68, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
   // CMD-30: one more, the refusal of an invisible character.
@@ -206,6 +207,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/finishesTool.ts': [23, 'tools'],
   // WRT-75: grid_start_fit_out, its help, its arguments and its refusals.
   'packages/cli/src/mcp/fitOutTool.ts': [13, 'tools'],
+  // CMD-60: grid_copy_plan, its help, its arguments, its answer and its refusals.
+  'packages/cli/src/mcp/copyTool.ts': [14, 'tools'],
   // CMD-42: grid_set, its help and its argument checks.
   // WRT-79: two more, the roof argument and its refusal.
   // LVL-29: six more, the roofPart argument, its refusals and the overhang in the roof argument.
@@ -247,7 +250,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
   // VEW-91: two more, grid_measure's levels and its refusal.
   // WRT-90: one more, a site thing measured that cannot be drawn.
-  'packages/cli/src/mcp/readTools.ts': [435, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [436, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -474,7 +477,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [461, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [462, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -728,7 +731,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/WRT-89.md).
     // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
     // within the ceiling (odd/tasks/WRT-90.md).
-    expect(left).toBeLessThanOrEqual(2805)
+    // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
+    expect(left).toBeLessThanOrEqual(2806)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
