@@ -26,7 +26,11 @@ its beds and the area per bed from Grid, without counting them by hand:
   `FlatSchedule.total.beds` and `perBed`; the CSV gains a `beds` column.
 - `quantities/lettable.ts`: `peopleRatios` takes the bed count beside the seating count; with no
   `beds` figure given, the counted beds give the area per bed, as the counted covers and desks
-  already do. A ratio of beds for the whole building also carries `per.support`.
+  already do, once the plan draws a bed. A ratio of beds for the whole building also carries
+  `per.support`. Decision, taken while building: a plan of bedrooms with no bed drawn (a home)
+  says its beds in the mix and the comparison but gets no ratio of its own, so a home's answers
+  stay as short as before (the tool server's answer-length test holds them under 4,000
+  characters); a figure of beds given, or a bed drawn, gives the ratio.
 - `quantities/compare.ts`: `OptionRow.beds`; `mcp/lettableAnswer.ts` and `compare.ts` pass the
   count in; `mcp/readTools.ts` words the new figures (the flats schedule, the compare line, the
   output schema).
