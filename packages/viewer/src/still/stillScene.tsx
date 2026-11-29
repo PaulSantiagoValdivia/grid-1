@@ -9,8 +9,8 @@
 import * as THREE from 'three'
 import { _roots, advance, createRoot, extend, flushSync, type RootState } from '@react-three/fiber'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
-import { floorElevations } from '@ongrid/floorplan/geometry'
-import { BuildingScene, type SceneSun } from '../canvas3d/BuildingScene'
+import { floorElevations, softGroundShadow } from '@ongrid/floorplan/geometry'
+import { BuildingScene, sceneLightToward, type SceneSun } from '../canvas3d/BuildingScene'
 import { buildingFrame, buildingGround, buildingLayout, type BuildingFrame, type BuildingGround, type BuildingLayout } from '../canvas3d/building'
 import type { CameraRecord } from '@ongrid/floorplan/geometry'
 import { openingCamera, recordCamera } from '../canvas3d/camera'
@@ -34,6 +34,8 @@ export interface StillSceneOptions {
   readonly inside?: boolean
   /** CNT-58: the sun the light shines from; Grid's fixed light when left out. */
   readonly sun?: SceneSun | null
+  /** VEW-93: a soft shadow of the plan on the ground, from the scene's light. None when left out. */
+  readonly groundShadow?: boolean
 }
 
 export interface StillScene {
@@ -75,6 +77,11 @@ export function stillScene(plan: FloorPlan, options: StillSceneOptions): StillSc
   const layout = buildingLayout(plan, focus, elevations, options.roof, inside)
   const frame = buildingFrame(plan, elevations, focus, options.roof)
   const ground = buildingGround(plan, layout, elevations)
+  // VEW-93: the core casts the shadow from the light the scene shines with, turned onto the plan (C4).
+  const light = sceneLightToward(frame, options.sun ?? null)
+  const groundShadow = options.groundShadow === true
+    ? softGroundShadow(plan, { toward: { x: light[0], y: -light[2] }, elevation: (Math.atan2(light[1], Math.hypot(light[0], light[2])) * 180) / Math.PI })
+    : null
 
   // Fiber keeps one root per canvas: any object will do as the key.
   const canvas = {}
@@ -89,7 +96,7 @@ export function stillScene(plan: FloorPlan, options: StillSceneOptions): StillSc
 
   let store: ReturnType<typeof root.render> | undefined
   flushSync(() => {
-    store = root.render(<BuildingScene floorPlan={plan} layout={layout} frame={frame} colors={options.colors} ground={ground} ceilings={inside} sun={options.sun ?? null} />)
+    store = root.render(<BuildingScene floorPlan={plan} layout={layout} frame={frame} colors={options.colors} ground={ground} ceilings={inside} sun={options.sun ?? null} groundShadow={groundShadow} />)
   })
   const state: RootState = store!.getState()
   // One frame, as the app draws before anything is seen: it puts every part at rest.

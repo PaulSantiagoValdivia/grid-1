@@ -10,7 +10,7 @@ import type { Display } from '@ongrid/floorplan/types/units'
 import type { Language } from '@ongrid/floorplan/messages'
 import { poleOfInaccessibility, type Bounds, type CameraRecord, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
 import type { Picture } from '@ongrid/viewer/src/picture'
-import { LOOKS as PICTURE_LOOKS, CAPTION_PX, DEFAULT_WIDTH, comparisonPicture, facadePicture, sitePlanPicture, fileHeight, fullHeight, pictureToSvg, planPicture, PICTURE_FONT, type FaultLine, type PictureShow, type TracePicture } from '@ongrid/viewer/src/picture'
+import { LOOKS as PICTURE_LOOKS, CAPTION_PX, DEFAULT_WIDTH, comparisonPicture, facadePicture, sitePlanPicture, fileHeight, fullHeight, pictureToSvg, planPicture, PICTURE_FONT, type ComparisonPictureOptions, type FaultLine, type PictureShow, type TracePicture } from '@ongrid/viewer/src/picture'
 import { planFacade, planFloors, planSection, resolveFloor, type BuildingComparison, type Facade, type FacadeSide, type SitePlan } from '@ongrid/floorplan/geometry'
 import { el, toSvg } from '@ongrid/viewer/src/picture/svgNode'
 import { sectionFraming, sectionPicture } from '@ongrid/viewer/src/picture/section'
@@ -210,10 +210,11 @@ export async function siteView(plan: FloorPlan, options: { look: LookName; langu
  * in their colours, and the changed rooms labelled with their old and new area. The core says
  * what changed (`marks`); the viewer draws it (`comparisonPicture`).
  */
-export async function comparisonView(comparison: Pick<BuildingComparison, 'aligned' | 'marks'>, later: FloorPlan, floor: string | undefined, language?: Language): Promise<PlanView & { readonly floor: string }> {
+export async function comparisonView(comparison: Pick<BuildingComparison, 'aligned' | 'marks'>, later: FloorPlan, floor: string | undefined, language?: Language, told: Omit<ComparisonPictureOptions, 'floor' | 'language' | 'width'> = {}): Promise<PlanView & { readonly floor: string }> {
   const shown = resolveFloor(later, floor)
   // MSG-34: its key, its labels and its caption in `language`, else the later plan's own.
-  const picture = comparisonPicture(comparison.aligned, later, comparison.marks, { floor: shown, ...(language === undefined ? {} : { language }) })
+  // CMD-61: with its title, its numbered changes and issues and its turn, when told them.
+  const picture = comparisonPicture(comparison.aligned, later, comparison.marks, { ...told, floor: shown, ...(language === undefined ? {} : { language }) })
   const png = await pictureToPng(picture)
   return { png, width: picture.width, height: fileHeight(picture), pxPerMetre: picture.width / picture.view.width, floor: shown }
 }
@@ -327,7 +328,7 @@ export interface CameraView {
  * the same record. A camera outside every room sees the ground grid; one in a room does not.
  * VEW-19: the roof is drawn as `roof` says, else as every still decides (`stillRoofShown`).
  */
-export async function cameraView(plan: FloorPlan, camera: CameraRecord, language?: Language, roof?: boolean, sun?: SceneSun, size?: PictureSize): Promise<CameraView> {
+export async function cameraView(plan: FloorPlan, camera: CameraRecord, language?: Language, roof?: boolean, sun?: SceneSun, size?: PictureSize, look: 'light' | 'presentation' = 'light'): Promise<CameraView> {
   const drawn = roof ?? stillRoofShown(plan, { focus: camera.cut, inside: camera.standingIn.room !== null })
   // VEW-17: the caption band under the still is part of its size.
   // VEW-26: a record framed in portrait (a tower) is drawn standing up, as many pixels.
@@ -338,7 +339,7 @@ export async function cameraView(plan: FloorPlan, camera: CameraRecord, language
   const scale = size?.scale ?? 1
   const width = Math.max(1, Math.round(asked * scale))
   const height = Math.max(1, Math.round(tall * scale))
-  const image = planStill(plan, { camera, width, height: height - captionHeight(width), look: 'light', supersample: 2, roof: drawn, ...(sun === undefined ? {} : { sun }) })
+  const image = planStill(plan, { camera, width, height: height - captionHeight(width), look, supersample: 2, roof: drawn, ...(sun === undefined ? {} : { sun }) })
   return { png: await png(image, language), camera, roof: drawn }
 }
 

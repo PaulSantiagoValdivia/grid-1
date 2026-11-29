@@ -539,6 +539,8 @@ and no roof, and a garden wall standing apart carries neither.
 | `site.fall` | CNT-49: a fall of the ground, `slope` in percent toward one of the eight compass points of the drawing (`toward`), through `site.ground`, else 0, at the middle of the building. Rooms text writes `ground slope 30% toward south` (or `slope 30% toward south`); `grid_set_site` takes `slope` and `toward` |
 | `site.groundEdges` | CNT-49: the ground along edges of the plot, each `edge` (its number, as `streets` names them) with its level at its first corner (`start`) and at its second (`end`, else the same): a street that falls along the plot. Rooms text writes `ground edge 1 0 to -3`; `grid_set_site` takes `ground_edges` |
 | `site.spotLevels` | VEW-86: the ground's level at points of the plan, each `{ "at": [x, y], "level": m }` in the same datum: one at each corner of the building, or a line of them down a street or across a terrace; two lines a few centimetres apart are a step. With them the ground passes through every stated level (see below). One level at a point; not with `fall`. `grid_set_site` takes `spot_levels` (`"x,y level"` each) |
+| `site.breaklines` | LVL-30: lines the ground bends along, each `{ "points": [[x, y, level], …], "label": "top of bank" }`, two or more points with the ground's level at each, in the same datum: the top of a bank, its toe, a kerb, a lake bed's edge. The ground runs straight along each between its points. Lines may meet at a point but not cross; not with `fall`. `grid_set_site` takes `breaklines` (`"x,y level x,y level …"` each) |
+| `site.pads` | LVL-30: areas of the ground cut or filled flat, each `{ "points": [[x, y], …], "level": m, "label": "house pad" }`, three or more corners in order round it: a house pad on a hillside, a terrace. The ground inside is at its level and runs from its edge to the levels round it. Its edges may meet the breaklines but not cross them; not with `fall`. `grid_set_site` takes `pads` (`"level x,y x,y x,y …"` each) |
 | floor `parapet` | Metres the floor's outside walls rise above its roof. Unstated, no parapet |
 | room `void` | The room is open to the floor below: no floor of its own |
 | room `ceiling` | The room has a ceiling, at its `height` (else its storey's). `lowered` lists the zones lower than the rest, each with `points` (its outline, three or more) and `height` (from the room's floor), and an optional `name`. A zone is clipped to its room |
@@ -586,8 +588,18 @@ and elevations draw its true profile: the ground line bends at each level and st
 of levels stand close, the earth hatch follows it, and a lower floor under the high side stands in
 its hole, shown on the low side instead of cut off. A section's or facade's `ground.profile` gives
 the profile's points, `[x, level]` along the line or `[u, level]` across the face; the slope words
-(`grid_set_site`'s fall in percent, the 3D ground sheet) still read the one even slope nearest the
-levels.
+(`grid_set_site`'s fall in percent) still read the one even slope nearest the levels.
+
+Breaklines and pads (LVL-30) are part of the same ground. Their points are levels the site states,
+and every piece of a breakline and every edge of a pad is an edge of the triangles (each one the
+triangles miss is split at its middle until it is, at most 2,000 points added): the ground runs
+straight along a breakline and bends at it, so a section across a bank has a corner at its top and
+at its toe, and it lies flat on a pad, the bank round it running from the pad's edge to the levels
+outside. A spot level stated inside a pad is not met, and `grid_set_site` says how far the pad is off
+it. The ground-floor rule, the below-ground and way-out checks and the height read that ground at
+each wall, so a house on its pad on a hillside stands on the ground. The 3D views and the GLB draw
+the ground as that surface, each of its planar pieces lifted as it lies (`sceneGround`'s `facets`);
+on one even slope they tilt the one sheet as before. A plan with none of them reads as before.
 
 ## Sloped roofs and ceilings
 
@@ -1123,6 +1135,14 @@ Rooms text writes straight walls: a floor with a curved wall is read back in Gri
 against a wall, stretch) leave a curved wall as it is and refuse a change that would move or cut
 one. A curved wall an edit does not touch is no reason to refuse it: two rooms that share a
 straight wall merge though either has a curved wall round it (CNT-22); an opening on it can still be widened, moved along it from its start or end, or turned.
+A curved wall that lies wholly on one side of a change is carried whole, its ends and centre
+moved together and its sweep, doors and windows as they were (WRT-91): a stretch moves a curve
+whose two ends are beyond its line (a bay on the front that grows, an apse or a round pavilion
+on that side); moving a side moves a curve in it or with both ends on it (a bay between two
+pieces of a front, an apse on a nave's end wall), and a bay in line with a side is part of that
+side by its compass word; a split takes a rectangle with a curve in one side, its curve given to
+the part it lies in. A curve with one end each side of the line, one end on a moved side, or
+under a new wall is still refused by name.
 Squaring a scan leaves a curved wall as it is, and refuses to square a wall that ends on one.
 The wall faults leave a curved wall out: none of them is about one, and `grid tidy` moves none.
 
