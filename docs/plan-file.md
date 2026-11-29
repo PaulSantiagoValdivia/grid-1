@@ -1116,6 +1116,14 @@ Rooms text writes straight walls: a floor with a curved wall is read back in Gri
 against a wall, stretch) leave a curved wall as it is and refuse a change that would move or cut
 one. A curved wall an edit does not touch is no reason to refuse it: two rooms that share a
 straight wall merge though either has a curved wall round it (CNT-22); an opening on it can still be widened, moved along it from its start or end, or turned.
+A curved wall that lies wholly on one side of a change is carried whole, its ends and centre
+moved together and its sweep, doors and windows as they were (WRT-91): a stretch moves a curve
+whose two ends are beyond its line (a bay on the front that grows, an apse or a round pavilion
+on that side); moving a side moves a curve in it or with both ends on it (a bay between two
+pieces of a front, an apse on a nave's end wall), and a bay in line with a side is part of that
+side by its compass word; a split takes a rectangle with a curve in one side, its curve given to
+the part it lies in. A curve with one end each side of the line, one end on a moved side, or
+under a new wall is still refused by name.
 Squaring a scan leaves a curved wall as it is, and refuses to square a wall that ends on one.
 The wall faults leave a curved wall out: none of them is about one, and `grid tidy` moves none.
 

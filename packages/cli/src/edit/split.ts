@@ -13,11 +13,11 @@
  *
  * Pure: a survey in, a patch out.
  */
-import { indexPlan, sub, tolerance, wallAxis, wallEndInOpening, withPatterns, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
+import { curveExtremes, indexPlan, sub, tolerance, wallAxis, wallCurve, wallEndInOpening, wallPath, withPatterns, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
 import { english, joined, name as idName, num, said as sentence } from '@ongrid/floorplan/messages'
 import { countedFacts, heightStated, placeFacts } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
-import { surveyPlan, type Survey } from '../quantities/survey'
+import { surveyPlan, type RoomEdge, type Survey } from '../quantities/survey'
 import { refuseCurved, type Direction, type Patch, type RoomChange } from './edits'
 import { planAfter, roomNets } from './after'
 import { freshId, usedIds } from './merge'
@@ -39,16 +39,59 @@ export function facing(edge: { from: Vec2; to: Vec2; length: number }): Directio
   return null
 }
 
+/**
+ * WRT-91: a room's outline with each curved wall's pieces taken as one edge, its chord, so a
+ * rectangle with a bay in one side reads as a rectangle with that wall on the side.
+ */
+function chorded(edges: readonly RoomEdge[]): RoomEdge[] {
+  const curvedAs = (a: RoomEdge | undefined, b: RoomEdge): boolean => a !== undefined && b.wall !== null && b.wall.arc !== undefined && a.wall === b.wall
+  // Start where no curve runs on from the edge before, so a curve is never cut in two.
+  const k = edges.findIndex((edge, i) => !curvedAs(edges[(i + edges.length - 1) % edges.length], edge))
+  const ring = k <= 0 ? [...edges] : [...edges.slice(k), ...edges.slice(0, k)]
+  const out: RoomEdge[] = []
+  for (const edge of ring) {
+    const last = out[out.length - 1]
+    if (curvedAs(last, edge)) {
+      const to = edge.to
+      out[out.length - 1] = { ...last!, to, length: Math.hypot(to.x - last!.from.x, to.y - last!.from.y) }
+    } else out.push(edge)
+  }
+  return out
+}
+
+/** WRT-91: how far a curved wall reaches along x or y: its stations and its furthest points. */
+function curveSpan(wall: Wall, alongX: boolean): [number, number] {
+  const curve = wallCurve(wall)
+  const points = [...wallPath(wall), ...(curve === null ? [] : curveExtremes(curve))]
+  const values = points.map((p) => (alongX ? p.x : p.y))
+  return [Math.min(...values), Math.max(...values)]
+}
+
 /** A rectangle's inside box and the walls on each of its sides, in the order its outline meets them. */
 export function rectangleSides(survey: Survey, roomId: string): { box: { x0: number; y0: number; x1: number; y1: number }; sides: Record<Direction, Wall[]> } {
   const room = survey.byId.get(roomId)!
   const name = quoted(room.facts.name)
-  if (room.facts.shape?.rectangle !== true || room.holes.length > 0) throw new EditRefused(`${name} is not a plain rectangle square to the drawing; this tool splits rectangles only. Write the plan again with grid_write_rooms.`)
-  const xs = room.polygon.map((p) => p.x)
-  const ys = room.polygon.map((p) => p.y)
+  const notRectangle = (): never => {
+    throw new EditRefused(`${name} is not a plain rectangle square to the drawing; this tool splits rectangles only. Write the plan again with grid_write_rooms.`)
+  }
+  const curved = room.edges.some((edge) => edge.wall !== null && edge.wall.arc !== undefined)
+  if ((!curved && room.facts.shape?.rectangle !== true) || room.holes.length > 0) notRectangle()
+  // WRT-91: with a curve in a side, the rectangle is the outline with the curve's chord.
+  const outline: RoomEdge[] = curved ? chorded(room.edges) : [...room.edges]
+  const xs = outline.map((e) => e.from.x)
+  const ys = outline.map((e) => e.from.y)
   const box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+  if (curved) {
+    const near = (a: number, b: number): boolean => Math.abs(a - b) <= tolerance('joint')
+    const onBox = (p: Vec2): boolean => near(p.x, box.x0) || near(p.x, box.x1) || near(p.y, box.y0) || near(p.y, box.y1)
+    const square = (e: RoomEdge): boolean => (near(e.from.x, e.to.x) && (near(e.from.x, box.x0) || near(e.from.x, box.x1))) || (near(e.from.y, e.to.y) && (near(e.from.y, box.y0) || near(e.from.y, box.y1)))
+    if (!outline.every((e) => e.length > 0 && onBox(e.from) && square(e))) notRectangle()
+    // Each side's walls are listed in the order the outline meets them from its south-west corner (C3).
+    const corner = outline.findIndex((e) => near(e.from.x, box.x0) && near(e.from.y, box.y0))
+    if (corner > 0) outline.push(...outline.splice(0, corner))
+  }
   const sides: Record<Direction, Wall[]> = { north: [], east: [], south: [], west: [] }
-  for (const edge of room.edges) {
+  for (const edge of outline) {
     const side = facing(edge)
     if (side === null) throw new EditRefused(`${name} has a side at an angle; this tool handles right angles only.`)
     if (edge.wall === null) throw new EditRefused(`The ${side} side of ${name} lies on none of its walls; grid_check says why.`)
@@ -76,7 +119,6 @@ export interface SplitRequest {
 export function splitRoom(survey: Survey, roomId: string, request: SplitRequest): Patch {
   const plan = survey.plan
   const room = plan.rooms.find((r) => r.id === roomId)!
-  refuseCurved(room.boundary.map((id) => plan.walls.find((w) => w.id === id)), 'splitRoom')
   const name = quoted(survey.byId.get(roomId)!.facts.name)
   const used = usedIds(survey)
   if (used.has(request.newRoom.id)) throw new EditRefused(english(sentence('edit.idTaken.newRoom', { id: idName(request.newRoom.id), holder: idHolder(plan, request.newRoom.id) })))
@@ -91,10 +133,19 @@ export function splitRoom(survey: Survey, roomId: string, request: SplitRequest)
   }
   const c = side === 'east' ? box.x1 - size - t / 2 : side === 'west' ? box.x0 + size + t / 2 : side === 'north' ? box.y1 - size - t / 2 : box.y0 + size + t / 2
   const [lo, hi]: [Direction, Direction] = across ? ['south', 'north'] : ['west', 'east']
+  // WRT-91: a curve in a side stays whole with the part it lies in; a new wall on it or across it is refused by name.
+  const spanOf = new Map<string, [number, number]>()
+  for (const wall of [...sides.north, ...sides.east, ...sides.south, ...sides.west]) {
+    if (wall.arc === undefined || spanOf.has(wall.id)) continue
+    const span = curveSpan(wall, across)
+    if (span[1] > c - t / 2 && span[0] < c + t / 2) refuseCurved([wall], 'splitRoom')
+    spanOf.set(wall.id, span)
+  }
   const index = indexPlan(plan)
   /** Where the new wall's line meets the centre line of the wall on that side. */
   const meet = (on: Direction): { wall: Wall; at: [number, number] } => {
     for (const wall of sides[on]) {
+      if (wall.arc !== undefined) continue
       const axis = wallAxis(wall)
       const k = across ? axis.dir.x : axis.dir.y
       if (Math.abs(k) < tolerance('parallel')) continue
@@ -136,9 +187,16 @@ export function splitRoom(survey: Survey, roomId: string, request: SplitRequest)
       }
       for (const wall of sides[s]) {
         if (s === lo || s === hi) {
+          const mine = keepLow ? [across ? box.x0 : box.y0, c] : [c, across ? box.x1 : box.y1]
+          const span = spanOf.get(wall.id)
+          if (span !== undefined) {
+            // WRT-91: a curve lies wholly on one side of the new wall, checked above.
+            if ((span[0] + span[1]) / 2 < mine[0]! || (span[0] + span[1]) / 2 > mine[1]!) continue
+            list.push(wall.id)
+            continue
+          }
           const axis = wallAxis(wall)
           const a = across ? [axis.start.x, axis.end.x] : [axis.start.y, axis.end.y]
-          const mine = keepLow ? [across ? box.x0 : box.y0, c] : [c, across ? box.x1 : box.y1]
           if (Math.min(Math.max(...a), mine[1]!) - Math.max(Math.min(...a), mine[0]!) < 0.02) continue
         }
         list.push(wall.id)

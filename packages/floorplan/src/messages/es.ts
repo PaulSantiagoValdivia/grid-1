@@ -3922,6 +3922,8 @@ export const es: Messages = {
   'edit.curved.doing.stretch': 'estirar el plano',
   'edit.curved.doing.thickness': 'cambiar el grosor de un muro',
   'edit.curved.along': 'El muro {wall} es curvo: un punto a lo largo de él se mide desde su inicio o su final, a lo largo de la curva, no desde {from}.',
+  'edit.curved.carried.one': 'El muro curvo {walls} se movió entero: su curva, y las puertas y ventanas a lo largo de ella, quedan como estaban.',
+  'edit.curved.carried.many': 'Los muros curvos {walls} se movieron enteros: sus curvas, y las puertas y ventanas a lo largo de ellas, quedan como estaban.',
   'edit.square.curvedLeft.one': 'El muro curvo {walls} se deja como está: escuadrar solo gira muros rectos.',
   'edit.square.curvedLeft.many': 'Los muros curvos {walls} se dejan como están: escuadrar solo gira muros rectos.',
   'edit.square.onlyCurved': 'Solo hay muros curvos marcados para escuadrar ({walls}), y escuadrar solo gira muros rectos: nada se movería.',
