@@ -59,6 +59,11 @@ describe('ARE-83: the area per bed', () => {
     expect(beds.per.support).toBeCloseTo(netOf(areas, 'c') / 3, 9)
   })
 
+  it('gives no area per bed of its own on a plan of bedrooms with no bed drawn, as a home', () => {
+    const { people } = ratios(survey([], { zones: 'bedroom' }))
+    expect(people).toEqual([])
+  })
+
   it('keeps the person\'s figure first, with its support area over their count', () => {
     const s = survey([bed('a1', 2, 2)])
     const { areas, people } = ratios(s, { asked: { beds: { count: 10 } } })

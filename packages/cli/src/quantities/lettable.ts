@@ -17,7 +17,7 @@
  *   covers, keys, beds, capacity), the gross internal, gross external, net and lettable area per
  *   one; a figure for named rooms is measured on their net. With no figure, the covers and desks
  *   counted from the furniture (ARE-67) give theirs, and the beds counted in the plan (ARE-83)
- *   theirs. A figure of beds for the whole building also gives the support area per bed: the net of
+ *   theirs once it draws a bed (a plan of bedrooms with none drawn, a home, says its beds only). A figure of beds for the whole building also gives the support area per bed: the net of
  *   the rooms that hold no bed, over the beds.
  *
  * Pure: the area figures in, square metres and shares out. The words are in the message files.
@@ -241,7 +241,8 @@ export interface PeopleRatio {
 
 /** ARE-83: what the plan counts itself, where no figure is given: the furniture's seats and desks, and the beds. */
 export interface PeopleCounted extends SeatingTotal {
-  readonly beds?: Pick<PlanBeds, 'total' | 'byRoom'>
+  /** The beds give the area per bed once the plan draws one, as the covers and desks come from the furniture. */
+  readonly beds?: Pick<PlanBeds, 'total' | 'fromItems' | 'byRoom'>
 }
 
 /**
@@ -287,7 +288,7 @@ export function peopleRatios(
       }
       continue
     }
-    const fromFurniture = counted === undefined ? 0 : kind === 'covers' ? counted.covers : kind === 'desks' ? counted.desks : kind === 'beds' ? (beds?.total ?? 0) : 0
+    const fromFurniture = counted === undefined ? 0 : kind === 'covers' ? counted.covers : kind === 'desks' ? counted.desks : kind === 'beds' && (beds?.fromItems ?? 0) > 0 ? beds!.total : 0
     if (fromFurniture > 0) {
       const per = (area: number | null): number | null => (area === null ? null : area / fromFurniture)
       out.push({ kind, count: fromFurniture, from: 'counted', rooms: [], per: { grossInternal: per(areas.grossInternal), grossExternal: per(areas.grossExternal), net: per(areas.net), lettable: per(lettable.lettable), ...(kind === 'beds' ? support(fromFurniture) : {}) } })

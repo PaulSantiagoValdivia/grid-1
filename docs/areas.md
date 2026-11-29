@@ -219,7 +219,8 @@ Given who the building is for, `people` in the call or in the brief
 area per one: per pupil, per key, per cover. A figure for named rooms (80 covers in the dining
 hall) is measured on those rooms' net only. With no figure, the covers and desks counted from the
 furniture ([tool-server.md](tool-server.md#seats-desks-and-covers-counted-from-the-furniture)) give
-theirs, and the beds counted in the plan ([below](#beds)) theirs, said as counted. The figure is
+theirs, and the beds counted in the plan ([below](#beds)) theirs once the plan draws a bed, said
+as counted. The figure is
 the person's, never an occupancy Grid works out.
 
 ### Beds
@@ -228,7 +229,8 @@ ARE-83 (`planBeds` in `packages/cli/src/quantities/beds.ts`): each bed drawn (fu
 `bed`) is one bed, whatever its size, counted in the room that holds the middle of it, a zone's
 bed in its room. A room with no bed drawn holds one bed for each of its zones used as a bedroom,
 else one when it is used as a bedroom itself, so a plan drawn without furniture still has its
-beds. The beds give the area per bed with no figure given, and a figure of beds for the whole
+beds. Once the plan draws a bed, the beds give the area per bed with no figure given (a plan of
+bedrooms with none drawn, such as a home, says its beds and no ratio), and a figure of beds for the whole
 building, given or counted, gives the support area per bed too (`per.support`): the net of the
 rooms that hold no bed, over the beds. `grid_compare` says each option's beds beside its bedrooms
 (`beds`), and the flat schedule and its mix give their beds (below). It is Grid's own count of
