@@ -1626,6 +1626,36 @@ export const TOLERANCES = {
     basis: own
   },
 
+  // ── The presentation look of a 3D still (VEW-93) ──────────────────────────────────────────
+  porchPostSize: {
+    kind: 'limit',
+    value: 0.2,
+    unit: 'm',
+    decides: 'How wide a square post is drawn under a roofed outdoor space\'s own edges in a presentation still. It only draws the model.',
+    basis: own
+  },
+  porchPostSpacing: {
+    kind: 'limit',
+    value: 3,
+    unit: 'm',
+    decides: 'The farthest apart the posts along one edge of a roofed outdoor space are drawn in a presentation still. It only draws the model.',
+    basis: own
+  },
+  shadowSpread: {
+    kind: 'limit',
+    value: 3,
+    unit: 'degree',
+    decides: 'How far the light is turned each way, round and up, for the soft edge of the shadow a presentation still lays on the ground. It only draws the model.',
+    basis: own
+  },
+  presentationTilt: {
+    kind: 'limit',
+    value: 15,
+    unit: 'degree',
+    decides: 'How far down a presentation still looks at the building when the call asks no tilt, low enough for the sky to show.',
+    basis: own
+  },
+
   // ── The site's things placed on the plot (WRT-90) ─────────────────────────────────────────
   siteThingUnder: {
     kind: 'tolerance',
