@@ -45,7 +45,7 @@ describe('ARE-84: a way in through a bedroom or a bathroom', () => {
     ])
     expect(through(p)).toEqual([{ room: null, through: ['ba'] }])
     const question = homeQuestions(surveyPlan(p)).find((q) => q.kind === 'through')!
-    expect(question.text).toBe('The only way into the home passes through "Bathroom" (bathroom): is that meant, or should a door lead in by a hall or a living room?')
+    expect(question.text).toBe('The only way into the home goes through "Bathroom" (bathroom): is that meant, or should a door lead in by a hall or a living room?')
   })
 
   it('asks about a kitchen whose only door leads into a bedroom', () => {
@@ -53,7 +53,7 @@ describe('ARE-84: a way in through a bedroom or a bathroom', () => {
     expect(through(p)).toEqual([{ room: 'k', through: ['bed'] }])
     const question = homeQuestions(surveyPlan(p)).find((q) => q.kind === 'through')!
     expect(question).toMatchObject({ room: 'k', use: 'kitchen', home: null })
-    expect(question.text).toBe('The only way to "Kitchen" in the home passes through "Bedroom" (bedroom): is that meant, or should a door lead to it from a hall or a shared room?')
+    expect(question.text).toBe('The only way to "Kitchen" in the home goes through "Bedroom" (bedroom): is that meant, or should a door lead to it from a hall or a shared room?')
   })
 
   it('names every bedroom on the way, nearest the way in first', () => {
@@ -106,7 +106,7 @@ describe('ARE-84: a way in through a bedroom or a bathroom', () => {
       ],
       { flats: [{ id: 'fa', name: 'Flat A', rooms: ['a1', 'a2', 'a3'] }] },
     )
-    expect(throughQuestions(surveyPlan(p)).map((q) => q.text)).toEqual(['The only way into home "Flat A" passes through "Bedroom" (bedroom): is that meant, or should a door lead in by a hall or a living room?'])
+    expect(throughQuestions(surveyPlan(p)).map((q) => q.text)).toEqual(['The only way into home "Flat A" goes through "Bedroom" (bedroom): is that meant, or should a door lead in by a hall or a living room?'])
   })
 
   it('reads a room by its name when it states no use', () => {

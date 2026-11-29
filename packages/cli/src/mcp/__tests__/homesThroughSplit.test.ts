@@ -32,7 +32,7 @@ describe('ARE-84: a split that leaves a room behind a bedroom', () => {
     b = bench({ 'p.json': home() })
     const split = await b.call('grid_split_room', { plan: 'p.json', room: 'bed', side: 'north', size: 2.5, new_room: 'k', new_name: 'Kitchen', new_use: 'kitchen' })
     expect(split.isError, split.text).toBe(false)
-    const said = 'The only way to "Kitchen" in the home passes through "Bedroom" (bedroom): is that meant, or should a door lead to it from a hall or a shared room?'
+    const said = 'The only way to "Kitchen" in the home goes through "Bedroom" (bedroom): is that meant, or should a door lead to it from a hall or a shared room?'
     expect(split.text).toContain(`Worth a look after this change: ${said}`)
     expect(split.data?.['homesCaused']).toEqual([said])
     const check = await b.call('grid_check', { plan: 'p.json' })

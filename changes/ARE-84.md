@@ -10,9 +10,9 @@
 ## For agents
 
 - `grid_check` and `grid check`: under "Worth a look in the homes", new lines "The only way into
-  the home passes through \"Bathroom\" (bathroom): is that meant, or should a door lead in by a
+  the home goes through \"Bathroom\" (bathroom): is that meant, or should a door lead in by a
   hall or a living room?" (several rooms joined by "or") and "The only way to \"Kitchen\" in the
-  home passes through \"Bedroom\" (bedroom): is that meant, or should a door lead to it from a
+  home goes through \"Bedroom\" (bedroom): is that meant, or should a door lead to it from a
   hall or a shared room?" (every such room on the way, nearest the way in first, joined by
   "and"). A room reads as a bedroom, bathroom or toilet by its use, else its name; a room used or
   named as a bathroom, toilet or store, and a room of no known use, is never asked about. The
