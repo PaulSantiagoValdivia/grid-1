@@ -12,6 +12,7 @@ import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera,
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
 import type { PictureSize, WorldBounds } from '../draw/views'
+import { PAPER_SCALE_WORDS, checkPaperFits, paperScaleOf } from './paperScale'
 import type { PixelTransform } from '../draw/pictureTransform'
 import { version } from '../../package.json'
 import { GENERAL_GUIDANCE_LABEL, confirmedFigure, figureUsedSaid, holdsOnFloor, inspectPlan, isFirmLine, type ResultLine } from '@ongrid/rules'
@@ -276,7 +277,7 @@ function optionLine(row: OptionRow, units: Display): string {
   // ARE-68: the lettable area and efficiency beside net to gross, and the area per person where a figure is given.
   const letting = english(said('compare.lettable', { area: areaText(row.lettable, units), efficiency: percent(row.efficiency), core: row.core > 0 ? said('compare.core', { core: areaText(row.core, units), coreShare: percent(row.coreShare) }) : '' }))
   const people = (row.people ?? []).map((ratio) => ` ${peopleLines([ratio], units)[0]}`).join('')
-  return `${row.label}: ${air}net ${areaText(row.net, units)}, ${gross}; circulation ${row.circulation.toFixed(2)} m² (${percent(row.circulationShare)} of gross internal); net to gross ${percent(row.netToGross)}; ${letting}; ${row.rooms} rooms, ${row.bedrooms} bedrooms. By use, m²: ${uses || 'no uses said'}.${groupLine('room type', row.byRoomType)}${groupLine('tenure', row.byTenure)}${people}`
+  return `${row.label}: ${air}net ${areaText(row.net, units)}, ${gross}; circulation ${row.circulation.toFixed(2)} m² (${percent(row.circulationShare)} of gross internal); net to gross ${percent(row.netToGross)}; ${letting}; ${row.rooms} rooms, ${row.bedrooms} bedrooms, ${row.beds} beds. By use, m²: ${uses || 'no uses said'}.${groupLine('room type', row.byRoomType)}${groupLine('tenure', row.byTenure)}${people}`
 }
 
 /** ARE-61: an option's net floor by the firm's room type or by tenure, largest first; nothing when the plan states none. */
@@ -362,7 +363,7 @@ const compareTool: GridTool = {
     people: { ...PEOPLE_ARG, description: `${PEOPLE_ARG.description} The same for every option; left out, each plan's own brief.` },
   },
   outputSchema: objectSchema({
-    options: listSchema(objectSchema({ label: STRING, net: NUMBER, grossInternal: NULLABLE_NUMBER, grossExternal: NULLABLE_NUMBER, conditioned: NULLABLE_NUMBER, underRoof: NULLABLE_NUMBER, underAirFirst: { type: 'boolean' }, circulation: NUMBER, circulationShare: NULLABLE_NUMBER, netToGross: NULLABLE_NUMBER, rooms: NUMBER, bedrooms: NUMBER, byUse: { type: 'object' }, byRoomType: { type: 'object' }, byTenure: { type: 'object' }, lettable: NUMBER, core: NUMBER, efficiency: NULLABLE_NUMBER, coreShare: NULLABLE_NUMBER, people: { type: 'array' } }, ['label', 'net', 'grossInternal', 'grossExternal', 'conditioned', 'underRoof', 'underAirFirst', 'circulation', 'circulationShare', 'netToGross', 'rooms', 'bedrooms', 'byUse'])),
+    options: listSchema(objectSchema({ label: STRING, net: NUMBER, grossInternal: NULLABLE_NUMBER, grossExternal: NULLABLE_NUMBER, conditioned: NULLABLE_NUMBER, underRoof: NULLABLE_NUMBER, underAirFirst: { type: 'boolean' }, circulation: NUMBER, circulationShare: NULLABLE_NUMBER, netToGross: NULLABLE_NUMBER, rooms: NUMBER, bedrooms: NUMBER, beds: NUMBER, byUse: { type: 'object' }, byRoomType: { type: 'object' }, byTenure: { type: 'object' }, lettable: NUMBER, core: NUMBER, efficiency: NULLABLE_NUMBER, coreShare: NULLABLE_NUMBER, people: { type: 'array' } }, ['label', 'net', 'grossInternal', 'grossExternal', 'conditioned', 'underRoof', 'underAirFirst', 'circulation', 'circulationShare', 'netToGross', 'rooms', 'bedrooms', 'beds', 'byUse'])),
     comparisons: listSchema(objectSchema({ before: STRING, after: STRING, likeness: { type: ['string', 'null'] }, verdict: STRING, rooms: { type: 'array' }, wallsOut: { type: 'array' }, wallsNew: { type: 'array' }, wallsChanged: { type: 'array' }, openingsOut: { type: 'array' }, openingsNew: { type: 'array' }, openingsChanged: { type: 'array' }, massing: { type: 'object' }, estimateChange: ESTIMATE_CHANGE_SCHEMA }, ['before', 'after', 'likeness', 'verdict', 'rooms', 'wallsOut', 'wallsNew', 'wallsChanged', 'openingsOut', 'openingsNew', 'openingsChanged', 'massing'])),
     rules: listSchema(STRING),
   }),
@@ -1307,12 +1308,14 @@ function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: 
     if ((survey.plan.flats ?? []).length === 0) {
       return { text: [s.say('tool.schedule.flats.none'), ...f.rules.map((rule) => s.text(rule))].join('\n'), data }
     }
-    const count = (n: number, one: 'room' | 'bedroom' | 'flat'): string => s.say(n === 1 ? `tool.schedule.count.${one}.one` : `tool.schedule.count.${one}`, { count: n })
-    const lines = f.rows.map((r) => `${r.number}. ${q(r.name)}${r.typeName === null ? '' : ` (${r.typeName}${r.mirrored ? s.say('tool.areas.flat.mirrored') : ''})`}, ${r.floors.map(q).join(s.say('join.and')) || s.say('tool.schedule.flats.noFloor')}: ${count(r.rooms, 'room')}, ${count(r.bedrooms, 'bedroom')}, ${areaText(r.area, units)}${r.state === 'proven' ? '' : s.say('tool.areas.flat.notProven')}`)
+    const count = (n: number, one: 'room' | 'bedroom' | 'bed' | 'flat'): string => s.say(n === 1 ? `tool.schedule.count.${one}.one` : `tool.schedule.count.${one}`, { count: n })
+    const lines = f.rows.map((r) => `${r.number}. ${q(r.name)}${r.typeName === null ? '' : ` (${r.typeName}${r.mirrored ? s.say('tool.areas.flat.mirrored') : ''})`}, ${r.floors.map(q).join(s.say('join.and')) || s.say('tool.schedule.flats.noFloor')}: ${count(r.rooms, 'room')}, ${count(r.bedrooms, 'bedroom')}${f.total.beds === 0 ? '' : `, ${count(r.beds, 'bed')}`}, ${areaText(r.area, units)}${r.state === 'proven' ? '' : s.say('tool.areas.flat.notProven')}`)
     if (f.rows.length === 0) lines.push(s.say('tool.schedule.flats.noneOnFloors'))
-    lines.push(s.say('tool.schedule.flats.all', { flats: count(f.total.flats, 'flat'), area: `${areaText(f.total.area, units)}${stateText(f.total.state, several, s)}`, notInFlats: areaText(f.notInFlats, units) }))
+    // ARE-83: the beds of all flats and the area per bed, and each type's in the mix, where any bed is counted.
+    const bedsText = (beds: number, perBed: number | null): string => (perBed === null ? '' : s.say('tool.schedule.flats.beds', { beds: count(beds, 'bed'), area: areaText(perBed, units) }))
+    lines.push(s.say('tool.schedule.flats.all', { flats: count(f.total.flats, 'flat'), area: `${areaText(f.total.area, units)}${stateText(f.total.state, several, s)}`, beds: bedsText(f.total.beds, f.total.perBed), notInFlats: areaText(f.notInFlats, units) }))
     lines.push(s.say('tool.schedule.flats.mix'))
-    for (const m of f.mix) lines.push(`  ${s.say('tool.schedule.flats.mixLine', { type: name(m.name), flats: count(m.flats, 'flat'), mirrored: m.mirrored === 0 ? '' : s.say('tool.schedule.flats.mirrored', { count: m.mirrored }), bedrooms: m.bedrooms === null ? '' : s.say('tool.schedule.flats.bedroomsEach', { bedrooms: count(m.bedrooms, 'bedroom') }), share: percent(m.share, s), area: areaText(m.area, units), each: m.each === null ? '' : s.say('tool.schedule.flats.each', { area: areaText(m.each, units) }) })}`)
+    for (const m of f.mix) lines.push(`  ${s.say('tool.schedule.flats.mixLine', { type: name(m.name), flats: count(m.flats, 'flat'), mirrored: m.mirrored === 0 ? '' : s.say('tool.schedule.flats.mirrored', { count: m.mirrored }), bedrooms: m.bedrooms === null ? '' : s.say('tool.schedule.flats.bedroomsEach', { bedrooms: count(m.bedrooms, 'bedroom') }), share: percent(m.share, s), area: areaText(m.area, units), each: m.each === null ? '' : s.say('tool.schedule.flats.each', { area: areaText(m.each, units) }), beds: bedsText(m.beds, m.perBed) })}`)
     lines.push(...f.rules.map((rule) => s.text(rule)))
     return { text: lines.join('\n'), data }
   }
@@ -1448,9 +1451,9 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
     }, ['rows', 'count', 'rule']),
     // of=flats (CNT-4): the flats and the mix by type.
     objectSchema({
-      rows: listSchema(objectSchema({ number: NUMBER, id: STRING, name: STRING, type: NULLABLE_STRING, typeName: NULLABLE_STRING, mirrored: BOOLEAN, floors: listSchema(STRING), rooms: NUMBER, bedrooms: NUMBER, area: NUMBER, state: STATE_OUTPUT }, ['number', 'id', 'name', 'type', 'typeName', 'mirrored', 'floors', 'rooms', 'bedrooms', 'area'])),
-      mix: listSchema(objectSchema({ type: NULLABLE_STRING, name: STRING, flats: NUMBER, mirrored: NUMBER, bedrooms: NULLABLE_NUMBER, share: NUMBER, area: NUMBER, each: NULLABLE_NUMBER })),
-      total: objectSchema({ flats: NUMBER, area: NUMBER, state: STATE_OUTPUT }, ['flats', 'area']),
+      rows: listSchema(objectSchema({ number: NUMBER, id: STRING, name: STRING, type: NULLABLE_STRING, typeName: NULLABLE_STRING, mirrored: BOOLEAN, floors: listSchema(STRING), rooms: NUMBER, bedrooms: NUMBER, beds: NUMBER, area: NUMBER, state: STATE_OUTPUT }, ['number', 'id', 'name', 'type', 'typeName', 'mirrored', 'floors', 'rooms', 'bedrooms', 'beds', 'area'])),
+      mix: listSchema(objectSchema({ type: NULLABLE_STRING, name: STRING, flats: NUMBER, mirrored: NUMBER, bedrooms: NULLABLE_NUMBER, beds: NUMBER, share: NUMBER, area: NUMBER, each: NULLABLE_NUMBER, perBed: NULLABLE_NUMBER })),
+      total: objectSchema({ flats: NUMBER, area: NUMBER, beds: NUMBER, perBed: NULLABLE_NUMBER, state: STATE_OUTPUT }, ['flats', 'area', 'beds']),
       notInFlats: NUMBER,
       rules: listSchema(STRING),
     }, ['rows', 'mix', 'total', 'notInFlats', 'rules']),
@@ -1470,7 +1473,7 @@ const scheduleTool: GridTool = {
   description:
     'Use this when the person asks for the doors and windows by size, how many of each, a door schedule or window schedule, which doors are narrower than a width, how many toilets, basins, showers, baths or kitchen runs there are and where, a list of the extinguishers, cameras or other points with their facts, or for the flats, the area of each flat or the unit mix. '
     + 'It groups every door, window and doorless opening by type, kind (sliding, double, fixed… when the plan states one) and size, each listed once with the two rooms it joins. Sizes are the hole in the wall: the plan holds no frame, so a clear width is not known. '
-    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms and area); with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
+    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
     + 'Do not use for wall or plaster quantities (grid_takeoff). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
@@ -2892,7 +2895,11 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const side = args['side'] as FacadeSide
   const asked = (args['look'] as LookName | undefined) ?? 'working'
   const look = asked === drawingLook(asked) ? asked : `${drawingLook(asked)} (asked as ${asked})`
-  const { facadeView } = await import('../draw/views')
+  const { facadeView, facadePaperPixels } = await import('../draw/views')
+  const { elevationTitle } = await import('@ongrid/viewer/src/picture/sideTitle')
+  const { ENGLISH_WORDS } = await import('@ongrid/viewer/src/picture/words')
+  // VEW-92: refused before it is drawn when it would be too large at the paper scale asked.
+  if (size?.paperScale !== undefined) checkPaperFits(size.paperScale, (scale) => facadePaperPixels(plan, side, scale), size.scale)
   const view = await facadeView(plan, { side, look: asked, language, ...(display ? { display } : {}), ...(size === undefined ? {} : { size }) })
   const { facade } = view
   const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -2914,6 +2921,10 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
     ? [`Nothing of the plan faces ${side}: no outside face of any floor turns that way. ${facing}`]
     : [
         `Facade of the ${side} side of the drawing (north is its top), ${look}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. ${facing}`,
+        // VEW-92: its planner's title, and at a paper scale what that scale gives.
+        size?.paperScale === undefined
+          ? say('en', 'view.paperScale.title', { title: elevationTitle(plan, facade, ENGLISH_WORDS) })
+          : say('en', 'view.paperScale.drawn', { scale: `1:${size.paperScale}`, px: view.pxPerMetre.toFixed(1), title: elevationTitle(plan, facade, ENGLISH_WORDS, size.paperScale) }),
         `It shows ${count(facade.walls.length, 'wall')} and ${count(facade.openings.length, 'opening')} (doors and windows), and ${count(facade.levels.length, 'floor')}: ${levels}. ${ground}`,
         facadeRoofLine(plan),
         'The ground is the heaviest line, the outline against the sky the next; faces set back from the front are drawn lighter. Look at the picture before you describe it.',
@@ -2974,8 +2985,10 @@ function viewSizeOf(args: Record<string, unknown>, ext: string | null): PictureS
   const most = limit('pictureLongestSide')
   const across = (width ?? DEFAULT_VIEW_WIDTH) * (scale ?? 1)
   if (across > most || (aspect !== undefined && across / aspect > most)) throw new ToolRefusal(`That picture would be ${Math.round(across)} × ${aspect === undefined ? 'more' : Math.round(across / aspect)} px; no side may pass ${most} px: ask a smaller width or scale.`)
-  if (width === undefined && scale === undefined && aspect === undefined) return undefined
-  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }) }
+  // VEW-92: an elevation or a section at a paper scale, for a set drawn alike.
+  const paperScale = paperScaleOf(args)
+  if (width === undefined && scale === undefined && aspect === undefined && paperScale === undefined) return undefined
+  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }) }
 }
 
 /** VEW-93: what the presentation look drew, for the answer. */
@@ -3011,6 +3024,7 @@ const viewTool: GridTool = {
     width: { type: 'number', description: `The picture's width in pixels, ${limit('pictureNarrowest')} to ${limit('pictureLongestSide')}: the drawing is laid out again at that width, its labels keeping their size. 1200 when left out. Not with scale.`, examples: [1080, 2400], minimum: limit('pictureNarrowest'), maximum: limit('pictureLongestSide') },
     scale: { type: 'number', description: `For a png: pixels per picture pixel, 1 to ${limit('pictureScaleMost')}: the same drawing, sharper and larger. No side may pass ${limit('pictureLongestSide')} px. 1 when left out. Not with width or format=svg.`, examples: [2, 3] , minimum: 1, maximum: limit('pictureScaleMost') },
     aspect: { type: 'string', enum: VIEW_ASPECTS, description: 'The whole picture\'s shape, width to height, its key and label band included: 1:1 (square), 4:5 (portrait), 16:9 or 3:2 (landscape). The drawing is framed to fill it; a 3d camera is framed for it. Each picture\'s own shape when left out.', examples: ['1:1', '4:5'] },
+    paper_scale: { type: 'string', enum: PAPER_SCALE_WORDS, description: 'For facade and section: draw it at this paper scale, 1:50, 1:100 or 1:200, as a sheet does, with its title (such as "North (front) elevation 1:100") and a scale bar under it. Every elevation and section drawn at one paper_scale has the same pixels per metre, so a set can be laid side by side and measured; pass the same one to each. Not with width or aspect.', examples: ['1:100', '1:50'] },
     side: { type: 'string', enum: FACADE_SIDES, description: 'For facade: the side of the drawing whose facade to draw: north (its top), east, south or west. Required for facade.', examples: ['south', 'east'] },
     floor: { ...FLOOR_ARG, description: 'For plan: the floor to draw, the lowest when left out; all draws every floor side by side, the lowest on the left, at one scale, each named and framed to the same part of the plan (with look and dimensions only). For 3d: that floor cut away, the whole building when left out (with room, on a plan of several floors, that room\'s floor).' },
     frame: { type: 'string', enum: ['building', 'floor'], description: say('en', 'view.frame.argument'), examples: ['building', 'floor'] },

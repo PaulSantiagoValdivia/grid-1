@@ -12,6 +12,9 @@
  * here works out a face or a cut: this only decides how large each picture is and where it goes.
  * A pixel is `DRAWING_PIXEL_PT` points on every one of them, so their words print alike.
  *
+ * VEW-92: each elevation's title goes under it, as a planner titles it ("North (front)
+ * elevation"), in the room a section's name takes; the page states the one scale.
+ *
  * A section is drawn without the band under its picture: its name goes under it on the page
  * (`SECTION_NAME_PT`), and what it took that the plan does not state goes in the page's notes, so
  * a long list never shrinks the drawings.
@@ -35,7 +38,7 @@ export const DRAWINGS_BOX = { width: 1095, height: 524 } as const
 export const DRAWING_PIXEL_PT = 0.6
 /** The scales tried, largest drawing first: the usual ones for a building's sides, from 1:50. */
 export const SIDE_SCALES: readonly number[] = COMMON_SCALES.filter((scale) => scale >= 50)
-/** The room a section's name takes under its picture, in points. */
+/** The room a section's name, or VEW-92 an elevation's title, takes under its picture, in points. */
 export const SECTION_NAME_PT = 14
 /** Points between two drawings on a page. */
 const GAP_PT = 24
@@ -154,19 +157,31 @@ export function sheetSectionLines(plan: FloorPlan): NamedSectionLine[] {
   return [{ line: a, label: 'A' }, { line: b, label: 'B' }].filter(({ line }) => !planSection(plan, line).reach.missesBuilding)
 }
 
+/**
+ * VEW-92: a drawing's pixels at 1:N, a pixel `DRAWING_PIXEL_PT` points on the paper: what it
+ * frames, grown by `grow` for its margin. The sheet and `grid_view`'s `paper_scale` size every
+ * elevation and section by it, so drawings at one scale have one number of pixels a metre.
+ */
+export function drawnPixels(frame: Bounds, grow: number, scale: number): { readonly width: number; readonly height: number } {
+  const metresPerPixel = DRAWING_PIXEL_PT / pointsPerMetre(scale)
+  return {
+    width: Math.max(1, Math.round((frame.width * grow) / metresPerPixel)),
+    height: Math.max(1, Math.round((frame.height * grow) / metresPerPixel)),
+  }
+}
+
 interface Sized { readonly width: number; readonly height: number; readonly drawn: { readonly width: number; readonly height: number } }
 
 /**
- * A picture's pixels for a frame at a scale, and its size on the page: its key under it included,
- * or, for a section, its name (`under`) in its key's place.
+ * A picture's pixels for a frame at a scale, and its size on the page with its name under it
+ * (`SECTION_NAME_PT`): an elevation's key included above its name, a section's left out (its
+ * name and line are said on the page).
  */
-function sizeOf(frame: Bounds, grow: number, scale: number, under: number | null, draw: (width: number, height: number) => Picture): Sized {
-  const metresPerPixel = DRAWING_PIXEL_PT / pointsPerMetre(scale)
-  const width = Math.max(1, Math.round((frame.width * grow) / metresPerPixel))
-  const height = Math.max(1, Math.round((frame.height * grow) / metresPerPixel))
+function sizeOf(frame: Bounds, grow: number, scale: number, keyed: boolean, draw: (width: number, height: number) => Picture): Sized {
+  const { width, height } = drawnPixels(frame, grow, scale)
   const picture = draw(width, height)
   const drawnWidth = picture.view.width * pointsPerMetre(scale)
-  const drawnHeight = under === null ? (fullHeight(picture) / picture.width) * drawnWidth : (picture.height / picture.width) * drawnWidth + under
+  const drawnHeight = ((keyed ? fullHeight(picture) : picture.height) / picture.width) * drawnWidth + SECTION_NAME_PT
   return { width, height, drawn: { width: drawnWidth, height: drawnHeight } }
 }
 
@@ -207,7 +222,7 @@ export function sideDrawings(plan: FloorPlan, options: { readonly language?: Lan
     const elevations = laidOut(facades.map(({ side, facade }) => ({
       of: 'facade' as const,
       side,
-      ...sizeOf(facadeFraming(facade), 1 + 2 * FRAME_MARGIN, scale, null, (width, height) => keptFacadePicture(plan, { side, width, height, look: options.look, paperScale: scale, ...language })),
+      ...sizeOf(facadeFraming(facade), 1 + 2 * FRAME_MARGIN, scale, true, (width, height) => keptFacadePicture(plan, { side, width, height, look: options.look, paperScale: scale, ...language })),
     })), true)
     if (elevations === null) continue
     // VEW-89: a sheet's sections are drawn without their dimension chains, so they keep the
@@ -215,7 +230,7 @@ export function sideDrawings(plan: FloorPlan, options: { readonly language?: Lan
     const cutsLaid = laidOut(sections.map(({ cut, section }) => ({
       of: 'section' as const,
       cut,
-      ...sizeOf(sectionFraming(plan, section, metresPerPixel, { ...language, dimensions: false }), 1, scale, SECTION_NAME_PT, (width, height) => keptSectionPicture(plan, cut.line, { width, height, look: options.look, paperScale: scale, label: cut.label, dimensions: false, ...language })),
+      ...sizeOf(sectionFraming(plan, section, metresPerPixel, { ...language, dimensions: false }), 1, scale, false, (width, height) => keptSectionPicture(plan, cut.line, { width, height, look: options.look, paperScale: scale, label: cut.label, dimensions: false, ...language })),
     })), false)
     if (cutsLaid === null) continue
     return { scale, elevations, sections: cutsLaid, cuts: sections.map(({ cut }) => cut), taken: takenOnce(sections) }
