@@ -612,7 +612,7 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
     if (out !== undefined) refusePlanTarget(project, out)
     const done = tidyFile(project, planFile, ids)
     const written = done.text === null ? null : project.shown(await recorded(project, planFile, { tool: 'tidy', via: 'grid tidy' }, () => write(project, out ?? planFile, done.text!)))
-    const result = { label: GENERAL_GUIDANCE_LABEL, applied: done.applied, skipped: done.skipped, left: done.left, written }
+    const result = { label: GENERAL_GUIDANCE_LABEL, applied: done.applied, skipped: done.skipped, left: done.left, outside: done.outside, written }
     io.stdout(json ? `${JSON.stringify(result, null, 2)}\n` : tidyAppliedText(result))
     return EXIT_OK
   }

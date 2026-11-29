@@ -25,6 +25,7 @@
  */
 import path from 'path'
 import { compareBuildings } from '@ongrid/floorplan/geometry'
+import { withOutside } from '../quantities/outside'
 import { PathRefused, type Project } from '../fs/projectFiles'
 import { loadPlanText } from '../command/plan'
 import { readRevision, REVISION_DIGITS, revisionOfText, type PlanAtRevision } from '../edit/revision'
@@ -183,7 +184,8 @@ function changeLines(project: Project, planFile: string, before: string | null, 
       const earlier = loadPlanText(project, planFile, before, after.real, { whole: true })
       const later = loadPlanText(project, planFile, after.text, after.real, { whole: true })
       const comparison = compareBuildings(earlier.plan, later.plan)
-      verdict = comparison.verdict
+      // CMD-66: an undo or a restore answers with this verdict, so it names the outside outline too.
+      verdict = withOutside(comparison.verdict, earlier.plan, later.plan, { whole: comparison.turn !== null, redrawn: comparison.turn === null })
       lines = bounded(comparison.changes.map((c) => c.text), ENTRY_LINES_MAX)
     } catch {
       // A plan Grid can't read on one side is logged by its fields only.

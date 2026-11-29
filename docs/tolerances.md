@@ -84,7 +84,7 @@ is not asked whether it was typed in feet.
 | `scanCornerGap` | tolerance | 0.15 m | In a scan with no floor outline, wall faces whose ends are this close meet at a corner of the room (HND-12) |
 | `scanOnFloor` | tolerance | 0.05 m | A scanned door or opening whose bottom is this close to the floor stands on it, with a sill of 0 (HND-12) |
 | `diffLength` | tolerance | 0.001 m | Lengths closer than this are unchanged between two versions of a plan |
-| `diffMovement` | tolerance | 0.01 m | A change held to a scope that moved less than this is rounding, not an edit |
+| `diffMovement` | tolerance | 0.01 m | A change held to a scope that moved less than this is rounding, not an edit; a side of the outside outline that moved less is not said to have moved |
 | `diffSameLine` | tolerance | 0.01 m | A removed and an added wall this close to one line may be the same wall |
 | `diffOpeningOffset` | tolerance | 0.05 m | A removed and an added opening this close may be the same |
 | `diffWallOverlap` | tolerance | 0.9 ratio | The share of its length a removed wall must share with an added one to be the same |

@@ -97,3 +97,14 @@ describe('grid_tidy', () => {
     expect(reply.text).toContain(message)
   })
 })
+
+describe('grid_tidy and the outside outline (CMD-66)', () => {
+  it('says when a fix moves the outside outline', async () => {
+    b = bench({ 'plan.json': corner() })
+    const reply = await b.call('grid_tidy', { apply: [FAULT] })
+    const outside = (reply.data as { outside: string[] }).outside
+    expect(outside, reply.text).toHaveLength(1)
+    expect(outside[0]).toMatch(/outside outline/)
+    expect(reply.text).toContain(outside[0]!)
+  })
+})

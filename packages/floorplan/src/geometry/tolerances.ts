@@ -560,7 +560,7 @@ export const TOLERANCES = {
     kind: 'tolerance',
     value: 0.01,
     unit: 'm',
-    decides: 'When an edit is held to a scope, a change whose numbers all moved less than this is rounding, not an edit, and is ignored.',
+    decides: 'When an edit is held to a scope, a change whose numbers all moved less than this is rounding, not an edit, and is ignored. A side of the outside outline, or the overall size, that moved less than this is not said to have moved.',
     basis: own
   },
   diffSameLine: {

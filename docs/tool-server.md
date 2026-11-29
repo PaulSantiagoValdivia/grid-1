@@ -115,6 +115,17 @@ keeps lengths taped on site, every change, and `grid_check`, answers with the ta
 taped against drawn, and `taped` in its data (HND-11,
 [lengths taped on site](plan-file.md#lengths-taped-on-site)).
 
+When a change moves the outside outline of the building, the verdict ends with it, brief or no
+brief (CMD-66): `The outside outline moved: out 1.30 m to the north. Overall to the outer wall faces, east to
+west × north to south: 20.30 m × 15.30 m → 20.30 m × 16.60 m.` North is the top of the drawing. Floor added or taken away inside the
+same overall size is said as that, with its area; a plan of several floors names the floors, and
+floors added or removed that change the size round them all are said once. A mirror or a turn says
+only a change of overall size. Outdoor space and a garden wall are no part of the outline, and a
+change that leaves it where it was says nothing of it. `grid_write_rooms` (its dry run too),
+`grid write`, `grid edit`, a scan written again, `grid_undo`, `grid_restore` and the change log say
+the same; `grid_tidy` and `grid tidy` give it under `outside`. Text written again that draws the
+building from another origin is first laid on the plan before by the rooms that kept their size.
+
 A tool that names no plan reads the project's `plan.json` in a folder `grid init` made. A floor
 or room the plan does not have is refused with the ones it has, a room, wall, door or window
 with the nearest id the plan has, and the word sent is never repeated back. A request line over 1 MiB and an id over 64 characters are refused, naming the

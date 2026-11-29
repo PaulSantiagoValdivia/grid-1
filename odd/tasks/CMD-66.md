@@ -20,7 +20,8 @@ plan. A change that leaves the outside as it was adds nothing.
 - Floors added or removed that change the size round all floors are said once.
 - A mirror or a turn of the whole plan says only a change of overall size.
 - Rooms text and a scan written again may draw from another origin: the earlier plan is first laid
-  on the later one by the offset most rooms of the same id and size moved by; no offset on a tie.
+  on the later one by the offset most rooms of the same id and size moved by; no offset on a tie,
+  or when any such room stayed where it was.
 - Callers: every change through `writeChange` (the edit tools and `grid edit`), `grid write` and
   `grid_write_rooms` with their dry run, a scan written again, `grid tidy` and `grid_tidy`, and the
   change log's verdict, which `grid_undo` and `grid_restore` answer with. The sentence is added at
