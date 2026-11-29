@@ -96,7 +96,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_place_bays` | Places a group of parking bays in a room (`group`, `room`), by the same words as a rooms text `bays` line: one row against a side (`along`, `count`, `offset`, `inset`, `from`), or the room filled with rows and the aisles between them (`aisle`, `rows`, `from`), the module `width` and `length` or a `kind` (Grid's own starting sizes); numbers them on from the floor's highest number unless `numbered` gives the first, replaces the group's bays when placed again, and answers with how many it placed, their ids and numbers ([plan-file.md](plan-file.md#parking-bays-and-ramps)) |
 | `grid_add_ramp` | Adds a ramp between two floors (`from`, `to`, `width`), by the same words as a rooms text `ramp` line: straight in its room (`room`, `runs`, `along`), a helix (`shape` helix, `at`, `radius`, `turns`, `starts`, `clockwise`) or along its own middle line (`run`); answers with its rise, its length along the middle line and its slope, and refuses one that does not fit its room |
 | `grid_set_site` | Sets the plot's boundary (its corners, or a width and depth, centred on the building when not placed, and said), the edges on a street (by the side of the drawing they face, or by number), the person's own set-backs, north (degrees, or where the arrow points) and where the building is on the earth, each only when given, `remove` taking one out; answers with the plot as `grid_measure what=site` gives it: its area (in acres too on a plan in feet and inches), the coverage and what it counts, and each edge's distance against its set-back ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
-| `grid_change_site` | Adds, moves (`by` or `to`), resizes or removes one of the site's things, a tree, a path, paving, a pool, a fence or a gate, keeping the rest of it as written, and says when it stands outside the plot's boundary. Things are drawn only ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
+| `grid_change_site` | Adds, moves (`by` or `to`), resizes or removes one of the site's things, a tree, a path, paving, a pool, a fence, a gate, parking with its `bays`, lawn, a road, a hedge, a light or any other kind, keeping the rest of it as written, and says when it stands outside the plot's boundary. Things are measured for the external works ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
 | `grid_set_party_wall` | Makes the walls on a room's side (`room`, `side`, as rooms text names a side), or the `walls` named by id, party walls (CNT-60): kind `separating`, with `beyond` a `neighbour` (the default) or a `common` part of the building not drawn; `clear` makes them ordinary walls again, outside or inside as their rooms give them. The 3D views and the GLB draw a party wall as a cut |
 | `grid_change_neighbour` | Adds, moves (`by` or `to`), resizes or removes one neighbouring building or other shape drawn round the plan for context (CNT-60, `context` in the plan): its outline (`points`, or a box by `at`, `width` and `depth`), its `height`, the `floor` it stands on (left out, the ground) and its `name`. Drawn only: a mass in the 3D views and the GLB, in no area, check or count |
 | `grid_set_plan` | Sets what the person says about the plan as a whole in one call (CNT-50): the plan's `name`, the site's own name (`site_name`) and `address`, kept as written and never looked up, the `country`, north (`north` or `north_points`), the `language` Grid writes in, how lengths (`units`: m, cm, mm or ft-in) and areas (`area`) are shown, the `decimal_mark` and the `precision`, which never change a stored number, and floor names (`floor_names`, each `<floor id>=<name>`); each only when given, `remove` taking one out. Answers with the settings as the plan now holds them (`settings`). `grid_set_site` takes `address` and `site_name` too |
@@ -1222,6 +1222,18 @@ resizes and removes the site's things one at a time: `{"action": "move", "id": "
 `{"action": "resize", "id": "drive", "width": 3}`, `{"action": "add", "kind": "gate", "points":
 ["4,0", "5,0"]}`. A point is text, `"x,y"`, as rooms text writes it, in metres or with a unit
 (`"40ft,0"`). A jetty or a boardwalk is a path, never a room.
+
+The rest of the ground round a building (WRT-90) is its own kind, never a room behind thin
+walls: `parking` (with `bays`), `bike-store`, `lawn`, `courtyard`, `planting`, `deck`, `steps`,
+`pergola` and `pond` are shapes, `road` and `street` a middle line with a `width`, `hedge`,
+`kerb`, `edging` and `retaining-wall` lines, `light` and `assembly-point` a point `at`, and
+`other` anything else, with its `label`. `what=site` then gives the external works as drawn:
+fences and gates, hedges, kerbs and edging and retaining walls in metres; paving and paths,
+roads, streets and parking, lawn and planting, pools and ponds, bike stores and pergolas in
+square metres; the parking bays stated; and the soft remainder of the plot, the plot less the
+building and its hard surfaces. Its data adds `estimate`, `bays`, `softRemainder` and `placing`
+(a thing under the building, past the boundary, or a tree's canopy over the building, which
+`grid_check` names too), and each thing's `length`, `area` and `bays`.
 
 A pond, lake or basin (VEW-91) is `kind: "water"`: `points` round its shoreline at its normal water
 level, `level` (that level, in metres from the ground floor's floor level), and when known `bank`
