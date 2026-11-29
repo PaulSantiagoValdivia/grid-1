@@ -11,6 +11,8 @@
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import { decimalFor, DEFAULT_LANGUAGE, say, type Language } from '@ongrid/floorplan/messages'
 import type { SKRSContext2D } from '@napi-rs/canvas'
+import { planFacade } from '@ongrid/floorplan/geometry'
+import { elevationTitle } from '@ongrid/viewer/src/picture/sideTitle'
 import { loadCanvas } from '../draw/canvas'
 import { drawPlan } from '../draw/drawPlan'
 import { drawStill } from '../draw/drawStill'
@@ -405,12 +407,14 @@ async function drawSideDrawings(ctx: Ctx, plan: FloorPlan, picture: Extract<Shee
       const drawn = pictureOf(drawing)
       return pictureToPng(drawing.of === 'section' ? { ...drawn, key: null } : drawn, { scale: PLAN_SCALE * DRAWING_PIXEL_PT, label: false })
     })
-    const height = drawing.of === 'section' ? drawing.drawn.height - SECTION_NAME_PT : drawing.drawn.height
+    const height = drawing.drawn.height - SECTION_NAME_PT
     ctx.drawImage(image, MARGIN + drawing.x, top + drawing.y, drawing.drawn.width, height)
-    if (drawing.of === 'section') {
-      font(ctx, SANS, 10, 600); ctx.fillStyle = INK
-      ctx.fillText(say(language, 'drawing.section.name', { label: drawing.cut.label }), MARGIN + drawing.x, top + drawing.y + height + 12)
-    }
+    // VEW-92: each drawing's name under it: a section's letter, an elevation's planner's title.
+    font(ctx, SANS, 10, 600); ctx.fillStyle = INK
+    const named = drawing.of === 'section'
+      ? say(language, 'drawing.section.name', { label: drawing.cut.label })
+      : elevationTitle(plan, planFacade(plan, drawing.side), { language, decimal: decimalFor(language) })
+    ctx.fillText(named, MARGIN + drawing.x, top + drawing.y + height + 12)
   }
   // The scale bar: 1, 2 or 5 times a power of ten metres, in parts, as on a drawing at a scale.
   const metres = scaleBarMetres(picture.scale)
