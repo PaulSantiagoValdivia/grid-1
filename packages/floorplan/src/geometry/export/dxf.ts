@@ -1541,7 +1541,26 @@ const SITE_THING_LAYERS: Readonly<Record<SiteThingKind, DxfCategory>> = {
   path: 'paths',
   paving: 'paving',
   tree: 'trees',
-  pool: 'pools'
+  pool: 'pools',
+  // WRT-90: the rest on the layer of the thing it is most like.
+  parking: 'paving',
+  'bike-store': 'paving',
+  lawn: 'trees',
+  courtyard: 'paving',
+  planting: 'trees',
+  deck: 'paving',
+  steps: 'paving',
+  pergola: 'paving',
+  pond: 'pools',
+  road: 'paths',
+  street: 'paths',
+  hedge: 'trees',
+  kerb: 'paths',
+  edging: 'paths',
+  'retaining-wall': 'fences',
+  light: 'notes',
+  'assembly-point': 'notes',
+  other: 'notes'
 }
 
 /**
@@ -1560,6 +1579,8 @@ function writeSite(space: Space, site: PlanSite | null, setbacks: readonly { rea
       space.circle(layer, thing.tree.at, limit('treeDrawnTrunk') / 2)
       if (thing.tree.radius !== null) space.circle(layer, thing.tree.at, thing.tree.radius)
     }
+    // WRT-90: a thing at a point as a small circle, as wide as a tree's trunk.
+    if (thing.mark !== undefined) space.circle(layer, thing.mark, limit('treeDrawnTrunk') / 2)
   }
 }
 

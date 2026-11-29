@@ -321,6 +321,8 @@ export interface ThingRequest {
   readonly width?: number
   readonly canopy?: number
   readonly height?: number
+  /** WRT-90: a car park's bays. */
+  readonly bays?: number
   readonly label?: string
 }
 
@@ -408,6 +410,7 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.width === undefined ? {} : { width: request.width }),
       ...(request.canopy === undefined ? {} : { canopy: request.canopy }),
       ...(request.height === undefined ? {} : { height: request.height }),
+      ...(request.bays === undefined ? {} : { bays: request.bays }),
       ...(request.label === undefined ? {} : { label: request.label }),
     })
     const size = thing.width !== undefined ? `, ${M(thing.width)} wide` : thing.canopy !== undefined ? `, its canopy ${M(thing.canopy)} across` : ''
@@ -436,9 +439,10 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.width === undefined ? {} : { width: request.width }),
       ...(request.canopy === undefined ? {} : { canopy: request.canopy }),
       ...(request.height === undefined ? {} : { height: request.height }),
+      ...(request.bays === undefined ? {} : { bays: request.bays }),
       ...(request.label === undefined ? {} : { label: request.label }),
     }
-    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, points, at or label: what changes.')
+    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, bays, points, at or label: what changes.')
     const was = (key: 'width' | 'canopy' | 'height'): string => (thing[key] === undefined ? 'none' : M(thing[key]!))
     const parts = [
       ...(request.width === undefined ? [] : [`width ${was('width')} to ${M(request.width)}`]),

@@ -1633,6 +1633,25 @@ export const TOLERANCES = {
     basis: own
   },
 
+  // ── The site's things placed on the plot (WRT-90) ─────────────────────────────────────────
+  siteThingUnder: {
+    kind: 'tolerance',
+    value: 0.05,
+    unit: 'm²',
+    decides:
+      'How much of the building\'s footprint one of the site\'s things (a pool, a fence, a tree\'s ' +
+      'canopy) must share before it is said to stand under the building or its canopy to reach ' +
+      'over it; less is a thing drawn up to the wall. A line is taken as wide as a fence is drawn.',
+    basis: own
+  },
+  siteThingPast: {
+    kind: 'tolerance',
+    value: 0.1,
+    unit: 'm',
+    decides: 'How far one of the site\'s things must reach past the plot\'s boundary before it is said to; less is a fence or a path drawn on the boundary.',
+    basis: own
+  },
+
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {
     kind: 'limit',

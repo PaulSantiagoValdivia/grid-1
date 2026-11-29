@@ -9,7 +9,7 @@
  * a distance is enough. The ways are read by the plan's north, and a plan that states none is
  * answered with north as the top of the drawing, said first (`northLine`).
  */
-import { areaText as areaFigure, isOutdoor, metresText, outdoorRoofed, planFacing, siteMeasures, siteThingsText, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
+import { areaText as areaFigure, isOutdoor, metresText, outdoorRoofed, planFacing, siteMeasures, siteThingMeasures, siteThingsText, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type SiteThingMeasures, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
 import { english, name, said, type Said } from '@ongrid/floorplan/messages'
 import type { Display } from '@ongrid/floorplan/types/units'
 import { FIGURES_HEADING } from '../brief/brief'
@@ -22,7 +22,7 @@ export const SITE_RULE =
   + 'An edge\'s distance is the least distance from that shape to the edge, as a tape between the two nearest points measures it. A face\'s distance is to the edge of the boundary in front of it, square to the face. '
   + 'Open outdoor space (a terrace, a pool deck, a garden, a balcony) is left out of that shape, as it is of every area; a roofed one (a porch, a carport) is part of it. '
   + 'The plot coverage is the part of that shape inside the boundary against the boundary\'s area. '
-  + 'The set-backs are the person\'s own figures: Grid sets each distance against them and applies no figure of its own, and checks no rule. The site\'s things are drawn only.'
+  + 'The set-backs are the person\'s own figures: Grid sets each distance against them and applies no figure of its own, and checks no rule. The site\'s things are measured as drawn and never taken as building.'
 
 const settle = (value: number): number => Math.round(Number(value.toPrecision(12)))
 const round = (value: number): number => settle(value * 1000) / 1000 + 0
@@ -160,7 +160,10 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
   lines.push(english(said('site.figures.heading')))
   for (const f of [figures.site, ...figures.buildings]) lines.push(`  ${english(siteFigureLine(f, display, percentText))}`)
   lines.push(english(said('site.figures.rule')))
-  if (things.length > 0) lines.push(`The site's things, drawn only and never measured: ${siteThingsText(things)}.`)
+  // WRT-90: the site's things measured, for an estimate of the external works, and where they stand.
+  const measured = siteThingMeasures(plan, site)
+  if (things.length > 0) lines.push(english(said('site.things.line', { things: siteThingsText(things) })))
+  lines.push(...worksLines(measured, things, L, A))
   // VEW-91: the ponds and lakes, measured.
   const water = waterAnswer(plan, display, options.levels)
   lines.push(...water.lines)
@@ -206,7 +209,19 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
     faces: site.faces.map(faceData),
     // CNT-56: always, for the whole site and each building.
     figures: { plot: figures.plot === null ? null : round(figures.plot), site: siteFigureData(figures.site), buildings: figures.buildings.map(siteFigureData) },
-    things: things.map((t) => ({ id: t.id, kind: t.kind, ...(t.label === undefined ? {} : { label: t.label }) })),
+    things: things.map((t) => {
+      const f = measured.things.find((m) => m.id === t.id)
+      const r = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : round(v))
+      return { id: t.id, kind: t.kind, ...(t.label === undefined ? {} : { label: t.label }), length: r(f?.length), area: r(f?.area), ...(t.bays === undefined ? {} : { bays: t.bays }) }
+    }),
+    ...(things.length === 0
+      ? {}
+      : {
+          estimate: measured.estimate.map((e) => ({ group: e.group, by: e.by, unit: e.by === 'length' ? 'm' : 'm²', total: round(e.total), things: e.things })),
+          bays: measured.bays,
+          softRemainder: measured.softRemainder === null ? null : round(measured.softRemainder),
+          placing: measured.placing.map((p) => ({ id: p.id, kind: p.kind, what: p.what, amount: round(p.amount) })),
+        }),
     ...(water.data.length === 0 ? {} : { water: water.data }),
     // LVL-23: only on a plan that names buildings.
     ...(site.buildings === undefined
@@ -226,6 +241,29 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
         }),
   }
   return { lines, data }
+}
+
+/** WRT-90: the external works as drawn, a line per group, the bays, the soft remainder and where things stand. */
+function worksLines(measured: SiteThingMeasures, things: readonly { readonly kind: string }[], L: (v: number) => string, A: (v: number) => string): string[] {
+  if (things.length === 0) return []
+  const lines: string[] = []
+  if (measured.estimate.length > 0 || measured.bays !== null) {
+    lines.push(english(said('site.estimate.heading')))
+    for (const e of measured.estimate) lines.push(`  ${english(said(`site.estimate.${e.group}`, { total: e.by === 'length' ? L(e.total) : A(e.total), count: e.things.length }))}`)
+    if (measured.bays !== null) lines.push(`  ${english(said('site.estimate.bays', { count: measured.bays }))}`)
+    else if (things.some((t) => t.kind === 'parking')) lines.push(`  ${english(said('site.estimate.noBays'))}`)
+  }
+  if (measured.softRemainder !== null) lines.push(english(said('site.soft.line', { area: A(measured.softRemainder) })))
+  if (measured.placing.length > 0) {
+    lines.push(english(said('site.placing.heading')))
+    for (const p of measured.placing) {
+      const thing = said('line.part.siteThing.named', { kind: said(`diff.massing.kind.${p.kind}`), id: name(p.id) })
+      const key = p.what === 'under' ? 'line.plan/site-thing-under-building.says' : p.what === 'past' ? 'line.plan/site-thing-past-boundary.says' : 'line.plan/site-canopy-over-building.says'
+      const why = p.what === 'past' ? L(p.amount) : p.what === 'canopy' ? english(said('line.part.siteThing.canopy', { area: areaFigure(p.amount) })) : p.amount === 0 ? english(said('line.part.siteThing.underPoint')) : english(said('line.part.siteThing.underArea', { area: areaFigure(p.amount) }))
+      lines.push(`  ${english(said(key, { label: thing, said: why }))}.`)
+    }
+  }
+  return lines
 }
 
 /** CNT-56: a face as data: where it stops, the edge beyond, its building and its curve. */
@@ -306,6 +344,6 @@ export function siteDescription(plan: FloorPlan, audience: 'person' | 'agent'): 
       lines.push(`Site: plot ${area}${coverage === null ? '' : `, coverage ${coverage}`}${nearText}. grid_measure what=site gives every edge and face.`)
     }
   } else if (boundary !== null) lines.push(`The site's boundary is not one closed shape, so nothing is measured from it.`)
-  if (things.length > 0) lines.push(`${audience === 'person' ? 'On the site' : 'Site things'}: ${siteThingsText(things)}, drawn only.`)
+  if (things.length > 0) lines.push(`${audience === 'person' ? 'On the site' : 'Site things'}: ${siteThingsText(things)}.`)
   return lines
 }
