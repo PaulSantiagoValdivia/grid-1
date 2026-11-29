@@ -859,10 +859,20 @@ that floor, as `grid diff --floor` does; the data says it in `floor` and the cha
 out in `otherFloors`, and a floor the plan does not have is refused (CMD-32). A plan that is the earlier one mirrored or turned a
 quarter or half round is said to be so first, in `turn` and in the line after "Compared with"
 (`The plan is mirrored left to right (east and west swap), and every room keeps its size.`), and
-compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed, it
-returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
+compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed or
+the plan is mirrored or turned, it returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
 opening at its new place with its old place outlined, a room with its old and new area), the
-rest pale. A plan written rooms first in both versions is compared by its
+rest pale. CMD-61: the picture can be sent on as it is. Under the drawing it has a title (the
+plan's name, the floor, the version compared with and when: `Flat 4, Harbour Row, Ground floor:
+compared with marker start of 2026-11-26 10:00 UTC`), the mirror or turn said in amber, a scale
+bar, and `North not stated` when the plan states no north (the north arrow is drawn when it
+does), then the key, then the changes and the issues listed by the numbers the answer gives
+them. Each change's number is drawn in a dark disc at the parts it is about, each issue's as `!1`
+in a red box. A room only renamed is captioned from its old name to its new one (`Bedroom 2 to
+Study: 7.20 m²`), a room whose size did not change says it once (`Hall: 5.33 m², size kept`), a
+room added is labelled (`Bathroom: added, 4.80 m²`) and a room that moved as it was gets an arrow
+from where it stood with the distance. The answer's change lines are in English; their arrow is
+written `to` on the picture. A plan written rooms first in both versions is compared by its
 rooms and openings: widening the living room of the two-bedroom flat by 30 cm reads as two
 lines, the living room's new size and the four rooms beside it moved 0.30 m as they were, and the
 kitchen door stayed where it was. The doors and windows that moved with their wall or room are

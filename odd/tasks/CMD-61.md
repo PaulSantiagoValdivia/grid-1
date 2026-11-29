@@ -38,24 +38,28 @@ Kept to the diff picture's code and its tool.
   `turn` (the plan's turn id). It draws the numbers at the parts' places, the arrows of the moves,
   the added rooms' labels, the scale bar and the bands under the drawing: the title, the key, the
   changes and the issues. All of it comes from the core; the picture works out no change itself.
-- `packages/viewer/src/picture/sitePlan.ts`: its scale bar is exported, so the comparison draws the
-  same bar (one word, `export`).
+- The scale bar is drawn in the band under the drawing, in pixels, so it never covers the plan; its
+  length is the site plan's round length (`roundLength`, already exported), so no new tolerance.
 - `packages/cli/src/mcp/diffTools.ts` and `src/draw/views.ts`: the tool numbers the changes and
   issues the way its text does (alike lines grouped as `alikeTexts` groups them, at most
   `DIFF_LINES_SHOWN`), passes them with the heading and the turn, and draws a picture for a plan
   only mirrored or turned. The picture's line in the answer says what it now holds.
 - Decisions: numbered changes keyed to the list rather than two drawings side by side (one
   drawing stays readable at the tool's width and the list numbers already exist); no new
-  convention in `types/floorplan.ts`; no new tolerance (the bar's sizes are the site plan's).
+  convention in `types/floorplan.ts`; no new tolerance. The answer's change lines stay in English
+  on a picture in another language (they are English in the answer too); their arrow, which the
+  picture's fonts lack, is written `to`.
 
 ## Done
 
-- `packages/viewer/src/picture/__tests__/comparison.test.ts`: the title, the scale bar, the north
-  arrow or its absence said, the numbers, the issue marks, the rename caption, the move arrow and
-  distance, the added room's label, the mirror line; each fails before the change.
-- `packages/floorplan/src/geometry/diff` tests: the marks' new fields and labels.
-- `packages/cli/src/mcp/__tests__`: `grid_diff` on a mirrored plan returns a picture; the
-  picture's numbers match the text's.
+- `packages/viewer/src/picture/__tests__/comparisonClient.test.ts`: the title (and the later
+  version when it is not the plan now), the scale bar, the north arrow or "North not stated", the
+  numbers and the issue marks with their lists, the rename caption, the added room's label and
+  the core's `addedRooms`, the move arrow and distance and the core's `moves`, the mirror line,
+  and the same in Spanish; each fails before the change.
+- `packages/cli/src/versions/__tests__/diffPicture.test.ts`: what the picture is told numbers
+  the changes and issues as the answer does and names the marker and its time; `grid_diff` on a
+  plan only mirrored returns a picture (`diff.test.ts`'s mirror case now expects one).
 - Checks: typecheck, lint, build, the folders touched plus `packages/cli/src/mcp`,
   `packages/cli/src/command`, `packages/cli/src/sheet`, the scoreboard (same as stored) and the
   bundle under its cap.

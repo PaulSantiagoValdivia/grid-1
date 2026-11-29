@@ -848,7 +848,8 @@ scope check stay whole. A floor the plan does not have is refused with the floor
 a change, or `--floor`): what was removed in red, what was added in green, what changed in
 amber (a wall nudged within its own thickness or made thicker, or an opening that changed or
 moved, at its new place with its old place outlined; a room with its old and new area), and the
-rest pale. MSG-27: a wall is drawn by what happened to it where it stands. One made longer or
+rest pale; titled, with its changes and issues numbered as the text lists them, a mirror or turn
+said, a scale bar and the north, as `grid_diff`'s picture is (CMD-61, [tool-server.md](tool-server.md)). MSG-27: a wall is drawn by what happened to it where it stands. One made longer or
 shorter along its line is drawn pale, with only the stretch it gained in green or lost in red; one
 that left the ground it stood on (moved across or turned) is red where it stood and green where it
 stands, whatever its id; a door or window that stands where it stood is not marked. A room that
