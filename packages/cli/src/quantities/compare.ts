@@ -19,6 +19,7 @@ import { english, joined, name, num, said, type MessageKey, type Said } from '@o
 import { METRES, plainMetres, type Display } from '@ongrid/floorplan/types/units'
 import { notCountedRooms, planAreas, roomKey, type PlanAreas } from './areas'
 import { lettableFigures, peopleRatios, type LettableChoice, type PeopleFigures, type PeopleRatio } from './lettable'
+import { planBeds } from './beds'
 import { planSeating } from './seats'
 import { sideNames, type Survey } from './survey'
 import { areaOr, changeText, metresOr, thicknessText } from './units'
@@ -32,6 +33,8 @@ export interface OptionRow {
   readonly label: string
   readonly rooms: number
   readonly bedrooms: number
+  /** ARE-83: the beds, as `planBeds` counts them: the bed items, else one per bedroom. */
+  readonly beds: number
   readonly net: number
   readonly grossInternal: number | null
   readonly grossExternal: number | null
@@ -65,7 +68,8 @@ export interface OptionAsk {
 export function optionRow(label: string, survey: Survey, ask: OptionAsk = {}): OptionRow {
   const areas: PlanAreas = planAreas(survey)
   const letting = lettableFigures(areas, ask.choice)
-  const people = peopleRatios(areas, letting, { ...(ask.people ? { asked: ask.people } : {}), ...(ask.brief ? { brief: ask.brief } : {}) }, planSeating(survey).plan)
+  const beds = planBeds(survey)
+  const people = peopleRatios(areas, letting, { ...(ask.people ? { asked: ask.people } : {}), ...(ask.brief ? { brief: ask.brief } : {}) }, { ...planSeating(survey).plan, beds })
   const byUse: Record<string, number> = {}
   for (const floor of areas.floors) for (const [use, value] of Object.entries(floor.byUse)) byUse[use] = (byUse[use] ?? 0) + value
   // CNT-8: a zone is part of a room, not a room of its own. CNT-27: the rooms are counted as
@@ -77,6 +81,7 @@ export function optionRow(label: string, survey: Survey, ask: OptionAsk = {}): O
     label,
     rooms: counted.length,
     bedrooms: rooms.filter((room) => room.facts.use === 'bedroom').length,
+    beds: beds.total,
     net: areas.net,
     grossInternal: areas.grossInternal,
     grossExternal: areas.grossExternal,

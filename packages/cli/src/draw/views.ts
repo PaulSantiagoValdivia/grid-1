@@ -11,9 +11,12 @@ import type { Language } from '@ongrid/floorplan/messages'
 import { poleOfInaccessibility, type Bounds, type CameraRecord, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
 import type { Picture } from '@ongrid/viewer/src/picture'
 import { LOOKS as PICTURE_LOOKS, CAPTION_PX, DEFAULT_WIDTH, comparisonPicture, facadePicture, sitePlanPicture, fileHeight, fullHeight, pictureToSvg, planPicture, PICTURE_FONT, type ComparisonPictureOptions, type FaultLine, type PictureShow, type TracePicture } from '@ongrid/viewer/src/picture'
-import { planFloors, resolveFloor, type BuildingComparison, type Facade, type FacadeSide, type SitePlan } from '@ongrid/floorplan/geometry'
+import { planFacade, planFloors, planSection, resolveFloor, type BuildingComparison, type Facade, type FacadeSide, type SitePlan } from '@ongrid/floorplan/geometry'
 import { el, toSvg } from '@ongrid/viewer/src/picture/svgNode'
-import { sectionPicture } from '@ongrid/viewer/src/picture/section'
+import { sectionFraming, sectionPicture } from '@ongrid/viewer/src/picture/section'
+import { facadeFraming } from '@ongrid/viewer/src/picture/facade'
+import { FRAME_MARGIN } from '@ongrid/viewer/src/canvas2d/viewport'
+import { DRAWING_PIXEL_PT, drawnPixels, pointsPerMetre } from '../sheet/sideDrawings'
 import type { PlanSection, SectionLine } from '@ongrid/floorplan/geometry/section'
 import type { SectionChain } from '@ongrid/floorplan/geometry/sectionDimensions'
 import type { DrawingMarksAsked } from '@ongrid/floorplan/geometry/drawingMarks'
@@ -71,6 +74,11 @@ export interface PictureSize {
   readonly width?: number
   readonly aspect?: number
   readonly scale?: number
+  /**
+   * VEW-92: for an elevation or a section, N in 1:N: the picture laid out at that paper scale, as
+   * the sheet lays it out, with its title and a scale bar under it. Not with `width` or `aspect`.
+   */
+  readonly paperScale?: number
 }
 
 /**
@@ -153,8 +161,24 @@ export function planDrawing(plan: FloorPlan, floor: string, look: 'working' | 't
 /** LVL-9: a section along a line through every floor, with the section it was drawn from. */
 export async function sectionView(plan: FloorPlan, line: SectionLine, look: LookName, language?: Language, display?: Display, size?: PictureSize, dimensions = true): Promise<PlanView & { readonly section: PlanSection; readonly chains: readonly SectionChain[] }> {
   // MSG-11: the drawing's own words in the language asked for, else the plan's own. VEW-89: its dimension chains unless turned off.
-  const picture = sizedPicture(size, (pixels) => sectionPicture(plan, line, { look: drawingLook(look), ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), ...(dimensions ? {} : { dimensions: false }), ...pixels }))
+  const own = { look: drawingLook(look), ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), ...(dimensions ? {} : { dimensions: false }) }
+  // VEW-92: at a paper scale, laid out at it, as the sheet lays a section out.
+  const paper = size?.paperScale
+  const picture = paper === undefined
+    ? sizedPicture(size, (pixels) => sectionPicture(plan, line, { ...own, ...pixels }))
+    : sectionPicture(plan, line, { ...own, ...sectionPaperPixels(plan, line, paper, own), paperScale: paper, heading: { scale: paper } })
   return { ...(await scaledView(picture, 'section', size?.scale)), section: picture.section, chains: picture.chains }
+}
+
+/** VEW-92: an elevation's pixels at 1:N, its frame's margin included, as the sheet sizes it. */
+export function facadePaperPixels(plan: FloorPlan, side: FacadeSide, scale: number): { readonly width: number; readonly height: number } {
+  return drawnPixels(facadeFraming(planFacade(plan, side)), 1 + 2 * FRAME_MARGIN, scale)
+}
+
+/** VEW-92: a section's pixels at 1:N, its level marks beside it, as the sheet sizes it. */
+export function sectionPaperPixels(plan: FloorPlan, line: SectionLine, scale: number, options: { readonly language?: Language; readonly display?: Display; readonly dimensions?: boolean } = {}): { readonly width: number; readonly height: number } {
+  const metresPerPixel = DRAWING_PIXEL_PT / pointsPerMetre(scale)
+  return drawnPixels(sectionFraming(plan, planSection(plan, line), metresPerPixel, options), 1, scale)
 }
 
 /**
@@ -162,7 +186,12 @@ export async function sectionView(plan: FloorPlan, line: SectionLine, look: Look
  * is seen (`planFacade`); the viewer draws it (`facadePicture`), in the look asked for.
  */
 export async function facadeView(plan: FloorPlan, options: { side: FacadeSide; look: LookName; language?: Language; display?: Display; size?: PictureSize }): Promise<PlanView & { readonly facade: Facade }> {
-  const picture = sizedPicture(options.size, (pixels) => facadePicture(plan, { side: options.side, look: drawingLook(options.look), ...(options.language === undefined ? {} : { language: options.language }), ...(options.display === undefined ? {} : { display: options.display }), ...pixels }))
+  const own = { side: options.side, look: drawingLook(options.look), ...(options.language === undefined ? {} : { language: options.language }), ...(options.display === undefined ? {} : { display: options.display }) }
+  // VEW-92: at a paper scale, laid out at it, as the sheet lays an elevation out.
+  const paper = options.size?.paperScale
+  const picture = paper === undefined
+    ? sizedPicture(options.size, (pixels) => facadePicture(plan, { ...own, ...pixels }))
+    : facadePicture(plan, { ...own, ...facadePaperPixels(plan, options.side, paper), paperScale: paper, heading: { scale: paper } })
   return { ...(await scaledView(picture, 'facade', options.size?.scale)), facade: picture.facade }
 }
 

@@ -16,7 +16,9 @@
  * - The area per person: for each figure the person gives for who the building is for (pupils,
  *   covers, keys, beds, capacity), the gross internal, gross external, net and lettable area per
  *   one; a figure for named rooms is measured on their net. With no figure, the covers and desks
- *   counted from the furniture (ARE-67) give theirs.
+ *   counted from the furniture (ARE-67) give theirs, and the beds counted in the plan (ARE-83)
+ *   theirs once it draws a bed (a plan of bedrooms with none drawn, a home, says its beds only). A figure of beds for the whole building also gives the support area per bed: the net of
+ *   the rooms that hold no bed, over the beds.
  *
  * Pure: the area figures in, square metres and shares out. The words are in the message files.
  */
@@ -24,6 +26,7 @@ import { ENGLISH_SPEAKER, type Speaker } from '@ongrid/floorplan/messages'
 import type { RoomTenure } from '@ongrid/floorplan/types/floorplan'
 import { notCounted, type PlanAreas, type RoomArea } from './areas'
 import type { SeatingTotal } from './seats'
+import type { PlanBeds } from './beds'
 import { NOT_LOOKED_AT, joinStates, sumState, type AreaState } from './state'
 
 /** The uses a room of the core has: what stands on every plate to serve the building. */
@@ -231,7 +234,15 @@ export interface PeopleRatio {
     readonly grossExternal: number | null
     readonly net: number | null
     readonly lettable: number | null
+    /** ARE-83: for beds of the whole building, the net of the rooms that hold no bed, per bed; null when no room holds one. */
+    readonly support?: number | null
   }
+}
+
+/** ARE-83: what the plan counts itself, where no figure is given: the furniture's seats and desks, and the beds. */
+export interface PeopleCounted extends SeatingTotal {
+  /** The beds give the area per bed once the plan draws one, as the covers and desks come from the furniture. */
+  readonly beds?: Pick<PlanBeds, 'total' | 'fromItems' | 'byRoom'>
 }
 
 /**
@@ -242,9 +253,17 @@ export function peopleRatios(
   areas: Pick<PlanAreas, 'floors' | 'net' | 'grossInternal' | 'grossExternal'>,
   lettable: Pick<LettableFigures, 'lettable'>,
   given: { readonly asked?: PeopleFigures; readonly brief?: PeopleFigures },
-  counted?: SeatingTotal,
+  counted?: PeopleCounted,
 ): PeopleRatio[] {
   const out: PeopleRatio[] = []
+  // ARE-83: the net of the rooms the totals count that hold no bed, for the support area per bed.
+  const beds = counted?.beds
+  const support = (count: number): { support?: number | null } => {
+    if (beds === undefined) return {}
+    if (beds.total === 0) return { support: null }
+    const rest = sum(areas.floors.flatMap((f) => f.rooms.filter((room) => notCounted(room) === null && !beds.byRoom.has(room.id)).map((room) => room.net ?? 0)))
+    return { support: rest / count }
+  }
   for (const kind of PEOPLE_KINDS) {
     const figure = given.asked?.[kind] ?? given.brief?.[kind]
     const from: PeopleFrom = given.asked?.[kind] !== undefined ? 'asked' : 'brief'
@@ -252,7 +271,7 @@ export function peopleRatios(
       const rooms = figure.rooms ?? []
       if (rooms.length === 0) {
         const per = (area: number | null): number | null => (area === null ? null : area / figure.count)
-        out.push({ kind, count: figure.count, from, rooms: [], per: { grossInternal: per(areas.grossInternal), grossExternal: per(areas.grossExternal), net: per(areas.net), lettable: per(lettable.lettable) } })
+        out.push({ kind, count: figure.count, from, rooms: [], per: { grossInternal: per(areas.grossInternal), grossExternal: per(areas.grossExternal), net: per(areas.net), lettable: per(lettable.lettable), ...(kind === 'beds' ? support(figure.count) : {}) } })
       } else {
         // A zone named is measured on its own unless its room is named too, which holds it.
         const ids = new Set(rooms)
@@ -269,10 +288,10 @@ export function peopleRatios(
       }
       continue
     }
-    const fromFurniture = counted === undefined ? 0 : kind === 'covers' ? counted.covers : kind === 'desks' ? counted.desks : 0
+    const fromFurniture = counted === undefined ? 0 : kind === 'covers' ? counted.covers : kind === 'desks' ? counted.desks : kind === 'beds' && (beds?.fromItems ?? 0) > 0 ? beds!.total : 0
     if (fromFurniture > 0) {
       const per = (area: number | null): number | null => (area === null ? null : area / fromFurniture)
-      out.push({ kind, count: fromFurniture, from: 'counted', rooms: [], per: { grossInternal: per(areas.grossInternal), grossExternal: per(areas.grossExternal), net: per(areas.net), lettable: per(lettable.lettable) } })
+      out.push({ kind, count: fromFurniture, from: 'counted', rooms: [], per: { grossInternal: per(areas.grossInternal), grossExternal: per(areas.grossExternal), net: per(areas.net), lettable: per(lettable.lettable), ...(kind === 'beds' ? support(fromFurniture) : {}) } })
     }
   }
   return out
