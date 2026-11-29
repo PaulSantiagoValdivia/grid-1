@@ -8,11 +8,11 @@
  * the brief changed since.
  */
 import { say } from '@ongrid/floorplan/messages'
-import type { FloorPlan } from '@ongrid/floorplan/geometry'
+import { resolveFloor, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { historySay } from '../versions/words'
 import { GitUnread } from '../versions/git'
 import { DEFAULT_MARKER, MARKER_BY_MAX, MARKER_NAME, MARKER_NOTE_MAX, MARKERS_MAX, MarkerRefused, removeMarker, setMarker } from '../versions/markers'
-import { DIFF_SHOWS, diffData, diffSince, diffText, type DiffShow } from '../versions/diff'
+import { DIFF_SHOWS, diffData, diffPictureTold, diffSince, diffText, type DiffShow } from '../versions/diff'
 import { briefForMarker } from '../versions/briefs'
 import { SEEN_NEW_OUTPUT } from '../edit/seen'
 import { toolLanguage } from './answerLanguage'
@@ -44,7 +44,7 @@ export const diffTool: GridTool = {
     'Use this when you have changed the plan and need to check what the change did, after every save: "what did that change", "did anything else move", "is it the same building", "what changed since we started". '
     + 'It compares the plan with an earlier version of itself by what stands where, not by ids: the start marker set with grid_mark_start, or the version last committed in the project\'s git folder (since: git). For a plan with existing, demolished and new parts, since: phase compares it before its work with after it: what is removed is to be demolished, what is added is new. It reads both itself, so pass no plans. '
     + 'Every change Grid makes keeps the plan it replaced and a line in the plan\'s change log, so since also takes last (the plan before the last change), a revision from planRevision, a date or date and time, git~1 or a commit; to compares two earlier versions with each other. show: facts lists every field that changed, facts of the person\'s own and room numbers included; show: history lists the log\'s entries since then: who changed what, when, with which tool. '
-    + 'It answers issues first (a door that now joins other rooms, a wall that now meets an opening, notes of grid_check that came and went), how the brief changed when the marker keeps it (a wish weakened, removed, added), then a short verdict room by room with how many ids were only renamed, then the changes one line each. A plan that is the earlier one mirrored or turned a quarter or half round is said to be so first, with whether every room kept its size, and compared from there. Pass rooms, the rooms you meant to edit, to have every change outside them named. With picture true (the default) it returns one picture: removed in red, added in green, what changed in amber (a wall or opening at its new place with its old place outlined, a room with its old and new area), the rest pale. '
+    + 'It answers issues first (a door that now joins other rooms, a wall that now meets an opening, notes of grid_check that came and went), how the brief changed when the marker keeps it (a wish weakened, removed, added), then a short verdict room by room with how many ids were only renamed, then the changes one line each. A plan that is the earlier one mirrored or turned a quarter or half round is said to be so first, with whether every room kept its size, and compared from there. Pass rooms, the rooms you meant to edit, to have every change outside them named. With picture true (the default) it returns one picture fit to send on: a title with the plan, the floor and the version compared with, removed in red, added in green, what changed in amber (a wall or opening at its new place with its old place outlined, a room with its old and new area or name, a move with its arrow and distance), the rest pale, the changes and issues numbered as the answer lists them, a mirror or turn said, a scale bar and the north. '
     + say('en', 'tool.estimateChange.diffTool') + ' '
     + 'Do not use to compare options or separate plans side by side (grid_compare), or to check the plan itself (grid_check). Units are metres.',
   args: {
@@ -130,16 +130,17 @@ export const diffTool: GridTool = {
     const wanted = args['picture'] !== false
     let image
     let picture = null
-    // A plan only mirrored or turned has nothing to mark (WRT-4).
-    if (wanted && c.changes.length > 0) {
+    // CMD-61: a plan only mirrored or turned is drawn too, the turn said on it, so it never looks like no change (WRT-4).
+    if (wanted && (c.changes.length > 0 || c.turn !== null)) {
       const changedFloor = c.diff.changes[0]?.floor
-      const floor = asked ?? changedFloor
+      const floor = resolveFloor(run.later.plan, asked ?? changedFloor)
       const { comparisonView } = await import('../draw/views')
       // MSG-34: the picture's key, its labels and its caption in the call's language, else the plan's.
-      const view = await comparisonView(c, run.later.plan, floor, toolLanguage(context, run.later.plan))
+      // CMD-61: with its title, the changes and issues numbered as this answer numbers them, and the turn.
+      const view = await comparisonView(c, run.later.plan, floor, toolLanguage(context, run.later.plan), diffPictureTold(run, asked, floor))
       image = { data: view.png, mimeType: 'image/png' as const }
       picture = { floor: view.floor, width: view.width, height: view.height, pxPerMetre: view.pxPerMetre }
-      text.push(`The picture: floor ${JSON.stringify(view.floor)}, removed in red, added in green, what changed in amber (a wall or opening at its new place with its old place outlined, a room with its old and new area), the rest pale; ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. Look at it before you describe it.`)
+      text.push(`The picture: floor ${JSON.stringify(view.floor)}, titled with the plan, the floor and the version compared with; removed in red, added in green, what changed in amber (a wall or opening at its new place with its old place outlined, a room with its old and new area or its old and new name, a room moved with an arrow and its distance), the rest pale; each change's number and each issue's (!) at its parts, listed under it as here; a scale bar and the north; ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. Look at it before you describe it.`)
     }
     return { text: text.join('\n'), data: { ...data, picture }, ...(image ? { image } : {}) }
   },

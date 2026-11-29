@@ -131,6 +131,10 @@ export interface ComparisonMarks {
   readonly changed: { readonly walls: readonly string[]; readonly openings: readonly string[] }
   /** Rooms in both versions that changed or moved, with the words for their label. */
   readonly changedRooms: readonly { readonly room: string; readonly label: string }[]
+  /** CMD-61: the rooms added, by later id, with the words for their label: name and area. */
+  readonly addedRooms: readonly { readonly room: string; readonly label: string }[]
+  /** CMD-61: the rooms that moved, by later id, and how far, in metres east and north: what the picture draws an arrow for. */
+  readonly moves: readonly { readonly room: string; readonly by: readonly [number, number] }[]
   /**
    * MSG-27: the stretches a wall in both versions gained (`added`, on the later wall) or lost
    * (`removed`, on the aligned earlier wall) along its line, from and to on its centre line in
@@ -1070,8 +1074,24 @@ export function compareBuildings(earlierStated: FloorPlan, laterStated: FloorPla
     const named = v.name || v.room
     const sum = v.status === 'changed' ? sumLabel(v) : null
     if (sum !== null) return withSentence({ room: v.room, label: sum }, said('drawing.comparison.sum', { name: named, sum: num(sum.slice(named.length + 2)) }))
-    if (v.status === 'changed') return withSentence({ room: v.room, label: `${named}: ${areaWords(v.before)} to ${areaWords(v.after)}` }, said('drawing.comparison.changed', { name: named, before: areaSaid(v.before), after: areaSaid(v.after) }))
+    if (v.status === 'changed') {
+      // CMD-61: a room renamed is captioned from its old name to its new one, and a size it kept is said once.
+      const oldName = baseRooms.get(v.room)?.name
+      const kept = areaWords(v.before) === areaWords(v.after)
+      const sentence =
+        oldName !== undefined && oldName !== '' && oldName !== v.name
+          ? said(kept ? 'drawing.comparison.renamed' : 'drawing.comparison.renamed.sized', { was: oldName, name: named, before: areaSaid(v.before), after: areaSaid(v.after) })
+          : kept
+            ? said('drawing.comparison.kept', { name: named, after: areaSaid(v.after) })
+            : said('drawing.comparison.changed', { name: named, before: areaSaid(v.before), after: areaSaid(v.after) })
+      return withSentence({ room: v.room, label: english(sentence) }, sentence)
+    }
     return withSentence({ room: v.room, label: `${named}: moved, ${areaWords(v.after)}` }, said('drawing.comparison.moved', { name: named, after: areaSaid(v.after) }))
+  }
+  // CMD-61: a room added is labelled with its name and area.
+  const addedLabel = (v: RoomVerdict): { readonly room: string; readonly label: string } => {
+    const sentence = said('drawing.comparison.added', { name: v.name || v.room, after: areaSaid(v.after) })
+    return withSentence({ room: v.room, label: english(sentence) }, sentence)
   }
   const marks: ComparisonMarks = {
     removed: { walls: [...ids('wall', 'removed'), ...wallsTakenDown], openings: ids('opening', 'removed'), rooms: removedRooms },
@@ -1083,7 +1103,9 @@ export function compareBuildings(earlierStated: FloorPlan, laterStated: FloorPla
       // Words a picture's fonts all have: no arrow. MSG-27: a room that took another in gives its sum.
       if (v.status === 'changed' || v.status === 'moved') return [roomLabel(v)]
       return []
-    })
+    }),
+    addedRooms: verdicts.filter((v) => v.status === 'added').map(addedLabel),
+    moves: verdicts.flatMap((v) => (v.by === null || (v.status !== 'changed' && v.status !== 'moved') ? [] : [{ room: v.room, by: v.by }]))
   }
 
   // WRT-86: every wall in both versions whose curve changed, with its figures before and after.
