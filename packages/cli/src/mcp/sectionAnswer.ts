@@ -19,10 +19,10 @@ import { DEFAULT_LANGUAGE, say, type Language } from '@ongrid/floorplan/messages
 const q = (text: string): string => JSON.stringify(text)
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** VEW-86: the ground along the line through the spot levels the site states, in words. */
+/** VEW-86: the ground along the line through the levels the site states (LVL-30: its spot levels, breaklines and pads), in words. */
 function profileWords(section: PlanSection, display?: Display): string {
   const zs = sectionGroundLine(section.ground, 0, section.length).map(([, z]) => z)
-  return `from ${levelText(zs[0]!, display)} to ${levelText(zs.at(-1)!, display)} along the line, lowest ${levelText(Math.min(...zs), display)}, highest ${levelText(Math.max(...zs), display)}, through the spot levels the site states`
+  return `from ${levelText(zs[0]!, display)} to ${levelText(zs.at(-1)!, display)} along the line, lowest ${levelText(Math.min(...zs), display)}, highest ${levelText(Math.max(...zs), display)}, through the levels the site states (its spot levels, breaklines and pads)`
 }
 
 /**

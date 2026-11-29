@@ -12,9 +12,11 @@
  *
  * A version that new is a whole document, not a list of shapes: a header, the classes, the tables
  * (each entry with its handle and its owner), the block definitions with model space and paper
- * space, the entities and the objects (the root dictionary and the layouts). Every handle is given
- * out in the order the file is made, and the file is made in the order of the drawing, so the same
- * plan gives the same bytes (QAR-5: `exportPlan` hands the parts over in id order).
+ * space, the entities and the objects (the root dictionary and the layouts). The file is made in
+ * the order of the drawing, so the same plan gives the same bytes (QAR-5: `exportPlan` hands the
+ * parts over in id order). CMD-62: every handle is worked out from what the thing is (`dxfIds.ts`),
+ * so an unchanged part keeps its handle after an edit, and every thing in model space that draws a
+ * part names it in extended data under the application name `GRID`.
  *
  * What it holds, in a drafter's order:
  *
@@ -74,9 +76,11 @@ import { factOf, factText, ROOM_NUMBER_FACT } from '../../types/facts'
 import { hasIdentity, IDENTITY_FACTS, type Identity } from '../../types/identity'
 import { indexPlan } from '../plan'
 import { roomZones } from '../zones'
+import { DXF_APP, DXF_XDATA_BYTES, Handles, KeyedNumbers, wallsOfRings, type DxfPartKind, type DxfPartRef } from './dxfIds'
 import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_PROFILE, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile } from './dxfProfile'
 
 export * from './dxfProfile'
+export { DXF_APP, DXF_XDATA_BYTES, type DxfPartKind, type DxfPartRef } from './dxfIds'
 
 const neutral = (category: DxfCategory): string => NEUTRAL_DXF_PROFILE.pens[category].layer
 
@@ -248,21 +252,6 @@ class Out {
   }
 }
 
-/** Handles, given out in order, in hexadecimal. */
-class Handles {
-  private last = 0
-
-  take(): string {
-    this.last += 1
-    return this.last.toString(16).toUpperCase()
-  }
-
-  /** The first handle not given out: `$HANDSEED`. */
-  get seed(): string {
-    return (this.last + 1).toString(16).toUpperCase()
-  }
-}
-
 /** What the whole document shares while it is written. */
 interface Doc {
   readonly handles: Handles
@@ -278,12 +267,54 @@ interface Doc {
 
 /** Where entities go: model space, paper space or a block, with the record that owns them. */
 class Space {
+  /** CMD-62: what is being drawn: what more its handles are keyed by, and the part it names. */
+  private tag: { readonly key: readonly string[]; readonly part: DxfPartRef | null } = { key: [], part: null }
+
   constructor(
     readonly doc: Doc,
     readonly out: Out,
     readonly owner: string,
+    /** CMD-62: what every handle given here is keyed by: the floor, the sheet or the block. */
+    private readonly scope: readonly string[],
     readonly paper = false
   ) {}
+
+  /** CMD-62: draws one part: what `draw` writes is keyed by it and names it; `more` tells its things apart. */
+  of(kind: DxfPartKind, ids: readonly string[], draw: () => void, ...more: readonly string[]): void {
+    // A floor with no id (a file of one drawing) is no part a reader could look up.
+    const named = ids.filter((id) => id !== '')
+    this.tagged({ key: [kind, JSON.stringify(ids), ...more], part: named.length === 0 ? null : { kind, ids: named } }, draw)
+  }
+
+  /** CMD-62: draws what is no part, its handles keyed by `key`. */
+  keyed(key: readonly string[], draw: () => void): void {
+    this.tagged({ key, part: null }, draw)
+  }
+
+  private tagged(tag: Space['tag'], draw: () => void): void {
+    const before = this.tag
+    this.tag = tag
+    draw()
+    this.tag = before
+  }
+
+  /** CMD-62: the extended data naming the part drawn, which ends its entity. */
+  private named(): void {
+    const { part } = this.tag
+    if (part === null) return
+    this.out.pair(1001, DXF_APP)
+    this.out.pair(1000, part.kind)
+    let bytes = 0
+    for (const [n, id] of part.ids.entries()) {
+      const value = dxfText(id)
+      bytes += new TextEncoder().encode(value).length + 3
+      if (bytes > DXF_XDATA_BYTES) {
+        this.out.pair(1070, Math.min(part.ids.length - n, 32767))
+        return
+      }
+      this.out.pair(1000, value)
+    }
+  }
 
   /** A layer by its category, marked as used. */
   layer(category: DxfCategory): string {
@@ -298,8 +329,8 @@ class Space {
   }
 
   /** The start every entity shares, and its subclass when it has one. Returns its handle. */
-  start(type: string, layer: string, subclass?: string): string {
-    const handle = this.doc.handles.take()
+  start(type: string, layer: string, subclass?: string, ...key: readonly string[]): string {
+    const handle = this.doc.handles.take(...this.scope, ...this.tag.key, type, ...key)
     this.out.head(type, handle, this.owner)
     this.out.pair(100, 'AcDbEntity')
     if (this.paper) this.out.pair(67, 1)
@@ -313,6 +344,7 @@ class Space {
     this.start('LINE', layer, 'AcDbLine')
     this.out.point(from)
     this.out.point(to, 11)
+    this.named()
   }
 
   /**
@@ -335,6 +367,7 @@ class Space {
       const turn = turns[i] ?? 0
       if (turn !== 0) this.out.pair(42, num(Math.tan(turn / 4)))
     })
+    this.named()
   }
 
   /** CNT-18: a whole circle, as a curved dividing line that goes all the way round is. */
@@ -343,6 +376,7 @@ class Space {
     this.start('CIRCLE', layer, 'AcDbCircle')
     this.out.point(centre)
     this.out.pair(40, num(radius))
+    this.named()
   }
 
   /** An arc always runs counter-clockwise from its start angle, so a clockwise one is written from its end. */
@@ -355,6 +389,7 @@ class Space {
     this.out.pair(100, 'AcDbArc')
     this.out.pair(50, num(degrees(start)))
     this.out.pair(51, num(degrees(end)))
+    this.named()
   }
 
   /**
@@ -377,6 +412,7 @@ class Space {
       this.out.point(at, 11)
     }
     this.out.pair(100, 'AcDbText')
+    this.named()
   }
 
   /**
@@ -412,6 +448,7 @@ class Space {
     this.out.pair(75, 0)
     this.out.pair(76, 1)
     this.out.pair(98, 0)
+    this.named()
   }
 
   /** A block inserted at `at`, turned `rotation` degrees, with its attributes' values. */
@@ -422,14 +459,15 @@ class Space {
     this.out.pair(2, block)
     this.out.point(at)
     if (rotation !== 0) this.out.pair(50, num(rotation))
+    this.named()
     if (attributes.length === 0) return
-    const owned = new Space(this.doc, this.out, handle, this.paper)
+    const owned = new Space(this.doc, this.out, handle, ['insert', handle], this.paper)
     for (const attribute of attributes) owned.attribute(layer, attribute)
     owned.start('SEQEND', layer)
   }
 
   private attribute(layer: string, a: Attribute): void {
-    this.start('ATTRIB', layer, 'AcDbText')
+    this.start('ATTRIB', layer, 'AcDbText', a.tag)
     this.out.point(a.at)
     this.out.pair(40, num(a.height))
     this.out.pair(1, dxfText(a.value))
@@ -444,7 +482,7 @@ class Space {
 
   /** An attribute's definition in a block: where its value goes, and its tag. */
   attributeDefinition(a: Omit<Attribute, 'value'> & { readonly prompt: string }): void {
-    this.start('ATTDEF', '0', 'AcDbText')
+    this.start('ATTDEF', '0', 'AcDbText', a.tag)
     this.out.point(a.at)
     this.out.pair(40, num(a.height))
     this.out.pair(1, '')
@@ -514,6 +552,7 @@ interface OpeningBlock {
 
 /** Where one opening's block goes, and the values of its attributes. */
 interface OpeningPlace {
+  readonly id: string
   readonly key: string
   readonly kind: OpeningKind
   readonly at: Vec2
@@ -614,7 +653,7 @@ function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; reado
       if (!blocks.has(key)) blocks.set(key, { key, kind, width, stated: opening.width, height, type, named: namedType === null ? null : blockWord(namedType[1]!), thickness: opening.thickness, hand, handed, symbol })
       const along = Math.atan2(opening.to.y - opening.from.y, opening.to.x - opening.from.x)
       const values = { mark: own?.mark ?? opening.id, type, width: metresValue(opening.width), height: metresValue(height), sill: metresValue(own?.sill) }
-      placed.push({ key, kind, at: fromEnd ? opening.to : opening.from, rotation: degrees(fromEnd ? along + Math.PI : along), block: blocks.get(key)!, values })
+      placed.push({ id: opening.id, key, kind, at: fromEnd ? opening.to : opening.from, rotation: degrees(fromEnd ? along + Math.PI : along), block: blocks.get(key)!, values })
     }
     return placed
   })
@@ -670,6 +709,7 @@ interface ItemBlock {
 
 /** Where one item's block goes. */
 interface ItemPlace {
+  readonly id: string
   readonly key: string
   readonly at: Vec2
   readonly rotation: number
@@ -702,7 +742,7 @@ function itemBlocks(drawings: readonly PlanDrawing[]): { blocks: ItemBlock[]; pl
       const base = blockWord(item.library ?? item.kind)
       const key = `${base}|${num(item.size[0])}|${num(item.size[1])}|${shape}`
       if (!blocks.has(key)) blocks.set(key, { key, base, width: item.size[0], depth: item.size[1], rings, lines })
-      placed.push({ key, at: item.at, rotation: item.turn, raised: item.raised === true, label: item.labelled === true && item.label !== '' ? item.label : null })
+      placed.push({ id: item.id, key, at: item.at, rotation: item.turn, raised: item.raised === true, label: item.labelled === true && item.label !== '' ? item.label : null })
     }
     return placed
   })
@@ -807,6 +847,14 @@ interface PlacedDimension {
 }
 
 const NOISE = TOLERANCES.relativeNoise.value
+
+const pointKey = (p: Vec2): string => `${num(p.x)},${num(p.y)}`
+
+/** CMD-62: the numbers a dimension's block is named from. */
+const DIMENSION_NUMBERS = 1_000_000_000
+
+/** CMD-62: what a dimension is, for its handles and its block's name: its floor, its kind and what it measures. */
+const dimensionKey = (floor: string, dim: Dimension): string[] => ['dimension', floor, dim.kind, pointKey(dim.from), pointKey(dim.to), num(dim.offset)]
 
 /** The dimensions the file holds: the core's, each turned so its text reads from below or the right. */
 function placedDimensions(drawing: PlanDrawing, size: Doc['size']): PlacedDimension[] {
@@ -935,6 +983,9 @@ function writeCurveLine(space: Space, layer: string, curve: PlanCurve): void {
 
 /** CNT-9: one fact as the DXF writes it: where, and its words. */
 interface FactLine {
+  /** CMD-62: the part the fact is of, and the fact's name. */
+  readonly part: DxfPartRef
+  readonly name: string
   readonly at: Vec2
   readonly text: string
 }
@@ -957,7 +1008,7 @@ function factLines(drawing: PlanDrawing, facts: DxfFacts | undefined, frame: Bou
   if (facts === undefined) return []
   const lines: FactLine[] = []
   const step = height * 1.4
-  const place = (id: string, at: Vec2, own: FactsOf | undefined, first = 0): void => {
+  const place = (kind: DxfPartKind, id: string, at: Vec2, own: FactsOf | undefined, first = 0): void => {
     if (own === undefined) return
     const pairs: [string, string][] = []
     if (own.number !== undefined && factOf(own, ROOM_NUMBER_FACT) === undefined) pairs.push([ROOM_NUMBER_FACT, own.number])
@@ -967,23 +1018,23 @@ function factLines(drawing: PlanDrawing, facts: DxfFacts | undefined, frame: Bou
       const value = own.identity?.[field]
       if (value !== undefined) pairs.push([IDENTITY_FACTS[field], value])
     }
-    pairs.forEach(([name, value], n) => lines.push({ at: { x: at.x, y: at.y - step * (first + n) }, text: dxfFactText(id, name, value) }))
+    pairs.forEach(([name, value], n) => lines.push({ part: { kind, ids: [id] }, name, at: { x: at.x, y: at.y - step * (first + n) }, text: dxfFactText(id, name, value) }))
   }
   const byId = new Map(facts.parts.map((part) => [part.id, part]))
-  for (const room of drawing.rooms) place(room.id, room.labelAt, byId.get(room.id), 2)
+  for (const room of drawing.rooms) place('room', room.id, room.labelAt, byId.get(room.id), 2)
   for (const wall of drawing.walls) {
     // A curved wall's facts go at the middle of its curve (CNT-18), not of its chord.
     const path = wall.curve?.path
     const [a, b] = wall.centerline
-    place(wall.id, path !== undefined && path.length > 0 ? path[Math.floor(path.length / 2)]! : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, byId.get(wall.id))
+    place('wall', wall.id, path !== undefined && path.length > 0 ? path[Math.floor(path.length / 2)]! : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, byId.get(wall.id))
   }
-  for (const opening of drawing.openings) place(opening.id, { x: (opening.from.x + opening.to.x) / 2, y: (opening.from.y + opening.to.y) / 2 }, byId.get(opening.id))
+  for (const opening of drawing.openings) place(opening.type, opening.id, { x: (opening.from.x + opening.to.x) / 2, y: (opening.from.y + opening.to.y) / 2 }, byId.get(opening.id))
   // CNT-52: an item's facts at its middle.
-  for (const item of drawing.items) place(item.id, item.at, byId.get(item.id))
+  for (const item of drawing.items) place('item', item.id, item.at, byId.get(item.id))
   if (facts.floor !== null && writablePoints([frame.min, frame.max])) {
     const ownLines = Object.keys(facts.floor.properties ?? {}).length + Object.values(facts.floor.identity ?? {}).filter((value) => value !== undefined).length
     const corner = { x: frame.min.x, y: frame.max.y + step * (ownLines + 1) }
-    place(facts.floor.id, corner, facts.floor)
+    place('floor', facts.floor.id, corner, facts.floor)
   }
   return lines.filter((line) => writablePoints([line.at]) && dxfText(line.text).length > 0)
 }
@@ -1143,6 +1194,8 @@ type TableName = (typeof TABLE_NAMES)[number]
 /** A block to define: its name, record handle, flags and what it draws. */
 interface BlockDef {
   readonly name: string
+  /** CMD-62: what the block is, which its handles are keyed by: its name may move between exports. */
+  readonly key: string
   readonly record: string
   /** 1 for a dimension's own block, 2 for one with attributes to fill in. */
   readonly flags: number
@@ -1210,41 +1263,43 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
   const doc: Doc = { handles, profile, layerOf, used: new Map(), size, style: STYLE.name }
   doc.used.set('0', { name: '0', pen: { layer: '0', colour: 7, lineweight: -1, linetype: 'continuous' } })
 
+  const fixed = (name: string): string => handles.take('frame', name)
+  // VEW-72: a sheet's own things are keyed by its floor.
   const frame: Frame = {
-    root: handles.take(),
-    groups: handles.take(),
-    layouts: handles.take(),
-    modelLayout: handles.take(),
-    paperLayouts: floors.map(() => handles.take()),
-    modelRecord: handles.take(),
-    paperRecords: floors.map(() => handles.take()),
-    tables: Object.fromEntries(TABLE_NAMES.map((name) => [name, handles.take()])) as Record<TableName, string>,
-    standardStyle: handles.take()
+    root: fixed('root'),
+    groups: fixed('groups'),
+    layouts: fixed('layouts'),
+    modelLayout: fixed('model layout'),
+    paperLayouts: floors.map((floor) => handles.take('layout', floor.id)),
+    modelRecord: fixed('*Model_Space'),
+    paperRecords: floors.map((floor) => handles.take('paper record', floor.id)),
+    tables: Object.fromEntries(TABLE_NAMES.map((name) => [name, handles.take('table', name)])) as Record<TableName, string>,
+    standardStyle: handles.take('record', 'STYLE', STYLE.name)
   }
+  const blockDef = (name: string, key: string, flags: number, draw: BlockDef['draw']): BlockDef => ({ name, key, record: handles.take('block record', key), flags, draw })
 
   // What the drawing needs as blocks: the openings', the room tag and one per dimension.
   const openings = openingBlocks(floors.map((floor) => ({ drawing: floor.drawing, facts: floor.openings })))
   const names = blockNames(openings.blocks)
   const dims = floors.map((floor) => placedDimensions(floor.drawing, size))
-  const blocks: BlockDef[] = openings.blocks.map((block) => ({ name: names.get(block.key)!, record: handles.take(), flags: 2, draw: (space) => drawOpeningBlock(space, block) }))
+  const blocks: BlockDef[] = openings.blocks.map((block) => blockDef(names.get(block.key)!, `opening|${block.key}`, 2, (space) => drawOpeningBlock(space, block)))
   // CNT-20: each fixture and piece of furniture, one block per entry and size.
   const items = itemBlocks(floors.map((floor) => floor.drawing))
-  for (const block of items.blocks) blocks.push({ name: items.names.get(block.key)!, record: handles.take(), flags: 0, draw: (space) => drawItemBlock(space, block) })
+  for (const block of items.blocks) blocks.push(blockDef(items.names.get(block.key)!, `item|${block.key}`, 0, (space) => drawItemBlock(space, block)))
   const tag = { number: { x: 0, y: size.name * 1.4 }, name: { x: 0, y: 0 }, area: { x: 0, y: -size.name * 1.4 } }
   if (floors.some((floor) => floor.drawing.rooms.length > 0)) {
-    blocks.push({
-      name: DXF_ROOM_TAG.block,
-      record: handles.take(),
-      flags: 2,
-      draw: (space) => {
-        space.attributeDefinition({ tag: DXF_ROOM_TAG.number, prompt: 'Room number', at: tag.number, height: size.text })
-        space.attributeDefinition({ tag: DXF_ROOM_TAG.name, prompt: 'Room name', at: tag.name, height: size.name })
-        space.attributeDefinition({ tag: DXF_ROOM_TAG.area, prompt: 'Room area', at: tag.area, height: size.text })
-      }
-    })
+    blocks.push(blockDef(DXF_ROOM_TAG.block, 'room tag', 2, (space) => {
+      space.attributeDefinition({ tag: DXF_ROOM_TAG.number, prompt: 'Room number', at: tag.number, height: size.text })
+      space.attributeDefinition({ tag: DXF_ROOM_TAG.name, prompt: 'Room name', at: tag.name, height: size.name })
+      space.attributeDefinition({ tag: DXF_ROOM_TAG.area, prompt: 'Room area', at: tag.area, height: size.text })
+    }))
   }
-  let counted = 0
-  const dimBlocks = dims.map((placed) => placed.map((one): BlockDef => ({ name: `*D${++counted}`, record: handles.take(), flags: 1, draw: (space) => drawDimensionBlock(space, one) })))
+  // CMD-62: a dimension's block is numbered from what it measures, so an unchanged one keeps it.
+  const dimNumbers = new KeyedNumbers(1, DIMENSION_NUMBERS)
+  const dimBlocks = dims.map((placed, k) => placed.map((one): BlockDef => {
+    const key = dimensionKey(floors[k]!.id, one.dim)
+    return blockDef(`*D${dimNumbers.take(key)}`, JSON.stringify(key), 1, (space) => drawDimensionBlock(space, one))
+  }))
   for (const block of dimBlocks.flat()) blocks.push(block)
 
   // The frame round everything each floor's model draws, for the label, the note, the extents and the view.
@@ -1264,17 +1319,17 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
     const title = !several ? null : step === 0 ? english(said('dxf.floor.title', { floor: sayName(floor.name) })) : english(said('dxf.floor.moved', { floor: sayName(floor.name), dx: sayNum(metresText(step, 0)) }))
     const facts = factLines(floor.drawing, floor.facts, planFrames[k]!, size.text)
     entities.shift = shift
-    const model = new Space(doc, entities, frame.modelRecord)
-    const extent = writeModel(model, floor.drawing, { leftOut: floor.leftOut ?? [], approximations: floor.approximations ?? NO_APPROXIMATIONS, facts, setbacks: floor.setbacks ?? [], massing: floor.massing ?? null, frame: planFrames[k]!, places: openings.places[k]!, names, items: { places: items.places[k]!, names: items.names }, dims: dims[k]!, dimBlocks: dimBlocks[k]!, tag, numbers: floor.roomNumbers, title })
+    const model = new Space(doc, entities, frame.modelRecord, ['model', floor.id])
+    const extent = writeModel(model, floor.drawing, { floor: floor.id, leftOut: floor.leftOut ?? [], approximations: floor.approximations ?? NO_APPROXIMATIONS, facts, setbacks: floor.setbacks ?? [], massing: floor.massing ?? null, frame: planFrames[k]!, places: openings.places[k]!, names, items: { places: items.places[k]!, names: items.names }, dims: dims[k]!, dimBlocks: dimBlocks[k]!, tag, numbers: floor.roomNumbers, title })
     entities.shift = { x: 0, y: 0 }
     extents.push(computeBounds([add(extent.min, shift), add(extent.max, shift)]))
   })
   const layouts = layoutNames(floors, several)
   const sheetTitle = (k: number): string => (several ? english(said('dxf.sheet.floor', { floor: sayName(floors[k]!.name), scale: profile.scale })) : `Scale 1:${profile.scale} on A3`)
-  const paper = new Space(doc, entities, frame.paperRecords[0]!, true)
+  const paper = new Space(doc, entities, frame.paperRecords[0]!, ['paper', floors[0]!.id], true)
   writePaper(paper, extents[0]!, sheetTitle(0), sheets[0]!)
   // VEW-72: the layouts after the first, each its paper space's block.
-  const paperBlocks: BlockDef[] = floors.slice(1).map((_, n) => ({ name: `*Paper_Space${n}`, record: frame.paperRecords[n + 1]!, flags: 0, layout: frame.paperLayouts[n + 1]!, draw: (space) => void writePaper(space, extents[n + 1]!, sheetTitle(n + 1), sheets[n + 1]!) }))
+  const paperBlocks: BlockDef[] = floors.slice(1).map((floor, n) => ({ name: `*Paper_Space${n}`, key: `paper|${floor.id}`, record: frame.paperRecords[n + 1]!, flags: 0, layout: frame.paperLayouts[n + 1]!, draw: (space) => void writePaper(space, extents[n + 1]!, sheetTitle(n + 1), sheets[n + 1]!) }))
   writeBlocks(blocksOut, doc, frame, paperBlocks, false)
   const extent = computeBounds(extents.flatMap((e) => [e.min, e.max]).filter((p) => writablePoints([p])))
 
@@ -1321,6 +1376,8 @@ function classes(): Out {
 }
 
 interface ModelParts {
+  /** CMD-62: the floor drawn, empty in a file of one drawing. */
+  readonly floor: string
   readonly leftOut: readonly LeftOutPart[]
   /** CMD-56: the plot's set-back lines, on the floor the site is drawn on. */
   readonly setbacks: readonly { readonly from: Vec2; readonly to: Vec2 }[]
@@ -1350,7 +1407,9 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
 
   // CMD-56: a massing floor's outline, closed, at its floor level and as high as its storey.
   if (parts.massing !== null && drawing.outline !== undefined) {
-    space.polyline(space.layer('massing'), drawing.outline, true, [], { elevation: parts.massing.elevation, thickness: parts.massing.height })
+    const { massing } = parts
+    const outline = drawing.outline
+    space.of('floor', [parts.floor], () => space.polyline(space.layer('massing'), outline, true, [], { elevation: massing.elevation, thickness: massing.height }))
   }
 
   // Rooms first, so their outlines sit under the walls. A room's holes (ARE-6) follow its outline
@@ -1358,16 +1417,20 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   // hole open.
   for (const room of drawing.rooms) {
     const layer = space.layer('rooms')
-    space.polyline(layer, room.polygon, true)
-    for (const hole of room.holes) space.polyline(layer, hole, true)
+    space.of('room', [room.id], () => {
+      space.polyline(layer, room.polygon, true)
+      for (const hole of room.holes) space.polyline(layer, hole, true)
+    })
   }
 
   // CNT-12: each fixture's symbol as the 2D plan draws it. CNT-20: as its block, inserted at its
   // middle and turned as the plan turns it.
   // CNT-55: one hung above the cut on the dashed layer, and a labelled kind's label at its middle.
   for (const place of parts.items.places) {
-    space.insert(space.layer(place.raised ? 'fixtures-above' : 'fixtures'), parts.items.names.get(place.key)!, place.at, place.rotation)
-    if (place.label !== null) space.text(space.layer(place.raised ? 'fixtures-above' : 'fixtures'), place.at, place.label, size.fact)
+    space.of('item', [place.id], () => {
+      space.insert(space.layer(place.raised ? 'fixtures-above' : 'fixtures'), parts.items.names.get(place.key)!, place.at, place.rotation)
+      if (place.label !== null) space.text(space.layer(place.raised ? 'fixtures-above' : 'fixtures'), place.at, place.label, size.fact)
+    })
   }
 
   // Each wall: its fill, then its outlines over the fill, one closed outline per solid run
@@ -1379,13 +1442,16 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   // VEW-54: the straight walls that touch on one layer are one outline and one hatch, as a
   // drafter draws them, so no mitre line crosses a corner or a junction. A curved wall keeps its
   // own runs (its faces are true arcs).
-  const joined = new Map<string, { fill: string | null; layer: string; slices: Vec2[][] }>()
+  const joined = new Map<string, { fill: string | null; layer: string; slices: { id: string; ring: Vec2[] }[] }>()
   for (const wall of drawing.walls) {
     if (wall.virtual) {
       // CNT-18: a curved dividing line is a true arc, or a circle all the way round.
       const lineLayer = space.layer(wall.phase === 'demolished' ? 'walls-demolished' : 'dividing-lines')
-      if (wall.curve !== undefined) writeCurveLine(space, lineLayer, wall.curve)
-      else space.line(lineLayer, wall.centerline[0], wall.centerline[1])
+      const { curve } = wall
+      space.of('wall', [wall.id], () => {
+        if (curve !== undefined) writeCurveLine(space, lineLayer, curve)
+        else space.line(lineLayer, wall.centerline[0], wall.centerline[1])
+      })
       continue
     }
     if (wall.slices.length === 0) continue
@@ -1396,24 +1462,32 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     // CNT-18: a curved wall's runs, fill and outline, with their faces as true arcs.
     if (wall.curve !== undefined) {
       const runs = wall.curve.runs.map(curvedRun)
-      if (fill !== null) space.hatch(fill, runs.map((run) => run.points), runs.map((run) => run.turns))
-      for (const run of runs) space.polyline(layer, run.points, true, run.turns)
+      space.of('wall', [wall.id], () => {
+        if (fill !== null) space.hatch(fill, runs.map((run) => run.points), runs.map((run) => run.turns))
+        for (const run of runs) space.polyline(layer, run.points, true, run.turns)
+      })
       continue
     }
     const key = `${layer}\n${fill ?? ''}`
     const group = joined.get(key) ?? { fill, layer, slices: [] }
-    group.slices.push(...wall.slices)
+    group.slices.push(...wall.slices.map((ring) => ({ id: wall.id, ring })))
     joined.set(key, group)
   }
   for (const { fill, layer, slices } of joined.values()) {
     // Rounded to the shell grid first, so two faces drawn to meet are one edge for the join.
     const steps = Math.round(1 / TOLERANCES.shellGrid.value)
-    const snapped = slices.map((slice) => ringOf(slice.map((p) => ({ x: Math.round(p.x * steps) / steps, y: Math.round(p.y * steps) / steps }))))
-    const pieces = slices.length > 1 ? cutOutline('union', [snapped[0]!], snapped.slice(1).map((ring) => [ring])) : null
-    const outlines = pieces === null ? slices.map((slice) => ({ outline: slice, holes: [] as Vec2[][] })) : piecesAsRings(pieces)
+    const snapped = slices.map(({ id, ring }) => ({ id, ring: ring.map((p) => ({ x: Math.round(p.x * steps) / steps, y: Math.round(p.y * steps) / steps })) }))
+    const pieces = slices.length > 1 ? cutOutline('union', [ringOf(snapped[0]!.ring)], snapped.slice(1).map(({ ring }) => [ringOf(ring)])) : null
+    const outlines = pieces === null ? slices.map((slice) => ({ outline: slice.ring, holes: [] as Vec2[][] })) : piecesAsRings(pieces)
+    // CMD-62: each ring names the walls with a face along it, and a fill the walls of its rings.
+    const rings = outlines.flatMap(({ outline, holes }) => [outline, ...holes])
+    const walls = pieces === null ? slices.map((slice) => [slice.id]) : wallsOfRings(rings, snapped)
+    let at = 0
     for (const { outline, holes } of outlines) {
-      if (fill !== null) space.hatch(fill, [outline, ...holes])
-      for (const ring of [outline, ...holes]) space.polyline(layer, ring, true)
+      const own = [outline, ...holes].map((ring, n) => ({ ring, ids: walls[at + n]! }))
+      at += own.length
+      if (fill !== null) space.of('wall', [...new Set(own.flatMap((one) => one.ids))].sort(), () => space.hatch(fill, [outline, ...holes]))
+      for (const { ring, ids } of own) space.of('wall', ids, () => space.polyline(layer, ring, true))
     }
   }
 
@@ -1421,14 +1495,16 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   // circle, as two half-circle turns.
   for (const column of drawing.columns ?? []) {
     const layer = space.layer('columns')
-    if (column.radius !== undefined) {
-      const ends = [{ x: column.centre.x - column.radius, y: column.centre.y }, { x: column.centre.x + column.radius, y: column.centre.y }]
-      space.hatch(layer, [ends], [[1, 1]])
-      space.polyline(layer, ends, true, [1, 1])
-    } else {
-      space.hatch(layer, [column.outline])
-      space.polyline(layer, column.outline, true)
-    }
+    space.of('column', [column.id], () => {
+      if (column.radius !== undefined) {
+        const ends = [{ x: column.centre.x - column.radius, y: column.centre.y }, { x: column.centre.x + column.radius, y: column.centre.y }]
+        space.hatch(layer, [ends], [[1, 1]])
+        space.polyline(layer, ends, true, [1, 1])
+      } else {
+        space.hatch(layer, [column.outline])
+        space.polyline(layer, column.outline, true)
+      }
+    })
   }
 
   // CNT-16: each structural grid's lines, chain lines, with the line's name in a circle past each
@@ -1437,16 +1513,18 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     const layer = space.layer('structural-grid')
     const r = size.text
     for (const line of grid.lines) {
-      // WRT-83: a radial grid's ring is its pieces, named past its ends' own ways.
-      if (line.path === undefined) space.line(layer, line.from, line.to)
-      else for (let i = 0; i + 1 < line.path.length; i++) space.line(layer, line.path[i]!, line.path[i + 1]!)
-      const ends = [[line.from, line.along], ...(line.namedAt === 'from' ? [] : [[line.to, line.outTo ?? scale(line.along, -1)]])] as const
-      for (const [end, way] of ends) {
-        const centre = add(end, scale(way, r))
-        space.circle(layer, centre, r)
-        space.text(layer, sub(centre, { x: 0, y: size.text / 2 }), line.name, size.text)
-        points.push(add(centre, { x: r, y: r }), sub(centre, { x: r, y: r }))
-      }
+      space.of('grid', [grid.id], () => {
+        // WRT-83: a radial grid's ring is its pieces, named past its ends' own ways.
+        if (line.path === undefined) space.line(layer, line.from, line.to)
+        else for (let i = 0; i + 1 < line.path.length; i++) space.line(layer, line.path[i]!, line.path[i + 1]!)
+        const ends = [[line.from, line.along], ...(line.namedAt === 'from' ? [] : [[line.to, line.outTo ?? scale(line.along, -1)]])] as const
+        for (const [end, way] of ends) {
+          const centre = add(end, scale(way, r))
+          space.circle(layer, centre, r)
+          space.text(layer, sub(centre, { x: 0, y: size.text / 2 }), line.name, size.text)
+          points.push(add(centre, { x: r, y: r }), sub(centre, { x: r, y: r }))
+        }
+      }, line.set, line.name)
     }
   }
 
@@ -1459,14 +1537,15 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     const markAt = { x: place.at.x + local.x * Math.cos(turn) - local.y * Math.sin(turn), y: place.at.y + local.x * Math.sin(turn) + local.y * Math.cos(turn) }
     const attributes = (Object.keys(DXF_OPENING_ATTRIBUTES) as (keyof typeof DXF_OPENING_ATTRIBUTES)[]).map((field): Attribute =>
       field === 'mark' ? { tag: DXF_OPENING_ATTRIBUTES.mark, value: place.values.mark, at: markAt, height: size.text } : { tag: DXF_OPENING_ATTRIBUTES[field], value: place.values[field], at: place.at, height: size.text, invisible: true })
-    space.insert(layer, parts.names.get(place.key)!, place.at, place.rotation, attributes)
+    space.of(place.kind, [place.id], () => space.insert(layer, parts.names.get(place.key)!, place.at, place.rotation, attributes))
   }
 
   // CNT-10: each opening to be demolished, as the dashed outline across its wall where it stood.
   for (const opening of drawing.openings) {
     if (opening.phase !== 'demolished' || !writablePoints([opening.from, opening.to]) || !writable(opening.thickness)) continue
     const half = scale(opening.normal, opening.thickness / 2)
-    space.polyline(space.layer('openings-demolished'), [add(opening.from, half), add(opening.to, half), sub(opening.to, half), sub(opening.from, half)], true)
+    const layer = space.layer('openings-demolished')
+    space.of(opening.type, [opening.id], () => space.polyline(layer, [add(opening.from, half), add(opening.to, half), sub(opening.to, half), sub(opening.from, half)], true))
   }
 
   // A tag in each room: its number above its name, its area below.
@@ -1474,31 +1553,38 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     const at = room.labelAt
     if (!writablePoints([at])) continue
     const value = (tag: string, words: string, offset: Vec2, height: number): Attribute => ({ tag, value: words, at: add(at, offset), height })
-    space.insert(space.layer('room-tags'), DXF_ROOM_TAG.block, at, 0, [
+    const layer = space.layer('room-tags')
+    space.of('room', [room.id], () => space.insert(layer, DXF_ROOM_TAG.block, at, 0, [
       value(DXF_ROOM_TAG.number, parts.numbers?.get(room.id) ?? '', parts.tag.number, size.text),
       value(DXF_ROOM_TAG.name, room.name, parts.tag.name, size.name),
       value(DXF_ROOM_TAG.area, writable(room.area) ? `${areaText(room.area)} m²` : '', parts.tag.area, size.text)
-    ])
+    ]))
   }
 
   // SHT-4: the dimensions.
-  parts.dims.forEach((placed, n) => writeDimension(space, space.layer('dimensions'), placed, parts.dimBlocks[n]!.name))
+  parts.dims.forEach((placed, n) => {
+    const block = parts.dimBlocks[n]!
+    space.keyed([block.key], () => writeDimension(space, space.layer('dimensions'), placed, block.name))
+  })
 
   // SHT-7: the sketch layer, each category on a layer of its own, and the notes' words.
   for (const item of drawing.sketch) {
     const layer = sketchLayer(item.category, space.doc.layerOf.sketch)
     space.use(layer, space.doc.profile.pens.sketch)
-    space.polyline(layer, item.points, item.closed)
-    // CMD-26: an arc that goes all the way round is a circle: written as an ARC it starts and ends at one angle.
-    if (item.arc) {
-      if (Math.abs(Math.abs(item.arc.to - item.arc.from) - 2 * Math.PI) <= TOLERANCES.sameAngle.value) space.circle(layer, item.arc.center, item.arc.radius)
-      else space.arc(layer, item.arc)
-    }
-    if (item.text) space.text(layer, item.text.at, item.text.text, size.text)
+    space.of('sketch', [item.id], () => {
+      space.polyline(layer, item.points, item.closed)
+      // CMD-26: an arc that goes all the way round is a circle: written as an ARC it starts and ends at one angle.
+      if (item.arc) {
+        if (Math.abs(Math.abs(item.arc.to - item.arc.from) - 2 * Math.PI) <= TOLERANCES.sameAngle.value) space.circle(layer, item.arc.center, item.arc.radius)
+        else space.arc(layer, item.arc)
+      }
+      if (item.text) space.text(layer, item.text.at, item.text.text, size.text)
+    })
   }
   for (const note of drawing.notes) {
     const text = noteText(note)
-    if (text !== null && note.at) space.text(space.layer('notes'), note.at, text, size.text)
+    const { at } = note
+    if (text !== null && at) space.of('note', [note.id], () => space.text(space.layer('notes'), at, text, size.text))
   }
 
   // HND-6: the note, one text per line, from a line below the frame's lower left corner. CNT-18:
@@ -1507,13 +1593,13 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   const noted = notedLines(parts.leftOut, parts.approximations)
   for (const [n, line] of noted.entries()) {
     const at = { x: min.x, y: min.y - size.text * 2 * (n + 1) }
-    space.text(space.layer('left-out'), at, line, size.text, { centred: false })
+    space.keyed(['left out'], () => space.text(space.layer('left-out'), at, line, size.text, { centred: false }))
     points.push(at)
   }
 
   // CNT-9: the facts, on their layer, left-aligned.
   for (const line of parts.facts) {
-    space.text(space.layer('facts'), line.at, line.text, size.fact, { centred: false })
+    space.of(line.part.kind, line.part.ids, () => space.text(space.layer('facts'), line.at, line.text, size.fact, { centred: false }), 'fact', line.name)
     points.push(line.at)
   }
 
@@ -1521,13 +1607,14 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   // written last, so it is drawn over everything else.
   const { min: low, max: high } = parts.frame
   const labelAt = { x: (low.x + high.x) / 2, y: high.y + size.label * 2 }
-  space.text(space.layer('label'), labelAt, GENERAL_GUIDANCE_LABEL, size.label)
+  space.keyed(['label'], () => space.text(space.layer('label'), labelAt, GENERAL_GUIDANCE_LABEL, size.label))
   points.push({ x: labelAt.x, y: labelAt.y + size.label })
 
   // VEW-72: in a file of several floors, the floor's title over its label, saying where it was moved.
   if (parts.title !== null && writablePoints([low])) {
     const titleAt = { x: low.x, y: high.y + size.label * 2 + size.title * 2 }
-    space.text(space.layer('label'), titleAt, parts.title, size.title, { centred: false })
+    const { title } = parts
+    space.keyed(['title'], () => space.text(space.layer('label'), titleAt, title, size.title, { centred: false }))
     points.push({ x: titleAt.x, y: titleAt.y + size.title })
   }
 
@@ -1569,18 +1656,21 @@ const SITE_THING_LAYERS: Readonly<Record<SiteThingKind, DxfCategory>> = {
  * lines, a tree as its trunk, as wide as the 3D views draw it, and its crown across its canopy.
  */
 function writeSite(space: Space, site: PlanSite | null, setbacks: readonly { readonly from: Vec2; readonly to: Vec2 }[]): void {
-  if (site !== null && site.boundary !== null && site.boundary.length >= 3) space.polyline(space.layer('site-boundary'), site.boundary, true)
-  for (const line of setbacks) space.line(space.layer('setbacks'), line.from, line.to)
+  const boundary = site?.boundary ?? null
+  if (boundary !== null && boundary.length >= 3) space.keyed(['boundary'], () => space.polyline(space.layer('site-boundary'), boundary, true))
+  for (const line of setbacks) space.keyed(['setback', pointKey(line.from), pointKey(line.to)], () => space.line(space.layer('setbacks'), line.from, line.to))
   for (const thing of site?.things ?? []) {
     const layer = space.layer(SITE_THING_LAYERS[thing.kind])
-    for (const ring of thing.rings) space.polyline(layer, ring, true)
-    for (const line of thing.lines) space.polyline(layer, line, false)
-    if (thing.tree !== null) {
-      space.circle(layer, thing.tree.at, limit('treeDrawnTrunk') / 2)
-      if (thing.tree.radius !== null) space.circle(layer, thing.tree.at, thing.tree.radius)
-    }
-    // WRT-90: a thing at a point as a small circle, as wide as a tree's trunk.
-    if (thing.mark !== undefined) space.circle(layer, thing.mark, limit('treeDrawnTrunk') / 2)
+    space.of('site', [thing.id], () => {
+      for (const ring of thing.rings) space.polyline(layer, ring, true)
+      for (const line of thing.lines) space.polyline(layer, line, false)
+      if (thing.tree !== null) {
+        space.circle(layer, thing.tree.at, limit('treeDrawnTrunk') / 2)
+        if (thing.tree.radius !== null) space.circle(layer, thing.tree.at, thing.tree.radius)
+      }
+      // WRT-90: a thing at a point as a small circle, as wide as a tree's trunk.
+      if (thing.mark !== undefined) space.circle(layer, thing.mark, limit('treeDrawnTrunk') / 2)
+    })
   }
 }
 
@@ -1665,22 +1755,22 @@ function writeViewport(space: Space, layer: string, id: number, view: View, lock
 
 /** The blocks, after the model's and the first paper space's when `spaces` is set. */
 function writeBlocks(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef[], spaces = true): void {
-  const one = (name: string, record: string, flags: number, paper: boolean, draw?: (space: Space) => void): void => {
-    const begin = new Space(doc, out, record, paper)
+  const one = (name: string, key: string, record: string, flags: number, paper: boolean, draw?: (space: Space) => void): void => {
+    const begin = new Space(doc, out, record, ['block', key, 'ends'], paper)
     begin.start('BLOCK', '0', 'AcDbBlockBegin')
     out.pair(2, name)
     out.pair(70, flags)
     out.point({ x: 0, y: 0 })
     out.pair(3, name)
     out.pair(1, '')
-    draw?.(new Space(doc, out, record, paper))
+    draw?.(new Space(doc, out, record, ['block', key], paper))
     begin.start('ENDBLK', '0', 'AcDbBlockEnd')
   }
   if (spaces) {
-    one('*Model_Space', frame.modelRecord, 0, false)
-    one('*Paper_Space', frame.paperRecords[0]!, 0, true)
+    one('*Model_Space', '*Model_Space', frame.modelRecord, 0, false)
+    one('*Paper_Space', '*Paper_Space', frame.paperRecords[0]!, 0, true)
   }
-  for (const block of blocks) one(block.name, block.record, block.flags, block.layout !== undefined, block.draw)
+  for (const block of blocks) one(block.name, block.key, block.record, block.flags, block.layout !== undefined, block.draw)
 }
 
 /** A table's start: its handle, no owner, and how many records follow. */
@@ -1723,11 +1813,11 @@ function layerList(doc: Doc): { name: string; pen: DxfPen }[] {
 
 function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef[], extent: Bounds): void {
   const { tables } = frame
-  const take = (): string => doc.handles.take()
+  const take = (table: TableName, name: string): string => doc.handles.take('record', table, name)
 
   // The view the model opens in: the whole drawing.
   tableHead(out, 'VPORT', tables.VPORT, 1)
-  out.record('VPORT', take(), tables.VPORT, 'AcDbViewportTableRecord', '*ACTIVE')
+  out.record('VPORT', take('VPORT', '*ACTIVE'), tables.VPORT, 'AcDbViewportTableRecord', '*ACTIVE')
   out.point({ x: 0, y: 0 }, 10, false)
   out.point({ x: 1, y: 1 }, 11, false)
   out.point({ x: (extent.min.x + extent.max.x) / 2, y: (extent.min.y + extent.max.y) / 2 }, 12, false)
@@ -1753,7 +1843,7 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
   const types = lineTypes(doc)
   tableHead(out, 'LTYPE', tables.LTYPE, types.length)
   for (const type of types) {
-    out.record('LTYPE', take(), tables.LTYPE, 'AcDbLinetypeTableRecord', type.name)
+    out.record('LTYPE', take('LTYPE', type.name), tables.LTYPE, 'AcDbLinetypeTableRecord', type.name)
     out.pair(3, type.description)
     // 65 is the alignment code, "A", the only one there is.
     out.pair(72, 65)
@@ -1770,7 +1860,7 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
   const layers = layerList(doc)
   tableHead(out, 'LAYER', tables.LAYER, layers.length)
   for (const { name, pen } of layers) {
-    out.record('LAYER', take(), tables.LAYER, 'AcDbLayerTableRecord', name)
+    out.record('LAYER', take('LAYER', name), tables.LAYER, 'AcDbLayerTableRecord', name)
     out.pair(62, pen.colour)
     out.pair(6, DXF_LINETYPES[pen.linetype])
     // In hundredths of a millimetre; -3 is the drawing's default, for layer 0.
@@ -1795,17 +1885,19 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
   tableHead(out, 'UCS', tables.UCS, 0)
   out.pair(0, 'ENDTAB')
 
-  tableHead(out, 'APPID', tables.APPID, 1)
-  out.record('APPID', take(), tables.APPID, 'AcDbRegAppTableRecord', 'ACAD')
+  // CMD-62: Grid's own application, which its extended data is written under.
+  const apps = ['ACAD', DXF_APP]
+  tableHead(out, 'APPID', tables.APPID, apps.length)
+  for (const app of apps) out.record('APPID', take('APPID', app), tables.APPID, 'AcDbRegAppTableRecord', app)
   out.pair(0, 'ENDTAB')
 
   // Every drawing has a Standard dimension style; Grid's draws ticks, metres to two places, the
   // text above the line and along it, sized for the scale.
   tableHead(out, 'DIMSTYLE', tables.DIMSTYLE, 2)
-  out.record('DIMSTYLE', take(), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', 'Standard', 105)
+  out.record('DIMSTYLE', take('DIMSTYLE', 'Standard'), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', 'Standard', 105)
   out.pair(340, frame.standardStyle)
   const { size } = doc
-  out.record('DIMSTYLE', take(), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', DXF_DIMENSION_STYLE, 105)
+  out.record('DIMSTYLE', take('DIMSTYLE', DXF_DIMENSION_STYLE), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', DXF_DIMENSION_STYLE, 105)
   const dimvars: [number, string | number][] = [
     [40, num(1)], [41, num(size.tick)], [42, num(size.extensionGap)], [44, num(size.extensionPast)],
     [73, 0], [74, 0], [77, 1], [78, 0], [140, num(size.text)], [141, num(0)], [142, num(size.tick)],
