@@ -105,6 +105,15 @@ the same facts as data; a view also returns its picture. A length argument is me
 
 In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)).
 
+A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
+`use`) names the fixtures and furniture standing in each room it makes, counted by kind
+("In \"Meeting 8\": 8 × desk, kept where they stand"), and a split names any its new wall runs
+through (CNT-63). `items` says what becomes of them in the same call: `keep` (the default),
+`remove`, or on a split `move`, which sets each item in the new wall's way on the side its middle
+is on, clear of the wall. `item_kinds` limits the choice to some kinds (`desk`), and the others are
+kept. The answer's `standing` lists, per room, the ids standing in it and those `kept`, `removed`
+and `moved`.
+
 Every change answers with what it changed, what it guessed and what it could not keep, and
 names the plan by its path in the project, so its size does not grow with the building. When a
 brief is kept beside the plan, it answers with each of its lines met or missed too, and a size
