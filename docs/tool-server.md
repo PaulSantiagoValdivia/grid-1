@@ -1374,7 +1374,7 @@ copy of the repository reads it where it reads Grid's tools (CMD-7, CMD-40):
 | `grid://guide` | The [guide for agents](agent-guide.md), as markdown |
 | `grid://guide/rooms` | The whole rooms grammar, by topic, each with an example ([rooms-first.md](rooms-first.md#the-whole-grammar)) |
 | `grid://schema/plan` | The plan file's structure as a draft-07 JSON Schema with its format version, the same file the build writes beside the command (`plan.schema.json`) |
-| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
+| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `from-code`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
 
 The guide and the schema are made from the code when they are read, so they say what this Grid
 reads; the pages are the ones the package ships in its `docs/` folder. A host that lists
@@ -1392,6 +1392,7 @@ The tool server answers clients of both eras of the protocol: an older client th
 handshake, names its version in each request's `_meta` and starts with `server/discover`. A
 version it does not speak is refused with the ones it does. It keeps no state between calls:
 the plan file is the only state.
+[Using Grid from code](from-code.md) has a Python and a Node program that talk to the server.
 
 ## Starting the server faster
 

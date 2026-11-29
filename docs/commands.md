@@ -68,7 +68,8 @@ plan or a path was refused or a file could not be written, 2 when the command li
 refused, and 3 when the answer holds the condition `--fail-on` named. A refusal is one line on
 standard error. Findings in a report are not a refusal: `grid check` still exits 0, unless it is
 given `--fail-on problems` (a problem to act on) or `--fail-on notes` (a note not set aside as
-seen), when it exits 3 after printing the report.
+seen), when it exits 3 after printing the report. For a program that runs Grid, see
+[Using Grid from code](from-code.md).
 
 ## The reading tools as commands: `grid areas`, `grid find` and the others
 

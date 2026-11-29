@@ -1,0 +1,345 @@
+# Using Grid from code
+
+Read this before writing a program that uses Grid: how to start its tool server from Python or
+Node, which commands answer in JSON, what a failure looks like, and how to get many answers
+quickly.
+
+- [Two ways in](#two-ways-in)
+- [The tool server over standard input and output](#the-tool-server-over-standard-input-and-output)
+- [Python](#python)
+- [Node](#node)
+- [Protocol versions](#protocol-versions)
+- [Commands that answer in JSON](#commands-that-answer-in-json)
+- [Exit codes](#exit-codes)
+- [What a failure looks like](#what-a-failure-looks-like)
+- [Many calls quickly](#many-calls-quickly)
+- [Licence](#licence)
+
+## Two ways in
+
+A program in any language runs Grid as a process of its own, in one of two ways:
+
+- **The tool server**: start `grid mcp` once, write requests to its standard input and read the
+  answers from its standard output. It has every tool ([the tool server](tool-server.md)) and
+  opens no network port. Use it for more than a few calls.
+- **One command at a time**: run `grid <command> --json` and read what it prints
+  ([commands](commands.md)). It suits a shell script or a build step.
+
+This page describes no library to import. Grid needs Node 22. The package is not published yet,
+so there is nothing to install with `pip` or from the npm registry: build a copy of the repository
+(`npm ci`, then `npm run build`) and run the file it makes, `node packages/cli/dist/grid.mjs`.
+Where the `grid` command is installed, `grid mcp` starts the same server. Do not let `npx` fetch a
+package by that name until Grid is published.
+
+## The tool server over standard input and output
+
+```bash
+node /path/to/grid.mjs mcp --project /path/to/folder
+```
+
+- It speaks the Model Context Protocol (MCP): JSON-RPC 2.0, **one message on each line**, in UTF-8,
+  with a newline after each. There are no `Content-Length` headers. A message never spans two
+  lines, so do not send indented JSON. An MCP client library does all this for you; the two
+  programs below show it with nothing but each language's standard library.
+- It reads and writes files only inside the project folder. A tool's `plan` is a path in it.
+- A request with an `id` gets one answer with the same `id`, and answers come in the order the
+  requests were sent. A notification (no `id`) gets none. When a request carries a
+  `progressToken`, a long call may send `notifications/progress` lines before its answer, so match
+  answers by `id` and skip the other lines.
+- A request line longer than 1 MiB is refused unread.
+- Closing its standard input ends it, after the answers it still owes.
+- Read its standard output while you write, and pass its standard error through or drain it, so
+  neither pipe fills up and stops it.
+
+A tool is called with `tools/call` and its `name` and `arguments`. The result holds `content`,
+a list whose first block is the answer as text (pictures follow as `image` blocks, in base64), and
+`structuredContent`, the same facts as data. Read the data, not the text: wording may improve,
+while field names and codes are kept ([what may change](result-contract.md#what-may-change)).
+`tools/list` names the tools with their arguments, and the tool `grid_help` gives one whole, with
+the schema of its data.
+
+An answer is kept to about 20 KB for an agent to read, and a larger one is shortened. A program
+passes `whole: true` to get it whole ([the size of an answer](tool-server.md#the-size-of-an-answer-page-and-whole));
+the preview's tools are the ones that do not take it. An answer about a plan carries its
+`planRevision`. Pass it as `based_on` with a change, and the change is refused if the plan changed
+in between ([changes that come at once](tool-server.md#changes-that-come-at-once-the-plans-revision-and-based_on)).
+
+Every report is labelled "General guidance, not your local rules". A program that shows a
+report to a person keeps the label with it.
+
+## Python
+
+Save it as `grid_client.py` and run it with the built file and an empty folder:
+`python3 grid_client.py /path/to/grid.mjs /path/to/empty/folder`. It writes a plan from rooms text,
+checks it, and shows a refusal.
+
+```python
+import json
+import subprocess
+import sys
+
+grid_mjs, project = sys.argv[1], sys.argv[2]
+server = subprocess.Popen(
+    ["node", grid_mjs, "mcp", "--project", project],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+)
+last_id = 0
+
+
+class GridRefused(Exception):
+    """A tool refused the call. The message says why."""
+
+
+def send(message):
+    server.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+    server.stdin.flush()
+
+
+def request(method, params):
+    global last_id
+    last_id += 1
+    send({"id": last_id, "method": method, "params": params})
+    for line in server.stdout:
+        answer = json.loads(line)
+        if answer.get("id") != last_id:
+            continue
+        if "error" in answer:
+            raise RuntimeError(f"{answer['error']['code']}: {answer['error']['message']}")
+        return answer["result"]
+    raise RuntimeError("Grid's tool server stopped before it answered")
+
+
+def tool(name, **arguments):
+    result = request("tools/call", {"name": name, "arguments": {**arguments, "whole": True}})
+    if result.get("isError"):
+        raise GridRefused(result["content"][0]["text"])
+    return result["structuredContent"]
+
+
+request("initialize", {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {"name": "my-program", "version": "1.0.0"},
+})
+send({"method": "notifications/initialized"})
+
+ROOMS = """
+room living "Living room" living 4.4 x 4.2
+room kitchen "Kitchen" kitchen 4.4 x 3.0 north of living
+door d-kitchen between living and kitchen, centred, 0.9 wide, opens into kitchen
+door front in living south, centred, 0.9 wide, opens in
+window w-living in living west, centred, 1.8 wide, sill 0.6, height 1.5
+"""
+tool("grid_write_rooms", rooms=ROOMS, plan="plan.json")
+check = tool("grid_check", plan="plan.json")
+print(check["label"])
+print("to look at:", check["count"])
+for line in check["lines"]:
+    print(line["code"], "-", line["message"])
+doors = tool("grid_find", plan="plan.json", kind=["door"])
+print("doors:", ", ".join(doors["ids"]))
+try:
+    tool("grid_check", plan="missing.json")
+except GridRefused as refusal:
+    print("refused:", refusal)
+
+server.stdin.close()
+server.wait()
+```
+
+## Node
+
+Save it as `grid-client.mjs` and run it the same way:
+`node grid-client.mjs /path/to/grid.mjs /path/to/empty/folder`. It keeps each request until its
+answer comes, so several may be sent without waiting.
+
+```js
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+
+const [gridMjs, project] = process.argv.slice(2)
+const server = spawn(process.execPath, [gridMjs, 'mcp', '--project', project], {
+  stdio: ['pipe', 'pipe', 'inherit'],
+})
+const waiting = new Map()
+let lastId = 0
+
+createInterface({ input: server.stdout }).on('line', (line) => {
+  const answer = JSON.parse(line)
+  const request = waiting.get(answer.id)
+  if (!request) return
+  waiting.delete(answer.id)
+  if (answer.error) request.reject(new Error(`${answer.error.code}: ${answer.error.message}`))
+  else request.resolve(answer.result)
+})
+server.on('close', () => {
+  for (const { reject } of waiting.values()) reject(new Error("Grid's tool server stopped before it answered"))
+})
+
+const send = (message) => server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
+const request = (method, params) => new Promise((resolve, reject) => {
+  const id = ++lastId
+  waiting.set(id, { resolve, reject })
+  send({ id, method, params })
+})
+
+class GridRefused extends Error {}
+async function tool(name, args) {
+  const result = await request('tools/call', { name, arguments: { ...args, whole: true } })
+  if (result.isError) throw new GridRefused(result.content[0].text)
+  return result.structuredContent
+}
+
+await request('initialize', {
+  protocolVersion: '2025-06-18',
+  capabilities: {},
+  clientInfo: { name: 'my-program', version: '1.0.0' },
+})
+send({ method: 'notifications/initialized' })
+
+const rooms = `
+room living "Living room" living 4.4 x 4.2
+room kitchen "Kitchen" kitchen 4.4 x 3.0 north of living
+door d-kitchen between living and kitchen, centred, 0.9 wide, opens into kitchen
+door front in living south, centred, 0.9 wide, opens in
+window w-living in living west, centred, 1.8 wide, sill 0.6, height 1.5
+`
+await tool('grid_write_rooms', { rooms, plan: 'plan.json' })
+const check = await tool('grid_check', { plan: 'plan.json' })
+console.log(check.label)
+console.log('to look at:', check.count)
+for (const line of check.lines) console.log(line.code, '-', line.message)
+const doors = await tool('grid_find', { plan: 'plan.json', kind: ['door'] })
+console.log('doors:', doors.ids.join(', '))
+try {
+  await tool('grid_check', { plan: 'missing.json' })
+} catch (error) {
+  if (!(error instanceof GridRefused)) throw error
+  console.log('refused:', error.message)
+}
+
+server.stdin.end()
+```
+
+## Protocol versions
+
+The server answers clients of both eras of MCP, and keeps nothing between requests: the plan file
+is the only state.
+
+| A client of | How it starts | What each request carries |
+|---|---|---|
+| `2024-11-05`, `2025-03-26`, `2025-06-18` | `initialize`, then the notification `notifications/initialized` | Nothing more |
+| `2026-07-28` | No handshake; `server/discover` first | In `params._meta`: `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` (an empty object is enough) |
+
+- `initialize` asking for any other version is answered with `2025-06-18`; use that one, or stop.
+- A request that names a version in `_meta` other than `2026-07-28` is refused with the error
+  `-32022`, whose `data.supported` lists the versions taken that way.
+
+## Commands that answer in JSON
+
+These commands take `--json`: `write`, `edit` (every verb), `copy`, `diff`, `check`, `areas`,
+`schedule`, `takeoff`, `measure`, `count`, `find`, `fields`, `compare`, `brief` and `tidy`.
+
+```bash
+grid check plan.json --json
+grid find plan.json --kind door --json
+```
+
+- With `--json`, standard output holds one JSON document when the command did its work. Warnings,
+  such as a part of the plan that was left out, go to standard error, so parse standard output
+  alone.
+- The reading commands (`areas`, `schedule`, `takeoff`, `measure`, `count`, `find`, `fields`,
+  `compare` and `brief`) print their tool's `structuredContent`, never shortened
+  ([the reading tools as commands](commands.md#the-reading-tools-as-commands-grid-areas-grid-find-and-the-others)).
+- `grid check --json` holds the [result record](result-contract.md#the-record) in `result`:
+  `result.count` and `result.lines`. The tool `grid_check` gives `count` and `lines` at the top of
+  its data instead.
+- `init`, `mark`, `describe`, `draw`, `export`, `sheet`, `occupancy`, `preview`, `serve` and `mcp`
+  take no `--json`. For the plan's geometry as data, `grid export --format json` or
+  `--format geojson` writes a file ([the plan as data](plan-data.md)).
+- `--help` after a command lists its options.
+
+## Exit codes
+
+| Code | What it means |
+|---|---|
+| `0` | The command did its work. A report with findings is still `0`. |
+| `1` | The plan, a path or a change was refused, or a file could not be written; also a fault inside Grid. |
+| `2` | The command line was refused: an unknown command or option, or a value it does not take. |
+| `3` | `--fail-on` was given and the answer holds that condition. The answer was printed. |
+
+To fail a build on what a report finds, give `--fail-on`: `grid check --fail-on problems`.
+
+## What a failure looks like
+
+Grid has no single error object: each way in has its own. A refusal has no field with a code for
+its reason (a refused rooms text names its `rooms/…` codes inside the words). Tell failures apart
+by the exit code, `isError` and `error.code`, and do not match on the words.
+
+**A command** that refuses prints nothing on standard output, even with `--json`, and one line on
+standard error that starts `grid: ` and says why. The line may be long. The exit code is `1` or
+`2`. A fault inside Grid starts `grid: something went wrong inside Grid:`, is followed by more
+lines for a bug report, and exits `1`.
+
+**A tool call** that is refused is an ordinary JSON-RPC result, not a JSON-RPC error: `isError` is
+`true`, the reason is the text of the first block of `content`, in one line or several, and there is
+no `structuredContent`. A change that is refused writes nothing. This covers a bad argument, a plan
+that is not there or cannot be read, and a plan changed since `based_on`.
+
+```json
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"There is no file missing.json."}],"isError":true}}
+```
+
+**A request the protocol cannot take** is a JSON-RPC error, `{"error": {"code", "message"}}`:
+
+| `error.code` | What was wrong |
+|---|---|
+| `-32700` | The line is not JSON. `id` is null. |
+| `-32600` | Not a request Grid takes: not an object, an `id` too long or of the wrong type, or a line over 1 MiB |
+| `-32601` | A method the server does not have |
+| `-32602` | A tool the server does not have, or a `2026-07-28` request missing part of its `_meta` |
+| `-32002` | A resource the server does not have |
+| `-32022` | A protocol version the server does not speak |
+
+**A fault in a plan** that can be read is not a failure: `grid_check` and `grid check` answer with
+the lines of the [result record](result-contract.md), each with a stable `code` to match on.
+A plan that cannot be read at all is refused, as above.
+
+## Many calls quickly
+
+- **Keep one server running** for as long as your program has work. A command starts Node, loads
+  Grid and reads the plan every time; the server starts once and keeps the plans it last read
+  ([later calls on the same plan](tool-server.md#later-calls-on-the-same-plan)). A change to the
+  file, by anything, is read again.
+- Start the built file with `node`, not through `npx`, which can take seconds to look for a newer
+  package ([starting the server faster](tool-server.md#starting-the-server-faster)).
+- One server works through one project folder. It answers in order, and a long call holds back the
+  answers after it, so sending calls without waiting does not make them run side by side. To work
+  on many plans side by side, start several servers.
+- Where a tool takes a list (the `items` of `grid_place_item`, many rooms in
+  `grid_furnish_rooms` or `grid_set_finishes`), one call is one change and one step to undo.
+- On a large plan, ask for one `floor` where a tool takes it.
+
+What one machine took, to give the order of size. These are not a promise: they were measured once,
+on an Apple M3 Pro laptop with Node 22.18 that was busy with other work, on a flat of 5 rooms,
+8 walls and 10 doors and windows, each figure a median. Measure your own plans.
+
+| What was timed | Time |
+|---|---|
+| One command from start to exit (`check`, `find` or `areas`, with `--json`) | about 0.2 s |
+| Starting the server, up to its answer to `initialize` | about 0.17 s, once |
+| `grid_find` on a running server, plan unchanged | about 0.5 ms |
+| `grid_areas` on a running server, plan unchanged | about 2 ms |
+| `grid_check` on a running server, plan changed since the call before | 6 to 10 ms |
+| `grid_check` again on an unchanged plan, whose answer the server keeps | under 1 ms |
+
+## Licence
+
+Grid is licensed under the Apache License, Version 2.0 (`Apache-2.0`). In short, you may use it,
+commercially too, change it and pass it on. If you pass on Grid or part of it, include the licence,
+keep its notices and those in `NOTICE`, and mark the files you changed. The licence gives no right
+to its names or trademarks, and no warranty. This is a summary: `LICENSE` holds the terms, and
+`NOTICE` names the software and fonts of others that Grid uses or ships, each under its own
+licence. Among them, the optional package that draws PNG pictures holds a ready-built binary with
+parts under other licences, four of them under MPL-2.0. Both files are in the package and the
+repository.
