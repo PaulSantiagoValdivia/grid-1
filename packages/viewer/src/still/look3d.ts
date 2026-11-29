@@ -31,3 +31,27 @@ export const DARK_COLORS_3D: PlanColors3D = Object.freeze({
   mutedWash: 0,
   note: '#fb923c'
 })
+
+/**
+ * VEW-93: the presentation look of an exterior still, for a picture to show a person: light walls
+ * (or the tone their type's material names), a tinted roof, a lawn on the plot and the ground
+ * round it in an earth colour, under a sky (`PRESENTATION_SKY`). Grid's own, the same in every theme.
+ */
+export const PRESENTATION_COLORS_3D: PlanColors3D = Object.freeze({
+  background: '#e6eef4',
+  grid: '#e6e2d6',
+  gridSection: '#cfc9b8',
+  wallExterior: '#f3efe7',
+  wallInterior: '#f7f5f0',
+  wallDetached: '#9f5138',
+  floor: '#e4ded2',
+  mutedWash: 0.5,
+  note: '#c2410c',
+  roof: '#94675a',
+  ground: '#c9c8b3',
+  plot: '#b5c79c',
+  tones: true
+})
+
+/** VEW-93: the sky behind a presentation still: its colour overhead, at the horizon, and the ground's below it. */
+export const PRESENTATION_SKY = Object.freeze({ zenith: '#8fb3d9', horizon: '#e6eef4', ground: '#c9c8b3' })
