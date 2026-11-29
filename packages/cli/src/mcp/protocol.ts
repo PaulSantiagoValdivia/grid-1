@@ -106,6 +106,20 @@ export interface ToolAnswer {
    * whose text is a file's (CSV, rooms text) is left whole: the plan's revision.
    */
   readonly footnote?: string
+  /**
+   * CMD-68: the files the call wrote, as links the client can fetch, sent last as
+   * `resource_link` blocks. Only the HTTP server (`http.ts`) sets them; over stdio there are none.
+   */
+  readonly links?: readonly ResourceLink[]
+}
+
+/** CMD-68: one file a call wrote, at an address the client can fetch it from. */
+export interface ResourceLink {
+  readonly uri: string
+  /** The file's path in the project folder. */
+  readonly name: string
+  readonly mimeType: string
+  readonly size?: number
 }
 
 /** A tool the server offers, handed in by whoever starts the server. */
@@ -126,8 +140,13 @@ export interface ServerTool {
 export interface ServerResource {
   /** The resource as `resources/list` shows it: uri, name, title, description and mimeType. */
   readonly definition: { readonly uri: string; readonly mimeType: string } & Record<string, unknown>
-  read(): Promise<{ readonly text: string; readonly _meta?: Record<string, unknown> }>
+  read(): Promise<ResourceContent>
 }
+
+/** A resource's content: text, or (CMD-68, a file a call wrote) its bytes as base64. */
+export type ResourceContent =
+  | { readonly text: string; readonly _meta?: Record<string, unknown> }
+  | { readonly blob: string; readonly _meta?: Record<string, unknown> }
 
 /** The MCP Apps standard's extension, for a host that shows a tool's answers in a page of its own. */
 const APPS_EXTENSION = 'io.modelcontextprotocol/ui'
@@ -150,7 +169,8 @@ async function readResource(id: Id, params: Record<string, unknown>, resources: 
   // The uri sent is text from the client: it is not repeated back.
   if (!resource) return fail(id, RESOURCE_NOT_FOUND, `Resource not found. Grid offers ${listOf(resources.map((r) => r.definition.uri))}.`)
   const read = await resource.read()
-  return reply(id, wrap({ contents: [{ uri: resource.definition.uri, mimeType: resource.definition.mimeType, text: read.text, ...(read._meta ? { _meta: read._meta } : {}) }] }))
+  const body = 'blob' in read ? { blob: read.blob } : { text: read.text }
+  return reply(id, wrap({ contents: [{ uri: resource.definition.uri, mimeType: resource.definition.mimeType, ...body, ...(read._meta ? { _meta: read._meta } : {}) }] }))
 }
 
 /** What one request names about itself. The server keeps nothing between requests. */
@@ -201,7 +221,7 @@ function fail(id: Id, code: number, message: string): string {
   return JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })
 }
 
-function base64(bytes: Uint8Array): string {
+export function base64(bytes: Uint8Array): string {
   let text = ''
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(text)
@@ -213,6 +233,7 @@ function toolResult(answer: ToolAnswer): Record<string, unknown> {
   for (const image of answer.images ?? []) content.push({ type: 'image', data: base64(image.data), mimeType: image.mimeType })
   if (answer.resource) content.push({ type: 'resource', resource: { uri: answer.resource.uri, mimeType: answer.resource.mimeType, text: answer.resource.text } })
   if (answer.footnote !== undefined) content.push({ type: 'text', text: answer.footnote })
+  for (const link of answer.links ?? []) content.push({ type: 'resource_link', ...link })
   // MSG-40: a refusal's record goes beside its text, as `structuredContent.error`.
   if (answer.isError === true) return answer.data === undefined ? { content, isError: true } : { content, structuredContent: answer.data, isError: true }
   return answer.data === undefined ? { content } : { content, structuredContent: answer.data }
