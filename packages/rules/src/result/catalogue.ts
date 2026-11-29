@@ -813,8 +813,12 @@ export const CODES = {
   'floor/sketch-drawn-only': {
     values: (s): Values => ({ categories: s.names.join(', ') })
   },
-  // BRF-3: the site's things are drawn only, never measured or checked.
+  // BRF-3: the site's things are the site's own; WRT-90: measured, and checked for where they stand.
   'plan/site-things-drawn-only': {},
+  // WRT-90: a thing of the site under the building, past the boundary, or a tree's canopy over the building.
+  'plan/site-thing-under-building': {},
+  'plan/site-thing-past-boundary': {},
+  'plan/site-canopy-over-building': {},
   'plan/not-checked-boundary': {
     values: (s): Values => ({ wording: s.notice?.said ?? said('line.plan/not-checked-boundary.says.none') })
   },

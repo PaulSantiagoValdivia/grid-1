@@ -15,8 +15,8 @@ import type { MultiPolygon, Polygon } from 'polygon-clipping'
 import type { SiteThing, SiteThingKind } from '../types/floorplan'
 import { SITE_THING_SHAPES } from '../types/floorplan'
 import type { FloorPlan } from './plan'
-import { pathRings, siteThing, type PlanSiteThing } from './plot'
-import { cutOutline, inPieces, multiArea, ringOf } from './polygons'
+import { siteThing, type PlanSiteThing } from './plot'
+import { cutOutline, inPieces, multiArea, ringOf, strip } from './polygons'
 import type { SiteMeasures } from './site'
 import { limit, tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
@@ -103,11 +103,24 @@ export interface SiteThingMeasures {
 const lineLength = (points: readonly Vec2[]): number => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y), 0)
 const ringPolygon = (ring: readonly Vec2[]): Polygon => [ringOf(ring)]
 
-/** The ground a drawn thing covers, as pieces: its rings, a line as wide as a fence is drawn. */
+/**
+ * The ground a drawn thing covers, as pieces: its rings, and a line as wide as a fence is drawn,
+ * stretch by stretch, so a fence round a closed loop covers its line and not the ground inside.
+ */
 function coverOf(drawn: PlanSiteThing, thing: SiteThing): MultiPolygon {
-  const rings = drawn.lines.length > 0 ? drawn.lines.flatMap((line) => pathRings(line, thing.width ?? limit('fenceDrawnThickness'))) : drawn.rings
-  return rings.filter((ring) => ring.length >= 3).map(ringPolygon)
+  const half = (thing.width ?? limit('fenceDrawnThickness')) / 2
+  const stretches = drawn.lines.flatMap((line) =>
+    line.slice(1).flatMap((b, i): Polygon[] => {
+      const a = line[i]!
+      const length = Math.hypot(b.x - a.x, b.y - a.y)
+      return length <= tolerance('noLength') ? [] : [strip(a, { x: (b.x - a.x) / length, y: (b.y - a.y) / length }, length, half, 0, (v) => v)]
+    }),
+  )
+  return [...drawn.rings.filter((ring) => ring.length >= 3).map(ringPolygon), ...stretches]
 }
+
+/** The area a thing's pieces share with the footprint, each piece on its own. */
+const sharedEach = (pieces: MultiPolygon, footprint: MultiPolygon): number => pieces.reduce((sum, piece) => sum + shared([piece], footprint), 0)
 
 /** One thing's length and area, by its shape. */
 function figureOf(drawn: PlanSiteThing, thing: SiteThing): SiteThingFigure {
@@ -195,7 +208,7 @@ export function siteThingMeasures(plan: Pick<FloorPlan, 'site'>, site: Pick<Site
       if (at !== undefined) {
         if (inPieces(footprint, at)) placing.push({ ...base, what: 'under', amount: 0 })
       } else {
-        const under = shared(coverOf(d, thing), footprint)
+        const under = sharedEach(coverOf(d, thing), footprint)
         if (under > tolerance('siteThingUnder')) placing.push({ ...base, what: 'under', amount: under })
       }
       if (d.tree !== null && d.tree.radius !== null && !inPieces(footprint, d.tree.at)) {
