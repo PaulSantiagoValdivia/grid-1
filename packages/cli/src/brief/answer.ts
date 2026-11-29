@@ -4,7 +4,8 @@
  * with no brief beside it. Neither ever refuses a change: a brief that can't be read is said in
  * one line, and the change is written as asked.
  */
-import type { FloorPlan } from '@ongrid/floorplan/geometry'
+import { planInState, roomsNamedAsNoHome, type FloorPlan } from '@ongrid/floorplan/geometry'
+import { figureMessages } from '@ongrid/rules'
 import { say } from '@ongrid/floorplan/messages'
 import type { Project } from '../fs/projectFiles'
 import { FIGURES, readBrief } from './brief'
@@ -26,8 +27,27 @@ export interface BriefData {
   readonly lines: readonly BriefLine[]
 }
 
-/** The brief beside `planFile`, against `plan` as it now is: the lines for the text, and the data. */
+/**
+ * ARE-85: the question every change's answer asks while rooms written as a home's are named as no
+ * home's room is and the plan states no kind of building, in the check's own words. Null otherwise.
+ */
+export function kindAskText(plan: FloorPlan): string | null {
+  const asking = roomsNamedAsNoHome(planInState(plan, 'after'))
+  return asking.length === 0 ? null : figureMessages.kindNotSaid(asking.map((room) => room.name))
+}
+
+/**
+ * The brief beside `planFile`, against `plan` as it now is: the lines for the text, and the data.
+ * Every change's answer takes its text from here, so the question about the building's kind
+ * (`kindAskText`) leads it.
+ */
 export function briefAnswer(project: Project, planFile: string, plan: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
+  const ask = kindAskText(plan)
+  const answer = briefOnly(project, planFile, plan)
+  return ask === null ? answer : { ...answer, text: [`${ask}.`, ...answer.text] }
+}
+
+function briefOnly(project: Project, planFile: string, plan: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
   const read = readBrief(project, planFile)
   if (read.problem !== null) {
     return { text: [`The brief beside the plan was not read, so no line is checked: ${read.problem}.`], data: { file: read.file, problem: read.problem, lines: [] } }
