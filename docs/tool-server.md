@@ -76,6 +76,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_start_works` | Marks every wall, door, window and room that states no phase as `existing`, so the plan as it stands is the building before the work and each change after it is the work; a part that states a phase keeps it |
 | `grid_phase_from` | Writes one plan with phases from two plans, `before` and `after`, paired by id: only in the first is demolished, only in the second is new, the same in both is existing, and a part that changed is new beside its old self `<id>-before`, demolished; writes `out`, changes neither plan |
 | `grid_start_fit_out` | Starts a fit-out on a base plan (`base`): writes a new plan (`plan`) that names the base and has the base's rooms, ids and names, as its own on the base's walls, which are read in as existing and stay read-only; a plan that holds parts is refused unless `replace`. The edits then change it, and rooms text written with a `base` line writes it again ([plan-file.md](plan-file.md#a-fit-out-on-a-base-plan)) |
+| `grid_copy_plan` | Copies the plan file (`plan`), as written, to a new file (`out`) to start another option from it; the edits then change the copy by naming it as `plan`, and the plan is never changed. `name` gives the copy a plan name of its own, the only thing it changes. The brief beside the plan is copied beside the copy unless it has one; the markers, seen marks and change log stay with the plan, and the copy's change log starts with the copy. A plan already at `out` is refused unless `replace`, and `grid_undo` on the copy takes a replace back (CMD-60) |
 | `grid_tidy` | Lists the faults where walls meet, each with its id and the fix Grid offers, and writes nothing; with `apply` (fault ids) or `all`, makes those fixes on the plan or `out`, and says what was made, what was skipped and why, and the faults left. A wall across a corner of a room at an angle is taken as the room's new face; a fix that would leave a room with no way in says so and lists those rooms in `seals` ([commands.md](commands.md#walls-that-do-not-meet-grid-tidy)) |
 | `grid_set` | Sets fields (`set`, each its whole value as the plan file holds it, lengths in metres) or takes them out (`unset`) on walls, rooms, floors, columns, stairs, ramps, bays and structural grids named by id (`parts`; `kind` when one id is used by two kinds): a wall's `height` or `arc`, a room's `floorOffset` or `height`, a floor's `elevation` or `outline`, a column's size. The plan schema checks every value and the drawing's checks the change, with nothing written when either refuses; a field another tool sets (facts, phases, a room's name, use and walls, a wall's thickness, ends and type) is refused naming it, and doors, windows and the site are left to their own tools. Answers with what each field was and is now, and the area verdict |
 | `grid_set_facts` | Sets facts of the person's own (`set`), takes them out (`unset`) or gives one room its number (`number`, `none` to leave it to Grid's count), on parts named by id (`parts`) or picked as `grid_find` picks them (`kind`, `floor`, `room`, `where`), and says what changed on which parts and what was so already ([below](#asking-across-the-parts-fields-find-and-count)) |
@@ -95,7 +96,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_place_bays` | Places a group of parking bays in a room (`group`, `room`), by the same words as a rooms text `bays` line: one row against a side (`along`, `count`, `offset`, `inset`, `from`), or the room filled with rows and the aisles between them (`aisle`, `rows`, `from`), the module `width` and `length` or a `kind` (Grid's own starting sizes); numbers them on from the floor's highest number unless `numbered` gives the first, replaces the group's bays when placed again, and answers with how many it placed, their ids and numbers ([plan-file.md](plan-file.md#parking-bays-and-ramps)) |
 | `grid_add_ramp` | Adds a ramp between two floors (`from`, `to`, `width`), by the same words as a rooms text `ramp` line: straight in its room (`room`, `runs`, `along`), a helix (`shape` helix, `at`, `radius`, `turns`, `starts`, `clockwise`) or along its own middle line (`run`); answers with its rise, its length along the middle line and its slope, and refuses one that does not fit its room |
 | `grid_set_site` | Sets the plot's boundary (its corners, or a width and depth, centred on the building when not placed, and said), the edges on a street (by the side of the drawing they face, or by number), the person's own set-backs, north (degrees, or where the arrow points) and where the building is on the earth, each only when given, `remove` taking one out; answers with the plot as `grid_measure what=site` gives it: its area (in acres too on a plan in feet and inches), the coverage and what it counts, and each edge's distance against its set-back ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
-| `grid_change_site` | Adds, moves (`by` or `to`), resizes or removes one of the site's things, a tree, a path, paving, a pool, a fence or a gate, keeping the rest of it as written, and says when it stands outside the plot's boundary. Things are drawn only ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
+| `grid_change_site` | Adds, moves (`by` or `to`), resizes or removes one of the site's things, a tree, a path, paving, a pool, a fence, a gate, parking with its `bays`, lawn, a road, a hedge, a light or any other kind, keeping the rest of it as written, and says when it stands outside the plot's boundary. Things are measured for the external works ([below](#the-plot-distances-to-the-boundary-and-the-coverage)) |
 | `grid_set_party_wall` | Makes the walls on a room's side (`room`, `side`, as rooms text names a side), or the `walls` named by id, party walls (CNT-60): kind `separating`, with `beyond` a `neighbour` (the default) or a `common` part of the building not drawn; `clear` makes them ordinary walls again, outside or inside as their rooms give them. The 3D views and the GLB draw a party wall as a cut |
 | `grid_change_neighbour` | Adds, moves (`by` or `to`), resizes or removes one neighbouring building or other shape drawn round the plan for context (CNT-60, `context` in the plan): its outline (`points`, or a box by `at`, `width` and `depth`), its `height`, the `floor` it stands on (left out, the ground) and its `name`. Drawn only: a mass in the 3D views and the GLB, in no area, check or count |
 | `grid_set_plan` | Sets what the person says about the plan as a whole in one call (CNT-50): the plan's `name`, the site's own name (`site_name`) and `address`, kept as written and never looked up, the `country`, north (`north` or `north_points`), the `language` Grid writes in, how lengths (`units`: m, cm, mm or ft-in) and areas (`area`) are shown, the `decimal_mark` and the `precision`, which never change a stored number, and floor names (`floor_names`, each `<floor id>=<name>`); each only when given, `remove` taking one out. Answers with the settings as the plan now holds them (`settings`). `grid_set_site` takes `address` and `site_name` too |
@@ -104,6 +105,15 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_save_view` | Saves a camera record `grid_view` returned under a name, with the plan, in its `views`, as Grid's setting and as BCF's camera; with `replace` over a view of that name, with `remove` takes one out ([below](#a-camera-you-can-set-and-saved-views)) |
 
 In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)).
+
+A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
+`use`) names the fixtures and furniture standing in each room it makes, counted by kind
+("In \"Meeting 8\": 8 × desk, kept where they stand"), and a split names any its new wall runs
+through (CNT-63). `items` says what becomes of them in the same call: `keep` (the default),
+`remove`, or on a split `move`, which sets each item in the new wall's way on the side its middle
+is on, clear of the wall. `item_kinds` limits the choice to some kinds (`desk`), and the others are
+kept. The answer's `standing` lists, per room, the ids standing in it and those `kept`, `removed`
+and `moved`.
 
 Every change answers with what it changed, what it guessed and what it could not keep, and
 names the plan by its path in the project, so its size does not grow with the building. When a
@@ -186,7 +196,7 @@ and every tool when `--tools` is left out. A group Grid does not know is refused
 |---|---|---|
 | `view` | describe, view, check, compare, diff, report a problem, the preview and its page's call, export, sheet, the seen mark, Grid's words and saved views | 7,900 tokens |
 | `areas` | areas, take-off, schedules, fields, find, count and measure | 5,800 tokens |
-| `write` | write rooms, the brief, set and write a building, levels, a fit-out, the plan's settings, the site and the trace image | 6,600 tokens |
+| `write` | write rooms, the brief, set and write a building, levels, a fit-out, a copy of the plan, the plan's settings, the site and the trace image | 6,600 tokens |
 | `edit` | every other change: openings, walls, types, rooms, items, stairs, parking, phases, facts, finishes, tidy, the start marker, undo and restore | 20,200 tokens |
 
 A tool another change adds and the table does not name goes in the group of its hint: a reading
@@ -904,10 +914,20 @@ that floor, as `grid diff --floor` does; the data says it in `floor` and the cha
 out in `otherFloors`, and a floor the plan does not have is refused (CMD-32). A plan that is the earlier one mirrored or turned a
 quarter or half round is said to be so first, in `turn` and in the line after "Compared with"
 (`The plan is mirrored left to right (east and west swap), and every room keeps its size.`), and
-compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed, it
-returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
+compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed or
+the plan is mirrored or turned, it returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
 opening at its new place with its old place outlined, a room with its old and new area), the
-rest pale. A plan written rooms first in both versions is compared by its
+rest pale. CMD-61: the picture can be sent on as it is. Under the drawing it has a title (the
+plan's name, the floor, the version compared with and when: `Flat 4, Harbour Row, Ground floor:
+compared with marker start of 2026-11-26 10:00 UTC`), the mirror or turn said in amber, a scale
+bar, and `North not stated` when the plan states no north (the north arrow is drawn when it
+does), then the key, then the changes and the issues listed by the numbers the answer gives
+them. Each change's number is drawn in a dark disc at the parts it is about, each issue's as `!1`
+in a red box. A room only renamed is captioned from its old name to its new one (`Bedroom 2 to
+Study: 7.20 m²`), a room whose size did not change says it once (`Hall: 5.33 m², size kept`), a
+room added is labelled (`Bathroom: added, 4.80 m²`) and a room that moved as it was gets an arrow
+from where it stood with the distance. The answer's change lines are in English; their arrow is
+written `to` on the picture. A plan written rooms first in both versions is compared by its
 rooms and openings: widening the living room of the two-bedroom flat by 30 cm reads as two
 lines, the living room's new size and the four rooms beside it moved 0.30 m as they were, and the
 kitchen door stayed where it was. The doors and windows that moved with their wall or room are
@@ -1242,6 +1262,18 @@ resizes and removes the site's things one at a time: `{"action": "move", "id": "
 `{"action": "resize", "id": "drive", "width": 3}`, `{"action": "add", "kind": "gate", "points":
 ["4,0", "5,0"]}`. A point is text, `"x,y"`, as rooms text writes it, in metres or with a unit
 (`"40ft,0"`). A jetty or a boardwalk is a path, never a room.
+
+The rest of the ground round a building (WRT-90) is its own kind, never a room behind thin
+walls: `parking` (with `bays`), `bike-store`, `lawn`, `courtyard`, `planting`, `deck`, `steps`,
+`pergola` and `pond` are shapes, `road` and `street` a middle line with a `width`, `hedge`,
+`kerb`, `edging` and `retaining-wall` lines, `light` and `assembly-point` a point `at`, and
+`other` anything else, with its `label`. `what=site` then gives the external works as drawn:
+fences and gates, hedges, kerbs and edging and retaining walls in metres; paving and paths,
+roads, streets and parking, lawn and planting, pools and ponds, bike stores and pergolas in
+square metres; the parking bays stated; and the soft remainder of the plot, the plot less the
+building and its hard surfaces. Its data adds `estimate`, `bays`, `softRemainder` and `placing`
+(a thing under the building, past the boundary, or a tree's canopy over the building, which
+`grid_check` names too), and each thing's `length`, `area` and `bays`.
 
 A pond, lake or basin (VEW-91) is `kind: "water"`: `points` round its shoreline at its normal water
 level, `level` (that level, in metres from the ground floor's floor level), and when known `bank`

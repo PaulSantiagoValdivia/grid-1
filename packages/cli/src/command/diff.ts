@@ -11,9 +11,10 @@
  */
 import { historySay } from '../versions/words'
 import { readPlainId } from '@ongrid/floorplan/types/floorplan'
+import { resolveFloor } from '@ongrid/floorplan/geometry'
 import { GENERAL_GUIDANCE_LABEL } from '@ongrid/rules'
 import type { Project } from '../fs/projectFiles'
-import { DIFF_SHOWS, diffData, diffSince, diffText, type DiffShow } from '../versions/diff'
+import { DIFF_SHOWS, diffData, diffPictureTold, diffSince, diffText, type DiffShow } from '../versions/diff'
 import { DEFAULT_MARKER, MARKERS_MAX, removeMarker, setMarker, type MarkerWords } from '../versions/markers'
 import { briefForMarker } from '../versions/briefs'
 import { floorOption, loadPlan } from './plan'
@@ -88,7 +89,9 @@ export async function runDiff(project: Project, planFile: string, request: DiffR
     if (run.comparison.sameBuilding) lines.push('No picture: nothing changed.')
     else {
       const { comparisonView } = await import('../draw/views')
-      const view = await comparisonView(run.comparison, run.later.plan, asked ?? run.comparison.diff.changes[0]?.floor)
+      // CMD-61: titled, its changes and issues numbered as the text lists them, its turn said.
+      const drawn = resolveFloor(run.later.plan, asked ?? run.comparison.diff.changes[0]?.floor)
+      const view = await comparisonView(run.comparison, run.later.plan, drawn, undefined, diffPictureTold(run, asked, drawn))
       png = view.png
       floor = view.floor
     }

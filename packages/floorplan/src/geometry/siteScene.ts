@@ -31,7 +31,7 @@
  * and never throws: a thing that cannot be drawn is left out.
  */
 
-import type { ContextShape, SiteThing } from '../types/floorplan'
+import { SITE_THING_SHAPES, type ContextShape, type SiteThing } from '../types/floorplan'
 import type { BuildingElevations } from './elevations'
 import { floorElevations } from './elevations'
 import type { FloorPlan } from './plan'
@@ -161,16 +161,23 @@ export function siteScene(plan: FloorPlan, elevations: BuildingElevations = floo
     }
     if (points.length < 2) return
     const ground = groundAt(middle(points))
-    if (thing.kind === 'fence' || thing.kind === 'gate') {
+    // WRT-90: every other kind by its shape: a hedge or a retaining wall stands as a fence does,
+    // a kerb or edging as a path's strip, a road and a street as a path, a pond as a pool, the
+    // other areas as paving. VEW-93: an area drawn as paving is open over a pool or pond inside it. A thing at a point is drawn on the plan only.
+    const shape = SITE_THING_SHAPES[thing.kind]
+    if (thing.kind === 'fence' || thing.kind === 'gate' || thing.kind === 'hedge' || thing.kind === 'retaining-wall') {
       const height = thing.height ?? limit('fenceDrawnHeight')
-      for (const strip of strips(points, limit('fenceDrawnThickness') / 2)) push(thing.id, thing.kind, strip, ground, ground + height)
-    } else if (thing.kind === 'path') {
+      const half = (thing.width ?? limit('fenceDrawnThickness')) / 2
+      for (const strip of strips(points, half)) push(thing.id, thing.kind === 'gate' ? 'gate' : 'fence', strip, ground, ground + height)
+    } else if (shape === 'line') {
+      for (const strip of strips(points, (thing.width ?? limit('fenceDrawnThickness')) / 2)) push(thing.id, 'path', strip, ground, ground + tolerance('siteLift'))
+    } else if (shape === 'strip') {
       if (thing.width === undefined) return
       for (const strip of strips(points, thing.width / 2)) push(thing.id, 'path', strip, ground, ground + tolerance('siteLift'))
-    } else if (thing.kind === 'paving') {
-      paving(thing.id, ccw(points), ground, ground + tolerance('siteLift'))
-    } else if (thing.kind === 'pool') {
+    } else if (thing.kind === 'pool' || thing.kind === 'pond') {
       push(thing.id, 'water', ccw(points), ground - limit('poolDrawnDepth'), ground - limit('poolWaterBelowEdge'))
+    } else if (shape === 'area' || (shape === 'any' && points.length >= 3)) {
+      paving(thing.id, ccw(points), ground, ground + tolerance('siteLift'))
     }
   }
 
@@ -202,7 +209,7 @@ export function poolOutlines(plan: FloorPlan): Vec2[][] {
     if (usable(ring)) out.push(ring)
   }
   for (const thing of plan.site?.things ?? []) {
-    if (thing.kind !== 'pool' || (thing.points?.length ?? 0) < 3) continue
+    if ((thing.kind !== 'pool' && thing.kind !== 'pond') || (thing.points?.length ?? 0) < 3) continue
     const ring = ccw(thing.points!)
     if (usable(ring)) out.push(ring)
   }
