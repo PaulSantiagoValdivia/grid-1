@@ -184,10 +184,12 @@ export interface MergeRequest extends StandingRequest {
   readonly id?: string
   /** WRT-33: the merged room's type, the value of the type fact its rooms carry (named `type` when they carry none). */
   readonly type?: string
+  /** CMD-69: false when the caller takes the doubled doors out itself, so the merge does not offer to. */
+  readonly doubledDoors?: false
 }
 
 /** WRT-33: a room's type fact, the first of its facts whose name ends in "type", in any capitals. */
-function typeFactOf(room: { readonly properties?: Readonly<Record<string, unknown>> | undefined }): { key: string; value: string } | null {
+export function typeFactOf(room: { readonly properties?: Readonly<Record<string, unknown>> | undefined }): { key: string; value: string } | null {
   for (const [key, value] of Object.entries(room.properties ?? {})) if (/type$/i.test(key)) return { key, value: String(value) }
   return null
 }
@@ -505,7 +507,7 @@ export function mergeRooms(survey: Survey, aId: string, bId: string, request: Me
     doorsOn.set(on, [...(doorsOn.get(on) ?? []), o.id])
   }
   for (const [on, ids] of doorsOn) {
-    if (ids.length < 2) continue
+    if (ids.length < 2 || request.doubledDoors === false) continue
     said.push(`The merged room has ${ids.length} doors on wall ${quoted(on)}: ${ids.map((id) => quoted(id)).join(', ')}. One may be enough; to take one out, call grid_change_opening with opening set to its id and remove true.`)
   }
 

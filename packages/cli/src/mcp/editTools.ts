@@ -12,7 +12,9 @@ import { addOpening } from '../edit/addOpening'
 import { addRoom, IN_THE_WAY, OUTDOOR_EDGES, SIZE_BASES } from '../edit/addRoom'
 import { DIRECTIONS, type Direction } from '../edit/edits'
 import { mergeRooms } from '../edit/merge'
-import { renameRoom, type UseOrNone } from '../edit/rename'
+import { convertRoom, DOOR_CHOICES, ENSUITE_CHOICES, type DoorChoice, type EnsuiteChoice } from '../edit/convert'
+import type { UseOrNone } from '../edit/rename'
+import type { RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { splitRoom } from '../edit/split'
 import { squarePlan } from '../edit/square'
 import type { StandingChoice, StandingRequest } from '../edit/standing'
@@ -24,7 +26,7 @@ import { placeItems } from '../edit/place'
 import { FILL_AISLE, FILL_DOOR_CLEARANCE, FILL_MOST, fillRoom, type FillRequest } from '../edit/fill'
 import { surveyPlan } from '../quantities/survey'
 import { libraryFor } from '../library/office'
-import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, floorArg, listSchema, NULLABLE_NUMBER, NUMBER, objectSchema, PLAN_ARG, planFileOf, projectOf, entrySchema, readEntry, readPlan, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool } from './toolkit'
+import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, floorArg, listSchema, NULLABLE_NUMBER, NULLABLE_STRING, NUMBER, objectSchema, PLAN_ARG, planFileOf, projectOf, entrySchema, readEntry, readPlan, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool } from './toolkit'
 import { EditRefused } from '../edit/refused'
 import { CORRECTION_ARG, EDIT_OUTPUT, OUT_ARG, writeChange, writeCorrectable } from './writeTools'
 
@@ -58,6 +60,10 @@ function standingArgs(args: Readonly<Record<string, unknown>>): StandingRequest 
 /** CNT-63: per room, the items standing in it and what became of them. */
 const STANDING_OUTPUT = listSchema(objectSchema({ room: STRING, name: STRING, items: listSchema(STRING), kept: listSchema(STRING), removed: listSchema(STRING), moved: listSchema(STRING) }))
 const WITH_STANDING = { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), standing: STANDING_OUTPUT } }
+
+/** CMD-69: the most rooms one change of use knocks in. */
+const CONVERT_WITH_MOST = 8
+const CONVERT_FIGURES = objectSchema({ beds: NUMBER, bathrooms: NUMBER, bedsPerBathroom: NULLABLE_NUMBER, netPerBed: NULLABLE_NUMBER })
 
 const mergeTool: GridTool = {
   name: 'grid_merge_rooms',
@@ -245,7 +251,8 @@ const renameTool: GridTool = {
   description:
     'Use this when the person asks to call a room something else, to use it for something else, what its floor, walls, ceiling or skirting are finished in, or whether it is heated or cooled: "the front room is a bedroom now", "the room names in Spanish", "tile the kitchen floor", "the bathroom walls are tiled", "the lanai is not air-conditioned", "the garage is heated now". '
     + 'conditioned says whether the room is in the living area under air (grid_areas): unstated, a room is under air unless it is used for parking, and outdoor space never is. '
-    + 'It changes the room\'s name, its use (none to leave it unstated), its finishes (by the person\'s own names; none takes one out), or more than one, and nothing else, and answers with which of Grid\'s checks now look at the room and which no longer do: they go by its use, never its name. A new use names the fixtures and furniture standing in the room (desks in a room that is a meeting room now): items remove takes them out in the same call. A zone of an open-plan room takes finishes too: its part of the room is finished in them. '
+    + 'It changes the room\'s name, its use (none to leave it unstated), its finishes (by the person\'s own names; none takes one out), or more than one, and answers with which of Grid\'s checks now look at the room and which no longer do: they go by its use, never its name. A new use names the fixtures and furniture standing in the room (desks in a room that is a meeting room now): items remove takes them out in the same call. A zone of an open-plan room takes finishes too: its part of the room is finished in them. '
+    + 'A room made something else in one call ("the two studios one lounge"): with knocks neighbours into it, keeping its id; the rooms that serve only it or them (an ensuite, a walk-in store) are named and kept, given ensuite_use, or knocked in too with ensuites merge; a door a room knocked in brings into a room it already has a door to is taken out, as are the fixtures of a room knocked in of another use (doors keep and items keep keep them); type sets its type fact. The answer gives the beds, bathrooms, beds per bathroom and net floor per bed before and after (converted). '
     + 'Do not use for finishes in many rooms at once, for one wall face, for a band such as a splashback, or for no skirting: use grid_set_finishes. Do not use to change a room\'s size (grid_move_room_side) or its id. It replaces the plan file unless out is given.',
   args: {
     plan: PLAN_ARG,
@@ -257,16 +264,49 @@ const renameTool: GridTool = {
     ceiling_finish: NAME('Its ceiling finish, or none to take it out.', 'Painted plasterboard'),
     skirting_finish: NAME('Its skirting, or none to take it out.', 'Oak skirting'),
     conditioned: { type: 'string', enum: ['yes', 'no'], description: 'yes when the room is heated or cooled, so in the living area under air; no when it is not, so in the total under roof only.', examples: ['no', 'yes'] },
-    items: ITEMS_ARG(['keep', 'remove'], 'the room, with a new use'),
+    items: ITEMS_ARG(['keep', 'remove'], 'the room, with a new use (and, with with, the fixtures of a room knocked in of another use, taken out unless keep)'),
     item_kinds: ITEM_KINDS_ARG,
+    with: { type: 'array', items: { id: true }, minItems: 1, maxItems: CONVERT_WITH_MOST, description: 'Rooms knocked into it first, in order, each as grid_merge_rooms knocks one in: it keeps its id, and they are gone after.', examples: [['studio-2']] },
+    ensuites: { type: 'string', enum: ENSUITE_CHOICES, description: 'The rooms that serve only it or a room of with (a bathroom, toilet, store or utility room whose every door opens into one of them): keep (as they are; the answer names them) or merge (knocked in too). keep when left out.', examples: ['merge'] },
+    ensuite_use: USE('With ensuites keep: the use the rooms that serve only it take, such as storage.'),
+    doors: { type: 'string', enum: DOOR_CHOICES, description: 'A door a room knocked in brings, into a room (or the outside) it has a door to already: one takes it out, keeping the room\'s own; keep keeps it. one when left out.', examples: ['keep'] },
+    type: { type: 'string', maxLength: NAME_MAX, description: 'Its type, the value of the type fact it carries (a fact named "type" when it carries none).', examples: ['Lounge'] },
     out: OUT_ARG,
   },
-  outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), checks: objectSchema({ now: listSchema(STRING), noLonger: listSchema(STRING) }), standing: STANDING_OUTPUT } },
+  outputSchema: {
+    ...EDIT_OUTPUT,
+    properties: {
+      ...(EDIT_OUTPUT['properties'] as Record<string, unknown>),
+      checks: objectSchema({ now: listSchema(STRING), noLonger: listSchema(STRING) }),
+      standing: STANDING_OUTPUT,
+      // CMD-69: the rooms knocked in, the rooms that serve only it and what became of them, the doors and fixtures taken out, and the figures before and after.
+      converted: objectSchema({
+        merged: listSchema(STRING),
+        ensuites: objectSchema({ rooms: listSchema(STRING), became: NULLABLE_STRING }),
+        doorsRemoved: listSchema(STRING),
+        fixturesRemoved: listSchema(STRING),
+        figures: objectSchema({ before: CONVERT_FIGURES, after: CONVERT_FIGURES }),
+      }),
+    },
+  },
   run(args, context) {
     return writeChange(context, args, (survey) => {
       const id = roomArg(survey.plan, args['room'])
+      const withIds = (args['with'] as string[] | undefined)?.map((other) => roomArg(survey.plan, other, 'with room'))
       const finishes = Object.fromEntries((['floor', 'wall', 'ceiling', 'skirting'] as const).filter((surface) => args[`${surface}_finish`] !== undefined).map((surface) => [surface === 'wall' ? 'walls' : surface, args[`${surface}_finish`] as string]))
-      return renameRoom(survey, id, { ...(args['name'] !== undefined ? { name: args['name'] as string } : {}), ...(args['use'] !== undefined ? { use: args['use'] as UseOrNone } : {}), ...(Object.keys(finishes).length === 0 ? {} : { finishes }), ...(args['conditioned'] === undefined ? {} : { conditioned: args['conditioned'] === 'yes' }), ...standingArgs(args) })
+      return convertRoom(survey, id, {
+        ...(args['name'] !== undefined ? { name: args['name'] as string } : {}),
+        ...(args['use'] !== undefined ? { use: args['use'] as UseOrNone } : {}),
+        ...(Object.keys(finishes).length === 0 ? {} : { finishes }),
+        ...(args['conditioned'] === undefined ? {} : { conditioned: args['conditioned'] === 'yes' }),
+        ...(args['items'] !== undefined ? { items: args['items'] as 'keep' | 'remove' } : {}),
+        ...(args['item_kinds'] !== undefined ? { itemKinds: args['item_kinds'] as string[] } : {}),
+        ...(withIds !== undefined ? { with: withIds } : {}),
+        ...(args['ensuites'] !== undefined ? { ensuites: args['ensuites'] as EnsuiteChoice } : {}),
+        ...(args['ensuite_use'] !== undefined ? { ensuiteUse: args['ensuite_use'] as RoomUse } : {}),
+        ...(args['doors'] !== undefined ? { doors: args['doors'] as DoorChoice } : {}),
+        ...(args['type'] !== undefined ? { type: args['type'] as string } : {}),
+      })
     })
   },
 }
