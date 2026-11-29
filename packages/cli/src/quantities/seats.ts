@@ -3,7 +3,8 @@
  * totals per room, per zone (CNT-8), per floor and for the whole plan.
  *
  * - A chair, a stool, an armchair or a fixed seat is one seat.
- * - A sofa or a pew is one seat per `SEATING.seatWidth` of its width, at least one.
+ * - A sofa, a pew or a built-in bench is one seat per `SEATING.seatWidth` of its width, at least one.
+ * - CNT-62: an item that states its stools (a counter, a bar) is one seat per stool.
  * - A label that states its seats ("3-seat", "4 seats", "for 6", "6-seater") is read before
  *   either, on any of those kinds.
  * - A desk is one desk. The chair at it is the seat.
@@ -29,15 +30,15 @@ export const SEATING = {
 } as const
 
 /** The rule every answer of the count states. */
-export const SEATING_RULE = `Seats, desks and covers are counted from the furniture as drawn: a chair, stool, armchair or fixed seat is one seat, a sofa or pew one seat per ${SEATING.seatWidth} m of its width unless its label states its seats, a desk one desk, and a seat standing within ${SEATING.atTable} m of a table one cover. Each piece is counted in the room, and the zone, that holds the middle of its footprint. Grid's own count of what is drawn, not how many people a room may hold.`
+export const SEATING_RULE = `Seats, desks and covers are counted from the furniture as drawn: a chair, stool, armchair or fixed seat is one seat, a sofa, pew or bench one seat per ${SEATING.seatWidth} m of its width unless its label states its seats, a counter's stools one seat each, a desk one desk, and a seat standing within ${SEATING.atTable} m of a table one cover. Each piece is counted in the room, and the zone, that holds the middle of its footprint. Grid's own count of what is drawn, not how many people a room may hold.`
 
 /** The kinds that give one seat each. */
 const ONE_SEAT: ReadonlySet<string> = new Set(['chair', 'stool', 'armchair', 'seat'])
 /** The kinds that give a seat per seat width. */
-const BY_WIDTH: ReadonlySet<string> = new Set(['sofa', 'pew'])
+const BY_WIDTH: ReadonlySet<string> = new Set(['sofa', 'pew', 'bench'])
 
 /** How an item's seats were read: from its kind, its width or its label. */
-export type SeatsFrom = 'kind' | 'width' | 'label'
+export type SeatsFrom = 'kind' | 'width' | 'label' | 'stools'
 
 /** One item's share of the count. */
 export interface SeatingRow {
@@ -96,7 +97,9 @@ export function labelSeats(label: string | undefined): number | null {
 }
 
 /** The seats one item gives, and how they were read. */
-export function itemSeats(item: Pick<Item, 'kind' | 'size' | 'label'>): { seats: number; from: SeatsFrom | null } {
+export function itemSeats(item: Pick<Item, 'kind' | 'size' | 'label' | 'stools'>): { seats: number; from: SeatsFrom | null } {
+  // CNT-62: the stools along a counter's front, as it states them.
+  if (item.stools !== undefined && item.stools > 0) return { seats: item.stools, from: 'stools' }
   const seating = ONE_SEAT.has(item.kind) || BY_WIDTH.has(item.kind)
   if (!seating) return { seats: 0, from: null }
   const stated = labelSeats(item.label)

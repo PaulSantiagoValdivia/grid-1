@@ -145,6 +145,11 @@ describe('Grid\'s built-in library', () => {
       'prep-table': ['prep-table', 1.8, 0.7, 0.9, 1],
       dishwasher: ['dishwasher', 0.7, 0.75, 1.5, 1],
       hood: ['hood', 1.8, 1, 0.6, 0],
+      // CNT-62: counters and joinery.
+      counter: ['counter', 2.4, 0.6, 0.9, 1],
+      'bar-counter': ['counter', 3, 0.6, 1.1, 1],
+      bench: ['bench', 1.8, 0.45, 0.45, 0],
+      joinery: ['joinery', 1.2, 0.6, 0.9, 1],
       // CNT-52: the points.
       extinguisher: ['extinguisher', 0.4, 0.4, 1, 0],
       aed: ['aed', 0.4, 0.4, 1.2, 0],

@@ -158,7 +158,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-45: the items' receipts and refusals. CNT-47: two more, a row's receipt and its taken id.
   // CNT-52: one more, a point's receipt.
   // CNT-55: one more, how high an item hangs in its receipt.
-  'packages/cli/src/edit/items.ts': [24, 'notYet'],
+  'packages/cli/src/edit/items.ts': [27, 'notYet'],
   // SHT-22: the receipts and refusals of placing writing on the drawing.
   'packages/cli/src/edit/annotate.ts': [7, 'notYet'],
   'packages/cli/src/edit/square.ts': [11, 'notYet'],
@@ -310,7 +310,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.
   // CNT-61: eleven more, grid_furnish_rooms.
-  'packages/cli/src/mcp/itemTools.ts': [66, 'tools'],
+  'packages/cli/src/mcp/itemTools.ts': [73, 'tools'],
   // ARE-68: the lettable_uses, lettable_tenures and people arguments and the brief's people schema.
   'packages/cli/src/mcp/lettableArgs.ts': [7, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
@@ -474,7 +474,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [458, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [461, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

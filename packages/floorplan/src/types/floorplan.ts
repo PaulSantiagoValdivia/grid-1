@@ -60,6 +60,10 @@
  *   points and seats are later, in the same shape. CNT-55: an item MAY state `elevation`, metres
  *   from its room's floor to its underside (a wall unit, a wall-hung WC); its `height` is then its
  *   own. Unstated, it stands on the floor, as before.
+ *   CNT-62: an item MAY state `curve` (bent to a radius, its width then its length along its
+ *   middle line), `stools` (how many stand along its front) and `pass` (the opening it stands in
+ *   as a serving pass, which is then no way through and which it does not block). Unstated, it is
+ *   straight, has no stools and stands in no pass, as before.
  *
  * C7 · North, front and where the building is (CNT-3)
  *   C4 names the sides of the drawing (+Y is called north, as rooms text and the edits do); the
@@ -1868,6 +1872,9 @@ export const ITEM_KIND_WORDS: Readonly<Record<string, string>> = {
   extracthood: 'hood',
   cookerhood: 'hood',
   couch: 'sofa',
+  bar: 'counter',
+  barcounter: 'counter',
+  banquette: 'bench',
   wardrobe: 'storage',
   cupboard: 'storage',
 }
@@ -1892,9 +1899,17 @@ export function readItemKind(value: unknown): unknown {
   return Object.hasOwn(ITEM_KIND_WORDS, folded) ? ITEM_KIND_WORDS[folded] : value
 }
 
+/**
+ * CNT-62 (C30): the counters and built-in joinery an item may be: a `counter` (a counter or a bar,
+ * a top on a solid base, with its stools along its front), a `bench` (a built-in bench seat) and
+ * `joinery` (any other built-in unit, drawn as a box and called by its label). Each is a fixture,
+ * straight or curved (`curve`), its width its length.
+ */
+export const JOINERY_KINDS = ['counter', 'bench', 'joinery'] as const
+
 export const POINT_KINDS = ['extinguisher', 'aed', 'call-point', 'first-aid', 'sensor', 'desk-point', 'spawn', 'camera', 'you-are-here', 'hose-reel', 'fire-door', 'exit', 'refuge', 'assembly-point'] as const
 
-export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...POINT_KINDS] as const
+export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...JOINERY_KINDS, ...POINT_KINDS] as const
 
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
@@ -1981,6 +1996,20 @@ export const ItemSchema = z.preprocess(
       .object({ back: finite().nonnegative().optional(), left: finite().nonnegative().optional(), right: finite().nonnegative().optional() })
       .strict()
       .optional(),
+    // CNT-62 (C6): the curve it is bent to, a curved bar or bench: `radius` metres from the
+    // curve's centre to its middle line, the centre `behind` it (its front bows out, the default)
+    // or in `front` of it. Its width is then its length along its middle line, and `at` the
+    // middle of that line, halfway along. Optional and never defaulted: unstated, it is straight.
+    curve: z
+      .object({ radius: finite().positive(), centre: z.enum(['behind', 'front']).optional() })
+      .strict()
+      .optional(),
+    // CNT-62 (C6): how many stools stand along its front, a counter's or a bar's, drawn there and
+    // counted as seats. Optional and never defaulted: unstated, none.
+    stools: z.number().int().nonnegative().max(PARTS_MAX).optional(),
+    // CNT-62 (C6): the opening it stands in as a serving pass, by id: that opening is then a pass,
+    // never a way through, and the item does not block it. Optional and never defaulted.
+    pass: text('id').pipe(z.string().min(1)).optional(),
     // CNT-52 (C9): facts of the person's own: an extinguisher's type, a sensor's address.
     properties: PropertiesSchema.optional(),
     // CNT-20: what its library entry filled in (`withLibrary`). Grid's reading only, never written back.
