@@ -112,6 +112,11 @@ export const BUILT_IN_ITEMS: readonly LibraryItem[] = [
   entry('prep-table', 'prep-table', 'Prep table', [1.8, 0.7], 0.9, 1),
   entry('dishwasher', 'dishwasher', 'Dishwasher', [0.7, 0.75], 1.5, 1),
   entry('hood', 'hood', 'Hood', [1.8, 1], 0.6, undefined, 2),
+  // CNT-62: counters and joinery, each straight as listed; a curve is the item's own.
+  entry('counter', 'counter', 'Counter', [2.4, 0.6], 0.9, 1),
+  entry('bar-counter', 'counter', 'Bar', [3, 0.6], 1.1, 1),
+  entry('bench', 'bench', 'Bench', [1.8, 0.45], 0.45),
+  entry('joinery', 'joinery', 'Joinery', [1.2, 0.6], 0.9, 1),
   // CNT-52: points, one of each kind: the size its symbol is drawn at and the height it is shown at.
   entry('extinguisher', 'extinguisher', 'Extinguisher', [0.4, 0.4], 1),
   entry('aed', 'aed', 'AED', [0.4, 0.4], 1.2),
