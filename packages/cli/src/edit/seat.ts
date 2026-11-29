@@ -42,9 +42,12 @@ export interface Seating {
   readonly notKept: string[]
 }
 
+/** A wall's change as the edits make it: its ends, and WRT-91: a curved wall's arc when it is carried whole. */
+type WallMove = { start?: Pair; end?: Pair; arc?: { centre: Pair; sweep: number } }
+
 /** The wall as the edit leaves it. */
-function wallAfter(wall: Wall, change: { start?: Pair; end?: Pair } | undefined): Wall {
-  return change ? { ...wall, ...(change.start ? { start: change.start } : {}), ...(change.end ? { end: change.end } : {}) } : wall
+function wallAfter(wall: Wall, change: WallMove | undefined): Wall {
+  return change ? { ...wall, ...(change.start ? { start: change.start } : {}), ...(change.end ? { end: change.end } : {}), ...(change.arc ? { arc: change.arc } : {}) } : wall
 }
 
 /** Which end of its wall an anchor measures from, or null when the side it names runs across the wall. */
@@ -97,7 +100,7 @@ const label = (o: Opening): string => `${o.type} ${quoted(o.id)}`
  */
 export function seatOpenings(
   before: Survey,
-  walls: ReadonlyMap<string, { start?: Pair; end?: Pair }>,
+  walls: ReadonlyMap<string, WallMove>,
   carry: Carry,
   options: { readonly shift?: Vec2; readonly what?: string } = {},
 ): Seating {
@@ -120,10 +123,11 @@ export function seatOpenings(
   for (const o of plan.openings) {
     const old = byId.get(o.wall)
     if (!old) continue
+    // CNT-22: a curved wall the change leaves as it is keeps its openings where they are. WRT-91:
+    // so does one the change carries whole, the rooms' faces along it moving with it; the edits
+    // refuse to bend a curved wall, so no other change reaches one.
+    if (old.arc !== undefined && (!walls.has(o.wall) || walls.get(o.wall)!.arc !== undefined)) continue
     if (o.anchor?.room !== undefined) {
-      // CNT-22: a curved wall the change leaves as it is keeps its openings where they are; the
-      // edits refuse to move a curved wall, so a room's face on it stays where it was.
-      if (old.arc !== undefined && !walls.has(o.wall)) continue
       roomAnchored.push(o)
       continue
     }
@@ -198,7 +202,7 @@ export function seatOpenings(
 }
 
 /** The plan with the walls moved and the offsets set, to read it as the edit leaves it. */
-export function patchedPlan(plan: FloorPlan, walls: ReadonlyMap<string, { start?: Pair; end?: Pair }>, offsets: ReadonlyMap<string, number>): FloorPlan {
+export function patchedPlan(plan: FloorPlan, walls: ReadonlyMap<string, WallMove>, offsets: ReadonlyMap<string, number>): FloorPlan {
   return {
     ...plan,
     walls: plan.walls.map((w) => wallAfter(w, walls.get(w.id))),

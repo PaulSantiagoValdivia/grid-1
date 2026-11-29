@@ -12,7 +12,7 @@
  */
 import { historySay } from './words'
 import path from 'path'
-import { alikeTexts, compareBuildings, floorOf, planHasPhases, planInState, wallFloorIds, type BuildingComparison, type FloorPlan } from '@ongrid/floorplan/geometry'
+import { alikeKey, alikeTexts, compareBuildings, groupAlike, floorOf, planHasPhases, planInState, wallFloorIds, type BuildingComparison, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { english } from '@ongrid/floorplan/messages'
 import { inspectPlan } from '@ongrid/rules'
 import type { Project } from '../fs/projectFiles'
@@ -27,6 +27,7 @@ import { readHistory, type HistoryEntry } from './history'
 import { isDateName, LAST_VERSION, momentOf, namedVersion, type NamedVersion } from './named'
 import { readBrief, type Brief } from '../brief/brief'
 import { briefChangeData, briefChangeText, briefOfText, compareBriefs, lessCount, type BriefChangeLine } from './briefs'
+import type { ComparisonPictureOptions, ComparisonVersion, NumberedLine, NumberedLines } from '@ongrid/viewer/src/picture'
 
 export const DIFF_SHOWS = ['all', 'summary', 'changes', 'issues', 'facts', 'history'] as const
 export type DiffShow = (typeof DIFF_SHOWS)[number]
@@ -272,6 +273,46 @@ export function diffOnFloor(run: PlanDiffRun, floor: string | undefined): FloorL
     stayed: c.stayed.filter((s) => on.has(`opening:${s.opening}`)),
     movedWith: c.movedWith.filter((m) => on.has(`opening:${m.opening}`)),
     otherFloors: c.changes.length - changes.length,
+  }
+}
+
+/** CMD-61: a version as the picture's title names it. */
+export function pictureVersion(version: EarlierVersion): ComparisonVersion {
+  if (version.kind === 'marker') return { kind: 'marker', name: version.name, at: timeWords(version.at) }
+  if (version.kind === 'git') return { kind: 'git', name: version.commit.slice(0, 7), at: null }
+  if (version.kind === 'revision') return { kind: 'revision', name: version.revision, at: version.at === null ? null : timeWords(version.at) }
+  if (version.kind === 'now') return { kind: 'now', name: null, at: null }
+  return { kind: 'phase', name: null, at: null }
+}
+
+/** CMD-61: lines numbered as `alikeTexts` numbers them in the answer, alike lines one number, at most `DIFF_LINES_SHOWN`. */
+function numbered<T>(items: readonly T[], text: (item: T) => string, entities: (item: T) => NumberedLine['entities']): NumberedLine[] {
+  const said = alikeTexts(items.map(text))
+  return groupAlike(items, (item) => alikeKey(text(item))).map((group, i) => ({ number: i + 1, text: said[i]!, entities: group.flatMap(entities) }))
+}
+
+const shownOf = (lines: readonly NumberedLine[], keep: (line: NumberedLine) => boolean): NumberedLines => {
+  const shown = lines.slice(0, DIFF_LINES_SHOWN)
+  return { lines: shown.filter(keep), more: lines.length - shown.length }
+}
+
+/**
+ * CMD-61: what the diff picture of floor `drawn` is told: what it was compared with, the changes
+ * as the answer for `floor` numbers them (those about a part on the floor drawn), every issue as
+ * the answer numbers it, and the plan's turn.
+ */
+export function diffPictureTold(run: PlanDiffRun, floor: string | undefined, drawn: string): Omit<ComparisonPictureOptions, 'floor' | 'language' | 'width'> {
+  const c = run.comparison
+  const listed = diffOnFloor(run, floor).changes
+  const here = new Set(diffOnFloor(run, drawn).changes)
+  const onFloor = new Set(listed.filter((line) => here.has(line)).flatMap((line) => line.entities.map((e) => `${e.type}:${e.id}`)))
+  const changes = numbered(listed, (line) => line.text, (line) => line.entities)
+  const issues = numbered(c.issues, (issue) => issue.message, (issue) => issue.entities)
+  return {
+    heading: { since: pictureVersion(run.since), to: run.to === null ? null : pictureVersion(run.to) },
+    changes: shownOf(changes, (line) => line.entities.some((e) => onFloor.has(`${e.type}:${e.id}`))),
+    issues: shownOf(issues, () => true),
+    turn: c.turn?.id ?? null,
   }
 }
 

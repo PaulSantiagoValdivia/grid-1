@@ -270,7 +270,10 @@ export function sunCasters(plan: FloorPlan): SunCasters {
 const moved = (pieces: MultiPolygon, dx: number, dy: number): MultiPolygon => pieces.map((polygon) => polygon.map((ring) => ring.map(([x, y]): Pair => [x + dx, y + dy])))
 
 /** The shadow one caster casts on the level plane at `level`; empty when it stands wholly below it. */
-export function casterShadow(caster: ShadeCaster, sun: PlanSun, level: number): MultiPolygon {
+/** VEW-93: what a shadow needs of the sun: whether it is up, its way on the drawing and the shadow's length per metre. */
+export type ShadowLight = Pick<PlanSun, 'up' | 'toward' | 'shadowPerMetre'>
+
+export function casterShadow(caster: ShadeCaster, sun: ShadowLight, level: number): MultiPolygon {
   if (!sun.up || sun.shadowPerMetre === null || caster.top <= level) return []
   const away = { x: -sun.toward.x * sun.shadowPerMetre, y: -sun.toward.y * sun.shadowPerMetre }
   const low = Math.max(caster.bottom, level) - level
@@ -292,7 +295,7 @@ export function casterShadow(caster: ShadeCaster, sun: PlanSun, level: number): 
 }
 
 /** Every shadow cast on the level plane at `level` (the ground when left out) at the sun's moment, joined. */
-export function shadowsOn(casters: SunCasters, sun: PlanSun, level: number = casters.ground): MultiPolygon {
+export function shadowsOn(casters: SunCasters, sun: ShadowLight, level: number = casters.ground): MultiPolygon {
   if (!sun.up) return []
   const each = casters.casters.map((c) => casterShadow(c, sun, level)).filter((s) => s.length > 0)
   if (each.length === 0) return []

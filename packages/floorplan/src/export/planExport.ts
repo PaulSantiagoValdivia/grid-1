@@ -252,7 +252,7 @@ function glbSite(plan: FloorPlan, at: readonly [number, number]): BuildingGlbOpt
         // LVL-30: each planar piece of the ground moved the same way.
         ...(ground.facets === undefined ? {} : { facets: ground.facets.map((f) => ({ pieces: movedPieces(f.pieces), tilt: movedTilt(f.tilt) })) })
       }
-  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift) })) }
+  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift), ...(block.holes === undefined ? {} : { holes: block.holes.map((hole) => hole.map(shift)) }) })) }
 }
 
 /** CNT-58: the GLB's north and sun options, each only when there is one. */

@@ -124,7 +124,8 @@ describe('a plan mirrored or turned (WRT-4, lab Y-5)', () => {
       expect(lines[lines.findIndex((line) => line.startsWith('Compared with')) + 1]).toBe('The plan is mirrored left to right (east and west swap), and every room keeps its size.')
       expect(reply.text).toContain('Verdict: The plan is mirrored left to right (east and west swap), and every room keeps its size. Nothing else changed.')
       expect(reply.text).toContain('Changes: none.')
-      expect(reply.image).toBe(false)
+      // CMD-61: drawn, the mirror said on it, so it never looks like no change.
+      expect(reply.image).toBe(true)
       expect(reply.data).toMatchObject({ sameBuilding: false, turn: { id: 'mirror-left-right', mirrored: true, degrees: 0 }, changes: [] })
     } finally {
       b.close()
