@@ -11,16 +11,6 @@
  */
 import { say, type MessageKey } from '@ongrid/floorplan/messages'
 import { ID_PATTERN } from '@ongrid/floorplan/types/floorplan'
-import { BriefRefused } from '../brief/brief'
-import { ExportWriteFailed } from '../command/export'
-import { UsageError } from '../command/options'
-import { PlanRefused } from '../command/plan'
-import { CanvasMissing } from '../draw/canvas'
-import { EditRefused } from '../edit/refused'
-import { PlanBusy } from '../edit/revision'
-import { PathRefused } from '../fs/projectFiles'
-import { TextNotDecoded } from '../fs/textEncoding'
-import { FontsMissing } from '../sheet/fonts'
 
 /** Where the record is: `structuredContent.error`, and `{ "error": ... }` from a command run with `--json`. */
 export const REFUSAL_DATA_NAME = 'error'
@@ -70,18 +60,26 @@ export type RefusalCodeName = keyof typeof REFUSAL_CODES
 /** The shape every code takes, Grid's own and a refusal's (`rooms/syntax`). */
 const CODE_SHAPE = /^[a-z]+\/[a-z0-9-]+$/
 
-/** The codes a refusal's kind gives it, when it carries none. */
+/**
+ * The codes a refusal's kind gives it, when it carries none, by the kind's name (every refusal
+ * class names itself), so this file imports none of them and nothing they draw or write with.
+ */
+const KIND_CODES: Readonly<Record<string, RefusalCodeName>> = {
+  UsageError: 'call/usage',
+  PlanBusy: 'call/busy',
+  EditRefused: 'edit/refused',
+  PlanRefused: 'call/plan-not-read',
+  TextNotDecoded: 'call/plan-not-read',
+  PathRefused: 'call/path',
+  CanvasMissing: 'call/not-installed',
+  FontsMissing: 'call/not-installed',
+  ExportWriteFailed: 'call/write-failed',
+  RevisionRefused: 'call/revision',
+  PageRefused: 'call/page',
+}
+
 function codeOfKind(error: unknown): RefusalCodeName | null {
-  if (error instanceof UsageError) return 'call/usage'
-  if (error instanceof PlanBusy) return 'call/busy'
-  if (error instanceof EditRefused) return 'edit/refused'
-  if (error instanceof PlanRefused || error instanceof TextNotDecoded || error instanceof BriefRefused) return error instanceof BriefRefused ? 'call/refused' : 'call/plan-not-read'
-  if (error instanceof PathRefused) return 'call/path'
-  if (error instanceof CanvasMissing || error instanceof FontsMissing) return 'call/not-installed'
-  if (error instanceof ExportWriteFailed) return 'call/write-failed'
-  if (error instanceof Error && error.name === 'RevisionRefused') return 'call/revision'
-  if (error instanceof Error && error.name === 'PageRefused') return 'call/page'
-  return null
+  return error instanceof Error && Object.hasOwn(KIND_CODES, error.name) ? KIND_CODES[error.name]! : null
 }
 
 /** The code a refusal carries itself, as rooms text's refusals do. */
@@ -99,7 +97,7 @@ function codeOf(error: unknown, otherwise: RefusalCodeName): string {
     if (own !== null) return own
   }
   // A plan busy behind a revision refusal is the busy one: it is the one worth sending again.
-  for (const step of chain) if (step instanceof PlanBusy) return 'call/busy'
+  for (const step of chain) if (step instanceof Error && step.name === 'PlanBusy') return 'call/busy'
   for (const step of chain) {
     const kind = codeOfKind(step)
     if (kind !== null) return kind
