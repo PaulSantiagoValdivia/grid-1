@@ -55,7 +55,7 @@ describe('the plot in the record (BRF-3, EL-16)', () => {
     expect(over.label).toBe('General guidance, not your local rules')
   })
 
-  it('says the site\'s things are drawn only, and leaves one it cannot read out alone', () => {
+  it('says the site\'s things are the site\'s own, and leaves one it cannot read out alone', () => {
     const things = [
       { id: 'fence', kind: 'fence', points: [[0, 0], [15, 0], [15, 30], [0, 30], [0, 0]], height: 1.8 },
       { id: 'tree1', kind: 'tree', at: [3, 4], canopy: 5 },
@@ -66,7 +66,7 @@ describe('the plot in the record (BRF-3, EL-16)', () => {
     const result = inspectPlan(raw(0, { things }))
     expect(said(result)).toEqual([
       'plan/value-left-out The plan has a value the format cannot read, and is read without it',
-      "plan/site-things-drawn-only The site's things are drawn only: 1 fence, 2 trees and 1 pool, not measured or checked, and never taken as a wall, a room or a storey's height",
+      "plan/site-things-drawn-only The site's things are the site's own: 1 fence, 2 trees and 1 pool, measured as drawn and checked only for where they stand, never taken as a wall, a room or a storey's height",
     ])
     expect(result.lines[0]!.found).toContain('site.things[4].width')
     expect(result.lines[1]).toMatchObject({ kind: 'not-checked', also: ['fence', 'tree1', 'tree2', 'pool'] })
@@ -87,5 +87,29 @@ describe('the plot in the record (BRF-3, EL-16)', () => {
     const line = result.lines.find((l) => l.code === 'plan/not-checked-boundary')!
     expect(line.message).toBe("No distance to the plot's boundary was measured: no floor at or above the ground floor has walls that close a floor, so the building has no outline to measure from.")
     expect(line.kind).toBe('not-checked')
+  })
+})
+
+describe('where the site\'s things stand (WRT-90)', () => {
+  it('names a tree inside the building, a pool past the boundary and a canopy over the building, each worth a look', () => {
+    const things = [
+      { id: 'oak', kind: 'tree', at: [7, 15], canopy: 4 },
+      { id: 'pool', kind: 'pool', points: [[10, 21], [19, 21], [19, 27], [10, 27]] },
+      { id: 'ash', kind: 'tree', at: [1, 15], canopy: 6 },
+      { id: 'lawn', kind: 'lawn', points: [[0, 22], [8, 22], [8, 29], [0, 29]] },
+    ]
+    const result = inspectPlan(raw(0, { things }))
+    expect(said(result)).toEqual(expect.arrayContaining([
+      'plan/site-thing-under-building The site\'s tree "oak" stands under the building: it stands inside the footprint',
+      'plan/site-thing-past-boundary The site\'s pool "pool" reaches 4.00 m past the plot\'s boundary',
+      expect.stringMatching(/^plan\/site-canopy-over-building The canopy of the site's tree "ash" reaches over the building: [\d.]+ m² of the crown over the footprint$/),
+    ]))
+    const placed = result.lines.filter((l) => l.code !== 'plan/site-things-drawn-only')
+    expect(placed).toHaveLength(3)
+    for (const l of placed) {
+      expect(l.kind).toBe('worth-a-look')
+      expect(approvalWords([l.message, l.found, l.needed, l.fix].join(' ')), l.code).toEqual([])
+    }
+    expect(result.lines.find((l) => l.code === 'plan/site-thing-past-boundary')!.also).toEqual(['pool'])
   })
 })
