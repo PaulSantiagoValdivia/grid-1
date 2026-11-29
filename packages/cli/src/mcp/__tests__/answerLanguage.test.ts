@@ -183,6 +183,18 @@ describe('the CSV tables in the plan\'s units', () => {
   })
 })
 
+describe('the closing line on an answer that is rooms text or a CSV table (MSG-39)', () => {
+  it('is a comment in rooms text, which reads back, and a row of one cell in a CSV table', async () => {
+    for (const language of ['german', 'de']) {
+      const rooms = (await ok('grid_describe', { plan: 'house.json', as: 'rooms', language })).text
+      expect(rooms.split('\n').at(-1)).toMatch(/^# /)
+      await ok('grid_write_rooms', { plan: `back-${language}.json`, rooms })
+      const csv = (await ok('grid_areas', { plan: 'house.json', format: 'csv', language })).text.split('\n')
+      expect(csv.at(-1)).toMatch(/^"[^"]*(""[^"]*)*"$/)
+    }
+  })
+})
+
 describe('grid_write_rooms records the person\'s language', () => {
   it('from the rooms\' names, when the plan states none', async () => {
     const reply = await ok('grid_write_rooms', { plan: 'nueva.json', rooms: CASA.join('\n') })

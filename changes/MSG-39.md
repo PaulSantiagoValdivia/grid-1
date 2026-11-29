@@ -17,6 +17,8 @@
 - A tag Grid ships no words for closes an answer with one line that names it, never two:
   the hint about `grid_words`, else, from a tool whose own sentences are not in the message
   files, `tool.answer.lacked`. Spanish is as before.
+- On an answer that is rooms text (`grid_describe as=rooms`) that closing line is a `#` comment,
+  and on a CSV table (`format=csv`) a row of one quoted cell, so the answer still reads back.
 - `grid check`, `describe`, `draw` and `sheet`: `--lang` with a word that is no tag runs in
   English; for it, and for words said in English for want of the language's own, one line goes to
   standard error. Standard output is as before.

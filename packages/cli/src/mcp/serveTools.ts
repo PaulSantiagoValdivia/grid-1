@@ -162,7 +162,7 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
     const language: Language = (own ? askedAnswerLanguage(args[LANGUAGE_ARG_NAME]) : asked) ?? spoken.display?.language ?? DEFAULT_LANGUAGE
     // grid_words lists Grid's words for the agent to translate: it closes with no such line.
     const line = tool.name === WORDS_TOOL_NAME ? null : unknown === null ? closingLine(language, keys) : unknownLanguageLine(unknown)
-    const closing = line === null ? [] : [line]
+    const closing = line === null ? [] : [closingIn(tool, args, line)]
     const result = labelled(closing.length === 0 ? made : { ...made, text: [made.text, ...closing].join('\n') }, !LABEL_SILENT_TOOLS.has(tool.name))
     // CMD-22: the figures in the data are written as the text writes them, once, here.
     const shaped = shapedData(tool, args, result.data)
@@ -181,6 +181,16 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
     if (error instanceof ToolRefusal || error instanceof RevisionRefused || error instanceof PageRefused || error instanceof CanvasMissing || error instanceof FontsMissing) return { text: error.message, isError: true }
     throw error
   }
+}
+
+/**
+ * MSG-39: the closing line written so an answer that is rooms text or a CSV table still reads back
+ * as one: a comment in rooms text, a row of one quoted cell in a CSV table, as the label is (MSG-3).
+ */
+function closingIn(tool: GridTool, args: Readonly<Record<string, unknown>>, line: string): string {
+  if (args['format'] === 'csv') return `"${line.replaceAll('"', '""')}"`
+  if (tool.name === 'grid_describe' && args['as'] === 'rooms') return `# ${line}`
+  return line
 }
 
 let common: ReadonlySet<string> | undefined
