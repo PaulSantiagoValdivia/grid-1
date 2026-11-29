@@ -298,7 +298,7 @@ export interface CameraView {
  * the same record. A camera outside every room sees the ground grid; one in a room does not.
  * VEW-19: the roof is drawn as `roof` says, else as every still decides (`stillRoofShown`).
  */
-export async function cameraView(plan: FloorPlan, camera: CameraRecord, language?: Language, roof?: boolean, sun?: SceneSun, size?: PictureSize): Promise<CameraView> {
+export async function cameraView(plan: FloorPlan, camera: CameraRecord, language?: Language, roof?: boolean, sun?: SceneSun, size?: PictureSize, look: 'light' | 'presentation' = 'light'): Promise<CameraView> {
   const drawn = roof ?? stillRoofShown(plan, { focus: camera.cut, inside: camera.standingIn.room !== null })
   // VEW-17: the caption band under the still is part of its size.
   // VEW-26: a record framed in portrait (a tower) is drawn standing up, as many pixels.
@@ -309,7 +309,7 @@ export async function cameraView(plan: FloorPlan, camera: CameraRecord, language
   const scale = size?.scale ?? 1
   const width = Math.max(1, Math.round(asked * scale))
   const height = Math.max(1, Math.round(tall * scale))
-  const image = planStill(plan, { camera, width, height: height - captionHeight(width), look: 'light', supersample: 2, roof: drawn, ...(sun === undefined ? {} : { sun }) })
+  const image = planStill(plan, { camera, width, height: height - captionHeight(width), look, supersample: 2, roof: drawn, ...(sun === undefined ? {} : { sun }) })
   return { png: await png(image, language), camera, roof: drawn }
 }
 

@@ -246,7 +246,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // SHT-27: one more, grid_view's line for the access marks.
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
   // VEW-91: two more, grid_measure's levels and its refusal.
-  'packages/cli/src/mcp/readTools.ts': [434, 'tools'],
+  // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
+  'packages/cli/src/mcp/readTools.ts': [439, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -469,7 +470,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-81: three more, what the step along a room's sides for its farthest point decides.
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
-  'packages/floorplan/src/geometry/tolerances.ts': [457, 'developer'],
+  // VEW-93: four more, the presentation look's posts, shadow and tilt.
+  'packages/floorplan/src/geometry/tolerances.ts': [461, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
