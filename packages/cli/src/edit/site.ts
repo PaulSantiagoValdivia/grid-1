@@ -21,7 +21,7 @@ import { textProblem } from '../command/planText'
 type Pair = [number, number]
 
 /** The fields `grid_set_site` can take out. */
-export const SITE_FIELDS = ['boundary', 'streets', 'setbacks', 'north', 'origin', 'location', 'elevation', 'ground', 'groundSides', 'fall', 'groundEdges', 'spotLevels', 'country', 'address', 'name', 'things', 'water'] as const
+export const SITE_FIELDS = ['boundary', 'streets', 'setbacks', 'north', 'origin', 'location', 'elevation', 'ground', 'groundSides', 'fall', 'groundEdges', 'spotLevels', 'breaklines', 'pads', 'country', 'address', 'name', 'things', 'water'] as const
 export type SiteField = (typeof SITE_FIELDS)[number]
 
 export interface SiteRequest {
@@ -43,6 +43,10 @@ export interface SiteRequest {
   readonly groundEdges?: readonly { readonly edge: number; readonly start: number; readonly end?: number }[]
   /** VEW-86: the ground's level at points of the plan; a level at a point already stated replaces it. */
   readonly spotLevels?: readonly { readonly at: Pair; readonly level: number }[]
+  /** LVL-30: the breaklines, each its points with a level at each; replaces the breaklines, [] for none. */
+  readonly breaklines?: readonly { readonly points: readonly (readonly [number, number, number])[] }[]
+  /** LVL-30: the level pads, each its corners and its level; replaces the pads, [] for none. */
+  readonly pads?: readonly { readonly points: readonly Pair[]; readonly level: number }[]
   readonly country?: string
   /** CNT-50: the site's address and its own name, kept as written and never looked up. */
   readonly address?: string
@@ -246,10 +250,27 @@ export function setSite(survey: Survey, request: SiteRequest): Patch {
     site['spotLevels'] = [...others, ...given.map((r) => ({ at: [r.at[0], r.at[1]], level: r.level }))]
     said.push(`The ground's level at ${given.length === 1 ? 'one point' : `${given.length} points`}: ${given.map((r) => `${P(r.at)} ${M(r.level)}`).join(', ')}.`)
   }
-  if (request.groundSides !== undefined || request.fall !== undefined || request.groundEdges !== undefined || request.spotLevels !== undefined) {
+  // LVL-30: the breaklines and the level pads, each list replaced.
+  if (request.breaklines !== undefined) {
+    if (request.breaklines.length === 0) delete site['breaklines']
+    else site['breaklines'] = request.breaklines.map((line) => ({ points: line.points.map((p) => [p[0], p[1], p[2]]) }))
+    said.push(
+      request.breaklines.length === 0
+        ? 'No breakline now.'
+        : `The ground bends along ${request.breaklines.length === 1 ? 'one breakline' : `${request.breaklines.length} breaklines`}: ${request.breaklines.map((line) => line.points.map((p) => `${P(p)} ${M(p[2])}`).join(' to ')).join('; ')}.`
+    )
+  }
+  if (request.pads !== undefined) {
+    if (request.pads.length === 0) delete site['pads']
+    else site['pads'] = request.pads.map((pad) => ({ points: pad.points.map((p) => [p[0], p[1]]), level: pad.level }))
+    said.push(request.pads.length === 0 ? 'No level pad now.' : `The ground is flat on ${request.pads.length === 1 ? 'one pad' : `${request.pads.length} pads`}: ${request.pads.map((pad) => `${M(pad.level)} over ${pad.points.map(P).join(' ')}`).join('; ')}.`)
+  }
+  if (request.groundSides !== undefined || request.fall !== undefined || request.groundEdges !== undefined || request.spotLevels !== undefined || request.breaklines !== undefined || request.pads !== undefined) {
     const surface = SiteSchema.safeParse(site).success ? groundSurface({ ...plan, site: site as Site }) : null
     if (surface?.along !== undefined) {
       said.push(`So the ground under the building runs from ${M(surface.low)} to ${M(surface.high)}, through every level stated: every check reads it at each wall, and the sections and elevations draw its profile.`)
+      // LVL-30: a level stated inside a pad is not met: the pad is flat at its own level.
+      if (surface.offBy > 0 && (site['pads'] as unknown[] | undefined) !== undefined) said.push(`A level stated inside a pad is not met: the pad is flat at its own level, ${M(surface.offBy)} off the furthest.`)
     } else if (surface !== null) {
       said.push(`So the ground under the building runs from ${M(surface.low)} to ${M(surface.high)}${surface.toward === null ? ', level' : `, falling ${Math.round(surface.slope * 10) / 10 + 0}%`}: every check and picture reads it at each wall.`)
       if (surface.offBy > 0) said.push(`The levels given lie on no one even slope: Grid takes the even slope nearest them, ${M(surface.offBy)} off the furthest.`)

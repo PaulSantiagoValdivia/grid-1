@@ -44,21 +44,47 @@ export function pointArg(name: string, text: string): Pair {
   return point
 }
 
+/** A level, in metres or with its unit; `refused` when it is none. */
+function levelArg(text: string, refused: ToolRefusal): number {
+  let level: number
+  try {
+    level = /^[-+]?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : readLength(text)
+  } catch (error) {
+    if (error instanceof LengthRefused) throw refused
+    throw error
+  }
+  if (!(Number.isFinite(level) && Math.abs(level) <= LARGEST)) throw refused
+  return level
+}
+
 /** VEW-86: a spot level written `x,y level`, the level in metres or with its unit; refused naming the argument. */
 function spotArg(text: string): { at: Pair; level: number } {
   const parts = text.trim().split(/\s+/)
   const refused = new ToolRefusal('spot_levels takes each level written "x,y level": the point in plan metres and the ground\'s level there (0,12 -1.5).')
   if (parts.length !== 2) throw refused
   const at = pointArg('spot_levels', parts[0]!)
-  let level: number
-  try {
-    level = /^[-+]?(\d+\.?\d*|\.\d+)$/.test(parts[1]!) ? Number(parts[1]) : readLength(parts[1]!)
-  } catch (error) {
-    if (error instanceof LengthRefused) throw refused
-    throw error
+  return { at, level: levelArg(parts[1]!, refused) }
+}
+
+/** LVL-30: a breakline written `x,y level x,y level ...`: two or more points, each with the ground's level there. */
+function breaklineArg(text: string): { points: [number, number, number][] } {
+  const parts = text.trim().split(/\s+/)
+  const refused = new ToolRefusal('breaklines takes each line written "x,y level x,y level ...": two or more points in plan metres, each with the ground\'s level there (0,0 -1 10,0 -1.5).')
+  if (parts.length < 4 || parts.length % 2 !== 0) throw refused
+  const points: [number, number, number][] = []
+  for (let k = 0; k < parts.length; k += 2) {
+    const at = pointArg('breaklines', parts[k]!)
+    points.push([at[0], at[1], levelArg(parts[k + 1]!, refused)])
   }
-  if (!(Number.isFinite(level) && Math.abs(level) <= LARGEST)) throw refused
-  return { at, level }
+  return { points }
+}
+
+/** LVL-30: a level pad written `level x,y x,y x,y ...`: its level, then its corners in order round it. */
+function padArg(text: string): { points: Pair[]; level: number } {
+  const parts = text.trim().split(/\s+/)
+  const refused = new ToolRefusal('pads takes each pad written "level x,y x,y x,y ...": the level it is flat at, then three or more corners in order round it (-0.15 0,0 10,0 10,8 0,8).')
+  if (parts.length < 4) throw refused
+  return { level: levelArg(parts[0]!, refused), points: parts.slice(1).map((p) => pointArg('pads', p)) }
 }
 
 /** Rooms text's reading of site words, its refusals as the tool's. */
@@ -105,6 +131,7 @@ export const setSiteTool: GridTool = {
     + 'It sets the plot\'s boundary (its corners, or plot_width by plot_depth from its south-west corner, centred on the building when plot_x and plot_y are left out, and said), the edges on a street, the set-backs the person asked for (their own figures, never a code\'s), north, where the building is on the earth, its address and own name (address, site_name: kept as written, never looked up), and the ground level (ground), each only when given; remove takes a field out. '
     + 'On a slope, give the ground at the building\'s sides (ground_north, ground_east, ground_south, ground_west), a fall (slope, in percent, toward a compass point; through ground, else 0, at the middle of the building) or the ground along edges of the plot (ground_edges, a street that falls along its edge): Grid takes the one even slope that fits them, says how far it is off any it cannot meet, and every check (below the ground, the way out), the footprint, the storeys, the height, the facades, the sections and the 3D ground read it at each wall. '
     + 'Where the ground is not one slope (a terrace stepping down a hill, a bank, a step at a retaining wall), give spot levels instead (spot_levels: one at each corner of the building, or a line of them; two lines a few centimetres apart are a step): the ground then passes through every level, and the sections and elevations draw its true profile. '
+    + 'Give breaklines where the ground bends along a line (the top and the toe of a bank, a kerb, a lake bed\'s edge: each "x,y level x,y level ...") and pads where it is cut or filled flat (a house pad on a hillside, a terrace: each "level x,y x,y x,y ..."); with the spot levels they make one surface that bends along every breakline and lies flat on every pad, and the sections, the elevations, the 3D ground and the ground-floor rule all read it. Each replaces its list; [] for none. '
     + 'Sides are the sides of the drawing, north up it, as in rooms text: street "south" is every edge facing down the drawing. Edge 1 runs from the first corner to the second; a plot\'s edges are 1 south, 2 east, 3 north, 4 west. '
     + 'It answers with the plot\'s area (in acres too on a plan shown in feet and inches), the plot coverage and what it counts (roofed porches and carports in, open decks and terraces out), and each edge\'s distance to the building against its set-back, as grid_measure what=site does. '
     + 'Do not use for trees, paths, pools, fences or gates (grid_change_site), or to draw a path or a jetty as a room. Rooms text says the same in lines: plot 12 x 25, street south, setback all 2, north 135, ground -0.15. It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
@@ -135,6 +162,9 @@ export const setSiteTool: GridTool = {
     toward: { type: 'string', enum: [...FALL_TOWARD], description: 'The compass point of the drawing the ground falls toward, with slope.', examples: ['south'] },
     ground_edges: { type: 'array', items: { maxLength: 60 }, minItems: 1, maxItems: POINTS_MAX, description: 'The ground along edges of the plot, each "<edge> <level> [to <level>]": its level at the edge\'s first corner and, when it falls along it, at its second. Replaces those edges\' levels.', examples: [['1 0 to -3'], ['2 -0.5']] },
     spot_levels: { type: 'array', items: { maxLength: 80 }, minItems: 1, maxItems: POINTS_MAX, description: 'The ground\'s level at points of the plan, each "x,y level" (from the ground floor\'s floor level): at each corner of the building, or a line of them down a street. A level at a point already stated replaces it; not with slope.', examples: [['0,0 -3', '10,0 -3', '10,12 0', '0,12 0']] },
+    // LVL-30: breaklines and level pads.
+    breaklines: { type: 'array', items: { maxLength: 4000 }, minItems: 0, maxItems: POINTS_MAX, description: 'Lines the ground bends along, each "x,y level x,y level ..." (two or more points, each with the ground\'s level there, from the ground floor\'s floor level): the top of a bank, its toe, a kerb. The ground runs straight along each between its points. Replaces the breaklines; [] for none. Lines may meet at a point but not cross; not with slope.', examples: [['-5,12 0 15,12 0', '-5,8 -3 15,8 -3']] },
+    pads: { type: 'array', items: { maxLength: 4000 }, minItems: 0, maxItems: POINTS_MAX, description: 'Areas of the ground cut or filled flat, each "level x,y x,y x,y ...": the level, then three or more corners in order round it. The ground inside is at that level and runs from its edge to the levels round it. Replaces the pads; [] for none; not with slope.', examples: [['-0.15 -1,-1 9,-1 9,7 -1,7']] },
     country: { type: 'string', maxLength: NAME_MAX, description: 'Where it will be built: a country\'s name or its two- or three-letter code. grid_check applies the figures that hold there.', examples: ['ES', 'United States'] },
     // CNT-50: the site's address and its own name, kept as written and never looked up.
     address: { type: 'string', maxLength: NAME_MAX, description: 'The site\'s address, one line, as the person writes it; never looked up (latitude and longitude place it).', examples: ['12 Harbour Road, Bristol'] },
@@ -166,6 +196,9 @@ export const setSiteTool: GridTool = {
       : undefined
     // VEW-86: each spot level, "x,y level".
     const spotLevels = given('spot_levels') ? (args['spot_levels'] as string[]).map((text) => spotArg(text)) : undefined
+    // LVL-30: each breakline and each level pad.
+    const breaklines = given('breaklines') ? (args['breaklines'] as string[]).map((text) => breaklineArg(text)) : undefined
+    const pads = given('pads') ? (args['pads'] as string[]).map((text) => padArg(text)) : undefined
     const changed = writeChange(context, args, (survey) =>
       setSite(survey, {
         ...(boundary === undefined ? {} : { boundary }),
@@ -183,6 +216,8 @@ export const setSiteTool: GridTool = {
         ...(given('slope') ? { fall: { slope: args['slope'] as number, toward: args['toward'] as FallToward } } : {}),
         ...(groundEdges === undefined ? {} : { groundEdges }),
         ...(spotLevels === undefined ? {} : { spotLevels }),
+        ...(breaklines === undefined ? {} : { breaklines }),
+        ...(pads === undefined ? {} : { pads }),
         ...(given('country') ? { country: args['country'] as string } : {}),
         ...(given('address') ? { address: args['address'] as string } : {}),
         ...(given('site_name') ? { name: args['site_name'] as string } : {}),
