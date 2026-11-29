@@ -18,7 +18,7 @@
 import type { Phase } from '@ongrid/floorplan/types/floorplan'
 import { PHASE_COLOURS } from './phaseColour'
 import type { Bounds } from '@ongrid/floorplan/geometry'
-import { facadeGroundAt, facadeGroundLine, hatchLines, levelText, partPhases, planFacade, withPatterns, type Facade, type FacadeFace, type FacadeMarkKind, type FacadeOpening, type FacadeRect, type FacadeSide } from '@ongrid/floorplan/geometry'
+import { facadeGroundAt, facadeGroundLine, hatchLines, levelText, limit, partPhases, planFacade, withPatterns, type Facade, type FacadeFace, type FacadeMarkKind, type FacadeOpening, type FacadeRect, type FacadeSide } from '@ongrid/floorplan/geometry'
 import { fitTo } from '../canvas2d/viewport'
 import type { LinePart, Look } from './look'
 import { TEXT_PX, lengthText, lineMetres, paperScaleOf } from './look'
@@ -31,6 +31,7 @@ import { levelMarksBeside, levelSides, type LevelMarkInput } from './levelMarks'
 import { said } from '@ongrid/floorplan/messages'
 import { ENGLISH_WORDS, drawingText, wordsOf, type DrawingWords } from './words'
 import { METRES, type Display } from '@ongrid/floorplan/types/units'
+import { elevationTitle, scaleBand } from './sideTitle'
 
 export interface FacadePictureOptions {
   /** Which side of the drawing: north is the top of the drawing (+y), as `grid describe` says. */
@@ -47,6 +48,12 @@ export interface FacadePictureOptions {
   readonly language?: Language
   /** VEW-20: the units its levels are written in; the plan's own display when left out. */
   readonly display?: Display
+  /**
+   * VEW-92: drawn at this paper scale (N in 1:N) as a drawing of a set: a band under it with its
+   * planner's title ("North (front) elevation 1:100") and a scale bar. The caller sizes the
+   * picture to the scale; nothing is added when left out.
+   */
+  readonly heading?: { readonly scale: number }
 }
 
 /** A facade laid out as a picture, with the facade it draws. */
@@ -365,7 +372,9 @@ export function facadePicture(plan: Parameters<typeof planFacade>[0], options: F
   const framed = facadeFraming(facade)
   const width = pixels('width', options.width ?? DEFAULT_WIDTH)
   const shape = Math.min(Math.max(framed.height / framed.width, 0.4), 2.5)
-  const height = options.height === undefined ? Math.max(1, Math.round(width * shape)) : pixels('height', options.height)
+  // VEW-92: left to its own shape, a tall facade is framed no taller than a reader keeps its words readable at.
+  const own = options.width === undefined ? Math.min(Math.round(width * shape), limit('drawingReadableSide')) : Math.round(width * shape)
+  const height = options.height === undefined ? Math.max(1, own) : pixels('height', options.height)
   const view = fitTo(framed, width / height)
   if (options.paperScale !== undefined && !(Number.isFinite(options.paperScale) && options.paperScale > 0)) {
     throw new RangeError(`The paper scale is N in 1:N, a number above 0: got ${options.paperScale}`)
@@ -374,8 +383,10 @@ export function facadePicture(plan: Parameters<typeof planFacade>[0], options: F
   const words: DrawingWords = wordsOf(shown)
   const nodes = facadeScene(facade, look, view.width / width, options.paperScale, words, { ...(shown ?? METRES), decimal: words.decimal }, look.lines.unit === 'mm' ? undefined : partPhases(expanded))
   const floors = facade.levels.length
-  const title = drawingText(words, floors === 1 ? 'drawing.facade.title.one' : 'drawing.facade.title.many', { facade: said(`drawing.facade.name.${facade.side}`), count: floors })
-  const picture = { width, height, view, look, rooms: 0, undecidedDoors: [], nodes, key: null, title, facade }
+  const heading = options.heading === undefined ? null : elevationTitle(plan, facade, words, options.heading.scale)
+  const title = heading ?? drawingText(words, floors === 1 ? 'drawing.facade.title.one' : 'drawing.facade.title.many', { facade: said(`drawing.facade.name.${facade.side}`), count: floors })
+  const key = heading === null || options.heading === undefined ? null : scaleBand(look, heading, view.width / width, options.heading.scale, width, words)
+  const picture = { width, height, view, look, rooms: 0, undecidedDoors: [], nodes, key, title, facade }
   return words.language === 'en' ? picture : { ...picture, language: words.language }
 }
 

@@ -533,6 +533,25 @@ No side of a picture may pass 4096 px, its scale included; a larger one is refus
 drawn when its size is known, and after when its height follows the plan's shape. `floor` `all`
 takes none of the four.
 
+### Elevations and sections at a paper scale
+
+An elevation (`kind=facade`) or a section (`kind=section`) takes `paper_scale` (VEW-92): `1:50`,
+`1:100` or `1:200`. It is laid out at that scale as a sheet lays it out, one picture pixel 0.6 pt
+on the paper (so 1:100 is about 47 px a metre), and every elevation and section drawn at one
+`paper_scale` has the same pixels per metre, whichever side or cut, so a set can be laid side by
+side and measured. Pass the same one to each drawing of a set. Under the drawing it carries its
+title and a scale bar about 50 mm long on the paper. An elevation's title is the way its side
+faces by the plan's stated north, and names the front when the plan's front faces it ("North
+(front) elevation 1:100"); with no north stated it names the side of the drawing ("Elevation of
+the drawing's north side"). A section is "Section A–A 1:100". The facade answer gives the title
+with or without a paper scale. `paper_scale` does not go with `width` or `aspect`, and a drawing
+too large for a picture at that scale is refused with the scales at which it fits.
+
+Left to its own shape (no `width`, `aspect` or `paper_scale`), an elevation or a section is
+framed no taller than 1600 px (`drawingReadableSide`), so a tower's drawing stays short enough
+that a reader that shrinks large pictures keeps its words readable; the bands under it are as
+before.
+
 ## A camera you can set, and saved views
 
 Read this when the person asks for a 3D view from somewhere in particular ("the living room from

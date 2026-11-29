@@ -8,6 +8,7 @@ import { toWallMiddles } from '@ongrid/floorplan/geometry/partyWalls'
 import type { Wall } from '@ongrid/floorplan/geometry'
 import { lettableFigures, lettableRules, peopleRatios, PERSON_WORD, type LettableChoice, type LettableFigures, type PeopleFigures, type PeopleRatio } from '../quantities/lettable'
 import type { FloorAreas, PlanAreas } from '../quantities/areas'
+import { planBeds } from '../quantities/beds'
 import { planSeating } from '../quantities/seats'
 import { stateText } from '../quantities/state'
 import type { Survey } from '../quantities/survey'
@@ -31,7 +32,7 @@ export interface LettableAnswer {
 /** The figures, from the areas already measured. */
 export function lettableAnswer(survey: Survey, areas: PlanAreas, ask: LettableAsk): LettableAnswer {
   const lettable = lettableFigures(areas, ask.choice)
-  const people = peopleRatios(areas, lettable, { ...(ask.people ? { asked: ask.people } : {}), ...(ask.brief ? { brief: ask.brief } : {}) }, planSeating(survey).plan)
+  const people = peopleRatios(areas, lettable, { ...(ask.people ? { asked: ask.people } : {}), ...(ask.brief ? { brief: ask.brief } : {}) }, { ...planSeating(survey).plan, beds: planBeds(survey) })
   return { lettable, people }
 }
 
@@ -69,10 +70,11 @@ export function lettableLines(answer: LettableAnswer, units: Display, several: b
 export function peopleLines(people: readonly PeopleRatio[], units: Display, s: Speaker = ENGLISH_SPEAKER): string[] {
   if (people.length === 0) return []
   const lines = people.map((ratio) => {
-    const from = ratio.from === 'brief' ? said('people.from.brief') : ratio.from === 'counted' ? said('people.from.counted') : ''
+    // ARE-83: beds are counted from the beds drawn and the bedrooms, not from the furniture alone.
+    const from = ratio.from === 'brief' ? said('people.from.brief') : ratio.from === 'counted' ? said(ratio.kind === 'beds' ? 'people.from.countedBeds' : 'people.from.counted') : ''
     const one = PERSON_WORD[ratio.kind]
     if (ratio.rooms.length > 0) return s.value(said('people.line.rooms', { one, count: ratio.count, kind: ratio.kind, rooms: ratio.rooms.join(', '), from, net: areaText(ratio.per.net ?? 0, units) }))
-    const figures = (['grossInternal', 'grossExternal', 'net', 'lettable'] as const).flatMap((m) => (ratio.per[m] === null ? [] : [said(`people.per.${m}`, { area: areaText(ratio.per[m]!, units) })]))
+    const figures = (['grossInternal', 'grossExternal', 'net', 'lettable', 'support'] as const).flatMap((m) => (ratio.per[m] == null ? [] : [said(`people.per.${m}`, { area: areaText(ratio.per[m]!, units) })]))
     return s.value(said('people.line', { one, count: ratio.count, kind: ratio.kind, from, figures: joined(figures, 'join.comma') }))
   })
   return [...lines, s.say('people.rule')]
