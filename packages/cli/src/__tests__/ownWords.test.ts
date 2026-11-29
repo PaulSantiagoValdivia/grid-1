@@ -201,7 +201,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-44: 23 more, grid_fill_room's help.
   // CMD-50: one more, grid_stretch's help on a building turned on the drawing.
   // CNT-61: six more, grid_place_item's list of entries and its refusals.
-  'packages/cli/src/mcp/editTools.ts': [144, 'tools'],
+  // CNT-63: five more, items and item_kinds on the merge, split and rename and their help.
+  'packages/cli/src/mcp/editTools.ts': [149, 'tools'],
   // WRT-74: grid_set_facts, its help and its argument checks.
   'packages/cli/src/mcp/factsTool.ts': [13, 'tools'],
   // CNT-51: grid_set_finishes, its help and its argument checks.
