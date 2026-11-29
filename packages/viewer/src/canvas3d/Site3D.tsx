@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
 import type { SiteBlock, SiteBlockKind } from '@ongrid/floorplan/geometry'
 import type { BuildingGround } from './building'
 import { stairBlockGeometry } from './Stair3D'
+import { MODEL_TO_THREE } from './convert'
 
 /**
  * CNT-60: the site in 3D: the neighbours, fences, gates, paths, paving, trees and pools' water the
@@ -27,9 +29,21 @@ export const CUT_WALL_COLOR = '#45454a'
 /** Nothing is picked on the site: a click or hover goes to the storey behind it. */
 const NO_RAYCAST = (): void => {}
 
+/** VEW-93: a block open where it has holes (paving round a pool), extruded as a stair block is. */
+function holedGeometry(block: SiteBlock): THREE.BufferGeometry {
+  const shape = new THREE.Shape(block.outline.map((p) => new THREE.Vector2(p.x, p.y)))
+  for (const hole of block.holes ?? []) shape.holes.push(new THREE.Path(hole.map((p) => new THREE.Vector2(p.x, p.y))))
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: block.top - block.bottom, bevelEnabled: false, steps: 1 })
+  geometry.translate(0, 0, block.bottom)
+  geometry.applyMatrix4(MODEL_TO_THREE)
+  return geometry
+}
+
 /** The site's blocks as geometries, each with its look, lifted to the ground's height in Three's frame. */
-export function siteGeometries(site: readonly SiteBlock[]): { readonly block: SiteBlock; readonly geometry: ReturnType<typeof stairBlockGeometry> }[] {
-  return site.filter((block) => block.top > block.bottom && block.outline.length >= 3).map((block) => ({ block, geometry: stairBlockGeometry(block) }))
+export function siteGeometries(site: readonly SiteBlock[]): { readonly block: SiteBlock; readonly geometry: THREE.BufferGeometry }[] {
+  return site
+    .filter((block) => block.top > block.bottom && block.outline.length >= 3)
+    .map((block) => ({ block, geometry: (block.holes ?? []).length > 0 ? holedGeometry(block) : stairBlockGeometry(block) }))
 }
 
 export function Site3D({ ground }: { ground: Pick<BuildingGround, 'site'> }): JSX.Element {

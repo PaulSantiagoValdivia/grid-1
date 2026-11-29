@@ -11,6 +11,9 @@
  * the drawing only; the new wall runs between the centre lines of the two walls it meets, and
  * each part lists its walls counter-clockwise from the south (C3).
  *
+ * CNT-63: the answer names the items standing in each part and the ones the new wall runs
+ * through, and `items` keeps, takes out or moves them off the wall (`standing.ts`).
+ *
  * Pure: a survey in, a patch out.
  */
 import { curveExtremes, indexPlan, sub, tolerance, wallAxis, wallCurve, wallEndInOpening, wallPath, withPatterns, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
@@ -24,6 +27,7 @@ import { freshId, usedIds } from './merge'
 import { idHolder } from './holder'
 import { EditRefused } from './refused'
 import { r3 } from './seat'
+import { withStanding, type StandingRequest } from './standing'
 
 export const OPPOSITE: Record<Direction, Direction> = { north: 'south', south: 'north', east: 'west', west: 'east' }
 const ORDER: readonly Direction[] = ['south', 'east', 'north', 'west']
@@ -100,7 +104,7 @@ export function rectangleSides(survey: Survey, roomId: string): { box: { x0: num
   return { box, sides }
 }
 
-export interface SplitRequest {
+export interface SplitRequest extends StandingRequest {
   readonly side: Direction
   /** The new room's inside size across from that side, in metres. */
   readonly size: number
@@ -288,6 +292,7 @@ export function splitRoom(survey: Survey, roomId: string, request: SplitRequest)
   const hadWindow = (s: Survey, id: string): boolean => s.byId.get(id)?.openings.some((o) => o.type === 'window') ?? false
   const beforeWindows = plan.patterns === undefined ? survey : surveyPlan(withPatterns(plan))
   if (hadWindow(beforeWindows, roomId) && !hadWindow(after, roomId)) notKept.push(`${request.name !== undefined ? quoted(request.name) : name} has no window now: ${hadWindow(after, request.newRoom.id) ? `its window is in ${quoted(request.newRoom.name)}` : 'none is left on its side'}.`)
-  return patch
+  // CNT-63: what stands in each part, and in the new wall's way, said and dealt with as asked.
+  return withStanding(survey, patch, [roomId, request.newRoom.id], request, { start: from.at, end: to.at, thickness: t })
 }
 

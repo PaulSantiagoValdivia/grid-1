@@ -16,7 +16,8 @@
  * - A fence and a gate are thin plates along their line (`fenceDrawnThickness`), their height, else
  *   `fenceDrawnHeight`.
  * - A path is a strip its width wide along its middle line, and paving its shape, each `siteLift`
- *   thick on the ground.
+ *   thick on the ground. VEW-93: paving is open over a pool, a pond or a lake inside it, so the
+ *   water shows (a block's `holes`).
  * - A pool is its water, sunk into the ground: from `poolDrawnDepth` below the ground to
  *   `poolWaterBelowEdge` below it. The ground is cut away over it (`sceneGround`).
  * - VEW-91: a pond or lake (`site.water`) is its water, its shoreline from its bottom (else
@@ -30,7 +31,7 @@
  * and never throws: a thing that cannot be drawn is left out.
  */
 
-import type { ContextShape, SiteThing } from '../types/floorplan'
+import { SITE_THING_SHAPES, type ContextShape, type SiteThing } from '../types/floorplan'
 import type { BuildingElevations } from './elevations'
 import { floorElevations } from './elevations'
 import type { FloorPlan } from './plan'
@@ -38,6 +39,7 @@ import { groundLevel } from './ground'
 import { limit, tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
 import { signedArea } from './vec2'
+import { cutOutline, piecesAsRings } from './polygons'
 
 /** The kinds of block the site is drawn with. */
 export const SITE_BLOCK_KINDS = ['neighbour', 'fence', 'gate', 'path', 'paving', 'water', 'trunk', 'crown'] as const
@@ -51,6 +53,8 @@ export interface SiteBlock {
   readonly outline: readonly Vec2[]
   readonly bottom: number
   readonly top: number
+  /** VEW-93: where a paved area is open over a pool or a pond inside it, clockwise. Absent when none. */
+  readonly holes?: readonly (readonly Vec2[])[]
 }
 
 export interface SiteScene {
@@ -120,8 +124,18 @@ export function siteScene(plan: FloorPlan, elevations: BuildingElevations = floo
   }
 
   const blocks: SiteBlock[] = []
-  const push = (id: string, kind: SiteBlockKind, outline: readonly Vec2[], bottom: number, top: number): void => {
-    if (usable(outline) && Number.isFinite(bottom) && Number.isFinite(top) && top > bottom) blocks.push({ id, kind, outline, bottom, top })
+  const push = (id: string, kind: SiteBlockKind, outline: readonly Vec2[], bottom: number, top: number, holes: readonly (readonly Vec2[])[] = []): void => {
+    if (usable(outline) && Number.isFinite(bottom) && Number.isFinite(top) && top > bottom) blocks.push({ id, kind, outline, bottom, top, ...(holes.length === 0 ? {} : { holes }) })
+  }
+  // VEW-93: paving is cut open over the water inside it.
+  const ringOf = (ring: readonly Vec2[]): [number, number][] => ring.map((p) => [p.x, p.y])
+  const waters = poolOutlines(plan).map((ring) => [ringOf(ring)])
+  const paving = (id: string, outline: Vec2[], bottom: number, top: number): void => {
+    const cut = waters.length === 0 ? null : cutOutline('difference', [ringOf(outline)], waters)
+    const pieces = cut === null ? [] : piecesAsRings(cut)
+    // Paving no water reaches into is kept as stated, point for point.
+    if (cut === null || (pieces.length === 1 && pieces[0]!.holes.length === 0 && Math.abs(Math.abs(signedArea(pieces[0]!.outline)) - Math.abs(signedArea(outline))) < tolerance('areaReported'))) return push(id, 'paving', outline, bottom, top)
+    for (const piece of pieces) push(id, 'paving', ccw(piece.outline.map((p): Pair => [p.x, p.y])), bottom, top, piece.holes)
   }
 
   function neighbour(shape: ContextShape): void {
@@ -147,16 +161,23 @@ export function siteScene(plan: FloorPlan, elevations: BuildingElevations = floo
     }
     if (points.length < 2) return
     const ground = groundAt(middle(points))
-    if (thing.kind === 'fence' || thing.kind === 'gate') {
+    // WRT-90: every other kind by its shape: a hedge or a retaining wall stands as a fence does,
+    // a kerb or edging as a path's strip, a road and a street as a path, a pond as a pool, the
+    // other areas as paving. VEW-93: an area drawn as paving is open over a pool or pond inside it. A thing at a point is drawn on the plan only.
+    const shape = SITE_THING_SHAPES[thing.kind]
+    if (thing.kind === 'fence' || thing.kind === 'gate' || thing.kind === 'hedge' || thing.kind === 'retaining-wall') {
       const height = thing.height ?? limit('fenceDrawnHeight')
-      for (const strip of strips(points, limit('fenceDrawnThickness') / 2)) push(thing.id, thing.kind, strip, ground, ground + height)
-    } else if (thing.kind === 'path') {
+      const half = (thing.width ?? limit('fenceDrawnThickness')) / 2
+      for (const strip of strips(points, half)) push(thing.id, thing.kind === 'gate' ? 'gate' : 'fence', strip, ground, ground + height)
+    } else if (shape === 'line') {
+      for (const strip of strips(points, (thing.width ?? limit('fenceDrawnThickness')) / 2)) push(thing.id, 'path', strip, ground, ground + tolerance('siteLift'))
+    } else if (shape === 'strip') {
       if (thing.width === undefined) return
       for (const strip of strips(points, thing.width / 2)) push(thing.id, 'path', strip, ground, ground + tolerance('siteLift'))
-    } else if (thing.kind === 'paving') {
-      push(thing.id, 'paving', ccw(points), ground, ground + tolerance('siteLift'))
-    } else if (thing.kind === 'pool') {
+    } else if (thing.kind === 'pool' || thing.kind === 'pond') {
       push(thing.id, 'water', ccw(points), ground - limit('poolDrawnDepth'), ground - limit('poolWaterBelowEdge'))
+    } else if (shape === 'area' || (shape === 'any' && points.length >= 3)) {
+      paving(thing.id, ccw(points), ground, ground + tolerance('siteLift'))
     }
   }
 
@@ -188,7 +209,7 @@ export function poolOutlines(plan: FloorPlan): Vec2[][] {
     if (usable(ring)) out.push(ring)
   }
   for (const thing of plan.site?.things ?? []) {
-    if (thing.kind !== 'pool' || (thing.points?.length ?? 0) < 3) continue
+    if ((thing.kind !== 'pool' && thing.kind !== 'pond') || (thing.points?.length ?? 0) < 3) continue
     const ring = ccw(thing.points!)
     if (usable(ring)) out.push(ring)
   }

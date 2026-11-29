@@ -1626,6 +1626,55 @@ export const TOLERANCES = {
     basis: own
   },
 
+  // ── The presentation look of a 3D still (VEW-93) ──────────────────────────────────────────
+  porchPostSize: {
+    kind: 'limit',
+    value: 0.2,
+    unit: 'm',
+    decides: 'How wide a square post is drawn under a roofed outdoor space\'s own edges in a presentation still. It only draws the model.',
+    basis: own
+  },
+  porchPostSpacing: {
+    kind: 'limit',
+    value: 3,
+    unit: 'm',
+    decides: 'The farthest apart the posts along one edge of a roofed outdoor space are drawn in a presentation still. It only draws the model.',
+    basis: own
+  },
+  shadowSpread: {
+    kind: 'limit',
+    value: 3,
+    unit: 'degree',
+    decides: 'How far the light is turned each way, round and up, for the soft edge of the shadow a presentation still lays on the ground. It only draws the model.',
+    basis: own
+  },
+  presentationTilt: {
+    kind: 'limit',
+    value: 15,
+    unit: 'degree',
+    decides: 'How far down a presentation still looks at the building when the call asks no tilt, low enough for the sky to show.',
+    basis: own
+  },
+
+  // ── The site's things placed on the plot (WRT-90) ─────────────────────────────────────────
+  siteThingUnder: {
+    kind: 'tolerance',
+    value: 0.05,
+    unit: 'm²',
+    decides:
+      'How much of the building\'s footprint one of the site\'s things (a pool, a fence, a tree\'s ' +
+      'canopy) must share before it is said to stand under the building or its canopy to reach ' +
+      'over it; less is a thing drawn up to the wall. A line is taken as wide as a fence is drawn.',
+    basis: own
+  },
+  siteThingPast: {
+    kind: 'tolerance',
+    value: 0.1,
+    unit: 'm',
+    decides: 'How far one of the site\'s things must reach past the plot\'s boundary before it is said to; less is a fence or a path drawn on the boundary.',
+    basis: own
+  },
+
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {
     kind: 'limit',
