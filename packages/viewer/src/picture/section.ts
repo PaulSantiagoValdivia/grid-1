@@ -26,7 +26,7 @@
  */
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import type { Bounds, PlanSection, SectionChain, SectionLine, SectionPiece, Vec2 } from '@ongrid/floorplan/geometry'
-import { hatchRings, levelText, metresText, planSection, sectionChains, sectionEarth, sectionGroundLine } from '@ongrid/floorplan/geometry'
+import { hatchRings, levelText, limit, metresText, planSection, sectionChains, sectionEarth, sectionGroundLine } from '@ongrid/floorplan/geometry'
 import { estimateTextWidth } from '../canvas2d/labelPlacement'
 import { FRAME_MARGIN, fitTo, pathOf } from '../canvas2d/viewport'
 import { labelObstacles, placeLabel } from './sectionLabels'
@@ -43,6 +43,7 @@ import { el } from './svgNode'
 import { DEFAULT_LANGUAGE, languageDecimal, num, said, type Language, type MessageKey } from '@ongrid/floorplan/messages'
 import { drawingText, saidText, type DrawingWords } from './words'
 import { METRES, showLength, type Display } from '@ongrid/floorplan/types/units'
+import { scaleBarNodes, sectionTitle } from './sideTitle'
 
 export interface SectionPictureOptions {
   /** Width in pixels. 1200 by default. */
@@ -61,6 +62,12 @@ export interface SectionPictureOptions {
   readonly display?: Display
   /** VEW-89: the dimension chains up its left side and along the cut. On by default. */
   readonly dimensions?: boolean
+  /**
+   * VEW-92: drawn at this paper scale (N in 1:N) as a drawing of a set: its name in the band under
+   * it ends with the scale ("Section A–A 1:100") and a scale bar follows it. The caller sizes the
+   * picture to the scale; nothing is added when left out.
+   */
+  readonly heading?: { readonly scale: number }
 }
 
 /** A section's picture, with the section it was drawn from, for the words that go with it. */
@@ -145,12 +152,14 @@ function levelLabels(section: PlanSection, tongue: DrawingWords, units: Display)
 const buildingOf = (section: PlanSection): BuildingSpan => section.building ?? { from: section.bounds.min.x, to: section.bounds.max.x }
 
 /** What the picture frames: the section, with room beside the building for the level marks, in pixels. */
-function frameOf(section: PlanSection, width: number, height: number | undefined, tongue: DrawingWords, units: Display, chains: readonly SectionChain[]): { framed: Bounds; width: number; height: number } {
+function frameOf(section: PlanSection, width: number, height: number | undefined, tongue: DrawingWords, units: Display, chains: readonly SectionChain[], readable = false): { framed: Bounds; width: number; height: number } {
   const { left, right } = levelSides(levelLabels(section, tongue, units), buildingOf(section))
   const bands = chainBands(chains)
   const base = section.bounds
   const shape = base.width > 0 && base.height > 0 ? base.height / base.width : 0.5
-  const tall = height ?? Math.max(1, Math.round(width * Math.min(Math.max(shape, MIN_SHAPE), MAX_SHAPE)))
+  const own = Math.round(width * Math.min(Math.max(shape, MIN_SHAPE), MAX_SHAPE))
+  // VEW-92: left to its own shape, a tall section is framed no taller than a reader keeps its words readable at.
+  const tall = height ?? Math.max(1, readable ? Math.min(own, limit('drawingReadableSide')) : own)
   let framed = base
   // The labels are in pixels and the frame in metres: a few rounds settle how many metres they take.
   for (let round = 0; round < 4; round++) framed = aroundSection(section, levelMarksWidth(left) + bands.left, levelMarksWidth(right), fitTo(framed, width / tall).width / width, bands.bottom)
@@ -187,13 +196,19 @@ function words(at: Vec2, text: string, mpp: number, attrs: Attrs, dy = 0): SvgNo
 }
 
 /** The band under the drawing: the section's name and line, then what was taken, marked first. */
-function sectionKey(section: PlanSection, label: string, width: number, look: Look, tongue: DrawingWords): PictureKey {
+function sectionKey(section: PlanSection, label: string, width: number, look: Look, tongue: DrawingWords, heading?: { readonly scale: number; readonly metresPerPixel: number }): PictureKey {
   const nodes: SvgNode[] = []
   const text = (y: number, words: string, x = KEY_MARGIN_PX, size: number = TEXT_PX.warning): SvgNode => el('text', { x, y: n(y), fill: look.colors.label, 'font-family': look.colors.font, 'font-size': size }, [words])
   const { from, to, toward } = section.line
   const point = (p: Vec2) => said('drawing.section.point', { x: num(metresText(p.x)), y: num(metresText(p.y)) })
   let y = KEY_MARGIN_PX + TEXT_PX.title
-  nodes.push(el('text', { 'data-part': 'title', x: KEY_MARGIN_PX, y: n(y), fill: look.colors.label, 'font-family': look.colors.font, 'font-size': TEXT_PX.title }, [drawingText(tongue, 'drawing.section.name', { label })]))
+  nodes.push(el('text', { 'data-part': 'title', x: KEY_MARGIN_PX, y: n(y), fill: look.colors.label, 'font-family': look.colors.font, 'font-size': TEXT_PX.title }, [sectionTitle(label, tongue, heading?.scale)]))
+  // VEW-92: at a paper scale, its scale bar under its name.
+  if (heading !== undefined) {
+    const bar = scaleBarNodes(look, KEY_MARGIN_PX, y + 10, heading.metresPerPixel, heading.scale, width, tongue)
+    nodes.push(...bar.nodes)
+    y += 10 + bar.height
+  }
   y += KEY_LINE_PX
   nodes.push(el('g', { 'data-part': 'section-line' }, [text(y, drawingText(tongue, `drawing.section.line.${toward}`, { from: point(from), to: point(to) }))]))
   const marked = section.assumed.filter((a) => a.hatched)
@@ -246,7 +261,7 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
   if (!Number.isInteger(requested) || requested < 1) throw new RangeError(`The picture's width must be a whole number of pixels, at least 1: got ${requested}`)
   const units = unitsOf(plan, options, tongue)
   const chains = chainsOf(section, options)
-  const { framed, width, height } = frameOf(section, requested, options.height, tongue, units, chains)
+  const { framed, width, height } = frameOf(section, requested, options.height, tongue, units, chains, options.width === undefined)
   const view = fitTo(framed, width / height, 0)
   const mpp = view.width / width
   const lines = lineMetres(look, mpp, options.paperScale)
@@ -430,7 +445,7 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
   // VEW-89: the dimension chains, past the level marks on the left and under the drawing.
   if (chains.length > 0) nodes.push(el('g', { 'data-part': 'section-dimensions' }, sectionChainNodes(chains, levelMarksWidth(sides.left), mpp, look, options.paperScale, units)))
 
-  const key = sectionKey(section, label, width, look, tongue)
+  const key = sectionKey(section, label, width, look, tongue, options.heading === undefined ? undefined : { scale: options.heading.scale, metresPerPixel: mpp })
   const cutRooms = new Set(section.rooms.map((r) => `${r.floor}\u0000${r.room}`)).size
   const title = drawingText(tongue, cutRooms === 1 ? 'drawing.section.title.one' : 'drawing.section.title.many', { section: said('drawing.section.name', { label }), count: cutRooms })
   const picture: SectionPicture = { width, height, view, look, rooms: cutRooms, undecidedDoors: [], nodes, key, title, section, chains }
