@@ -291,7 +291,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-50: two more, the site's address and its own name.
   // VEW-88: two more, street_names's help and its refusal.
   // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
-  'packages/cli/src/mcp/siteTools.ts': [69, 'tools'],
+  // WRT-90: two more, the rest of the ground's kinds and what measures them.
+  'packages/cli/src/mcp/siteTools.ts': [71, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -386,7 +387,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/schedule.ts': [12, 'notYet'],
   // CNT-41: two more, what the coverage counts.
   // CNT-56: one fewer, the face lines now come from the message files.
-  'packages/cli/src/quantities/site.ts': [22, 'notYet'],
+  // WRT-90: one fewer, the things line now comes from the message files.
+  'packages/cli/src/quantities/site.ts': [21, 'notYet'],
   'packages/cli/src/quantities/sun.ts': [13, 'notYet'],
   // CNT-58: the sun's path, the faces it is on, the shares in sun and the shadow plan.
   'packages/cli/src/quantities/sunPath.ts': [36, 'notYet'],
@@ -469,7 +471,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-81: three more, what the step along a room's sides for its farthest point decides.
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
-  'packages/floorplan/src/geometry/tolerances.ts': [454, 'developer'],
+  // WRT-90: four more, what siteThingUnder and siteThingPast decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [458, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -518,7 +521,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-88: two more, a street name on an edge not on a street or named twice.
   // LVL-29: one more, the most parts one roof lists, as the dormers' is worded.
   // VEW-91: four more, a water body's schema refusals.
-  'packages/floorplan/src/types/floorplan.ts': [72, 'notYet'],
+  // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
+  'packages/floorplan/src/types/floorplan.ts': [75, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -720,6 +724,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // grammar (mcp/roomsGrammar.ts 1) (odd/tasks/WRT-88.md).
     // and WRT-89 5: the earth and wall tops topic of the grammar (mcp/roomsGrammar.ts 5), within the ceiling
     // (odd/tasks/WRT-89.md).
+    // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
+    // within the ceiling (odd/tasks/WRT-90.md).
     expect(left).toBeLessThanOrEqual(2805)
   })
 
