@@ -2,10 +2,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bench, type Bench, type Reply } from './replay/harness'
 import { shopPlan, towerPlan } from '../../quantities/__tests__/lettablePlans'
+import { bed, bedsPlan } from '../../quantities/__tests__/bedsPlan'
 
 let b: Bench
 beforeAll(() => {
-  b = bench({ 'tower.json': towerPlan(), 'school.json': towerPlan(), 'shop.json': shopPlan() })
+  b = bench({ 'tower.json': towerPlan(), 'school.json': towerPlan(), 'shop.json': shopPlan(), 'ward.json': bedsPlan([bed('a1', 2, 2), bed('b1', 5, 2), bed('b2', 7, 2)]), 'rooms.json': bedsPlan([], { zones: 'bedroom' }) })
 })
 afterAll(() => b.close())
 
@@ -93,5 +94,28 @@ describe('ARE-68: grid_measure what=frontage', () => {
     expect(refused.isError).toBe(true)
     const stray = await b.call('grid_measure', { plan: 'shop.json', what: 'seats', bands: 2 })
     expect(stray.isError).toBe(true)
+  })
+})
+
+describe('ARE-83: the area per bed in the tools', () => {
+  it('gives grid_areas the area per bed and the support area from the beds counted, with no figure', async () => {
+    const reply = await ok('grid_areas', { plan: 'ward.json' })
+    const people = (reply.data as { people: { kind: string; count: number; from: string; per: { support: number } }[] }).people
+    expect(people.map((r) => [r.kind, r.count, r.from])).toEqual([['beds', 3, 'counted']])
+    expect(reply.text).toMatch(/Per bed, for 3 beds, counted from the beds drawn and the bedrooms: gross internal [\d.]+ m², gross external [\d.]+ m², net [\d.]+ m², lettable [\d.]+ m², support [\d.]+ m² \(the net of the rooms that hold no bed\)\./)
+    expect(reply.text).toContain('the beds counted in the plan once it draws a bed, are used')
+  })
+
+  it('gives grid_compare each option\'s beds beside its bedrooms, and its area per bed', async () => {
+    const reply = await ok('grid_compare', { plans: ['ward.json', 'rooms.json'] })
+    // The bay's two bedroom zones are not rooms of their own, so not bedrooms; they hold a bed each.
+    const options = (reply.data as { options: { bedrooms: number; beds: number; people?: { kind: string; count: number }[] }[] }).options
+    // With no bed drawn, the beds are said but give no ratio of their own, as a home's do not.
+    expect(options.map((o) => [o.bedrooms, o.beds, (o.people ?? []).map((r) => [r.kind, r.count])])).toEqual([[2, 3, [['beds', 3]]], [2, 4, []]])
+    expect(reply.text).toContain('2 bedrooms, 3 beds.')
+    expect(reply.text).toContain('2 bedrooms, 4 beds.')
+    expect(reply.text).toContain('Per bed, for 3 beds, counted from the beds drawn and the bedrooms')
+    const given = await ok('grid_compare', { plans: ['ward.json', 'rooms.json'], people: { beds: 4 } })
+    expect(given.text).toMatch(/Per bed, for 4 beds: gross internal [\d.]+ m², gross external [\d.]+ m², net [\d.]+ m², lettable [\d.]+ m², support [\d.]+ m² \(the net of the rooms that hold no bed\)\./)
   })
 })
