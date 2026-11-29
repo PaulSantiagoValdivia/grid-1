@@ -41,6 +41,7 @@ import { ROOM_NAMES_TRAVEL } from './protocol'
 import { comparePlans } from '../quantities/compare'
 import { displayFor } from '../quantities/units'
 import { surveyPlan, type Survey } from '../quantities/survey'
+import { throughQuestions, type HomeQuestion } from '../quantities/homes'
 import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG } from './readTools'
 import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, type TableFormat } from './tableExport'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
@@ -452,7 +453,7 @@ export const CORRECTION_ARG = {
   examples: [true],
 }
 
-export const EDIT_OUTPUT = objectSchema({
+const EDIT_FIELDS = {
   written: STRING,
   changed: listSchema(STRING),
   verdict: STRING,
@@ -474,7 +475,11 @@ export const EDIT_OUTPUT = objectSchema({
   leftOut: listSchema(STRING),
   // MSG-29: each note set aside as seen that the change made new again; empty when none did.
   seenNew: SEEN_NEW_OUTPUT,
-})
+  // ARE-84: each room or home the change left reached only through a bedroom, a bathroom or a toilet, in words.
+  homesCaused: listSchema(STRING),
+}
+// ARE-84: homesCaused is the one field an answer may leave out.
+export const EDIT_OUTPUT = objectSchema(EDIT_FIELDS, Object.keys(EDIT_FIELDS).filter((key) => key !== 'homesCaused'))
 
 /** WRT-59: the rooms a change renames, as [old name, new name]. */
 function renamesIn(plan: FloorPlan, patch: Patch): [string, string][] {
@@ -586,6 +591,10 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   // WRT-59: the notes this change caused lead the answer, the plot boundary's first.
   const newNotes = newLines(seenBefore, seenAfter)
   const caused = causedText(newNotes)
+  // ARE-84: a room or a home the change left reached only through a bedroom or a bathroom, as a split can.
+  const throughKey = (question: HomeQuestion): string => `${question.home ?? ''}|${question.room ?? ''}|${question.through.join(',')}`
+  const throughBefore = new Set(throughQuestions(before).map(throughKey))
+  const homesCaused = throughQuestions(surveyPlan(after)).filter((question) => !throughBefore.has(throughKey(question))).map((question) => question.text)
   const guessed = [...(patch.guessed ?? [])]
   const couldNotKeep = [...(patch.notKept ?? [])]
   // WRT-73: edits are worked out on the building after the work, so a correction does not reach what stands only before it.
@@ -606,6 +615,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   const namesSaid = nameNotes(next as Record<string, unknown>, raw, occupancyFileOf(written)).map((note) => english(note))
   const text = [
     ...(caused === null ? [] : [caused]),
+    ...homesCaused.map((question) => say('en', 'edit.homes.through', { question })),
     ...patch.said,
     ...usesSaid,
     ...(unread.length === 0 ? [] : [`Left out of the reading, and kept in the file as written: ${listed(unread, 3)}. grid check names each.`]),
@@ -621,7 +631,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
     ...tapedTable(taped, { max: TAPED_ROWS_IN_AN_EDIT }),
     `Wrote ${quoted(written)}.`,
   ].join('\n')
-  return { text, data: { written, changed: [...patch.said], verdict, drawingProblems, toLookAt, doors, guessed, couldNotKeep, caused: newNotes.map((line) => ({ code: line.code, message: line.message })), leftOut: unread, brief: brief.data, taped, seenNew: seenNewData(seenNew), ...(patch.extra ?? {}) } }
+  return { text, data: { written, changed: [...patch.said], verdict, drawingProblems, toLookAt, doors, guessed, couldNotKeep, caused: newNotes.map((line) => ({ code: line.code, message: line.message })), leftOut: unread, homesCaused, brief: brief.data, taped, seenNew: seenNewData(seenNew), ...(patch.extra ?? {}) } }
 }
 
 const changeOpeningTool: GridTool = {

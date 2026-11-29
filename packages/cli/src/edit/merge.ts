@@ -22,6 +22,9 @@
  * left of it still bounds the rooms beside it; every room that named the wall names the pieces
  * beside it instead, in its own order (C3).
  *
+ * CNT-63: the answer names the items standing in the merged room, and `items` keeps them or
+ * takes them out (`standing.ts`).
+ *
  * Pure: a survey in, a patch out.
  */
 import { FINISH_SURFACES, cross, dot, roomFinishes, signedArea, sub, tolerance, wallAxis, wallLength, wallPointAt, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
@@ -32,6 +35,7 @@ import type { Survey, SurveyRoom } from '../quantities/survey'
 import { refuseCurved, type OpeningChange, type Patch, type RoomChange } from './edits'
 import { EditRefused } from './refused'
 import { r3 } from './seat'
+import { withStanding, type StandingRequest } from './standing'
 
 const TOL = 0.011
 
@@ -171,7 +175,7 @@ export function cutAt(plan: Survey['plan'], wall: Wall, s: number): number {
   return near ?? s
 }
 
-export interface MergeRequest {
+export interface MergeRequest extends StandingRequest {
   readonly name?: string
   readonly use?: string
   /** CNT-8: keep both rooms as zones of the merged room, which is a new room. */
@@ -537,7 +541,7 @@ export function mergeRooms(survey: Survey, aId: string, bId: string, request: Me
     said.push(...flatsNow.said)
     notKept.push(...flatsNow.notKept)
   }
-  return {
+  const patch: Patch = {
     ...(flatsNow === null ? {} : { plan: { flats: flatsNow.flats } }),
     walls: new Map(cuts.flatMap((c, i) => (cutPatches[i]!.change ? [[c.wall.id, cutPatches[i]!.change!] as const] : []))),
     openings,
@@ -553,4 +557,6 @@ export function mergeRooms(survey: Survey, aId: string, bId: string, request: Me
     roomsBecome: line === null ? new Map([[bId, aId]]) : new Map([[aId, merged], [bId, merged]]),
     notKept,
   }
+  // CNT-63: what stands in the merged room, said, and kept or taken out as asked.
+  return withStanding(survey, patch, [merged], request)
 }
