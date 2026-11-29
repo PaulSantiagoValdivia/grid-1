@@ -6,11 +6,11 @@
  * hole through the wall, a wall by its body), then put through the picture's own framing. A box
  * is `x`, `y` from the top-left corner of the image, and `width`, `height`, all in pixels.
  */
-import { buildFloorPlan, curveFault, floorOf, itemFootprint, itemKindDefinition, openingChord, planForFloor, resolveFloor, wallPolygon, type Bounds, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
+import { buildFloorPlan, curveFault, floorOf, itemFootprint, itemKindDefinition, openingChord, planFloors, planForFloor, planSite, resolveFloor, siteExtent, wallPolygon, type Bounds, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
 import type { Picture } from '@ongrid/viewer/src/picture'
 
 /** CNT-45: and the plan's fixtures and furniture, each by its footprint. */
-export type PartKind = 'room' | 'door' | 'window' | 'opening' | 'wall' | 'fixture' | 'furniture'
+export type PartKind = 'room' | 'door' | 'window' | 'opening' | 'wall' | 'fixture' | 'furniture' | 'site thing'
 
 export interface PartBounds {
   readonly id: string
@@ -50,6 +50,20 @@ function strip(a: Vec2, b: Vec2, width: number): Vec2[] {
     { x: b.x + n.x, y: b.y + n.y },
     { x: b.x - n.x, y: b.y - n.y },
   ]
+}
+
+/**
+ * WRT-90: the site's things, each by the box round what is drawn of it, on the ground floor's plan
+ * they are drawn on; none on another floor. A crop frames one by its id.
+ */
+export function siteThingBounds(plan: FloorPlan, floor: string): PartBounds[] {
+  const ground = (planFloors(plan).find((f) => f.level === 0) ?? planFloors(plan)[0])?.id
+  const site = floor === ground ? planSite(plan) : null
+  if (site === null) return []
+  return site.things.flatMap((thing) => {
+    const points = siteExtent({ boundary: null, streets: [], things: [thing] })
+    return points.length === 0 ? [] : [{ id: thing.id, kind: 'site thing' as const, bounds: boundsOf(points) }]
+  })
 }
 
 /** Every room, opening, wall and (CNT-45) item of one floor, with its box in metres. Rooms without an outline are left out. */

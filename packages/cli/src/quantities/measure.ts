@@ -8,6 +8,7 @@
  * fixtures, radiators or door leaves, and says so.
  */
 import { outdoorIds } from '@ongrid/floorplan/geometry/outdoor'
+import type { SiteThing } from '@ongrid/floorplan/types/floorplan'
 import {
   cross,
   dot,
@@ -34,6 +35,10 @@ import {
   wallAxis,
   wallLength,
   wallSlicePolygon,
+  limit,
+  pathRings,
+  signedArea,
+  siteThing,
   type FloorPlan,
   type Item,
   type Opening,
@@ -631,7 +636,7 @@ export function wallLengths(survey: Survey, wall: Wall): WallLengths {
 
 /** Something to measure from: its kind, id, floor and outline in plan (a polygon, a line or a point). */
 export interface Thing {
-  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point'
+  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point' | 'site'
   readonly id: string | null
   /** Null for a free point, which takes the floor of what it is measured to. */
   readonly floor: string | null
@@ -673,6 +678,21 @@ export function roomThing(room: SurveyRoom): Thing {
 /** A fixture by its footprint (CNT-12): the gap between two fixtures is between their edges. */
 export function itemThing(item: Item): Thing {
   return { kind: 'item', id: item.id, floor: floorOf(item), shape: itemFootprint(item) }
+}
+
+/**
+ * WRT-90: one of the site's things as a measure reads it, on the ground floor's plan: its largest
+ * shape, a line of two points as it is, a longer line as the strip a fence is drawn as, a thing at
+ * a point as that point. Null when it holds a number Grid cannot draw.
+ */
+export function siteThingThing(thing: SiteThing, floor: string): Thing | null {
+  const drawn = siteThing(thing)
+  if (drawn === null) return null
+  const largest = (rings: readonly (readonly Vec2[])[]): readonly Vec2[] | undefined => [...rings].sort((a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)))[0]
+  const line = drawn.lines[0]
+  const at = drawn.mark ?? drawn.tree?.at
+  const shape = largest(drawn.rings) ?? (line === undefined ? undefined : line.length === 2 ? line : largest(pathRings(line, limit('fenceDrawnThickness')))) ?? (at === undefined ? undefined : [at])
+  return shape === undefined ? null : { kind: 'site', id: thing.id, floor, shape }
 }
 
 export function pointThing(point: Vec2): Thing {
