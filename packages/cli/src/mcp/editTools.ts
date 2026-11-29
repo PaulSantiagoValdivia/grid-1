@@ -6,10 +6,10 @@
  * and written back with only that change in the file's own JSON. Each answer says what changed,
  * what was guessed and what could not be kept, and names the file as a path in the project.
  */
-import { OPENING_KINDS, ROOM_USES } from '@ongrid/floorplan/types/floorplan'
+import { OPENING_KINDS, OUTDOOR_KINDS, ROOM_USES, type OutdoorKind } from '@ongrid/floorplan/types/floorplan'
 import { NAME_MAX } from '../command/planText'
 import { addOpening } from '../edit/addOpening'
-import { addRoom, IN_THE_WAY, SIZE_BASES } from '../edit/addRoom'
+import { addRoom, IN_THE_WAY, OUTDOOR_EDGES, SIZE_BASES } from '../edit/addRoom'
 import { DIRECTIONS, type Direction } from '../edit/edits'
 import { mergeRooms } from '../edit/merge'
 import { renameRoom, type UseOrNone } from '../edit/rename'
@@ -156,6 +156,7 @@ const addRoomTool: GridTool = {
   description:
     'Use this when the person asks for an extension or a new room outside the walls, against one side of a room: "a 3 x 4 m extension at the back of the living room, with an opening into it and a door to the garden". '
     + 'It builds the room\'s three walls, as thick as the wall it stands against, cuts that wall where they meet it, and makes the stretch between the rooms an inside wall. A door or window in that stretch is in the way: pass in_the_way remove or keep (kept, it joins the two rooms); left out, the call is refused naming them. opening_width puts a doorless opening between the rooms and door_width a door in the far side, both centred. '
+    + 'For a lanai, porch, deck or terrace pass outdoor: the room is then outdoor space, listed apart from the net and gross areas, roofed or not, its other sides open, railed or on posts, with no door in them. '
     + 'Sizes are inside sizes unless size is centre (to the walls\' centre lines). The door is drawn with no swing until grid_change_opening gives it one, or a kind such as sliding or folding. Do not use to make an existing room bigger (grid_move_room_side) or to divide one (grid_split_room). In a plan with phases the change is building work; pass correction to fix the survey instead. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
@@ -172,7 +173,11 @@ const addRoomTool: GridTool = {
     distance: { type: 'number', length: true, description: 'Metres from that side\'s inside face to the new room\'s inside face.', examples: [0.8], minimum: 0, maximum: 100 },
     in_the_way: { type: 'string', enum: IN_THE_WAY, description: 'What happens to doors and windows in the stretch of wall it covers: remove, or keep them between the two rooms.', examples: ['remove'] },
     opening_width: { type: 'number', length: true, description: 'A doorless opening between the two rooms, centred, in metres.', examples: [2.4], minimum: 0, maximum: limit('openingWidest') },
-    door_width: { type: 'number', length: true, description: 'A door in the far side, to the outside, centred, in metres.', examples: [2.2], minimum: 0, maximum: limit('openingWidest') },
+    door_width: { type: 'number', length: true, description: 'A door in the far side, to the outside, centred, in metres. Not with outdoor.', examples: [2.2], minimum: 0, maximum: limit('openingWidest') },
+    outdoor: { type: 'string', enum: OUTDOOR_KINDS, description: 'The new room is outdoor space of this kind: a lanai or veranda is porch, a deck or patio terrace.', examples: ['porch', 'terrace'] },
+    roofed: { type: 'string', enum: ['yes', 'no'], description: 'With outdoor: yes when a roof covers it, no when it is open to the sky. Left out, a porch and a carport are roofed and the other kinds are not.', examples: ['yes', 'no'] },
+    edge: { type: 'string', enum: OUTDOOR_EDGES, description: 'With outdoor: its sides away from the room it is built against. open (the default), railing (give railing_height) or posts (open, with square columns along them).', examples: ['posts', 'railing'] },
+    railing_height: { type: 'number', length: true, description: 'With edge railing: the railing\'s height, in metres.', examples: [1], minimum: 0.1, maximum: 3 },
     correction: CORRECTION_ARG,
     out: OUT_ARG,
   },
@@ -194,6 +199,10 @@ const addRoomTool: GridTool = {
         ...(args['in_the_way'] !== undefined ? { inTheWay: args['in_the_way'] as (typeof IN_THE_WAY)[number] } : {}),
         ...(args['opening_width'] !== undefined ? { openingWidth: args['opening_width'] as number } : {}),
         ...(args['door_width'] !== undefined ? { doorWidth: args['door_width'] as number } : {}),
+        ...(args['outdoor'] !== undefined ? { outdoor: args['outdoor'] as OutdoorKind } : {}),
+        ...(args['roofed'] !== undefined ? { roofed: args['roofed'] === 'yes' } : {}),
+        ...(args['edge'] !== undefined ? { edge: args['edge'] as (typeof OUTDOOR_EDGES)[number] } : {}),
+        ...(args['railing_height'] !== undefined ? { railingHeight: args['railing_height'] as number } : {}),
       })
     })
   },

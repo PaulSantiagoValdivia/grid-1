@@ -1639,14 +1639,14 @@ export const TOLERANCES = {
     kind: 'limit',
     value: 0.2,
     unit: 'm',
-    decides: 'How wide a square post is drawn under a roofed outdoor space\'s own edges in a presentation still. It only draws the model.',
+    decides: 'How wide a square post is drawn under a roofed outdoor space\'s own edges in a presentation still, and the size of the posts grid_add_room stands along a new outdoor room\'s edges. It checks nothing.',
     basis: own
   },
   porchPostSpacing: {
     kind: 'limit',
     value: 3,
     unit: 'm',
-    decides: 'The farthest apart the posts along one edge of a roofed outdoor space are drawn in a presentation still. It only draws the model.',
+    decides: 'The farthest apart the posts along one edge of a roofed outdoor space are drawn in a presentation still, and stood by grid_add_room along a new outdoor room\'s. It checks nothing.',
     basis: own
   },
   shadowSpread: {

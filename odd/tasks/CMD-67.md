@@ -11,7 +11,7 @@ railed or post edges, and not a walled room counted inside.
 - Files: `packages/cli/src/edit/addRoom.ts`, the tool's arguments in `mcp/editTools.ts`, its
   sentences in the message files, `docs/tool-server.md`, tests in
   `packages/cli/src/edit/__tests__/addOutdoorRoom.test.ts`.
-- Arguments: `outdoor` (one of `OUTDOOR_KINDS`), `roofed` (yes or no; left out, the kind's usual
+- Arguments: `outdoor` (one of `OUTDOOR_KINDS`), `roofed` (`yes` or `no`, as `conditioned` is, so the command line can say no; left out, the kind's usual
   answer applies and nothing is written), `edge` (`open`, `railing` or `posts`; left out, `open`,
   as rooms text has it) and `railing_height`. `roofed`, `edge` and `railing_height` are refused
   without `outdoor`. A railing needs its height, as in rooms text: Grid chooses none.
