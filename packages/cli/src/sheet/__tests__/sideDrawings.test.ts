@@ -2,7 +2,9 @@ import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadLanguage } from '@ongrid/floorplan/messages'
-import { buildFloorPlan, planForFloor, planSection, validatePlan } from '@ongrid/floorplan/geometry'
+import { buildFloorPlan, planFacade, planForFloor, planSection, validatePlan } from '@ongrid/floorplan/geometry'
+import { elevationTitle } from '@ongrid/viewer/src/picture/sideTitle'
+import { ENGLISH_WORDS } from '@ongrid/viewer/src/picture/words'
 import { FloorPlanSchema, type FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import { facadePicture } from '@ongrid/viewer/src/picture/facade'
 import { sectionPicture } from '@ongrid/viewer/src/picture/section'
@@ -185,5 +187,10 @@ describe('the elevations and sections in the PDF (SHT-23)', () => {
     const sections = readPdf(pdf, index('sections')).texts.map((t) => t.text).join(' ')
     expect(sections).toContain('Section A–A')
     expect(sections).toContain('Section B–B')
+    // VEW-92: each elevation's planner's title under it, by the way it faces and the front.
+    const elevations = readPdf(pdf, index('elevations')).texts.map((t) => t.text).join(' ')
+    const plan = house.plan
+    for (const side of ['north', 'east', 'south', 'west'] as const) expect(elevations).toContain(elevationTitle(plan, planFacade(plan, side), ENGLISH_WORDS))
+    expect(elevations).toContain("Elevation of the drawing's north side")
   }, 60_000)
 })
