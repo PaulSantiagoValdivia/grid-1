@@ -21,6 +21,7 @@ import type { FloorPlan, Opening, PlanIndex, Wall } from './plan'
 import { indexPlan, openingsOf, roomWallIds } from './plan'
 import { keptFor } from './kept'
 import { floorOf, isFloorSlice, planFloors } from './floors'
+import { keptByContent } from './sameContent'
 import { statedOpening, throughIssues, wallRise, wallStandsOn } from './through'
 import { stackingIssues } from './stacking'
 import { sameSpaceIssues } from './sameSpace'
@@ -1361,13 +1362,23 @@ export function validatePlan(
   options: ValidateOptions = {}
 ): ValidationResult {
   // CMD-51: a frozen plan's validation is kept with it, for its own index and plain options.
-  if (Object.isFrozen(plan) && index === indexPlan(plan) && Object.keys(options).every((key) => key === 'spaces')) {
-    const kept = keptFor(plan, `validate ${options.spaces !== false}`, () => validated(plan, index, options))
+  // MSG-38: what the reader left out is a plain option too, named in the key by its content.
+  if (Object.isFrozen(plan) && index === indexPlan(plan) && Object.keys(options).every((key) => KEPT_OPTIONS.has(key))) {
+    // MSG-38: and by the plan's content, so a floor a change left as it was, or the plan the last
+    // change wrote read again, is not checked again.
+    const walls = [...(options.leftOutWalls ?? [])]
+    const parts = options.leftOutParts ?? []
+    const leftOut = walls.length === 0 && parts.length === 0 ? '' : ` ${JSON.stringify([walls, parts])}`
+    const key = `validate ${options.spaces !== false}${leftOut}`
+    const kept = keptFor(plan, key, () => keptByContent(plan, key, () => validated(plan, index, options)))
     // A set is not frozen: each caller is given its own.
     return { issues: kept.issues, broken: new Set(kept.broken) }
   }
   return validated(plan, index, options)
 }
+
+/** The options a frozen plan's validation is kept for (`validatePlan`). */
+const KEPT_OPTIONS: ReadonlySet<string> = new Set(['spaces', 'leftOutWalls', 'leftOutParts'])
 
 function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions): ValidationResult {
   if (options.tolerances !== undefined && Object.keys(options.tolerances).length > 0) {
