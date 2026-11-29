@@ -2128,10 +2128,44 @@ export const FrontSchema = z
 /**
  * BRF-3 (C13): what the site holds on the ground: fences, gates, paths, paving, trees and pools.
  * Each kind is the site's own, never a wall, a room or a fixture: it adds no wall, no area, no
- * note and no storey height, and is drawn in its own style on the ground floor's plan.
+ * storey height, and is drawn in its own style on the ground floor's plan.
+ *
+ * WRT-90: and the rest of the ground round a building: parking (its `bays` counted), a bike
+ * store, lawn, a courtyard, a planting bed, a deck, steps, a pergola, a pond, a road and a street
+ * (a middle line and a width, as a path), a hedge, a kerb, edging, a retaining wall (lines), a
+ * lighting point and an assembly point. `other` is a thing of a kind Grid does not know, kept with
+ * its word as its label rather than dropped.
  */
-export const SITE_THING_KINDS = ['fence', 'gate', 'path', 'paving', 'tree', 'pool'] as const
+export const SITE_THING_KINDS = [
+  'fence', 'gate', 'path', 'paving', 'tree', 'pool',
+  'parking', 'bike-store', 'lawn', 'courtyard', 'planting', 'deck', 'steps', 'pergola', 'pond',
+  'road', 'street', 'hedge', 'kerb', 'edging', 'retaining-wall', 'light', 'assembly-point', 'other',
+] as const
 export type SiteThingKind = (typeof SITE_THING_KINDS)[number]
+
+/**
+ * WRT-90: the shape each kind is drawn and measured by: a `line` through two or more points (a
+ * gate its two posts), a `strip` a middle line with its width, an `area` a closed shape of three or
+ * more points, a `point` where it stands. `other` takes any of them: a point `at`, a line of two
+ * points, or an area of three or more.
+ */
+export type SiteThingShape = 'line' | 'strip' | 'area' | 'point' | 'any'
+export const SITE_THING_SHAPES: Readonly<Record<SiteThingKind, SiteThingShape>> = {
+  fence: 'line', gate: 'line', hedge: 'line', kerb: 'line', edging: 'line', 'retaining-wall': 'line',
+  path: 'strip', road: 'strip', street: 'strip',
+  paving: 'area', pool: 'area', parking: 'area', 'bike-store': 'area', lawn: 'area', courtyard: 'area', planting: 'area', deck: 'area', steps: 'area', pergola: 'area', pond: 'area',
+  tree: 'point', light: 'point', 'assembly-point': 'point',
+  other: 'any',
+}
+
+/** WRT-90: a thing of a kind Grid does not know is read as `other`, its word kept as its label. */
+function withKnownThingKind(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return input
+  const thing = input as Record<string, unknown>
+  const kind = thing['kind']
+  if (typeof kind !== 'string' || kind.trim() === '' || (SITE_THING_KINDS as readonly string[]).includes(kind)) return input
+  return { ...thing, kind: 'other', label: thing['label'] ?? kind }
+}
 
 /**
  * BRF-3 (C13): one thing on the site. A `fence` is a line through `points` (two or more), a
@@ -2139,32 +2173,42 @@ export type SiteThingKind = (typeof SITE_THING_KINDS)[number]
  * `width`, `paving` and a `pool` a closed shape (three or more points), and a `tree` its trunk
  * `at` a point, with the `canopy` across its crown if known. `height` (a fence's, a gate's, a
  * tree's) is drawn only: it is never a storey's or a roof's. `label` is the person's word for it.
+ * WRT-90: every other kind by its shape (`SITE_THING_SHAPES`); `bays`, the parking bays a
+ * car park holds, as the person counts them.
  */
-export const SiteThingSchema = z
-  .object({
-    id: text('id').pipe(z.string().min(1)),
-    kind: z.enum(SITE_THING_KINDS),
-    points: z.array(Vec2).max(BOUNDARY_MAX).optional(),
-    at: Vec2.optional(),
-    width: finite().positive().optional(),
-    canopy: finite().positive().optional(),
-    height: finite().positive().optional(),
-    label: text('name').optional(),
-  })
-  .superRefine((thing, ctx) => {
-    const need = (ok: boolean, message: string, path: string): void => {
-      if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `a ${thing.kind} needs ${message}`, path: [path] })
-    }
-    const points = thing.points?.length ?? 0
-    if (thing.kind === 'fence') need(points >= 2, 'points, two or more, along its line', 'points')
-    if (thing.kind === 'gate') need(points === 2, 'points, its two posts', 'points')
-    if (thing.kind === 'path') {
-      need(points >= 2, 'points, two or more, along its middle', 'points')
-      need(thing.width !== undefined, 'its width', 'width')
-    }
-    if (thing.kind === 'paving' || thing.kind === 'pool') need(points >= 3, 'points, three or more, round its edge', 'points')
-    if (thing.kind === 'tree') need(thing.at !== undefined, 'at, where its trunk stands', 'at')
-  })
+export const SiteThingSchema = z.preprocess(
+  withKnownThingKind,
+  z
+    .object({
+      id: text('id').pipe(z.string().min(1)),
+      kind: z.enum(SITE_THING_KINDS),
+      points: z.array(Vec2).max(BOUNDARY_MAX).optional(),
+      at: Vec2.optional(),
+      width: finite().positive().optional(),
+      canopy: finite().positive().optional(),
+      height: finite().positive().optional(),
+      bays: z.number().int().min(0).max(100000).optional(),
+      label: text('name').optional(),
+    })
+    .superRefine((thing, ctx) => {
+      const need = (ok: boolean, message: string, path: string): void => {
+        if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `a ${thing.kind} needs ${message}`, path: [path] })
+      }
+      const points = thing.points?.length ?? 0
+      const shape = SITE_THING_SHAPES[thing.kind]
+      if (thing.kind === 'gate') need(points === 2, 'points, its two posts', 'points')
+      else if (shape === 'line') need(points >= 2, 'points, two or more, along its line', 'points')
+      if (shape === 'strip') {
+        need(points >= 2, 'points, two or more, along its middle', 'points')
+        need(thing.width !== undefined, 'its width', 'width')
+      }
+      if (shape === 'area') need(points >= 3, 'points, three or more, round its edge', 'points')
+      if (thing.kind === 'tree') need(thing.at !== undefined, 'at, where its trunk stands', 'at')
+      else if (shape === 'point') need(thing.at !== undefined, 'at, where it stands', 'at')
+      if (shape === 'any') need(thing.at !== undefined || points >= 2, 'at, a point, or points, two or more', 'points')
+      if (thing.bays !== undefined && thing.kind !== 'parking') ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is for parking only, not a ${thing.kind}`, path: ['bays'] })
+    }),
+)
 
 /**
  * VEW-91: a shelf under the water round a water body's edge: `width` across, level, at `depth`
@@ -2315,7 +2359,7 @@ export const SiteSchema = z
     streetNames: z.array(StreetNameSchema).max(BOUNDARY_MAX).optional(),
     // BRF-3: the set-backs the person asked for, their own figures.
     setbacks: z.array(SetbackSchema).max(BOUNDARY_MAX).optional(),
-    // BRF-3: the site's own things: fences, gates, paths, paving, trees and pools.
+    // BRF-3: the site's own things: fences, gates, paths, paving, trees and pools; WRT-90: and the rest.
     things: z.array(SiteThingSchema).max(PARTS_MAX).optional(),
     // VEW-91: the ponds and lakes on the site.
     water: z.array(WaterBodySchema).max(PARTS_MAX).optional(),
