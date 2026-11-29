@@ -1688,6 +1688,14 @@ export const TOLERANCES = {
     decides: 'The most pixels per picture pixel a view may be drawn at. More is refused.',
     basis: own
   },
+  // VEW-92: a tall elevation or section left to its own shape is framed no taller than this.
+  drawingReadableSide: {
+    kind: 'limit',
+    value: 1600,
+    unit: 'count',
+    decides: 'The most pixels an elevation or a section takes along its longer side from its own shape, when no size is asked: past it a reader that shrinks large pictures shrinks its words too far, so a tall drawing is framed shorter instead.',
+    basis: own
+  },
 
   // ── Limits: plausibility questions ────────────────────────────────────────────────────────
   wallThinnest: {

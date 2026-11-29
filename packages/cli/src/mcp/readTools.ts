@@ -12,6 +12,7 @@ import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera,
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
 import type { PictureSize, WorldBounds } from '../draw/views'
+import { PAPER_SCALE_WORDS, checkPaperFits, paperScaleOf } from './paperScale'
 import type { PixelTransform } from '../draw/pictureTransform'
 import { version } from '../../package.json'
 import { GENERAL_GUIDANCE_LABEL, confirmedFigure, figureUsedSaid, holdsOnFloor, inspectPlan, isFirmLine, type ResultLine } from '@ongrid/rules'
@@ -2892,7 +2893,11 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const side = args['side'] as FacadeSide
   const asked = (args['look'] as LookName | undefined) ?? 'working'
   const look = asked === drawingLook(asked) ? asked : `${drawingLook(asked)} (asked as ${asked})`
-  const { facadeView } = await import('../draw/views')
+  const { facadeView, facadePaperPixels } = await import('../draw/views')
+  const { elevationTitle } = await import('@ongrid/viewer/src/picture/sideTitle')
+  const { ENGLISH_WORDS } = await import('@ongrid/viewer/src/picture/words')
+  // VEW-92: refused before it is drawn when it would be too large at the paper scale asked.
+  if (size?.paperScale !== undefined) checkPaperFits(size.paperScale, (scale) => facadePaperPixels(plan, side, scale), size.scale)
   const view = await facadeView(plan, { side, look: asked, language, ...(display ? { display } : {}), ...(size === undefined ? {} : { size }) })
   const { facade } = view
   const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -2914,6 +2919,10 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
     ? [`Nothing of the plan faces ${side}: no outside face of any floor turns that way. ${facing}`]
     : [
         `Facade of the ${side} side of the drawing (north is its top), ${look}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. ${facing}`,
+        // VEW-92: its planner's title, and at a paper scale what that scale gives.
+        size?.paperScale === undefined
+          ? say('en', 'view.paperScale.title', { title: elevationTitle(plan, facade, ENGLISH_WORDS) })
+          : say('en', 'view.paperScale.drawn', { scale: `1:${size.paperScale}`, px: view.pxPerMetre.toFixed(1), title: elevationTitle(plan, facade, ENGLISH_WORDS, size.paperScale) }),
         `It shows ${count(facade.walls.length, 'wall')} and ${count(facade.openings.length, 'opening')} (doors and windows), and ${count(facade.levels.length, 'floor')}: ${levels}. ${ground}`,
         facadeRoofLine(plan),
         'The ground is the heaviest line, the outline against the sky the next; faces set back from the front are drawn lighter. Look at the picture before you describe it.',
@@ -2974,8 +2983,10 @@ function viewSizeOf(args: Record<string, unknown>, ext: string | null): PictureS
   const most = limit('pictureLongestSide')
   const across = (width ?? DEFAULT_VIEW_WIDTH) * (scale ?? 1)
   if (across > most || (aspect !== undefined && across / aspect > most)) throw new ToolRefusal(`That picture would be ${Math.round(across)} × ${aspect === undefined ? 'more' : Math.round(across / aspect)} px; no side may pass ${most} px: ask a smaller width or scale.`)
-  if (width === undefined && scale === undefined && aspect === undefined) return undefined
-  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }) }
+  // VEW-92: an elevation or a section at a paper scale, for a set drawn alike.
+  const paperScale = paperScaleOf(args)
+  if (width === undefined && scale === undefined && aspect === undefined && paperScale === undefined) return undefined
+  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }) }
 }
 
 /** The width a view is drawn at when none is asked. */
@@ -3004,6 +3015,7 @@ const viewTool: GridTool = {
     width: { type: 'number', description: `The picture's width in pixels, ${limit('pictureNarrowest')} to ${limit('pictureLongestSide')}: the drawing is laid out again at that width, its labels keeping their size. 1200 when left out. Not with scale.`, examples: [1080, 2400], minimum: limit('pictureNarrowest'), maximum: limit('pictureLongestSide') },
     scale: { type: 'number', description: `For a png: pixels per picture pixel, 1 to ${limit('pictureScaleMost')}: the same drawing, sharper and larger. No side may pass ${limit('pictureLongestSide')} px. 1 when left out. Not with width or format=svg.`, examples: [2, 3] , minimum: 1, maximum: limit('pictureScaleMost') },
     aspect: { type: 'string', enum: VIEW_ASPECTS, description: 'The whole picture\'s shape, width to height, its key and label band included: 1:1 (square), 4:5 (portrait), 16:9 or 3:2 (landscape). The drawing is framed to fill it; a 3d camera is framed for it. Each picture\'s own shape when left out.', examples: ['1:1', '4:5'] },
+    paper_scale: { type: 'string', enum: PAPER_SCALE_WORDS, description: 'For facade and section: draw it at this paper scale, 1:50, 1:100 or 1:200, as a sheet does, with its title (such as "North (front) elevation 1:100") and a scale bar under it. Every elevation and section drawn at one paper_scale has the same pixels per metre, so a set can be laid side by side and measured; pass the same one to each. Not with width or aspect.', examples: ['1:100', '1:50'] },
     side: { type: 'string', enum: FACADE_SIDES, description: 'For facade: the side of the drawing whose facade to draw: north (its top), east, south or west. Required for facade.', examples: ['south', 'east'] },
     floor: { ...FLOOR_ARG, description: 'For plan: the floor to draw, the lowest when left out; all draws every floor side by side, the lowest on the left, at one scale, each named and framed to the same part of the plan (with look and dimensions only). For 3d: that floor cut away, the whole building when left out (with room, on a plan of several floors, that room\'s floor).' },
     frame: { type: 'string', enum: ['building', 'floor'], description: say('en', 'view.frame.argument'), examples: ['building', 'floor'] },
