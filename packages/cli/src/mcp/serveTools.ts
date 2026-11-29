@@ -57,6 +57,7 @@ import { annotateTool } from './annotateTool'
 import { VERSION_TOOLS } from './versionTools'
 import { helpTool } from './helpTool'
 import { commonArgDescriptions, listedDefinition } from './toolList'
+import { REFUSAL_DATA_NAME, refusalRecord } from '../refusal/record'
 import { inGroups, type ToolGroup } from './toolGroups'
 
 export { EXPORT_TOOL_NAME } from './writeTools'
@@ -134,8 +135,11 @@ export const GRID_TOOLS: readonly GridTool[] = [
 const WRITES_THE_LANGUAGE: ReadonlySet<string> = new Set([setPlanTool.name, WORDS_TOOL_NAME])
 
 async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promise<ToolAnswer> {
+  // MSG-40: a refusal before the arguments are read is a refusal of the arguments.
+  let argsRead = false
   try {
     const args = readArgs(tool, raw)
+    argsRead = true
     // CMD-39: how much of the answer to give is the server's to apply, not the tool's.
     const whole = !Object.hasOwn(tool.args, WHOLE_ARG_NAME) && args[WHOLE_ARG_NAME] === true
     const page = Object.hasOwn(tool.args, PAGE_ARG_NAME) ? undefined : checkPage(args)
@@ -181,7 +185,10 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
       ...(revised === null ? {} : { footnote: revised.footnote }),
     }
   } catch (error) {
-    if (error instanceof ToolRefusal || error instanceof RevisionRefused || error instanceof PageRefused || error instanceof CanvasMissing || error instanceof FontsMissing) return { text: error.message, isError: true }
+    if (error instanceof ToolRefusal || error instanceof RevisionRefused || error instanceof PageRefused || error instanceof CanvasMissing || error instanceof FontsMissing) {
+      // MSG-40: the same refusal as a record, for a program to read without parsing the sentence.
+      return { text: error.message, isError: true, data: { [REFUSAL_DATA_NAME]: refusalRecord(error, error.message, argsRead ? 'call/refused' : 'call/arguments') } }
+    }
     throw error
   }
 }

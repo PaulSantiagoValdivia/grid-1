@@ -47,9 +47,19 @@ export const ID_MAX = PLAN_ID_MAX
 export const ID_PATTERN = PLAIN_ID_PATTERN
 const ID = new RegExp(ID_PATTERN)
 
+/** MSG-40: the code of a refusal of an id the plan does not have. */
+const NOT_IN_PLAN = 'call/not-in-plan'
+
 /** Why a call was refused, in Grid's words. It comes back as a tool error, never a throw. */
 export class ToolRefusal extends Error {
   override readonly name = 'ToolRefusal'
+  /** MSG-40: the refusal's code in its record, when its kind says more than `call/refused`. */
+  readonly code: string | undefined
+  /** MSG-40: `cause` is the refusal it was made from, whose code and line its record keeps. */
+  constructor(message: string, options: { readonly cause?: unknown; readonly code?: string } = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause })
+    this.code = options.code
+  }
 }
 
 /** One argument, written once for the schema and for the check. */
@@ -451,7 +461,7 @@ export function faultsText(toolName: string, faults: readonly string[]): string 
 /** The project, or a refusal that says how to start the server with one. */
 export function projectOf(context: ToolContext): Project {
   if (context.project instanceof PathRefused) {
-    throw new ToolRefusal(`${context.project.message} For the tool server, start grid serve with --project <folder>.`)
+    throw new ToolRefusal(`${context.project.message} For the tool server, start grid serve with --project <folder>.`, { cause: context.project })
   }
   return context.project
 }
@@ -469,7 +479,7 @@ export function planFileOf(project: Project, plan: unknown): string {
 export function readPlan(context: ToolContext, plan: unknown, options: LoadOptions = {}): { project: Project; file: string; loaded: LoadedPlan } {
   const project = projectOf(context)
   const file = planFileOf(project, plan)
-  if (typeof plan !== 'string' && !project.exists(file)) throw new ToolRefusal(missingDefaultPlan(project, file))
+  if (typeof plan !== 'string' && !project.exists(file)) throw new ToolRefusal(missingDefaultPlan(project, file), { code: 'call/no-plan' })
   try {
     // CMD-51: the plan kept for this version, when the server read it before.
     const loaded = cachedPlan(project, file, options)
@@ -483,7 +493,7 @@ export function readPlan(context: ToolContext, plan: unknown, options: LoadOptio
 
 /** The command's own refusals, as a tool refusal; anything else is thrown on. */
 export function asRefusal(error: unknown): unknown {
-  if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof UsageError) return new ToolRefusal(error.message)
+  if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof UsageError) return new ToolRefusal(error.message, { cause: error })
   return error
 }
 
@@ -521,9 +531,9 @@ export function floorArg(plan: FloorPlan, floor: unknown): string | undefined {
   // LVL-25: a floor by its name, its level, a word of its name or an ordinal, as the person names it.
   const asked = typeof floor === 'string' ? floorAsked(plan, floor) : null
   if (asked !== null && 'id' in asked) return asked.id
-  if (asked !== null) throw new ToolRefusal(say('en', 'tool.floor.among', { floors: floorList(plan, asked.among) }))
+  if (asked !== null) throw new ToolRefusal(say('en', 'tool.floor.among', { floors: floorList(plan, asked.among) }), { code: NOT_IN_PLAN })
   const nearest = nearestIdText(floor, floors.map((f) => f.id))
-  throw new ToolRefusal(`That floor is not in this plan.${nearest} Its floors: ${floorList(plan)}.`)
+  throw new ToolRefusal(`That floor is not in this plan.${nearest} Its floors: ${floorList(plan)}.`, { code: NOT_IN_PLAN })
 }
 
 /**
@@ -557,7 +567,7 @@ export function roomArg(plan: FloorPlan, room: unknown, argument = 'room'): stri
   if (found !== undefined) return found
   const nearest = nearestIdText(room, plan.rooms.map((r) => r.id))
   const list = plan.rooms.length === 0 ? 'none' : nearestList(room, plan.rooms.map((r) => ({ id: r.id, note: ` (${quoted(r.name)})` })))
-  throw new ToolRefusal(`The ${argument} named is not a room of this plan.${nearest} Its nearest rooms: ${list}.`)
+  throw new ToolRefusal(`The ${argument} named is not a room of this plan.${nearest} Its nearest rooms: ${list}.`, { code: NOT_IN_PLAN })
 }
 
 /** An opening the call named, checked against the plan, with the nearest ids when it is not there. */
@@ -566,7 +576,7 @@ export function openingArg(plan: FloorPlan, opening: unknown): string {
   if (found !== undefined) return found
   const nearest = nearestIdText(opening, plan.openings.map((o) => o.id))
   const list = plan.openings.length === 0 ? 'none' : nearestList(opening, plan.openings.map((o) => ({ id: o.id, note: ` (${o.type})` })))
-  throw new ToolRefusal(`The opening named is not in this plan.${nearest} Its nearest doors, windows and openings: ${list}.`)
+  throw new ToolRefusal(`The opening named is not in this plan.${nearest} Its nearest doors, windows and openings: ${list}.`, { code: NOT_IN_PLAN })
 }
 
 /** A wall the call named, checked against the plan, with the nearest wall ids when it is not there. */
@@ -576,7 +586,7 @@ export function wallArg(plan: FloorPlan, wall: unknown): string {
   if (found !== undefined) return found
   // No single near id: the nearest walls, so the agent can choose (MSG-7, CMD-21).
   const listed = ids.length === 0 ? ' It has no walls.' : ` Its nearest walls: ${nearestList(wall, ids.map((id) => ({ id, note: '' })))}.`
-  throw new ToolRefusal(`The wall named is not in this plan.${nearestIdText(wall, ids) || listed}`)
+  throw new ToolRefusal(`The wall named is not in this plan.${nearestIdText(wall, ids) || listed}`, { code: NOT_IN_PLAN })
 }
 
 /** What a measure between two things may name: a wall, an opening or a room. */
@@ -595,7 +605,7 @@ export function thingArg(plan: FloorPlan, thing: unknown, argument: string): { k
     if (found !== undefined) return { kind, id: found }
   }
   const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id), ...(plan.site?.things ?? []).map((t) => t.id)]
-  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'} or site thing of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`)
+  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'} or site thing of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`, { code: NOT_IN_PLAN })
 }
 
 /** Every plan argument takes the same: a path inside the project. */

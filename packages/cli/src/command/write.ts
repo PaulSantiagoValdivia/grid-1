@@ -80,7 +80,9 @@ export class RoomsRefused extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly problems: readonly string[] = []
+    readonly problems: readonly string[] = [],
+    /** MSG-40: the rooms text line, from 1, of the first problem; null when it is about none. */
+    readonly line: number | null = null
   ) {
     super(message)
   }
@@ -336,7 +338,7 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
     // MSG-33: every independent problem of the text, not only the first the compiler stopped at.
     const lines = problemLines(everyProblem(spoken.text, result, base === null ? {} : { base }))
     const more = lines.length > 1 ? ` (${lines.length - 1} more: ${lines.slice(1).join(' | ')})` : ''
-    throw new RoomsRefused(result.problems[0]?.code ?? 'rooms/syntax', `The rooms text was not written, and the plan is as it was: ${lines[0] ?? 'it could not be read'}${more}`, lines)
+    throw new RoomsRefused(result.problems[0]?.code ?? 'rooms/syntax', `The rooms text was not written, and the plan is as it was: ${lines[0] ?? 'it could not be read'}${more}`, lines, result.problems[0]?.line ?? null)
   }
   // The text's names and ids are held to the plan file's own limits (MSG-9).
   const problem = planTextProblem(result.plan as unknown as Record<string, unknown>)

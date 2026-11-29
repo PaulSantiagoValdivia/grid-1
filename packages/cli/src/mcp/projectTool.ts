@@ -81,7 +81,7 @@ export const projectTool: GridTool = {
     try {
       names = project.folderNames('.')
     } catch (error) {
-      if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
       throw error
     }
     const origin = defaultPlanOrigin(project)

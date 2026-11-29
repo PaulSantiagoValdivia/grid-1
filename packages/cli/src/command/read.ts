@@ -13,15 +13,33 @@ import { openProject } from '../fs/projectFiles'
 import { serverTool, GRID_TOOLS } from '../mcp/serveTools'
 import { readArgs, ToolRefusal, type GridTool } from '../mcp/toolkit'
 import { csv } from '../quantities/units'
+import { REFUSAL_DATA_NAME } from '../refusal/record'
 import { asOptions, optionOf, valueOf, withBooleanWords } from './edit'
 import { helpText, parseOptions, PROJECT_OPTION, textOf, UsageError, type OptionSpecs } from './options'
 
 /** A reading tool refused the call: one line, exit 1. */
 export class ReadCommandRefused extends Error {
   override readonly name = 'ReadCommandRefused'
+  /** MSG-40: the code and line of the tool's refusal, kept for the record `--json` prints. */
+  readonly code: string | undefined
+  readonly line: number | null
+  constructor(message: string, options: { readonly cause?: unknown; readonly code?: string; readonly line?: number | null } = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause })
+    this.code = options.code
+    this.line = options.line ?? null
+  }
 }
 
 type Data = Readonly<Record<string, unknown>>
+
+/** MSG-40: the code and line of the record a tool's refusal carries. */
+function refusalOf(data: Data | undefined): { code?: string; line?: number | null } {
+  const record = data?.[REFUSAL_DATA_NAME] as { code?: unknown; line?: unknown } | undefined
+  return {
+    ...(typeof record?.code === 'string' ? { code: record.code } : {}),
+    ...(typeof record?.line === 'number' ? { line: record.line } : {}),
+  }
+}
 
 /** A condition `--fail-on` names: what it means, and whether the answer holds it. */
 interface Condition {
@@ -274,7 +292,7 @@ export async function runRead(name: string, args: readonly string[], cwd: string
   const project = openProject(textOf(parsed, '--project'), cwd, 'project')
   // The tool server's own path, so the text and the data are the server's; whole, never shortened.
   const answer = await serverTool(tool, { project }).call({ ...given, whole: true })
-  if (answer.isError === true) throw new ReadCommandRefused(spelt(answer.text, tool).replace(/\s+/g, ' ').trim())
+  if (answer.isError === true) throw new ReadCommandRefused(spelt(answer.text, tool).replace(/\s+/g, ' ').trim(), refusalOf(answer.data))
   const data = answer.data ?? {}
   if (json) stdout(`${JSON.stringify(data, null, 2)}\n`)
   else if (asCsv && typeof command.csv === 'function') stdout(command.csv(data))

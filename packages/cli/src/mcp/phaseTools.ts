@@ -104,7 +104,7 @@ const PHASE_FROM_TOOL: GridTool = {
         if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ToolRefusal(`${arg} ${JSON.stringify(file)} is not a Grid plan: it must be a JSON object with walls, rooms and openings.`)
         return planInMetres(raw as Record<string, unknown>).raw
       } catch (error) {
-        if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(error.message)
+        if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(error.message, { cause: error })
         if (error instanceof SyntaxError) throw new ToolRefusal(`${arg} ${JSON.stringify(file)} is not JSON.`)
         throw error
       }
@@ -115,7 +115,7 @@ const PHASE_FROM_TOOL: GridTool = {
     try {
       made = phasedPlanFrom(before, after)
     } catch (error) {
-      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`)
+      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
       throw error
     }
     const parsed = FloorPlanSchema.safeParse(made.plan)
@@ -130,7 +130,7 @@ const PHASE_FROM_TOOL: GridTool = {
       refusePlanTarget(project, out)
       written = project.relative(project.writeFile(out, `${JSON.stringify(made.plan, null, 2)}\n`))
     } catch (error) {
-      if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(error.message, { cause: error })
       throw error
     }
     return { text: [...made.said, `Wrote ${JSON.stringify(written)}.`].join('\n'), data: { written, changed: made.said, counts: made.counts, kept: made.kept, drawingProblems: problems.length } }

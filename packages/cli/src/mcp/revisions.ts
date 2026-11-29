@@ -179,7 +179,7 @@ export async function guardedRun<T>(tool: Pick<GridTool, 'args' | 'name'>, args:
         return { answer, revision: readRevision(project, file)?.revision ?? null, file }
       })
     } catch (error) {
-      if (error instanceof PlanBusy) throw new RevisionRefused(error.message)
+      if (error instanceof PlanBusy) throw new RevisionRefused(error.message, { cause: error })
       throw error
     }
   })

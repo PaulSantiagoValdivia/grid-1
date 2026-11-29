@@ -29,6 +29,7 @@ import {
   UNITS_RULE,
 } from '../guide/paragraphs'
 import { version } from '../../package.json'
+import { REFUSAL_DATA_NAME, refusalRecord } from '../refusal/record'
 
 // The paragraphs other modules have long taken from here.
 export { ROOM_NAMES_TRAVEL, UNITS_RULE }
@@ -212,7 +213,8 @@ function toolResult(answer: ToolAnswer): Record<string, unknown> {
   for (const image of answer.images ?? []) content.push({ type: 'image', data: base64(image.data), mimeType: image.mimeType })
   if (answer.resource) content.push({ type: 'resource', resource: { uri: answer.resource.uri, mimeType: answer.resource.mimeType, text: answer.resource.text } })
   if (answer.footnote !== undefined) content.push({ type: 'text', text: answer.footnote })
-  if (answer.isError === true) return { content, isError: true }
+  // MSG-40: a refusal's record goes beside its text, as `structuredContent.error`.
+  if (answer.isError === true) return answer.data === undefined ? { content, isError: true } : { content, structuredContent: answer.data, isError: true }
   return answer.data === undefined ? { content } : { content, structuredContent: answer.data }
 }
 
@@ -225,7 +227,8 @@ async function runTool(id: Id, tool: ServerTool, args: unknown, wrap: (result: R
   try {
     answer = await tool.call(args, request)
   } catch (error) {
-    answer = { text: `Something went wrong inside Grid: ${oneLine(String((error as Error)?.message ?? error))}`, isError: true }
+    const text = `Something went wrong inside Grid: ${oneLine(String((error as Error)?.message ?? error))}`
+    answer = { text, isError: true, data: { [REFUSAL_DATA_NAME]: { ...refusalRecord(error, text, 'call/internal'), code: 'call/internal', retryable: false } } }
   }
   return reply(id, wrap(toolResult(answer)))
 }

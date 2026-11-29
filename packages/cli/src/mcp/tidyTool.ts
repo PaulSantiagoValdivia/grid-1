@@ -99,7 +99,7 @@ export const tidyTool: GridTool = {
       ]
       return { text: `${text.join('\n')}\n`, data: { label: GENERAL_GUIDANCE_LABEL, faults: [], applied: done.applied, skipped: done.skipped, left: done.left, outside: done.outside, written } }
     } catch (error) {
-      if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
       throw asRefusal(error)
     }
   },
