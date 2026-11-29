@@ -613,6 +613,9 @@ export const es: Messages = {
   'issue.floor/dormer-misplaced.flat': 'está en una parte horizontal de la cubierta, y una buharda sale de un faldón',
   'issue.floor/roof-part-misplaced': '{kind} {part} en la cubierta de la planta {floor} {problem}: se deja fuera',
   'issue.floor/roof-part-misplaced.nowhere': 'no encuentra un muro exterior en el lado {side}, dentro de su ancho, del que salir',
+  'issue.floor/roof-over-misplaced': 'La cubierta sobre la planta {floor} {problem}',
+  'issue.floor/roof-over-misplaced.room': 'está sobre el local {room}, que no es un local de esta planta: se excluye de lo que cubre la cubierta',
+  'issue.floor/roof-over-misplaced.nothing': 'no cubre ninguna parte de la planta, así que no se coloca',
   'issue.floor/dormer-misplaced.low': 'no es más alta que la cubierta en su frente, así que no saldría del faldón',
   'issue.wall/under-roof':
     'El muro {wall} se queda por debajo de la cubierta sobre la planta {floor}: tiene {height} m de altura y la cara inferior de la cubierta sobre él está a {range}, así que deja un hueco de hasta {gap} m encima. Un muro indicado como exterior sube hasta la cubierta: indique su tipo exterior (exterior), o dele la altura que llega a la cubierta',
@@ -1804,6 +1807,9 @@ export const es: Messages = {
   'line.floor/roof-part-misplaced.says': '{label} tiene una marquesina o un brise-soleil sin muro exterior del que salir',
   'line.floor/roof-part-misplaced.needed': 'una marquesina o un brise-soleil cuyo ancho, en torno a su punto at, abarque los muros exteriores del lado que nombra',
   'line.floor/roof-part-misplaced.fix': 'Nombre el lado del que sale, mueva su punto at a lo largo de ese lado o hágalo más ancho. Hasta entonces se excluye.',
+  'line.floor/roof-over-misplaced.says': '{label} tiene una cubierta sobre una parte de la planta que no existe',
+  'line.floor/roof-over-misplaced.needed': 'una cubierta cuyo over nombre locales de su propia planta, o un contorno sobre algunos de los muros de la planta',
+  'line.floor/roof-over-misplaced.fix': 'Nombre los locales de esta planta sobre los que está la cubierta, dibuje su contorno sobre ellos, o diga open para la parte sin nada encima. Un local que no existe se excluye.',
 
   // ── Tras fusionar main en 8b599e9: los patrones de huecos (LVL-8) ───────────────────────────
   'thing.pattern': 'Patrón de huecos {id}',

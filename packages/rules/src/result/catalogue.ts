@@ -622,6 +622,8 @@ export const CODES = {
   'floor/dormer-misplaced': {},
   // LVL-29: a canopy or a brise-soleil with no outside wall on its side.
   'floor/roof-part-misplaced': {},
+  // LVL-31: a roof over part of its floor that names a room not on it, or covers none of it.
+  'floor/roof-over-misplaced': {},
   'floor/size-question': {},
   'floor/spaces-unknown': {},
   'floor/overlaps-unknown': {},

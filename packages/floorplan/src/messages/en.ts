@@ -598,6 +598,10 @@ export const en = {
   // LVL-29: a canopy or a brise-soleil with no wall on its side to stand out from.
   'issue.floor/roof-part-misplaced': 'The {kind} {part} on the roof over floor {floor} {problem}: it is left out',
   'issue.floor/roof-part-misplaced.nowhere': 'finds no outside wall on the {side} side, within its width, to stand out from',
+  // LVL-31: a roof over part of its floor that names a room not on it, or covers none of it.
+  'issue.floor/roof-over-misplaced': 'The roof over floor {floor} {problem}',
+  'issue.floor/roof-over-misplaced.room': 'is over room {room}, which is not a room of this floor: it is left out of what the roof covers',
+  'issue.floor/roof-over-misplaced.nothing': 'covers no part of the floor, so it is not laid',
   'issue.floor/dormer-misplaced.low': 'is no higher than the roof at its front, so it would not stand out of the slope',
   'issue.wall/under-roof':
     "Wall {wall} stops under the roof over floor {floor}: it is {height} m high, and the roof's underside over it is at {range}, so a gap of up to {gap} m is left over it. A wall stated exterior rises to the roof: state its kind exterior, or give it the height that meets the roof",
@@ -1794,6 +1798,10 @@ export const en = {
   'line.floor/roof-part-misplaced.says': '{label} has a canopy or a brise-soleil with no outside wall to stand out from',
   'line.floor/roof-part-misplaced.needed': 'a canopy or a brise-soleil whose width, round its at point, takes in the outside walls on the side it names',
   'line.floor/roof-part-misplaced.fix': "Name the side it stands out from, move its at point along that side or make it wider. Until then it is left out.",
+  // LVL-31: a roof over part of its floor.
+  'line.floor/roof-over-misplaced.says': '{label} has a roof over a part of the floor that is not there',
+  'line.floor/roof-over-misplaced.needed': "a roof whose over names rooms of its own floor, or an outline over some of the floor's walls",
+  'line.floor/roof-over-misplaced.fix': "Name the rooms of this floor the roof stands over, draw its outline over them, or say open for the part with nothing above. A room that is not there is left out.",
 
   // ── After merging main at 8b599e9: LVL-8's opening patterns ─────────────────────────────────
   'thing.pattern': 'Opening pattern {id}',

@@ -56,6 +56,7 @@ import { DOOR_KINDS, WINDOW_KINDS } from '../types/floorplan'
 import { expandPatterns } from './patterns'
 import type { PlanState } from './phases'
 import { idsInPhase, phaseClashes, planHasPhases, planInState } from './phases'
+import { roofCover } from './roofCover'
 import { dormerPlace, floorRoofShape, risesToRoof, roofOverWall, rooflightPlace, topBetween, wallPeak, wallTopProfile } from './roofs'
 import { roomZones } from './zones'
 import { plotBoundary, ringFault } from './plot'
@@ -1270,9 +1271,17 @@ function validateRoofs(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<st
     if (seen.has(floor.id)) continue
     seen.add(floor.id)
     if (floor.roof === undefined || !plan.walls.some((wall) => floorOf(wall) === floor.id)) continue
+    const floorName = name(floor.name || floor.id)
+    // LVL-31: a roof over part of its floor: each room it names that is not on the floor, and a
+    // roof that covers none of it.
+    const over = floor.roof.over === undefined ? null : roofCover(plan, floor.id, floor.roof.over)
+    const misplaced = (problem: Said): void => {
+      issues.push(issue('floor', floor.id, 'floor/roof-over-misplaced', said('issue.floor/roof-over-misplaced', { floor: floorName, problem }), 'warning'))
+    }
+    for (const room of over?.left ?? []) misplaced(said('issue.floor/roof-over-misplaced.room', { room: name(room) }))
+    if (over !== null && over.pieces.length === 0) misplaced(said('issue.floor/roof-over-misplaced.nothing'))
     const shape = floorRoofShape(plan, floor.id)
     if (shape === null) continue
-    const floorName = name(floor.name || floor.id)
     for (const rooflight of floor.roof.rooflights ?? []) {
       const place = rooflightPlace(shape, rooflight)
       if (!('problem' in place)) continue

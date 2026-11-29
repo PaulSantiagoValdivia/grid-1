@@ -17,7 +17,7 @@ import {
   indexPlan,
   planFloors,
   wholePlan,
-  floorRoofShape,
+  roofOverRoom,
   fromTuple,
   itemFootprint,
   planForFloor,
@@ -574,7 +574,7 @@ export function roomHeight(plan: FloorPlan, roomId: string): RoomHeight {
   if (room?.height !== undefined) return { value: room.height, from: 'room', walls }
   // LVL-6: under a roof the floor states, the ceiling is the roof: the room is as high as the
   // roof over it, from its lowest to its highest, and its walls (cut to the roof) do not bound it.
-  const under = room !== undefined && floorRoofShape(plan, floorOf(room)) !== null ? roomHeadroom(plan, room) : null
+  const under = room !== undefined && roofOverRoom(plan, room) !== null ? roomHeadroom(plan, room) : null
   if (under !== null) return { value: under.highest, from: 'roof', walls, roof: { lowest: under.lowest, highest: under.highest } }
   if (walls === null) return { value: null, from: null, walls }
   return { value: walls.low, from: walls.high - walls.low < tolerance('joint') ? 'walls' : 'lowest wall', walls }

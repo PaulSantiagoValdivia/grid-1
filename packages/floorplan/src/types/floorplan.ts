@@ -376,12 +376,12 @@
  *   Optional and never defaulted: a plan with none reads exactly as before (version 1).
  */
 import { z } from 'zod'
-import { limit } from '../geometry/tolerances'
+import { limit, tolerance } from '../geometry/tolerances'
 import { BOUNDARY_MAX, PARTS_MAX, PROPERTIES_MAX, textProblem, type TextKind } from './planText'
 import { isOutsideGuid } from './identity'
 import { factKey } from './facts'
 import { placeProblem } from './places'
-import { roofFrame, roofTop } from './roofFrame'
+import { inRoofFrame, roofFrame, roofTop, type RoofFrame } from './roofFrame'
 import { en } from '../messages/en'
 import { readLanguage } from '../messages/languages'
 import { roomUseOfLabel } from '../messages/uses'
@@ -639,6 +639,39 @@ export const RoofPartSchema = z.object({
 })
 
 /**
+ * BRF-4 (C17): an outline on the plan, its corners in order round it, either way round; a last point
+ * on the first closes it. LVL-31: a roof's `over` takes one too.
+ */
+const outlineRing = () =>
+  z
+    .array(Vec2)
+    .min(3)
+    .max(BOUNDARY_MAX)
+    .superRefine((points, ctx) => {
+      const open = boundaryEdgeCount(points) === points.length ? points : points.slice(0, -1)
+      const problem = ringProblem(open.map(([x, y]) => ({ x, y })))
+      if (problem !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is not an outline: ${problem}` })
+    })
+
+/** LVL-31: the word `over` takes for a roof over only the part of its floor with nothing above it. */
+export const ROOF_OVER_OPEN = ['open'] as const
+
+/**
+ * LVL-31: the part of its floor a roof stands over (`geometry/roofCover.ts`): `open`, the part with
+ * no floor of a higher level over it; `rooms`, those rooms of the floor and their walls; or
+ * `outline`, that outline on the plan. Exactly one of `rooms` and `outline` in the object form.
+ */
+export const RoofOverSchema = z.union([
+  z.enum(ROOF_OVER_OPEN),
+  z
+    .object({
+      rooms: z.array(text('id').pipe(z.string().min(1))).min(1).max(PARTS_MAX).optional(),
+      outline: outlineRing().optional(),
+    })
+    .refine((over) => (over.rooms === undefined) !== (over.outline === undefined), { message: 'needs rooms or outline, one of the two' }),
+])
+
+/**
  * LVL-6: the roof over a floor, as planes its walls and rooms are cut to. Heights are metres
  * above the floor's level, to the roof's underside (the ceiling under it), measured on the lines
  * of the floor's outside walls: the roof's eaves lie along the sides of the smallest rectangle
@@ -655,6 +688,11 @@ export const RoofPartSchema = z.object({
  * (LVL-20, `DormerSchema`) raise its underside where they stand: sections and headroom read them;
  * the 3D model, elevations, exports and take-off do not yet, and the check says so. `overhang` and
  * `parts` (LVL-29, `RoofOverhangSchema`, `RoofPartSchema`) carry it past the walls.
+ *
+ * LVL-31: `over` (`RoofOverSchema`) says what part of the floor the roof stands over; its eaves then
+ * run round that part's rectangle (its walls' lines, or the outline's edges), and only the walls and
+ * rooms under it are cut to it. Optional and never defaulted: unstated, the roof stands over the
+ * whole floor (version 1).
  */
 export const RoofSchema = z
   .object({
@@ -668,6 +706,7 @@ export const RoofSchema = z
     dormers: parts(DormerSchema, 'dormers in one roof').optional(),
     overhang: RoofOverhangSchema.optional(),
     parts: parts(RoofPartSchema, 'parts of one roof').optional(),
+    over: RoofOverSchema.optional(),
   })
   .superRefine((roof, ctx) => {
     const add = (path: string, message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
@@ -727,16 +766,7 @@ export const FloorSchema = z.object({
   // BRF-4 (C17): the floor's outside face, its corners in order round it, either way round; a
   // last point on the first closes it. Joined with what the walls enclose for the slab, the roof
   // and the gross external area. Optional and never defaulted (version 1).
-  outline: z
-    .array(Vec2)
-    .min(3)
-    .max(BOUNDARY_MAX)
-    .superRefine((points, ctx) => {
-      const open = boundaryEdgeCount(points) === points.length ? points : points.slice(0, -1)
-      const problem = ringProblem(open.map(([x, y]) => ({ x, y })))
-      if (problem !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is not an outline: ${problem}` })
-    })
-    .optional(),
+  outline: outlineRing().optional(),
   // BRF-4 (C17): how many homes the floor holds, and how many parking spaces: the agent's
   // proposal, counted against the person's own limits. Optional and never defaulted (version 1).
   homes: z.number().int().min(0).max(PARTS_MAX).optional(),
@@ -2911,29 +2941,68 @@ function withFloorHeights(raw: unknown): unknown {
   const floorOfRaw = (w: Record<string, unknown>): string => (typeof w.floor === 'string' ? w.floor : DEFAULT_FLOOR_ID)
   // LVL-5: a wall through floors stands as a wall of the floor it rises through.
   const heightFloorOfRaw = (w: Record<string, unknown>): string => (typeof w.through === 'string' && seen.has(w.through) ? w.through : floorOfRaw(w))
-  const tops = new Map<string, number>()
+  // LVL-31: a roof over part of its floor gives its top only to the walls in its rectangle.
+  const tops = new Map<string, { readonly top: number; readonly within: RoofFrame | null }>()
+  const rawLine = (w: Record<string, unknown>): { start: [number, number]; end: [number, number] } | null => {
+    if (!isPair(w.start) || !isPair(w.end)) return null
+    // HND-11: a wall placed by its face frames the roof on its centre line, as it is read.
+    const [start, end] = isFace(w.face) ? centreFromFace(w.start, w.end, w.face, movingThickness(w), arcOf(w)) : [w.start, w.end]
+    return { start, end }
+  }
+  const rawWalls = (plan.walls as unknown[]).flatMap((wall) => (typeof wall !== 'object' || wall === null || Array.isArray(wall) ? [] : [wall as Record<string, unknown>]))
   for (const [id, roof] of roofs) {
-    const lines = (plan.walls as unknown[]).flatMap((wall) => {
-      if (typeof wall !== 'object' || wall === null || Array.isArray(wall)) return []
-      const w = wall as Record<string, unknown>
-      if (w.virtual === true || floorOfRaw(w) !== id || !isPair(w.start) || !isPair(w.end)) return []
-      // HND-11: a wall placed by its face frames the roof on its centre line, as it is read.
-      const [start, end] = isFace(w.face) ? centreFromFace(w.start, w.end, w.face, movingThickness(w), arcOf(w)) : [w.start, w.end]
-      return [{ start, end, outside: w.kind === 'exterior' }]
+    // LVL-31: over the part with nothing above, which needs the floors' outlines, no wall takes it.
+    if (roof.over === 'open') continue
+    const lines = rawWalls.flatMap((w) => {
+      if (w.virtual === true || floorOfRaw(w) !== id) return []
+      const line = rawLine(w)
+      return line === null ? [] : [{ ...line, outside: w.kind === 'exterior' }]
     })
     const outside = lines.filter((l) => l.outside)
-    const frame = roofFrame(outside.length > 0 ? outside : lines)
-    if (frame !== null) tops.set(id, roofTop(roof, frame))
+    const whole = roofFrame(outside.length > 0 ? outside : lines)
+    const over = roof.over === undefined ? null : overLines(plan, id, roof.over, rawWalls, rawLine)
+    const frame = over === null ? whole : roofFrame(over)
+    if (frame !== null) tops.set(id, { top: roofTop(roof, frame), within: over === null ? null : frame })
   }
   const walls = (plan.walls as unknown[]).map((wall) => {
     if (typeof wall !== 'object' || wall === null || Array.isArray(wall)) return wall
     const w = wall as Record<string, unknown>
     if (w.height !== undefined || w.virtual === true) return wall
     const floor = heightFloorOfRaw(w)
-    const height = tops.get(floor) ?? heights.get(floor)
+    const roofed = tops.get(floor)
+    const line = roofed?.within == null ? null : rawLine(w)
+    const under = roofed !== undefined && (roofed.within === null || (line !== null && inRoofFrame(roofed.within, line.start, tolerance('gap')) && inRoofFrame(roofed.within, line.end, tolerance('gap'))))
+    const height = under ? roofed.top : heights.get(floor)
     return height === undefined ? wall : { ...w, height, [HEIGHT_FROM_FLOOR]: true }
   })
   return { ...plan, walls }
+}
+
+/**
+ * LVL-31: the lines a roof's `over` frames it on, from the file as read: the walls the rooms it
+ * lists name in their boundaries, on its floor, or the outline's edges.
+ */
+function overLines(
+  plan: Record<string, unknown>,
+  floor: string,
+  over: Exclude<RoofOver, 'open'>,
+  walls: readonly Record<string, unknown>[],
+  lineOf: (w: Record<string, unknown>) => { start: [number, number]; end: [number, number] } | null,
+): { start: readonly [number, number]; end: readonly [number, number] }[] {
+  if (over.outline !== undefined) return over.outline.map((start, i) => ({ start, end: over.outline![(i + 1) % over.outline!.length]! }))
+  const listed = new Set(over.rooms ?? [])
+  const named = new Set<string>()
+  for (const room of Array.isArray(plan.rooms) ? (plan.rooms as unknown[]) : []) {
+    if (typeof room !== 'object' || room === null) continue
+    const r = room as Record<string, unknown>
+    if (typeof r.id !== 'string' || !listed.has(r.id) || (typeof r.floor === 'string' ? r.floor : DEFAULT_FLOOR_ID) !== floor || !Array.isArray(r.boundary)) continue
+    for (const wall of r.boundary) if (typeof wall === 'string') named.add(wall)
+  }
+  return walls.flatMap((w) => {
+    if (typeof w.id !== 'string' || !named.has(w.id)) return []
+    const line = lineOf(w)
+    return line === null ? [] : [line]
+  })
 }
 
 const isPair = (value: unknown): value is [number, number] =>
@@ -3134,6 +3203,7 @@ export type Rooflight = z.infer<typeof RooflightSchema>
 export type Dormer = z.infer<typeof DormerSchema>
 export type RoofPart = z.infer<typeof RoofPartSchema>
 export type RoofOverhang = z.infer<typeof RoofOverhangSchema>
+export type RoofOver = z.infer<typeof RoofOverSchema>
 export type RoofShape = (typeof ROOF_SHAPES)[number]
 export type LoweredZone = z.infer<typeof LoweredZoneSchema>
 export type OpeningAnchor = z.infer<typeof OpeningAnchorSchema>
