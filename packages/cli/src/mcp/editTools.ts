@@ -25,7 +25,7 @@ import { surveyPlan } from '../quantities/survey'
 import { libraryFor } from '../library/office'
 import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, floorArg, listSchema, NULLABLE_NUMBER, NUMBER, objectSchema, PLAN_ARG, planFileOf, projectOf, entrySchema, readEntry, readPlan, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool } from './toolkit'
 import { EditRefused } from '../edit/refused'
-import { CORRECTION_ARG, EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
+import { CORRECTION_ARG, EDIT_OUTPUT, OUT_ARG, writeChange, writeCorrectable } from './writeTools'
 
 const NAME = (description: string, example: string, required = false): { type: 'string'; maxLength: number; description: string; examples: string[]; required: boolean } => ({ type: 'string', maxLength: NAME_MAX, description, examples: [example], required })
 const USE_WORDS_TAKEN = `One of ${ROOM_USES.join(', ')}; or a word that plainly means one, in the person's language (cocina, Flur, salle de bains), read as that use.`
@@ -55,7 +55,7 @@ const mergeTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const a = roomArg(survey.plan, args['room'])
       const b = roomArg(survey.plan, args['with'], 'with room')
       return mergeRooms(survey, a, b, {
@@ -98,7 +98,7 @@ const splitTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const id = roomArg(survey.plan, args['room'])
       return splitRoom(survey, id, {
         side: args['side'] as Direction,
@@ -145,7 +145,7 @@ const addRoomTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const against = roomArg(survey.plan, args['against'], 'against room')
       return addRoom(survey, {
         id: args['room'] as string,
@@ -188,7 +188,7 @@ const stretchTool: GridTool = {
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
     if (args['by'] === 0) throw new ToolRefusal('by is 0: nothing would move.')
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const floor = floorArg(survey.plan, args['floor'])
       const through = args['through'] === undefined ? undefined : roomArg(survey.plan, args['through'], 'through room')
       return stretchPlan(survey, { side: args['side'] as SideWord, by: args['by'] as number, ...(through !== undefined ? { through } : {}), ...(floor !== undefined ? { floor } : {}) })
@@ -253,7 +253,7 @@ const squareTool: GridTool = {
     },
   },
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const floor = floorArg(survey.plan, args['floor'])
       return squarePlan(survey, { ...(args['all'] === true ? { all: true } : {}), ...(floor !== undefined ? { floor } : {}) })
     })
@@ -441,7 +441,7 @@ const fillTool: GridTool = {
       return fillRoom(survey, library, request, problems)
     }
     if (args['dry_run'] !== true) {
-      const answer = writeChange(context, args, (survey) => {
+      const answer = writeCorrectable(context, args, (survey) => {
         const patch = make(survey)
         if ((patch.extra?.['count'] as number) === 0) throw new EditRefused(`${patch.said.join(' ')} Nothing fits, so nothing was placed: try a smaller pitch or aisle, another turn, or dry_run to try set-outs.`)
         return patch
@@ -494,7 +494,7 @@ const addOpeningTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const room = roomArg(survey.plan, args['room'])
       const between = args['between'] !== undefined ? roomArg(survey.plan, args['between'], 'between room') : undefined
       if (args['opens_into'] !== undefined && args['opens_into'] !== 'outside') roomArg(survey.plan, args['opens_into'], 'opens_into room')

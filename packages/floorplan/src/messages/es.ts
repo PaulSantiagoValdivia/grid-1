@@ -1526,6 +1526,8 @@ export const es: Messages = {
   'home.through.home': "La única entrada a {home} pasa por {through}: ¿es intencionado, o debería entrarse por un vestíbulo o una sala de estar?",
   'home.through.room': "El único camino a {room} en {home} pasa por {through}: ¿es intencionado, o debería llegarse a ella desde un vestíbulo o una estancia común?",
   'edit.homes.through': "Para revisar tras este cambio: {question}",
+  // CMD-64: the first change that makes building work in a plan with phases, made without correction.
+  'edit.phases.firstWork': "este cambio es la primera obra del plano, que declara fases: lo que movió, cambió o quitó de lo existente se conserva como estaba, para demoler, junto a lo nuevo. Si en cambio corrige el levantamiento, grid_undo lo deshace; haga el mismo cambio otra vez con correction y se hace en su sitio, sin cambiar ninguna fase.",
   'brief.usual': "{what} en cada vivienda, supuesto por Grid, falta en {homes}: confírmelo con la persona y escriba el deseo en el encargo con grid_write_brief (nivel avoid si se omite a propósito).",
   'brief.usual.bathroom': "un baño",
   'brief.usual.kitchen': "una cocina",

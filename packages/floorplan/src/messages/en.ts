@@ -1515,6 +1515,8 @@ export const en = {
   'home.through.home': "The only way into {home} goes through {through}: is that meant, or should a door lead in by a hall or a living room?",
   'home.through.room': "The only way to {room} in {home} goes through {through}: is that meant, or should a door lead to it from a hall or a shared room?",
   'edit.homes.through': "Worth a look after this change: {question}",
+  // CMD-64: the first change that makes building work in a plan with phases, made without correction.
+  'edit.phases.firstWork': "this change is the first building work in the plan, which states phases: what it moved, changed or took out of what stands is kept as it stood, to be demolished, beside the new. If it fixes the survey instead, grid_undo takes it back; make the same change again with correction and it is made in place, every phase kept.",
   'brief.usual': "{what} in every home, Grid's assumption, missing from {homes}: confirm it with the person, then write the wish in the brief with grid_write_brief (level avoid when it is left out on purpose).",
   'brief.usual.bathroom': "a bathroom",
   'brief.usual.kitchen': "a kitchen",

@@ -1811,6 +1811,10 @@ What Grid does with each state:
   changes; a part it adds states none, so it is existing (new on a wall that is new). A mirror or
   turn takes the whole plan, what is to be demolished too. Any other correction is worked out on
   the building after the work, leaves what is only to be demolished as it was, and says so.
+  The first change that makes work in a plan that has none yet, made without `correction`,
+  says in its guesses that it was taken as the work, and that `grid_undo` and the same change
+  with `correction` make it a fix of the survey instead: a surveyed door moved just after
+  `grid_start_works` is the case it is for. Once work stands, later changes do not say it.
 - **Edits.** In a plan with phases a change is the work: what it adds is new; a door, window,
   wall or room it takes out of what stood before stays, demolished; a door or window it changes
   keeps its old self beside it as `<id>-before`, demolished, so widening a door is an old opening
