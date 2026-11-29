@@ -220,6 +220,26 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
     ],
   },
   {
+    topic: 'turned wings',
+    says: 'A wing not square to the drawing is a unit written square and turned: place <unit> as <label> <where> turn <deg> [clockwise] [about x,y] turns it once placed (degrees counter-clockwise; about left out, the point at names, else the south-west corner of its rooms), and turn on a repeat turns the row as one. repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] puts n units round a circle (about left out, 0,0), each one\'s south side on it facing the centre, the first at from (east 0, counter-clockwise; 90 unless written), the next every degrees on (left out, as far as the units\' widths and the gap, twice the outside wall unless written, take). The unit\'s own lines name its sides as it is written; other lines name them by the way they face now (se, nw ...). Never work out turned corners in a script.',
+    example: [
+      'walls outside 0.35 inside 0.2 height 3',
+      'unit wing',
+      '  room c1 "Class 1" office 7.5 x 8 at 0,0',
+      '  room c2 "Class 2" office 7.5 x 8 east of c1',
+      '  room k "Corridor" corridor * x 2.4 north of c1 until c2',
+      '  door d1 between c1 and k, centred, 0.9 wide',
+      '  window w1 in c1 south, centred, 2 wide',
+      'end',
+      'place wing as a at 0,0 turn 30',
+      'unit hut',
+      '  room r "Hut {n}" bedroom 3 x 4 at 0,0',
+      '  door d in r south, centred, 0.9 wide',
+      'end',
+      'repeat hut 5 along arc radius 20 as h1 about 0,40 from 300',
+    ],
+  },
+  {
     topic: 'turned floors',
     says: 'copy <floor> [with openings] [turn <deg> [clockwise]] [about x,y] [move dx,dy] [scale <s>] copies a floor turned (degrees counter-clockwise, or clockwise with the word), about a point (left out, the middle of its rooms), scaled about it (rooms smaller or larger, walls as thick) and then moved; on its own line or at the end of a floor line. repeat floors <n> from <floor> [as <first id>] [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>] [rise <m>] writes n floors after it, each a copy turned, moved and scaled once more than the one below and rise metres higher: a twisting, stepping or tapering tower in one line, never corner points worked out by hand. The ids count up from the floor\'s digits (f00: f01, f02 ...) or from as. A room written with through stays where it is on every floor. Doors and windows keep their sizes and the sides of their rooms.',
     example: [

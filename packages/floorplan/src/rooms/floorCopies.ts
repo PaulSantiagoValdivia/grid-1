@@ -74,6 +74,19 @@ function plainNumber(word: string | undefined): number | null {
   return Number.isFinite(value) ? value : null
 }
 
+/**
+ * WRT-92: `turn <deg> [clockwise]` from `t[i]` (the word `turn`) on: the degrees counter-clockwise
+ * and the index after the words, or null when no degrees follow.
+ */
+export function turnWords(t: readonly string[], i: number): { turn: number; next: number } | null {
+  const degrees = plainNumber(t[i + 1])
+  if (degrees === null) return null
+  const way = t[i + 2]
+  const clockwise = way === 'clockwise' || way === 'cw'
+  const named = clockwise || way === 'counter-clockwise' || way === 'anticlockwise' || way === 'ccw'
+  return { turn: clockwise ? -degrees : degrees, next: i + 2 + (named ? 1 : 0) }
+}
+
 /** The words after the floor, from `i` on: what a copy and a repeat share, and what a repeat adds. */
 function readTransformWords(t: readonly string[], i: number, at: number, plain: PlainNumbers, repeat: boolean): Omit<RepeatFloorsWords, 'from' | 'count'> {
   const form = said(repeat ? 'rooms.repeatFloors.form' : 'rooms.copy.form')
@@ -98,12 +111,10 @@ function readTransformWords(t: readonly string[], i: number, at: number, plain: 
       if (value !== 'openings') refuse(at, 'rooms.copy.unknown', { word: value === undefined ? word : `${word} ${value}`, form })
       openings = true
     } else if (word === 'turn') {
-      const degrees = plainNumber(value)
-      if (degrees === null) takes(word)
-      const way = t[i]
-      const clockwise = way === 'clockwise' || way === 'cw'
-      if (clockwise || way === 'counter-clockwise' || way === 'anticlockwise' || way === 'ccw') i++
-      turn = clockwise ? -degrees! : degrees!
+      const read = turnWords(t, i - 2)
+      if (read === null) takes(word)
+      i = read!.next
+      turn = read!.turn
     } else if (word === 'about' || word === 'move') {
       if (value === undefined || !isPointWord(value)) takes(word)
       const point = pointOf(value!, at, plain)

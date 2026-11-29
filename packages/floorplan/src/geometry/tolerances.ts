@@ -482,7 +482,8 @@ export const TOLERANCES = {
       'Two faces of rooms written rooms first that run the opposite way, and whose distance apart ' +
       'changes by no more than this along the shorter of them, face each other: a wall, a dividing ' +
       'line or an open side lies between them. Corners written to the centimetre on an angled side ' +
-      'leave a few millimetres (CNT-36).',
+      'leave a few millimetres (CNT-36). Between such faces, or faces not square to the drawing, a ' +
+      'gap this near a thickness the text states is a wall of that thickness (WRT-92).',
     basis: own
   },
   roomsFaceTurn: {

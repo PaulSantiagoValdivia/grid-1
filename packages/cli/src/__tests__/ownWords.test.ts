@@ -287,7 +287,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-79: nine more, the roofs and columns topics and the plinth line.
   // WRT-81: eight more, the phases topic.
   // LVL-29: one more, the brise-soleil line in the roofs example.
-  'packages/cli/src/mcp/roomsGrammar.ts': [132, 'tools'],
+  'packages/cli/src/mcp/roomsGrammar.ts': [138, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
@@ -477,7 +477,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [462, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [463, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
