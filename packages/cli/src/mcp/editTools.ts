@@ -15,6 +15,7 @@ import { mergeRooms } from '../edit/merge'
 import { renameRoom, type UseOrNone } from '../edit/rename'
 import { splitRoom } from '../edit/split'
 import { squarePlan } from '../edit/square'
+import type { StandingChoice, StandingRequest } from '../edit/standing'
 import { stretchPlan } from '../edit/stretch'
 import { SIDE_WORDS, type SideWord } from '../edit/sideNames'
 import { limit } from '@ongrid/floorplan/geometry'
@@ -32,6 +33,32 @@ const USE_WORDS_TAKEN = `One of ${ROOM_USES.join(', ')}; or a word that plainly 
 /** MSG-22: a room's use, or a word that plainly means one in the person's language (`cocina`), read as the use. */
 const USE = (description: string): { type: 'string'; use: true; description: string; examples: string[] } => ({ type: 'string', use: true, description: `${description} ${USE_WORDS_TAKEN}`, examples: ['bathroom', 'cocina'] })
 
+/** CNT-63: what becomes of the fixtures and furniture standing in the rooms a merge, split or new use makes. */
+const ITEMS_ARG = (choices: readonly StandingChoice[], what: string) => ({
+  type: 'string' as const,
+  enum: choices,
+  description: `What becomes of the fixtures and furniture standing in ${what}: keep (where they stand), remove (taken out with this change)${choices.includes('move') ? ', or move (each one the new wall runs through set on the side of the wall its middle is on, clear of it)' : ''}. keep when left out, and the answer names them.`,
+  examples: ['remove'],
+})
+const ITEM_KINDS_ARG = {
+  type: 'array' as const,
+  items: { id: true },
+  minItems: 1,
+  maxItems: 50,
+  description: 'With items: the kinds it is for (desk, chair, storage); the others are kept. Every kind when left out.',
+  examples: [['desk', 'chair']],
+}
+/** CNT-63: the call's choice for what stands in the rooms it makes. */
+function standingArgs(args: Readonly<Record<string, unknown>>): StandingRequest {
+  return {
+    ...(args['items'] !== undefined ? { items: args['items'] as StandingChoice } : {}),
+    ...(args['item_kinds'] !== undefined ? { itemKinds: args['item_kinds'] as string[] } : {}),
+  }
+}
+/** CNT-63: per room, the items standing in it and what became of them. */
+const STANDING_OUTPUT = listSchema(objectSchema({ room: STRING, name: STRING, items: listSchema(STRING), kept: listSchema(STRING), removed: listSchema(STRING), moved: listSchema(STRING) }))
+const WITH_STANDING = { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), standing: STANDING_OUTPUT } }
+
 const mergeTool: GridTool = {
   name: 'grid_merge_rooms',
   title: 'Knock two rooms into one',
@@ -40,7 +67,7 @@ const mergeTool: GridTool = {
     'Use this when the person asks to knock two rooms into one, open them up or take out the wall between them: "knock the kitchen and living room into one". '
     + 'It takes out the stretch of wall the two rooms share, cut where the walls round them meet it, with the doors and windows in that stretch; the first room takes in the second and keeps its id, name and use unless name or use say otherwise. '
     + 'Two rooms of different uses (a kitchen and a living room) need use, the merged room\'s, or zones true, which keeps both as zones of one open-plan room, each with its id, name and use, either side of a dividing line; left out, the call is refused and asks. It answers with the area of the room it makes, and the verdict names any use the plan no longer has. A type fact the rooms carry ("1.5x3") is kept as the first room\'s and said to be out of date, unless type gives the merged room its own; two doors on one wall of the merged room are named, with the call that takes one out. '
-    + 'When the two share several walls (an earlier knock-through left two), every shared stretch is taken out in the one call, and the answer names each wall cut; a counted fact the two rooms state differently (desks 28 and 40) is answered with the value kept and the one not, so correct it if it should be the sum. Rooms whose meeting would leave more than one outline or a hole are refused. Do not use to make a room bigger by moving a wall (grid_move_room_side). In a plan with phases the change is building work; pass correction to fix the survey instead. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
+    + 'When the two share several walls (an earlier knock-through left two), every shared stretch is taken out in the one call, and the answer names each wall cut; a counted fact the two rooms state differently (desks 28 and 40) is answered with the value kept and the one not, so correct it if it should be the sum. Rooms whose meeting would leave more than one outline or a hole are refused. The fixtures and furniture standing in the merged room are named, counted by kind (two offices made a meeting room keep their 8 desks unless items is remove; item_kinds desk takes out the desks only), and standing lists them. Do not use to make a room bigger by moving a wall (grid_move_room_side). In a plan with phases the change is building work; pass correction to fix the survey instead. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
     room: { type: 'string', id: true, required: true, description: 'The room that takes in the other and keeps its id; with zones, the first zone.', examples: ['living'] },
@@ -50,10 +77,12 @@ const mergeTool: GridTool = {
     type: { type: 'string', maxLength: NAME_MAX, description: 'The merged room\'s type, the value of the type fact its rooms carry (a fact named "type" when they carry none). Left out, the merged room keeps the first room\'s type, and the answer says it may no longer fit.', examples: ['3x3'] },
     zones: { type: 'boolean', description: 'true to keep both rooms as zones of the merged room, each with its id, name and use: an open-plan room. The merged room is a new room.', examples: [true] },
     new_room: { type: 'string', id: true, description: 'With zones: the merged room\'s id. Made from the two rooms\' ids when left out.', examples: ['kitchen-living'] },
+    items: ITEMS_ARG(['keep', 'remove'], 'the merged room'),
+    item_kinds: ITEM_KINDS_ARG,
     correction: CORRECTION_ARG,
     out: OUT_ARG,
   },
-  outputSchema: EDIT_OUTPUT,
+  outputSchema: WITH_STANDING,
   run(args, context) {
     return writeChange(context, args, (survey) => {
       const a = roomArg(survey.plan, args['room'])
@@ -64,6 +93,7 @@ const mergeTool: GridTool = {
         ...(args['type'] !== undefined ? { type: args['type'] as string } : {}),
         ...(args['zones'] === true ? { zones: true } : {}),
         ...(args['new_room'] !== undefined ? { id: args['new_room'] as string } : {}),
+        ...standingArgs(args),
       })
     })
   },
@@ -75,7 +105,7 @@ const splitTool: GridTool = {
   hint: 'change-plan',
   description:
     'Use this when the person asks to divide a room, or take part of one for another room: "bedroom 2 into a study and a second bathroom", "a 1.4 m bathroom off the east end". '
-    + 'A new wall goes across the room; the new room takes its side, size metres inside from that side\'s face, and the room keeps its id and the rest, with name and use for its own if they change. A door goes in the new wall, centred unless door_from and door_distance place it (door_width 0 for none). It answers with both areas, what it guessed and a room left with no window. '
+    + 'A new wall goes across the room; the new room takes its side, size metres inside from that side\'s face, and the room keeps its id and the rest, with name and use for its own if they change. A door goes in the new wall, centred unless door_from and door_distance place it (door_width 0 for none). It answers with both areas, what it guessed and a room left with no window, and names the fixtures and furniture standing in each part and any the new wall runs through: items remove takes them out, items move sets each one in the way of the wall on the side its middle is on, and standing lists them. '
     + 'Rectangles square to the drawing only. Do not use to add a room outside the walls (grid_add_room). In a plan with phases the change is building work; pass correction to fix the survey instead. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
@@ -93,10 +123,12 @@ const splitTool: GridTool = {
     door_width: { type: 'number', length: true, description: 'The door in the new wall, in metres; 0 for none. 0.8 when left out. As wide as the new wall allows.', examples: [0.7, 0], minimum: 0, maximum: limit('openingWidest') },
     door_from: { type: 'string', enum: DIRECTIONS, description: 'Which end of the new wall the door is measured from: a side of the room.', examples: ['south'] },
     door_distance: { type: 'number', length: true, description: 'Metres from that side\'s inside face to the door\'s nearer edge.', examples: [1.35], minimum: 0, maximum: 100 },
+    items: ITEMS_ARG(['keep', 'remove', 'move'], 'the two parts'),
+    item_kinds: ITEM_KINDS_ARG,
     correction: CORRECTION_ARG,
     out: OUT_ARG,
   },
-  outputSchema: EDIT_OUTPUT,
+  outputSchema: WITH_STANDING,
   run(args, context) {
     return writeChange(context, args, (survey) => {
       const id = roomArg(survey.plan, args['room'])
@@ -111,6 +143,7 @@ const splitTool: GridTool = {
         ...(args['door_width'] !== undefined ? { doorWidth: args['door_width'] as number } : {}),
         ...(args['door_from'] !== undefined ? { doorFrom: args['door_from'] as Direction } : {}),
         ...(args['door_distance'] !== undefined ? { doorDistance: args['door_distance'] as number } : {}),
+        ...standingArgs(args),
       })
     })
   },
@@ -203,7 +236,7 @@ const renameTool: GridTool = {
   description:
     'Use this when the person asks to call a room something else, to use it for something else, what its floor, walls, ceiling or skirting are finished in, or whether it is heated or cooled: "the front room is a bedroom now", "the room names in Spanish", "tile the kitchen floor", "the bathroom walls are tiled", "the lanai is not air-conditioned", "the garage is heated now". '
     + 'conditioned says whether the room is in the living area under air (grid_areas): unstated, a room is under air unless it is used for parking, and outdoor space never is. '
-    + 'It changes the room\'s name, its use (none to leave it unstated), its finishes (by the person\'s own names; none takes one out), or more than one, and nothing else, and answers with which of Grid\'s checks now look at the room and which no longer do: they go by its use, never its name. A zone of an open-plan room takes finishes too: its part of the room is finished in them. '
+    + 'It changes the room\'s name, its use (none to leave it unstated), its finishes (by the person\'s own names; none takes one out), or more than one, and nothing else, and answers with which of Grid\'s checks now look at the room and which no longer do: they go by its use, never its name. A new use names the fixtures and furniture standing in the room (desks in a room that is a meeting room now): items remove takes them out in the same call. A zone of an open-plan room takes finishes too: its part of the room is finished in them. '
     + 'Do not use for finishes in many rooms at once, for one wall face, for a band such as a splashback, or for no skirting: use grid_set_finishes. Do not use to change a room\'s size (grid_move_room_side) or its id. It replaces the plan file unless out is given.',
   args: {
     plan: PLAN_ARG,
@@ -215,14 +248,16 @@ const renameTool: GridTool = {
     ceiling_finish: NAME('Its ceiling finish, or none to take it out.', 'Painted plasterboard'),
     skirting_finish: NAME('Its skirting, or none to take it out.', 'Oak skirting'),
     conditioned: { type: 'string', enum: ['yes', 'no'], description: 'yes when the room is heated or cooled, so in the living area under air; no when it is not, so in the total under roof only.', examples: ['no', 'yes'] },
+    items: ITEMS_ARG(['keep', 'remove'], 'the room, with a new use'),
+    item_kinds: ITEM_KINDS_ARG,
     out: OUT_ARG,
   },
-  outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), checks: objectSchema({ now: listSchema(STRING), noLonger: listSchema(STRING) }) } },
+  outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), checks: objectSchema({ now: listSchema(STRING), noLonger: listSchema(STRING) }), standing: STANDING_OUTPUT } },
   run(args, context) {
     return writeChange(context, args, (survey) => {
       const id = roomArg(survey.plan, args['room'])
       const finishes = Object.fromEntries((['floor', 'wall', 'ceiling', 'skirting'] as const).filter((surface) => args[`${surface}_finish`] !== undefined).map((surface) => [surface === 'wall' ? 'walls' : surface, args[`${surface}_finish`] as string]))
-      return renameRoom(survey, id, { ...(args['name'] !== undefined ? { name: args['name'] as string } : {}), ...(args['use'] !== undefined ? { use: args['use'] as UseOrNone } : {}), ...(Object.keys(finishes).length === 0 ? {} : { finishes }), ...(args['conditioned'] === undefined ? {} : { conditioned: args['conditioned'] === 'yes' }) })
+      return renameRoom(survey, id, { ...(args['name'] !== undefined ? { name: args['name'] as string } : {}), ...(args['use'] !== undefined ? { use: args['use'] as UseOrNone } : {}), ...(Object.keys(finishes).length === 0 ? {} : { finishes }), ...(args['conditioned'] === undefined ? {} : { conditioned: args['conditioned'] === 'yes' }), ...standingArgs(args) })
     })
   },
 }

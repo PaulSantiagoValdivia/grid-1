@@ -106,6 +106,15 @@ the same facts as data; a view also returns its picture. A length argument is me
 
 In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)).
 
+A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
+`use`) names the fixtures and furniture standing in each room it makes, counted by kind
+("In \"Meeting 8\": 8 × desk, kept where they stand"), and a split names any its new wall runs
+through (CNT-63). `items` says what becomes of them in the same call: `keep` (the default),
+`remove`, or on a split `move`, which sets each item in the new wall's way on the side its middle
+is on, clear of the wall. `item_kinds` limits the choice to some kinds (`desk`), and the others are
+kept. The answer's `standing` lists, per room, the ids standing in it and those `kept`, `removed`
+and `moved`.
+
 Every change answers with what it changed, what it guessed and what it could not keep, and
 names the plan by its path in the project, so its size does not grow with the building. When a
 brief is kept beside the plan, it answers with each of its lines met or missed too, and a size
@@ -615,6 +624,32 @@ name the person gives; `grid_view view=<name>` and `grid draw --view <name>` cal
 same record. A name already saved is refused unless `replace` is true. The app's 3D view opens
 at a record handed to it (`Canvas3D`'s `camera`), and the stills are taken with the same
 settings (`recordCamera`), so the person and the agent see the same picture.
+
+### A picture to show a person: look=presentation
+
+Read this when the person wants a 3D picture to show someone else: a hero shot for a listing or a
+brochure, a sales picture of a house. `grid_view kind=3d look=presentation` (VEW-93) draws the same
+model through the same camera in a look of its own:
+
+- the walls light, or in the tone their wall type's material names ("Brick", "White render", set
+  with `grid_change_type`), as finishes are tinted;
+- the roof in a tint of its own; a sky behind the building in place of the page; the plot as a lawn
+  and no ground grid;
+- a soft shadow on the ground, cast by the core from the still's light (the sun at a moment with
+  `sun`, else Grid's own light) by what casts the sun's shadows, laid several times with the light
+  turned `shadowSpread` each way, so its edge fades;
+- the site as it is stated (`grid_change_site`): the plot, paving (open over a pool inside it, in
+  every 3D view), pools and ponds or lakes. Nothing is added that the plan does not hold;
+- a roofed outdoor space (a porch, a lanai, a carport) on square posts (`porchPostSize`): its own
+  edges are drawn as posts at their ends and no farther apart than `porchPostSpacing`, and a
+  straight outside wall it shares with the house (one wall down the side of both) is opened over the
+  porch's stretch. A wall of the building carries the roof where it stands; a railing stays. The
+  plan is not changed: only the picture stands it on posts.
+
+With no `tilt`, `tilt_by`, `camera` or `view`, it looks `presentationTilt` (15°) down, so the sky
+shows; framing is `fit` as always, to the building. The answer says what the look drew and how many
+edges stand on posts. `look` is refused for `kind=3d` with any other value, and `presentation` for
+any other kind. A camera standing in a room keeps only the colours and the sky through the glass.
 
 ### Standing in a room: kind=eye
 
