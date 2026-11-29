@@ -407,8 +407,8 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
         if (along !== null && along.length > 0) parapet = { height, pieces: along }
       }
       // LVL-31: a roof over part of the floor is laid over that part; the rest with nothing above
-      // takes the flat roof Grid lays, at the floor's clear height.
-      // Over the part with nothing above (`open`), that is all of `pieces`. A sliver the two
+      // takes the flat roof Grid lays, at the floor's clear height. Over the part with nothing above
+      // (`open`), that is all of `pieces`. A sliver the two
       // outlines leave between them, under `areaReported`, is no roof of its own.
       const part = shape?.cover == null || shape.roof.over === 'open' ? null : shape.cover
       const covered = part === null ? pieces : (cutOutline('intersection', pieces, [part]) ?? pieces)
@@ -417,7 +417,9 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
       const sides = shape === null ? null : overhangSides(shape.roof)
       const higherOutlines = higher.map((f) => outlineOf(f.id)).flatMap((o) => (outlineKnown(o) && o.pieces.length > 0 ? [o.pieces] : []))
       const grownOut = shape === null || sides === null ? null : grownByOverhang(covered, shape.frame, sides)
-      const grownCovered = grownOut === null ? covered : higherOutlines.length === 0 ? grownOut : (cutOutline('difference', grownOut, higherOutlines) ?? covered)
+      // LVL-31: and never over the flat roof beside it.
+      const cutBack = rest.length === 0 ? higherOutlines : [...higherOutlines, rest]
+      const grownCovered = grownOut === null ? covered : cutBack.length === 0 ? grownOut : (cutOutline('difference', grownOut, cutBack) ?? covered)
       const grown = rest.length === 0 ? grownCovered : (cutOutline('union', grownCovered, [rest]) ?? pieces)
       const overhangArea = grownOut === null ? 0 : Math.max(0, multiArea(grownCovered) - multiArea(covered))
       const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, shape === null ? raisedRooms(sliceOf(floor.id), clear) : [])

@@ -12,6 +12,7 @@ import { validatePlan } from '../validate'
 import { planEnvelope } from '../envelope'
 import { floorRoofShape, roomHeadroom, wallTopProfile } from '../roofs'
 import { roofCover } from '../roofCover'
+import { cutOutline, multiArea } from '../polygons'
 
 type Raw = Record<string, unknown>
 
@@ -112,6 +113,14 @@ describe('a roof over part of its floor', () => {
     // The slope runs over the extension and the wall it leans on; the flat roof over the rest of the house.
     expect(flat[0]!.area).toBeCloseTo(10.3 * 8.3 - 6.3 * 0.3, 6)
     expect(roof.area).toBeCloseTo(10.3 * 8.3 + 6.3 * 4, 6)
+  })
+
+  it('keeps an overhang of the roof over the extension off the flat roof beside it', () => {
+    const plan = parseFloorPlan({ ...JSON.parse(JSON.stringify(house({ rooms: ['kitchen'] }, { upper: false }))), floors: [{ id: 'ground', name: 'Ground', level: 0, height: 2.7, roof: { ...ROOF, over: { rooms: ['kitchen'] }, overhang: 0.5 } }] })
+    const roof = planEnvelope(plan).floors[0]!.roof!
+    const sloped = roof.facets.filter((f) => f.plane.gx !== 0 || f.plane.gy !== 0)
+    expect(roof.overhangArea!).toBeGreaterThan(0)
+    expect(multiArea(cutOutline('intersection', sloped[0]!.pieces, [roof.flat!.pieces]) ?? [])).toBeLessThan(1e-6)
   })
 
   it('refuses an over that names neither rooms nor an outline, or both', () => {
