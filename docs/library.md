@@ -66,6 +66,10 @@ none. A kind may be named by a plain word for it, as a room's use may: `WC`, `lo
 `lavatory` are a toilet, `tub` a bath, `washbasin` a basin, `fridge-freezer` a fridge, `cooker`
 an oven, `wall cabinet` a wall unit.
 
+Counters and joinery (CNT-62), each a fixture: `counter` 2.40 × 0.60 (0.90 high), `bar-counter`
+a counter 3.00 × 0.60 (1.10 high), `bench` 1.80 × 0.45 (0.45 high) and `joinery` 1.20 × 0.60
+(0.90 high), each straight; a curve, stools and a pass are the item's own.
+
 Points (CNT-52), which take no floor, one entry of each kind by its kind's name, the size its
 symbol is drawn at and the height it is shown at: `extinguisher` 0.40 × 0.40 (1.00 high), `aed`
 0.40 × 0.40 (1.20), `call-point` 0.30 × 0.30 (1.40), `first-aid` 0.40 × 0.40 (1.40), `sensor`
@@ -271,6 +275,7 @@ Each is worth a look; the item is drawn and measured either way.
 | `item/overlap` | It stands in another item by more than 5 mm (`itemOverlap`) |
 | `item/leaves-room` | More than 0.005 m² of its footprint lies past its room's edge where no wall stands (`itemLeavesRoom`) |
 | `item/clearance-blocked` | A wall, or another item, stands in the clear floor it keeps in front of it, or behind it or at a side (CNT-47) |
+| `item/pass-astray` | It names an opening as its pass (`pass`) whose hole it does not reach into, or one the plan does not have; the opening is read as before (CNT-62) |
 
 These come with the checks every item has, in [plan-file.md](plan-file.md#fixtures).
 

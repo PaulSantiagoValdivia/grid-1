@@ -17,7 +17,7 @@ import { floorOf } from './floors'
 import type { Holes } from './innerPoint'
 import { pointInPolygon, poleOfInaccessibility } from './innerPoint'
 import { itemKindDefinition, liesUnderfoot } from './itemKinds'
-import { isItemKind, itemFootprint, itemName, itemNounSaid, type Item } from './items'
+import { isItemKind, itemFootprint, itemName, itemNounSaid, standsInPass, type Item } from './items'
 import type { FloorPlan, Opening, PlanIndex, Wall } from './plan'
 import type { Said, Value } from '../messages/say'
 import { english, name, num, said } from '../messages/say'
@@ -873,7 +873,8 @@ export function itemUseIssues(plan: FloorPlan, index: PlanIndex, broken: Readonl
     const floor = floorOf(wall)
     const here = items.filter((item) => floorOf(item) === floor)
     if (here.length === 0) continue
-    const obstacles = here.map((item) => ({ id: item.id, outline: itemFootprint(item), height: item.height }))
+    // CNT-62: an item standing in the opening as its serving pass does not block it.
+    const obstacles = here.filter((item) => item.pass !== opening.id || !standsInPass(item, index)).map((item) => ({ id: item.id, outline: itemFootprint(item), height: item.height }))
     if (opening.type === 'window') {
       for (const by of windowCover(wall, opening, obstacles).by) {
         const item = here.find((i) => i.id === by.id)!
