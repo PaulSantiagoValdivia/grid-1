@@ -26,7 +26,7 @@
   nothing above is one more level facet at the floor's clear height, also in `flat` (`pieces`,
   `bottom`). `floorRoofShape` gives `cover` (null over the whole floor), and `roofOverRoom` says
   whether a room is under the roof. `roomHeadroom` of a room outside it has `underRoof: false`.
-- Rooms text has no words for `over` yet, and `grid describe --as rooms` leaves it out.
+- Rooms text has no words for `over` yet: `grid describe --as rooms` gives a floor whose roof states it as a `raw floor` line, which keeps it, and writes no roof line for it.
 - New code `floor/roof-over-misplaced` (`worth-a-look`): a room `over` names that is not a room of
   the floor (it is left out of what the roof covers), or a roof that covers none of its floor (it
   is not laid).

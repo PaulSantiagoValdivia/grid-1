@@ -624,7 +624,7 @@ beside the stated one. A wall with no height takes the roof's top only inside it
 a wall stated `exterior` still rises to the roof. A room `over` names that is not on the floor is
 left out, and a roof that covers none of its floor is not laid (`floor/roof-over-misplaced`).
 `grid_set` takes it as `roofOver`: `open`, `rooms kitchen utility`, `outline 0,8 6,8 6,12 0,12`, or
-`whole`. Rooms text has no words for it yet, and its read-back leaves it out.
+`whole`. Rooms text has no words for it yet: its read-back keeps such a roof on a `raw floor` line.
 
 What it cuts:
 

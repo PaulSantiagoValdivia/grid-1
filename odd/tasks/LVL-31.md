@@ -63,9 +63,9 @@ A roof that states no `over` reads exactly as before.
 - `packages/cli/src/mcp/setTool.ts`: `grid_set` takes `roofOver`: `open`, `rooms <id> ...`,
   `outline x,y x,y x,y`, or `whole` to take `over` off; set on the roof given in words or on each
   named floor's roof. Changing a roof's words keeps its `over`, as it keeps its rooflights.
-- Rooms text (`packages/floorplan/src/rooms/`) is another change's area now: its roof line does
-  not write `over` yet, and its read-back of a plan that states it says so the way it says any
-  field it cannot write. Left for later, named in the report.
+- Rooms text (`packages/floorplan/src/rooms/`): its roof line does not write `over` yet. Its
+  read-back keeps a roof that states it on a `raw floor` line (`roofHasLines` is false for it, as
+  for a roof with dormers), so writing the text again keeps it.
 - Docs: `docs/plan-file.md` (sloped roofs), `docs/tool-server.md` if it lists grid_set's
   arguments. Fragment `changes/LVL-31.md`.
 
