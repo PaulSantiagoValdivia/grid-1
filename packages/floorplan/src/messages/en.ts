@@ -2033,6 +2033,8 @@ export const en = {
   'tool.schedule.outside': "outside",
   'measure.rule.height': "A room is as high as the plan states for it. When it states none, the room is as high as the lowest solid wall round it, since a level ceiling rests on all of them; dividing lines stand no height and are left out. Under a roof its floor states, a room that states no height is as high as the roof over it, given from its lowest to its highest.",
   'tool.answer.inEnglish': "This tool's own words are in English yet: its codes, ids and figures are the same in every language, so retell them in the person's language.",
+  'tool.answer.lacked': "Grid has no words in {language} for this, so this answer is in English: its codes, ids and figures are the same in every language, so retell them in the person's language.",
+  'tool.answer.noSuchLanguage': "Grid knows no language by {language}, so this answer is in English: name a language by its tag, such as es, de or pt-BR.",
   'state.roomOnFloor': "{room} on {floor}",
   'state.notLookedAt.nothing': "; not looked at: nothing it is made of could be measured",
   'state.leavesOut': "leaves out {rooms}, which could not be measured",

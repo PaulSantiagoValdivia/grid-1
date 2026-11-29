@@ -387,7 +387,7 @@ const sheetTool: GridTool = {
           ...(args['roomSizes'] === undefined ? {} : { roomSizes: args['roomSizes'] as boolean }),
           ...(args['split'] === true ? { split: true } : {}),
         }
-        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, sheetMaking(context, loaded))
+        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language']), args['date'] as string | undefined, sheetMaking(context, loaded))
         const written = { pdf: project.relative(done.written.pdf), svgs: done.written.svgs.map((file) => project.relative(file)), pngs: done.written.pngs.map((file) => project.relative(file)) }
         const files = [written.pdf, ...written.svgs.flatMap((svg, i) => [svg, written.pngs[i]!])].map(quoted)
         const several = files.length > 3
@@ -409,7 +409,7 @@ const sheetTool: GridTool = {
         : given !== undefined
           ? parseSheetWordsChecked(given, planFloors(loaded.plan).map((floor) => floor.id))
           : readSheetWords(project, file, loaded, undefined)
-      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, true, sheetMaking(context, loaded))
+      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language']), args['date'] as string | undefined, true, sheetMaking(context, loaded))
       const written = project.relative(done.written)
       const lines = [`Wrote ${quoted(written)} in the project folder: ${done.pages.length} pages.`]
       if (done.note) lines.push(done.note)

@@ -60,7 +60,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: four more, the help of --what, --csv, --units and --decimal.
   'packages/cli/src/command/export.ts': [39, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
-  'packages/cli/src/command/language.ts': [2, 'command'],
+  // MSG-39: one fewer, a word that is no language tag is answered, not refused.
+  'packages/cli/src/command/language.ts': [1, 'command'],
   // CMD-43: three more, the --from refusals.
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
@@ -278,7 +279,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/seenTool.ts': [16, 'tools'],
   // CMD-38: two more, the rooms grammar resource's title and description.
   // MSG-34: one more, the refusal of a language that is no language tag.
-  'packages/cli/src/mcp/serveTools.ts': [4, 'tools'],
+  // MSG-39: one fewer, that refusal is gone.
+  'packages/cli/src/mcp/serveTools.ts': [3, 'tools'],
   // CMD-38: the whole rooms grammar, by topic, for the agent.
   // WRT-74: one more, the example of a room line with its number and facts.
   // CNT-41: four more, the site's lines.
@@ -329,7 +331,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: a table written as a file: its refusals of floor all, out, state and an unknown tool.
   'packages/cli/src/mcp/tableExport.ts': [5, 'tools'],
   // MSG-24: grid_words, its description, arguments, answers, refusals and the hint other answers add.
-  'packages/cli/src/mcp/wordsTool.ts': [31, 'tools'],
+  // MSG-39: two fewer, the hint other answers add moved to mcp/closingLine.ts.
+  'packages/cli/src/mcp/wordsTool.ts': [29, 'tools'],
+  // MSG-39: the two wordings of that hint, moved from wordsTool.ts.
+  'packages/cli/src/mcp/closingLine.ts': [2, 'tools'],
   // MSG-33: one more, the head of a refusal that lists every fault of a call.
   // CNT-61: two more, an entry of a list argument refused.
   'packages/cli/src/mcp/toolkit.ts': [31, 'agent'],

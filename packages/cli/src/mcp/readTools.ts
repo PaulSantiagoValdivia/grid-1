@@ -3150,7 +3150,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const { drawn: read, measured } = viewLoadedFor(asRead, args['state'])
     // MSG-11: the drawing's own words in the language asked for, else the plan's own. MSG-22: the
     // floor the plan names in no list, named in it.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     const loaded = spokenPlan(read, language)
     const survey = surveyPlan(measured === read ? loaded.plan : spokenPlan(measured, language).plan)
     // VEW-74: floor=all is every floor, unless a floor of the plan has that id.
@@ -3482,7 +3482,7 @@ const describeTool: GridTool = {
     // ARE-75: before or after the work, the plan as it stands then.
     const read = loadedFor(asRead, args['state'])
     // MSG-11: the description in the language asked for, else the plan's own.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     // MSG-22: the floor the plan names in no list, named in that language.
     const loaded = spokenPlan(read, language)
     const s = speakerFor(language, read.plan.display?.decimal ?? 'point')
@@ -3672,7 +3672,7 @@ const checkTool: GridTool = {
       // COD-8: the firm's own standards beside the plan, when it has a file of them.
       const firm = firmForCheck(project, file, loaded.plan)
       // MSG-11: the language asked for, else the plan's own, with its messages loaded.
-      const language = await languageFor(askedLanguage(args['language'], 'language'), loaded.plan)
+      const language = await languageFor(askedLanguage(args['language']), loaded.plan)
       const request = { ...(floor ? { floor } : {}), ...(args['country'] ? { country: args['country'] as string } : {}), ...(firm ? { firm } : {}), language }
       // CMD-51: kept with the plan version for the same request; in another language the words
       // Grid has none for are listened for as it is worked out, so it is worked out each time.
