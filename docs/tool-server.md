@@ -614,6 +614,32 @@ same record. A name already saved is refused unless `replace` is true. The app's
 at a record handed to it (`Canvas3D`'s `camera`), and the stills are taken with the same
 settings (`recordCamera`), so the person and the agent see the same picture.
 
+### A picture to show a person: look=presentation
+
+Read this when the person wants a 3D picture to show someone else: a hero shot for a listing or a
+brochure, a sales picture of a house. `grid_view kind=3d look=presentation` (VEW-93) draws the same
+model through the same camera in a look of its own:
+
+- the walls light, or in the tone their wall type's material names ("Brick", "White render", set
+  with `grid_change_type`), as finishes are tinted;
+- the roof in a tint of its own; a sky behind the building in place of the page; the plot as a lawn
+  and no ground grid;
+- a soft shadow on the ground, cast by the core from the still's light (the sun at a moment with
+  `sun`, else Grid's own light) by what casts the sun's shadows, laid several times with the light
+  turned `shadowSpread` each way, so its edge fades;
+- the site as it is stated (`grid_change_site`): the plot, paving (open over a pool inside it, in
+  every 3D view), pools and ponds or lakes. Nothing is added that the plan does not hold;
+- a roofed outdoor space (a porch, a lanai, a carport) on square posts (`porchPostSize`): its own
+  edges are drawn as posts at their ends and no farther apart than `porchPostSpacing`, and a
+  straight outside wall it shares with the house (one wall down the side of both) is opened over the
+  porch's stretch. A wall of the building carries the roof where it stands; a railing stays. The
+  plan is not changed: only the picture stands it on posts.
+
+With no `tilt`, `tilt_by`, `camera` or `view`, it looks `presentationTilt` (15°) down, so the sky
+shows; framing is `fit` as always, to the building. The answer says what the look drew and how many
+edges stand on posts. `look` is refused for `kind=3d` with any other value, and `presentation` for
+any other kind. A camera standing in a room keeps only the colours and the sky through the glass.
+
 ### Standing in a room: kind=eye
 
 Read this when the person asks what a room looks like from inside ("stand me in the kitchen

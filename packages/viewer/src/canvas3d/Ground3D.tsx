@@ -49,7 +49,7 @@ export function groundGeometry(ground: BuildingGround): THREE.BufferGeometry {
 /** Nothing is picked on the ground: a click or hover goes to the storey behind it. */
 const NO_RAYCAST = (): void => {}
 
-export function Ground3D({ ground, color }: { ground: BuildingGround; color: string }): JSX.Element {
+export function Ground3D({ ground, color, plotColor = PLOT_COLOR }: { ground: BuildingGround; color: string; plotColor?: string }): JSX.Element {
   const geometry = useMemo(() => groundGeometry(ground), [ground])
   useEffect(() => () => geometry.dispose(), [geometry])
   // Drawn before every other see-through part and writing no depth, so the grid's lines over it
@@ -57,7 +57,7 @@ export function Ground3D({ ground, color }: { ground: BuildingGround; color: str
   return (
     <mesh geometry={geometry} renderOrder={-1} raycast={NO_RAYCAST}>
       <meshBasicMaterial
-        color={ground.plot === true ? PLOT_COLOR : color}
+        color={ground.plot === true ? plotColor : color}
         transparent
         opacity={GROUND_FILL.opacity}
         depthWrite={false}

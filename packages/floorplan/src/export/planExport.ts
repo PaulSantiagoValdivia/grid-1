@@ -247,7 +247,7 @@ function glbSite(plan: FloorPlan, at: readonly [number, number]): BuildingGlbOpt
         ...(ground.tilt === undefined ? {} : { tilt: { ...ground.tilt, at: ground.tilt.at + ground.tilt.x * dx + ground.tilt.y * dy } }),
         pieces: ground.pieces.map((polygon) => polygon.map((ring) => ring.map(([x, y]): [number, number] => [x - dx, y - dy])))
       }
-  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift) })) }
+  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift), ...(block.holes === undefined ? {} : { holes: block.holes.map((hole) => hole.map(shift)) }) })) }
 }
 
 /** CNT-58: the GLB's north and sun options, each only when there is one. */

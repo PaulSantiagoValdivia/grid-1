@@ -5,6 +5,7 @@ import type { PlanBuild } from '../preview/useBuildFrame'
 import type { PlanColors3D } from './usePlanColors'
 import type { BuildingFrame, BuildingGround, BuildingLayout } from './building'
 import { Ground3D } from './Ground3D'
+import { Shadow3D } from './Shadow3D'
 import { Site3D } from './Site3D'
 import { Storey3D, type StoreyPointer } from './Storey3D'
 
@@ -48,6 +49,11 @@ export interface BuildingSceneProps {
    * in place of the fixed one. Grid's own light when left out.
    */
   sun?: SceneSun | null
+  /**
+   * VEW-93: a soft shadow on the ground, as the core casts it from this scene's light
+   * (`softGroundShadow`, `sceneLightToward`): its layers, drawn faintly over each other. None when left out.
+   */
+  groundShadow?: readonly BuildingGround['pieces'][] | null
 }
 
 /** CNT-58: the sun for the scene's light: the way toward it in Three's axes (a unit vector) and its elevation in degrees. */
@@ -73,6 +79,14 @@ function sunLight(sun: SceneSun, from: readonly [number, number, number]): { pos
 }
 
 /**
+ * VEW-93: the way toward the scene's directional light, in Three's axes (not a unit vector): the
+ * sun's at a moment, else Grid's fixed light, which shines from its position toward the origin.
+ */
+export function sceneLightToward(frame: Pick<BuildingFrame, 'shadow'>, sun: SceneSun | null): readonly [number, number, number] {
+  return sun === null ? frame.shadow.position : sun.toward
+}
+
+/**
  * Everything in the 3D scene but the camera, its controls and the ground grid: the app's
  * canvas mounts it, and so does a still (`still/stillScene.tsx`), so a part added here shows
  * in both. It reads no DOM.
@@ -88,7 +102,8 @@ export function BuildingScene({
   pointer,
   ground = null,
   ceilings = false,
-  sun = null
+  sun = null,
+  groundShadow = null
 }: BuildingSceneProps): JSX.Element {
   const { shadow } = frame
   const { roof } = layout
@@ -131,7 +146,8 @@ export function BuildingScene({
         )
       )}
 
-      {ground !== null && <Ground3D ground={ground} color={colors.background} />}
+      {ground !== null && <Ground3D ground={ground} color={colors.ground ?? colors.background} {...(colors.plot === undefined ? {} : { plotColor: colors.plot })} />}
+      {ground !== null && groundShadow !== null && groundShadow.length > 0 && <Shadow3D ground={ground} layers={groundShadow} />}
       {/* CNT-60: the site on the ground: neighbours, fences, paths, paving, trees and pools. */}
       {ground !== null && ground.site.length > 0 && <Site3D ground={ground} />}
     </>
