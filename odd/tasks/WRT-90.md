@@ -42,10 +42,12 @@ behind thin walls, and Grid measures and checks them:
 - `packages/floorplan/src/rooms/site.ts` and `compile.ts` (the dispatch only): the new kinds, the
   everyday words and the bare `fence` / `hedge` / `garden` / `lawn` lines; `bays <n>`.
 - `packages/cli/src/quantities/site.ts`: the estimate lines and data in the site answer.
-- `packages/rules/src/result/inspect.ts`, `catalogue.ts`: codes `site/thing-under-building`,
-  `site/thing-past-boundary` and `site/canopy-over-building`, worth a look; the drawn-only line
-  says the things are measured now.
-- `packages/cli/src/quantities/query.ts`, `geometry.ts`, `draw/partBoxes.ts`: the things as parts.
+- `packages/rules/src/result/inspect.ts`, `catalogue.ts`: codes `plan/site-thing-under-building`,
+  `plan/site-thing-past-boundary` and `plan/site-canopy-over-building` (beside the site's other
+  `plan/` codes), worth a look, from two new tolerances (`siteThingUnder`, `siteThingPast`); the
+  drawn-only line says the things are measured now.
+- `packages/cli/src/quantities/query.ts` (part kind `site`), `quantities/measure.ts` and
+  `mcp/toolkit.ts` (`what=between`), `draw/partBoxes.ts` (a crop): the things as parts.
 - The drawing's order (viewer), the DXF layers, the 3D blocks and the comparison's words get an
   entry per new kind, so every reader keeps working.
 - Words in `messages/en.ts` and `es.ts`; docs in `docs/plan-file.md`, `docs/rooms-first.md` and
@@ -55,6 +57,7 @@ behind thin walls, and Grid measures and checks them:
 
 ## Done
 
+- `packages/cli/src/mcp/__tests__/siteThingParts.test.ts`: find, count, between and crop.
 - `packages/floorplan/src/rooms/__tests__/siteKinds.test.ts`: each new kind and everyday word
   written, read back and written again; an unknown kind kept as other.
 - `packages/floorplan/src/geometry/__tests__/siteThings.test.ts`: lengths, areas, estimate groups,

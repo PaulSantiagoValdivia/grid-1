@@ -35,6 +35,11 @@
   ponds, bike stores and pergolas in square metres), the parking bays stated, the soft remainder
   of the plot, and where things stand; data `things[]` gains `length`, `area` and `bays`, and new
   `estimate`, `bays`, `softRemainder` and `placing`.
+- `grid_fields`, `grid_find` and `grid_count` ask of the site's things as parts of kind `site`,
+  with the fields `site kind`, `label`, `length`, `area` and `bays`; `grid_measure what=between`
+  takes a site thing's id for `from` or `to` (`kind: "site"` in its answer); `grid_view`'s `crop`
+  frames one by its id ("site thing").
+- `grid_change_site` takes `bays`, and its answer's things line no longer says "drawn only".
 - New codes, worth a look: `plan/site-thing-under-building`, `plan/site-thing-past-boundary` and
   `plan/site-canopy-over-building`, from two new tolerances, `siteThingUnder` (0.05 m²) and
   `siteThingPast` (0.1 m). A road or a street is never said to reach past the boundary.

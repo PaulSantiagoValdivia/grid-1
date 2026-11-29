@@ -246,7 +246,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // SHT-27: one more, grid_view's line for the access marks.
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
   // VEW-91: two more, grid_measure's levels and its refusal.
-  'packages/cli/src/mcp/readTools.ts': [434, 'tools'],
+  // WRT-90: one more, a site thing measured that cannot be drawn.
+  'packages/cli/src/mcp/readTools.ts': [435, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -378,7 +379,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-67: four more, the zone, seats, desks and covers fields.
   // CNT-51: five more, the finish fields.
   // VEW-80: eight more, the geometry fields' descriptions and the refusals of a test, a group and a sum of coordinates.
-  'packages/cli/src/quantities/query.ts': [58, 'tools'],
+  // WRT-90: two more, the site thing's kind and bays fields.
+  'packages/cli/src/quantities/query.ts': [60, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   'packages/cli/src/quantities/seats.ts': [4, 'notYet'],
