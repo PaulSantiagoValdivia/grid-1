@@ -312,6 +312,8 @@ parts that carried none to take out; its data's `parts` lists each part changed 
 set, taken out and its number. Rooms text writes them on a room's line too
 ([rooms-first.md](rooms-first.md)).
 
+Parking bays are not among these kinds, and columns by shape and size, with their metres and volume, are `grid_takeoff`'s to give. On a plan that draws parking bays or columns, `grid_find`, `grid_count`, `grid_areas` and `grid_describe` (`for=agent`, by room or by wall) end their text with a line that says so.
+
 ## The label, and retelling a report
 
 Every answer's text starts with "General guidance, not your local rules", and its data carries

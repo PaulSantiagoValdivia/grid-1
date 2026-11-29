@@ -183,7 +183,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-80: two more, the plan-as-data page's.
   'packages/cli/src/guide/docPages.ts': [24, 'agent'],
   // CNT-46: ten more, the car park's question.
-  'packages/cli/src/guide/guide.ts': [90, 'agent'],
+  // CMD-63: eight more, the guide's section on structure and the site.
+  'packages/cli/src/guide/guide.ts': [98, 'agent'],
   'packages/cli/src/guide/paragraphs.ts': [16, 'agent'],
   'packages/cli/src/guide/resources.ts': [3, 'agent'],
   // VEW-75: kind=eye's camera: where it stands and looks, its lens, tilt and perspective, and their refusals.
