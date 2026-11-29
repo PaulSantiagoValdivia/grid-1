@@ -59,6 +59,7 @@ const ORDER = [
   'grid_start_works',
   'grid_phase_from',
   'grid_start_fit_out',
+  'grid_copy_plan',
   'grid_tidy',
   'grid_set',
   'grid_set_facts',
@@ -209,7 +210,9 @@ describe('tools/list', () => {
     // could only write as the plan file's JSON, so the 3D views showed a terrace house free-standing.
     // 70 since CNT-61: every room of a house furnished with its use's usual set in one call, which
     // agents did one piece of furniture a call, and gave up before every room was furnished.
-    expect((await listed()).length).toBeLessThanOrEqual(70)
+    // 71 since CMD-60: a plan copied to a new option file, which agents did by renaming a room with
+    // out and renaming it back.
+    expect((await listed()).length).toBeLessThanOrEqual(71)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
@@ -246,7 +249,7 @@ describe('tools/list', () => {
 
   it('says the units are metres wherever a tool takes or gives a length', async () => {
     for (const tool of await full()) {
-      if (['grid_describe', 'grid_check', 'grid_preview', 'grid_preview_sync', 'grid_export', 'grid_sheet', 'grid_mark_start', 'grid_mark_seen', 'grid_mirror', 'grid_rename_room', 'grid_project', 'grid_words', 'grid_remove_item', 'grid_add_storey', 'grid_remove_building', 'grid_set_party_wall'].includes(tool.name)) continue
+      if (['grid_describe', 'grid_check', 'grid_preview', 'grid_preview_sync', 'grid_export', 'grid_sheet', 'grid_mark_start', 'grid_mark_seen', 'grid_mirror', 'grid_rename_room', 'grid_project', 'grid_words', 'grid_remove_item', 'grid_add_storey', 'grid_remove_building', 'grid_set_party_wall', 'grid_copy_plan'].includes(tool.name)) continue
       expect(tool.description, tool.name).toMatch(/metres/)
     }
   })
@@ -348,6 +351,7 @@ describe('the tools on a two-bedroom flat', () => {
     grid_start_works: { out: 'surveyed.json' },
     grid_phase_from: { before: 'plan.json', after: 'wider.json', out: 'works.json' },
     grid_start_fit_out: { base: 'plan.json', plan: 'fit-out.json' },
+    grid_copy_plan: { out: 'option-b.json', name: 'Option B' },
     grid_tidy: { all: true, out: 'tidied.json' },
     grid_set: { parts: ['bed2'], set: { floorOffset: 0.02 }, out: 'set.json' },
     grid_set_facts: { parts: ['bed2'], set: { department: 'Sales' }, out: 'facts.json' },
