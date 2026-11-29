@@ -175,13 +175,13 @@ Notes for agents and people changing this repository.
   `bin/grid.mjs`, a committed launcher that runs it, because npm links bins at install time. Its end-to-end tests run that file as a
   child process; `npm test` builds it first. Every option is strict: an unknown, repeated or
   meaningless one is refused by name.
-- `grid serve` (CMD-5, `packages/cli/src/mcp/`) is the tool server an agent uses: 70 tools named
+- `grid serve` (CMD-5, `packages/cli/src/mcp/`) is the tool server an agent uses: 71 tools named
   `grid_…`, in a fixed order (`grid_project` first, `projectTool.ts` (CMD-18); `grid_help` second (CMD-52, `helpTool.ts`); then reading tools by the requests they answer, the problem report
   last of them (CMD-13, `src/report/`, which sends nothing), then the preview and the preview
   page's own call (VEW-4, `previewTools.ts`), the
   export, the sheet, the start marker (WRT-8), the seen mark (MSG-10, `seenTool.ts`), the brief (BRF-1,
   `briefTool.ts`), Grid's words in the person's language (MSG-24, `wordsTool.ts`), the last change undone and an earlier version restored (CMD-44, `versionTools.ts`), and the tools that change the plan, tidy's fixes where walls meet (WRT-36,
-  `tidyTool.ts`), a fit-out started on a base plan (WRT-75, `fitOutTool.ts`, its plan `edit/fitOut.ts`), any other field of a part set by id (CMD-42, `setTool.ts`, its change `edit/set.ts`), facts of the person's own and a room's number (WRT-74, `factsTool.ts`, its change
+  `tidyTool.ts`), a fit-out started on a base plan (WRT-75, `fitOutTool.ts`, its plan `edit/fitOut.ts`), a plan copied to a new option file (CMD-60, `copyTool.ts`, and `grid copy`), any other field of a part set by id (CMD-42, `setTool.ts`, its change `edit/set.ts`), facts of the person's own and a room's number (WRT-74, `factsTool.ts`, its change
   `edit/facts.ts`), the finishes of many rooms, per wall face and in height bands (CNT-51, `finishesTool.ts`, its change `edit/finishes.ts`), a stair between two floors (LVL-21, `stairTools.ts`, its changes `edit/stairs.ts`,
   its rooms text line `packages/floorplan/src/rooms/stairs.ts`), the buildings of a site (LVL-23, `buildingTools.ts`, its change `edit/buildings.ts`) and one of them read back, written, added to, taken out and placed again (CMD-47, the changes in `edit/buildingEdits.ts`, its parts found by `edit/buildingParts.ts`), the floors' floor-to-floor, written as their levels (LVL-24, `levelsTool.ts`, its change `edit/levels.ts`, the levels read in `packages/floorplan/src/geometry/floorToFloor.ts`), fixtures and furniture added against a wall,
   moved and taken out, and rooms furnished with their usual sets (CNT-45, `itemTools.ts`, its changes `edit/items.ts`, CNT-61's `edit/furnish.ts`, its rooms text line
@@ -194,7 +194,7 @@ Notes for agents and people changing this repository.
   `__tests__/toolList.test.ts` holds each list under a ceiling in tokens.
   Every answer goes through `budget.ts` (CMD-39), which keeps it to about 20 KB and adds `whole`
   and, on the reading tools, `page` to every tool's arguments.
-  Each is written once in `readTools.ts`, `writeTools.ts`, `previewTools.ts`, `reportTool.ts`, `seenTool.ts`, `briefTool.ts`, `wordsTool.ts`, `tidyTool.ts`, `fitOutTool.ts`, `setTool.ts`, `factsTool.ts`, `finishesTool.ts`, `stairTools.ts`, `levelsTool.ts`, `itemTools.ts`, `parkingTools.ts`, `siteTools.ts`, `contextTools.ts`, `planTool.ts`, `traceTool.ts`, `annotateTool.ts`, `versionTools.ts` or `viewTool.ts`; `toolkit.ts` turns its argument list into both the input schema and the
+  Each is written once in `readTools.ts`, `writeTools.ts`, `previewTools.ts`, `reportTool.ts`, `seenTool.ts`, `briefTool.ts`, `wordsTool.ts`, `tidyTool.ts`, `fitOutTool.ts`, `copyTool.ts`, `setTool.ts`, `factsTool.ts`, `finishesTool.ts`, `stairTools.ts`, `levelsTool.ts`, `itemTools.ts`, `parkingTools.ts`, `siteTools.ts`, `contextTools.ts`, `planTool.ts`, `traceTool.ts`, `annotateTool.ts`, `versionTools.ts` or `viewTool.ts`; `toolkit.ts` turns its argument list into both the input schema and the
   check. The measuring is in `src/quantities/` (CNT-9's asking across parts by their fields and
   facts, for `grid_fields`, `grid_find` and `grid_count`, in `query.ts`), the changes in `src/edit/`, the views in
   `src/draw/views.ts`. A 3D picture is taken from one camera record (VEW-3,

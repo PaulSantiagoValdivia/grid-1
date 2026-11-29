@@ -1,5 +1,5 @@
 /**
- * The `grid` command, which `ongrid` runs too: `init`, `write`, `edit`, `mark`, `diff`, `check`,
+ * The `grid` command, which `ongrid` runs too: `init`, `write`, `edit`, `copy` (CMD-60), `mark`, `diff`, `check`,
  * `describe`, the reading tools' commands (`areas`, `schedule`, `takeoff`, `measure`, `count`, `find`,
  * `fields`, `compare` and `brief`, CMD-48, `read.ts`), `draw`, `export`, `tidy`, `occupancy`, `serve`
  * and `mcp`, the same server under the name an agent's host types (`npx -y ongrid mcp`, CMD-9).
@@ -116,6 +116,12 @@ const COMMANDS = {
     usage: EDIT_USAGE,
     summary: EDIT_SUMMARY,
     // Each verb takes its own options: grid edit <verb> --help.
+    options: {},
+  },
+  // CMD-60: the tool server's grid_copy_plan, run as grid edit copy.
+  copy: {
+    usage: 'grid copy [<plan.json>] --out <file.json> [--name <name>] [--replace] [--json] [--project <folder>]',
+    summary: 'Copies the plan to a new file, as written, to start another option from it; the plan stays as it is.',
     options: {},
   },
   mark: {
@@ -328,6 +334,10 @@ async function drawingCommand(io: CommandIo, projectOption: string | undefined, 
 async function runCommand(name: CommandName, args: readonly string[], io: CommandIo): Promise<number> {
   if (name === 'edit') {
     await runEdit(args, io.cwd, (text) => io.stdout(text))
+    return EXIT_OK
+  }
+  if (name === 'copy') {
+    await runEdit(['copy', ...args], io.cwd, (text) => io.stdout(text), 'copy')
     return EXIT_OK
   }
   if (isReadCommand(name)) return (await runRead(name, args, io.cwd, (text) => io.stdout(text))) ? EXIT_FAILED_ON : EXIT_OK

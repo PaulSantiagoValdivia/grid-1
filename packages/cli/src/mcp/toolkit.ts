@@ -580,7 +580,7 @@ export function wallArg(plan: FloorPlan, wall: unknown): string {
 }
 
 /** What a measure between two things may name: a wall, an opening or a room. */
-export type ThingKind = 'wall' | 'opening' | 'room' | 'item'
+export type ThingKind = 'wall' | 'opening' | 'room' | 'item' | 'site'
 
 /**
  * A wall, opening or room the call named, by id, and which of them it is. An id two kinds
@@ -588,14 +588,14 @@ export type ThingKind = 'wall' | 'opening' | 'room' | 'item'
  * nearest id of any kind.
  */
 export function thingArg(plan: FloorPlan, thing: unknown, argument: string): { kind: ThingKind; id: string } {
-  const kinds: ReadonlyArray<[ThingKind, readonly string[]]> = [['wall', plan.walls.map((w) => w.id)], ['opening', plan.openings.map((o) => o.id)], ['room', plan.rooms.map((r) => r.id)], ['item', (plan.items ?? []).map((i) => i.id)]]
+  const kinds: ReadonlyArray<[ThingKind, readonly string[]]> = [['wall', plan.walls.map((w) => w.id)], ['opening', plan.openings.map((o) => o.id)], ['room', plan.rooms.map((r) => r.id)], ['item', (plan.items ?? []).map((i) => i.id)], ['site', (plan.site?.things ?? []).map((t) => t.id)]]
   for (const [kind, ids] of kinds) if (ids.includes(thing as string)) return { kind, id: thing as string }
   for (const [kind, ids] of kinds) {
     const found = idInPlan(ids, thing)
     if (found !== undefined) return { kind, id: found }
   }
-  const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id)]
-  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room or fixture' : ' or room'} of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`)
+  const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id), ...(plan.site?.things ?? []).map((t) => t.id)]
+  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'} or site thing of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`)
 }
 
 /** Every plan argument takes the same: a path inside the project. */

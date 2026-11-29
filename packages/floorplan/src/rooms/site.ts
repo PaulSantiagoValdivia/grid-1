@@ -22,9 +22,16 @@
  *   site country <name or code>           where it will be built (C10)
  *   site address "<address>"              the site's address, as the person writes it (CNT-50)
  *   site name "<name>"                    the site's own name: "Harbour House" (CNT-50)
- *   site <fence|gate|path|paving|tree|pool> [<id>] <points | at x,y> [width <m>] [canopy <m>]
- *        [height <m>] [id <id>] ["<label>"]
- *                                         one of the site's things, never a wall or a room
+ *   site <kind> [<id>] <points | at x,y> [width <m>] [canopy <m>] [height <m>] [bays <n>]
+ *        [id <id>] ["<label>"]
+ *                                         one of the site's things, never a wall or a room: a
+ *                                         kind of `SITE_THING_KINDS` (WRT-90: parking, lawn,
+ *                                         road, hedge, light and the rest), or a garden's word
+ *                                         for one (`SITE_THING_WORDS_READ`: garden, patio,
+ *                                         drive, bed, car-park, jetty, lamp ...), kept as its
+ *                                         label; a word Grid does not know, followed by its
+ *                                         points or `at`, is kept as `other` with it as label
+ *   fence|hedge|garden|lawn ...           WRT-90: the same as `site fence ...` and so on
  *
  * `street` and `setback` lines need the boundary in the same text, so an edge's number or side
  * always means the boundary written beside them. `grid write` keeps what the text does not write
@@ -33,15 +40,49 @@
  *
  * Pure: words in, the plan's `site` and `north` out.
  */
-import { SITE_THING_KINDS, SiteSchema, type FloorPlan, type Site, type SiteThing, type SiteThingKind } from '../types/floorplan'
+import { SITE_THING_KINDS, SITE_THING_SHAPES, SiteSchema, type FloorPlan, type Site, type SiteThing, type SiteThingKind } from '../types/floorplan'
 import { metres, numberOf, pointOf, isPointWord, RoomsStop, type LineWord, type PlainNumbers, PLAIN_METRES } from './words'
 import { GROUND_LINE_WORD, PLINTH_LINE_WORD, SLOPE_LINE_WORD, fallOfWords, groundLineOfWords, plinthOfWords, slopeLines, type GroundWords } from './ground'
 import { english, said } from '../messages/say'
 
 type P = readonly [number, number]
 
+/** WRT-90: the site's things a line may write with no `site` in front. */
+export const BARE_THING_WORDS: readonly string[] = ['fence', 'hedge', 'garden', 'lawn']
+
 /** The first words of the lines this file reads. */
-export const SITE_LINE_WORDS: readonly string[] = ['site', 'plot', 'street', 'streets', 'setback', 'setbacks', 'north', GROUND_LINE_WORD, SLOPE_LINE_WORD, PLINTH_LINE_WORD]
+export const SITE_LINE_WORDS: readonly string[] = ['site', 'plot', 'street', 'streets', 'setback', 'setbacks', 'north', GROUND_LINE_WORD, SLOPE_LINE_WORD, PLINTH_LINE_WORD, ...BARE_THING_WORDS]
+
+/**
+ * WRT-90: the everyday words for the site's things a `site` line reads as a kind, the word kept as
+ * the thing's label when the line gives none.
+ */
+export const SITE_THING_WORDS_READ: Readonly<Record<string, SiteThingKind>> = {
+  garden: 'lawn',
+  grass: 'lawn',
+  patio: 'paving',
+  drive: 'paving',
+  driveway: 'paving',
+  bed: 'planting',
+  'planting-bed': 'planting',
+  'car-park': 'parking',
+  carpark: 'parking',
+  'bike-shed': 'bike-store',
+  jetty: 'deck',
+  boardwalk: 'deck',
+  lamp: 'light',
+  'lighting-point': 'light',
+  curb: 'kerb',
+  retaining: 'retaining-wall',
+  'muster-point': 'assembly-point',
+}
+
+/** A site line's word for a kind: the kind itself, an everyday word for one, or null. */
+export function siteThingKindOf(word: string): { kind: SiteThingKind; label: string | null } | null {
+  if ((SITE_THING_KINDS as readonly string[]).includes(word)) return { kind: word as SiteThingKind, label: null }
+  const kind = SITE_THING_WORDS_READ[word]
+  return kind === undefined ? null : { kind, label: word }
+}
 
 /** The sides of the drawing a street or a set-back may name (C4: north is up the drawing). */
 export const DRAWING_SIDES: Readonly<Record<string, P>> = { north: [0, 1], south: [0, -1], east: [1, 0], west: [-1, 0] }
@@ -215,11 +256,20 @@ export function siteEdges(points: readonly P[], streets: readonly (number | { re
 }
 
 /** The things a `site` line may write, and what each takes. */
-const THING_WORDS = new Set(['at', 'width', 'canopy', 'height', 'id'])
+const THING_WORDS = new Set(['at', 'width', 'canopy', 'height', 'id', 'bays'])
+
+/** WRT-90: how a line of each shape is written. */
+const SHAPE_USAGE: Readonly<Record<string, string>> = {
+  line: 'x,y x,y ... [width <m>]',
+  strip: 'x,y x,y ... width <m>',
+  area: 'x,y x,y x,y ...',
+  point: 'at x,y',
+  any: 'at x,y | x,y x,y ...',
+}
 
 /** One of the site's things from the words after `site <kind>`, with its label as written. */
 export function thingOfWords(kind: SiteThingKind, words: readonly LineWord[], at: number, plain: PlainNumbers, fallbackId: string): SiteThing {
-  const usage = `write 'site ${kind} [<id>] ${kind === 'tree' ? 'at x,y [canopy <m>]' : kind === 'path' ? 'x,y x,y ... width <m>' : kind === 'gate' ? 'x,y x,y' : 'x,y x,y x,y ...'} [height <m>] ["<label>"]'.`
+  const usage = `write 'site ${kind} [<id>] ${kind === 'tree' ? 'at x,y [canopy <m>]' : kind === 'gate' ? 'x,y x,y' : kind === 'parking' ? 'x,y x,y x,y ... [bays <n>]' : SHAPE_USAGE[SITE_THING_SHAPES[kind]]} [height <m>] ["<label>"]'.`
   const thing: { -readonly [K in keyof SiteThing]?: SiteThing[K] } = { kind }
   const points: [number, number][] = []
   let i = 0
@@ -241,7 +291,11 @@ export function thingOfWords(kind: SiteThingKind, words: readonly LineWord[], at
       const v = words[i + 1]!
       if (w.text === 'at') thing.at = pointOf(v.text, at, plain)
       else if (w.text === 'id') thing.id = v.text
-      else thing[w.text as 'width' | 'canopy' | 'height'] = numberOf(v.text, at, plain)
+      else if (w.text === 'bays') {
+        const bays = Number(v.text)
+        if (!Number.isInteger(bays) || bays < 0) stop(at, english(said('rooms.site.bays', { word: v.text })))
+        thing.bays = bays
+      } else thing[w.text as 'width' | 'canopy' | 'height'] = numberOf(v.text, at, plain)
       i += 2
     } else stop(at, `'${w.text}' is not understood on a site ${kind} line. ${usage}`)
   }
@@ -271,6 +325,8 @@ export class SiteLines {
   // CNT-49: the ground along edges of the plot, one line each.
   private readonly groundEdges: Array<Written<{ edge: number; start: number; end?: number }>> = []
   private readonly lines: number[] = []
+  // WRT-90: the things of a word Grid does not know, kept as other, said as a warning.
+  private readonly kept: SiteNote[] = []
 
   /** Whether the text writes any site line, north among them. */
   get written(): boolean {
@@ -299,6 +355,8 @@ export class SiteLines {
       return
     }
     if (kw === 'plot') return this.readPlot(t.slice(1), at, plain)
+    // WRT-90: `fence ...`, `hedge ...`, `garden ...` and `lawn ...`, a thing with no `site` in front.
+    if (BARE_THING_WORDS.includes(kw)) return this.thing(kw, words.slice(1), at, plain)
     // ARE-62: `ground <m>`, the field `site ground <m>` writes too. CNT-49: and the ground on a slope.
     if (kw === GROUND_LINE_WORD) return this.groundLine(groundLineOfWords(t.slice(1), at, plain), at)
     // WRT-79: `plinth <m>`, the same level as `ground -<m>`, written once with it.
@@ -314,11 +372,7 @@ export class SiteLines {
       this.boundary = { value: points, line: at }
       return
     }
-    if (what !== undefined && (SITE_THING_KINDS as readonly string[]).includes(what)) {
-      const n = this.things.filter((x) => x.value.kind === what).length + 1
-      this.things.push({ value: thingOfWords(what as SiteThingKind, words.slice(2), at, plain, `${what}-${n}`), line: at })
-      return
-    }
+    if (what !== undefined && siteThingKindOf(what) !== null) return this.thing(what, words.slice(2), at, plain)
     const field = (key: string, value: unknown): void => {
       const had = this.fields.get(key)
       if (had !== undefined) stop(at, `site ${key} is written on line ${had.line} already: write it once.`)
@@ -339,7 +393,26 @@ export class SiteLines {
     }
     // CNT-50: the site's address and its own name, kept as written: never looked up.
     if ((what === 'address' || what === 'name') && rest.length > 0) return field(what, words.slice(2).map((w) => w.text).join(' '))
+    // WRT-90: a word Grid does not know, with the points or the place of a thing after it: kept
+    // as a thing of kind other, the word its label, and said.
+    if (what !== undefined && /^[a-z][a-z-]*$/.test(what) && (rest.filter(isPointWord).length >= 2 || rest[0] === 'at' || rest[1] === 'at')) {
+      return this.thing(what, words.slice(2), at, plain)
+    }
     stop(at, `write 'site boundary x,y x,y x,y ...', 'site origin x,y', 'site location <latitude>,<longitude>', 'site elevation <m>', 'ground <m>', 'site country <name>', 'site address "<address>"', 'site name "<name>"' or one of the site's things: 'site <${SITE_THING_KINDS.join('|')}> ...'.`)
+  }
+
+  /**
+   * WRT-90: one of the site's things, from its kind's word (a kind, an everyday word for one, or
+   * an unknown word, kept as `other`) and the words after it.
+   */
+  private thing(word: string, rest: readonly LineWord[], at: number, plain: PlainNumbers): void {
+    const known = siteThingKindOf(word)
+    const kind = known?.kind ?? 'other'
+    const n = this.things.filter((x) => x.value.kind === kind).length + 1
+    const made = thingOfWords(kind, rest, at, plain, `${kind}-${n}`)
+    const label = known === null ? word : known.label
+    this.things.push({ value: made.label === undefined && label !== null ? { ...made, label } : made, line: at })
+    if (known === null) this.kept.push({ code: 'rooms/site-thing-other', line: at, message: english(said('rooms.site.other', { line: at, word, kinds: SITE_THING_KINDS.join(', ') })) })
   }
 
   /** CNT-49: a `ground` line: its level, or the sides or the fall (each written once), or an edge's levels. */
@@ -384,7 +457,7 @@ export class SiteLines {
    */
   finish(extent: readonly [number, number, number, number] | null): { site?: Site; north?: number; problems: SiteNote[]; warnings: SiteNote[] } {
     const problems: SiteNote[] = []
-    const warnings: SiteNote[] = []
+    const warnings: SiteNote[] = [...this.kept]
     const out: { site?: Site; north?: number; problems: SiteNote[]; warnings: SiteNote[] } = { problems, warnings }
     if (this.north !== null) out.north = this.north.value
     if (this.lines.length === 0) return out
@@ -492,6 +565,7 @@ function thingLine(thing: SiteThing): string {
   if (thing.width !== undefined) words.push(`width ${metres(thing.width)}`)
   if (thing.canopy !== undefined) words.push(`canopy ${metres(thing.canopy)}`)
   if (thing.height !== undefined) words.push(`height ${metres(thing.height)}`)
+  if (thing.bays !== undefined) words.push(`bays ${thing.bays}`)
   if (!first) words.push(`id ${quote(thing.id)}`)
   if (thing.label !== undefined) words.push(quote(thing.label))
   return words.join(' ')
