@@ -27,8 +27,8 @@ import { tryRoomShape, type RoomShape } from './room'
 import { roomZones } from './zones'
 import { pointInPolygon } from './innerPoint'
 import { intersectionArea, ringOf, union } from './polygons'
-import { tolerance } from './tolerances'
-import { wallPlanSlices } from './wall'
+import { limit, tolerance } from './tolerances'
+import { wallPlanSlices, wallSlicePolygon } from './wall'
 import { nearestFloorId } from './levels'
 import { metresText } from './rounding'
 import type { Issue } from './validate'
@@ -105,6 +105,11 @@ interface Frame {
   readonly front: Vec2
   readonly width: number
   readonly depth: number
+  /**
+   * CNT-62: the curve it is bent to, when it is: `radius` to its middle line and `side`, -1 with
+   * the centre behind it, 1 with the centre in front of it.
+   */
+  readonly curve?: { readonly radius: number; readonly side: 1 | -1 }
 }
 
 function frameOf(item: Item): Frame {
@@ -116,21 +121,111 @@ function frameOf(item: Item): Frame {
     across: { x: cos, y: sin },
     front: { x: -sin, y: cos },
     width: item.size[0],
-    depth: item.size[1]
+    depth: item.size[1],
+    ...(item.curve === undefined ? {} : { curve: { radius: item.curve.radius, side: item.curve.centre === 'front' ? 1 : -1 } })
   }
 }
 
-/** A point given in shares of the item: `u` from -0.5 (its left) to 0.5, `v` from -0.5 (its back) to 0.5 (its front). */
+/**
+ * A point given in shares of the item: `u` from -0.5 (its left) to 0.5, `v` from -0.5 (its back)
+ * to 0.5 (its front). CNT-62: on a curved item `u` runs along its curve and `v` across it, so a
+ * share of its width is a share of its length along its middle line.
+ */
 function point(f: Frame, u: number, v: number): Vec2 {
-  const a = u * f.width
-  const b = v * f.depth
+  let a = u * f.width
+  let b = v * f.depth
+  if (f.curve !== undefined) {
+    const { radius, side } = f.curve
+    const turn = a / radius
+    // From the curve's centre, `radius` behind (or in front of) its middle, out to the point.
+    const out = radius - side * b
+    a = out * Math.sin(turn)
+    b = side * (radius - out * Math.cos(turn))
+  }
   return { x: f.at.x + f.across.x * a + f.front.x * b, y: f.at.y + f.across.y * a + f.front.y * b }
 }
 
-/** The floor an item covers: its four corners, counter-clockwise, back left first. */
+/**
+ * CNT-62: the points along a line of the item at `v`, from `u0` to `u1`: its two ends when it is
+ * straight; on a curved item one more at every `arcStep` it turns, so the line follows the curve.
+ */
+function along(f: Frame, v: number, u0: number, u1: number): Vec2[] {
+  const steps = f.curve === undefined ? 1 : Math.max(1, Math.ceil((Math.abs(u1 - u0) * f.width) / f.curve.radius / tolerance('arcStep')))
+  const out: Vec2[] = []
+  for (let i = 0; i <= steps; i++) out.push(point(f, u0 + ((u1 - u0) * i) / steps, v))
+  return out
+}
+
+/** A box between two corners in shares of the item, counter-clockwise, its long sides following a curve. */
+function boxOf(f: Frame, u0: number, v0: number, u1: number, v1: number): Vec2[] {
+  return [...along(f, v0, u0, u1), ...along(f, v1, u1, u0)]
+}
+
+/**
+ * The floor an item covers: its four corners, counter-clockwise, back left first. CNT-62: a curved
+ * item's back and front follow its curve, a point at every `arcStep` it turns.
+ */
 export function itemFootprint(item: Item): Vec2[] {
+  return boxOf(frameOf(item), -0.5, -0.5, 0.5, 0.5)
+}
+
+/**
+ * CNT-62: the floor an item covers as convex pieces, for the checks that measure how far two
+ * shapes reach into each other: its footprint when it is straight; a curved item's footprint cut
+ * across at every `arcStep` it turns.
+ */
+export function itemPieces(item: Item): Vec2[][] {
   const f = frameOf(item)
-  return [point(f, -0.5, -0.5), point(f, 0.5, -0.5), point(f, 0.5, 0.5), point(f, -0.5, 0.5)]
+  if (f.curve === undefined) return [itemFootprint(item)]
+  const back = along(f, -0.5, -0.5, 0.5)
+  const front = along(f, 0.5, -0.5, 0.5)
+  const pieces: Vec2[][] = []
+  for (let i = 0; i + 1 < back.length; i++) pieces.push([back[i]!, back[i + 1]!, front[i + 1]!, front[i]!])
+  return pieces
+}
+
+/** CNT-62: how far two items reach into each other, by their convex pieces: the deepest of any two. */
+function itemsPenetration(a: readonly (readonly Vec2[])[], b: readonly (readonly Vec2[])[]): number {
+  let deepest = 0
+  for (const p of a) for (const q of b) deepest = Math.max(deepest, convexPenetration(p, q))
+  return deepest
+}
+
+/**
+ * CNT-62: what is wrong with the curve an item is bent to, or null when it can be drawn: its
+ * inner side must stay short of the curve's centre (`radius` more than half its depth), and its
+ * length along its middle line must not run past a whole turn.
+ */
+export function itemCurveFault(item: Pick<Item, 'size' | 'curve'>): 'tight' | 'past-turn' | null {
+  if (item.curve === undefined) return null
+  if (!(item.curve.radius > item.size[1] / 2)) return 'tight'
+  if (item.size[0] / item.curve.radius > 2 * Math.PI) return 'past-turn'
+  return null
+}
+
+/**
+ * CNT-62: the stools along an item's front (`stools`), each a circle `stoolSize` across, its back
+ * at the item's front, spread evenly along its length. Empty for an item that states none.
+ */
+export function itemStools(item: Item): Vec2[][] {
+  const count = item.stools ?? 0
+  if (count === 0) return []
+  const f = frameOf(item)
+  const size = limit('stoolSize')
+  const v = 0.5 + size / 2 / f.depth
+  const out: Vec2[][] = []
+  for (let i = 0; i < count; i++) {
+    const u = -0.5 + (i + 0.5) / count
+    const middle = point(f, u, v)
+    const ring: Vec2[] = []
+    const steps = 16
+    for (let k = 0; k < steps; k++) {
+      const t = (2 * Math.PI * k) / steps
+      ring.push({ x: middle.x + (size / 2) * Math.cos(t), y: middle.y + (size / 2) * Math.sin(t) })
+    }
+    out.push(ring)
+  }
+  return out
 }
 
 /** The room an item stands in: the smallest room on its floor whose floor holds the item's middle, or null. */
@@ -176,7 +271,8 @@ function penOf(f: Frame): SymbolPen {
     width: f.width,
     depth: f.depth,
     point: (u, v) => point(f, u, v),
-    box: (u0, v0, u1, v1) => [point(f, u0, v0), point(f, u1, v0), point(f, u1, v1), point(f, u0, v1)],
+    box: (u0, v0, u1, v1) => boxOf(f, u0, v0, u1, v1),
+    along: (v, u0 = -0.5, u1 = 0.5) => along(f, v, u0, u1),
     ellipse,
     circle: (u, v, r, steps = 16) => ellipse(u, v, r / f.width, r / f.depth, steps),
     roundedBox: (u0, v0, u1, v1, r, steps = 4) => {
@@ -206,7 +302,11 @@ function penOf(f: Frame): SymbolPen {
  */
 export function itemSymbol(item: Item): ItemSymbol | null {
   const definition = itemKindDefinition(item.kind)
-  return definition === undefined ? null : definition.symbol(penOf(frameOf(item)))
+  if (definition === undefined) return null
+  const symbol = definition.symbol(penOf(frameOf(item)))
+  // CNT-62: and its stools in front of it.
+  const stools = itemStools(item)
+  return stools.length === 0 ? symbol : { rings: [...symbol.rings, ...stools], lines: symbol.lines }
 }
 
 /**
@@ -233,11 +333,16 @@ export function itemSolid(item: Item): ItemBlock[] {
   const blocks = (definition.solid?.(pen, item.height) ?? box())
     .map((b) => ({ outline: b.outline, bottom: Math.max(0, b.bottom), top: Math.min(item.height, b.top) }))
     .filter((b) => b.top > b.bottom && b.outline.length >= 3)
-  const solid = blocks.length > 0 || !(item.height > 0) ? blocks : box()
+  const shaped = blocks.length > 0 || !(item.height > 0) ? blocks : box()
+  // CNT-62: its stools, each a drum to the share of its height a stool's seat stands at.
+  const solid = [...shaped, ...itemStools(item).map((ring) => ({ outline: ring, bottom: 0, top: item.height * STOOL_SHARE }))]
   // CNT-55: lifted by its elevation, so a wall unit hangs where it is hung.
   const lift = itemElevation(item)
   return lift === 0 ? solid : solid.map((b) => ({ outline: b.outline, bottom: b.bottom + lift, top: b.top + lift }))
 }
+
+/** CNT-62: the share of a counter's height its stools' seats are drawn at in 3D, Grid's own way of drawing. */
+const STOOL_SHARE = 0.7
 
 // ── The floor it takes ───────────────────────────────────────────────────────────────────────
 
@@ -337,6 +442,14 @@ function boundsOf(points: readonly Vec2[]): Bounds {
 
 const meet = (a: Bounds, b: Bounds): boolean => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
 
+/** CNT-62: `wallsRunInto` for an item's convex pieces (`itemPieces`): each wall by the deepest any piece reaches into it. */
+function wallsPiecesRunInto(pieces: readonly (readonly Vec2[])[], walls: readonly { readonly wall: Wall; readonly slices: readonly (readonly Vec2[])[]; readonly box: Bounds }[]): { wall: string; depth: number }[] {
+  if (pieces.length === 1) return wallsRunInto(pieces[0]!, walls)
+  const deepest = new Map<string, number>()
+  for (const piece of pieces) for (const { wall, depth } of wallsRunInto(piece, walls)) deepest.set(wall, Math.max(depth, deepest.get(wall) ?? 0))
+  return [...deepest].map(([wall, depth]) => ({ wall, depth })).sort((a, b) => b.depth - a.depth)
+}
+
 /** The solid walls a footprint reaches into past `itemIntoWall`, each with how far, deepest first. */
 export function wallsRunInto(footprint: readonly Vec2[], walls: readonly { readonly wall: Wall; readonly slices: readonly (readonly Vec2[])[]; readonly box: Bounds }[]): { wall: string; depth: number }[] {
   const box = boundsOf(footprint)
@@ -426,6 +539,14 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       broken.add(item.id)
       continue
     }
+    // CNT-62: a curve its depth or its length cannot be bent to.
+    const curveFault = itemCurveFault(item)
+    if (curveFault !== null) {
+      const values = { item: noun, radius: m(item.curve!.radius), depth: m(item.size[1]), length: m(item.size[0]) }
+      issues.push(issue(item.id, 'item/bad-curve', said(`issue.item/bad-curve.${curveFault}`, values), 'error'))
+      broken.add(item.id)
+      continue
+    }
     if (!isItemKind(item.kind)) {
       issues.push(
         issue(
@@ -487,11 +608,18 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
     const noun = itemNounSaid(item)
     const room = itemRoom(item, rooms)
     const point = isPointKind(item.kind)
-    if (!point && room === null && rooms.some(({ room: r }) => floorOf(r) === floorOf(item))) {
+    // CNT-62: the serving pass it stands in: it stands across two rooms there, by design.
+    const inPass = item.pass !== undefined && standsInPass(item, index)
+    if (item.pass !== undefined && !inPass) {
+      const opening = index.plan.openings.find((o) => o.id === item.pass)
+      const key = opening === undefined ? 'issue.item/pass-astray.unknown' : 'issue.item/pass-astray'
+      issues.push(hitIssue(item.id, 'item/pass-astray', said(key, { item: noun, opening: name(item.pass) }), opening === undefined ? [] : [opening.id]))
+    }
+    if (!point && !inPass && room === null && rooms.some(({ room: r }) => floorOf(r) === floorOf(item))) {
       const at = pointSaid(metresText(item.at[0]), metresText(item.at[1]))
       issues.push(issue(item.id, 'item/outside-rooms', said('issue.item/outside-rooms', { item: noun, at }), 'warning'))
     }
-    const into = point ? [] : wallsRunInto(itemFootprint(item), wallsByFloor.get(floorOf(item)) ?? [])
+    const into = point ? [] : wallsPiecesRunInto(itemPieces(item), wallsByFloor.get(floorOf(item)) ?? [])
     if (into.length > 0) {
       const named = joined(
         into.slice(0, 3).map((w) => said('issue.item/into-wall.by', { wall: name(w.wall), depth: m(w.depth) })),
@@ -502,7 +630,7 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       issues.push(issue(item.id, 'item/into-wall', said(key, { item: noun, walls: named, more }), 'warning'))
     }
     // CNT-21: the part of its footprint past the room's floor where no wall stands.
-    if (!point && room !== null) {
+    if (!point && !inPass && room !== null) {
       const shape = rooms.find((r) => r.room === room)!.shape
       const outside = footprintOutside(itemFootprint(item), shape, wallsByFloor.get(floorOf(item)) ?? [])
       if (outside > tolerance('itemLeavesRoom')) {
@@ -543,7 +671,7 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
   }
 
   // CNT-20: items standing in each other, and the clear floor an item keeps in front of it.
-  const footprints = placed.map((item) => ({ item, footprint: itemFootprint(item), box: boundsOf(itemFootprint(item)) }))
+  const footprints = placed.map((item) => ({ item, footprint: itemFootprint(item), pieces: itemPieces(item), box: boundsOf(itemFootprint(item)) }))
   for (let i = 0; i < footprints.length; i++) {
     const a = footprints[i]!
     for (let j = 0; j < i; j++) {
@@ -553,7 +681,7 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       // does a sink or a hob set into a worktop, or one item hung wholly above another.
       if (liesUnderfoot(a.item.kind) || liesUnderfoot(b.item.kind)) continue
       if (isInsetKind(a.item.kind) || isInsetKind(b.item.kind) || heightsMeet(a.item, b.item) <= tolerance('itemOverlap')) continue
-      const depth = convexPenetration(a.footprint, b.footprint)
+      const depth = itemsPenetration(a.pieces, b.pieces)
       if (depth <= tolerance('itemOverlap')) continue
       issues.push(hitIssue(a.item.id, 'item/overlap', said('issue.item/overlap', { item: itemNounSaid(a.item), other: itemNameSaid(b.item), depth: m(depth) }), [b.item.id]))
     }
@@ -564,7 +692,7 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       const zoneBox = boundsOf(zone)
       const walls = wallsRunInto(zone, wallsByFloor.get(floorOf(item)) ?? [])
       // CNT-55: what hangs above the cut, or is set into a worktop, stands in no clear floor.
-      const others = footprints.filter((o) => o.item.id !== item.id && !liesUnderfoot(o.item.kind) && !isRaised(o.item) && !isInsetKind(o.item.kind) && floorOf(o.item) === floorOf(item) && meet(zoneBox, o.box) && convexPenetration(zone, o.footprint) > tolerance('itemOverlap'))
+      const others = footprints.filter((o) => o.item.id !== item.id && !liesUnderfoot(o.item.kind) && !isRaised(o.item) && !isInsetKind(o.item.kind) && floorOf(o.item) === floorOf(item) && meet(zoneBox, o.box) && itemsPenetration([zone], o.pieces) > tolerance('itemOverlap'))
       if (walls.length === 0 && others.length === 0) continue
       const what = joined(
         [...others.map((o) => itemNameSaid(o.item)), ...walls.map((w) => said('issue.item/clearance-blocked.wall', { wall: name(w.wall) }))],
@@ -587,6 +715,23 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
     }
   }
   return issues
+}
+
+/**
+ * CNT-62: whether an item stands in the opening it names as its pass (`pass`): the opening is on
+ * its floor and its footprint reaches into the opening's hole through the wall.
+ */
+export function standsInPass(item: Item, index: PlanIndex): boolean {
+  const opening = index.plan.openings.find((o) => o.id === item.pass)
+  if (opening === undefined) return false
+  const wall = index.wallsById.get(opening.wall)
+  if (wall === undefined || floorOf(wall) !== floorOf(item)) return false
+  try {
+    const hole = wallSlicePolygon(wall, opening.offset, opening.offset + opening.width)
+    return itemsPenetration(itemPieces(item), [hole]) > tolerance('itemOverlap')
+  } catch {
+    return false
+  }
 }
 
 const BUILT_IN_NAMES: readonly string[] = BUILT_IN_ITEMS.map((entry) => entry.name)

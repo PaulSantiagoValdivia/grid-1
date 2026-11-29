@@ -1183,7 +1183,10 @@ fume cupboard, a lab bench, a safety shower, a kennel, an exam table, a clinical
 fixture: it takes the floor it stands on. Or a bathroom's or a kitchen's fitting (CNT-55): a
 `bidet`, a `urinal`, a `vanity`, a `double-basin`, a `towel-radiator`, a `shower-screen`, a
 `sink`, a `hob`, an `oven`, a `fridge`, a `tall-unit`, a `wall-unit`, and a commercial kitchen's
-`range`, `fryer`, `prep-table`, `dishwasher` and `hood`, drawn with their label. A `kind` written
+`range`, `fryer`, `prep-table`, `dishwasher` and `hood`, drawn with their label. Or a counter or
+built-in joinery (CNT-62): a `counter` (a shop's, a café's or a bar's, a top on a solid base), a
+`bench` (a built-in bench seat) and `joinery` for any other built-in unit, drawn with its label;
+`bar` is read as a counter and `banquette` as a bench. A `kind` written
 in a plain word for one is read as it, whatever its capitals: `WC`, `loo` and `lavatory` are
 `toilet`, `tub` is `bath`, `washbasin` is `basin`, `fridge-freezer` is `fridge`; a word that is
 none is named with the kind it most likely means. Or a point (CNT-52): an `extinguisher`, an `aed`, a
@@ -1199,7 +1202,20 @@ each kind by its symbol. Each has a `kind`, `at` (the middle of its footprint), 
 `floor`, a `clearance` (metres of clear floor kept in front of it) and `clearSides` (CNT-47:
 `back`, `left` and `right`, the same behind it and at its own left and right, facing out of its
 front), `elevation` (CNT-55: metres from its room's floor to its underside, for a thing hung on a
-wall; its `height` is then its own, underside to top), and `properties`, facts of the person's own (CNT-52, as below). An item may instead name
+wall; its `height` is then its own, underside to top), and `properties`, facts of the person's own (CNT-52, as below).
+CNT-62: any item may be curved, a bar or a bench round a corner of a lounge: `curve` gives the
+`radius` of its middle line in metres, its centre `behind` it (its front bows out, unstated) or
+in `front` of it (it wraps round what it faces). Its `size` is then its length along its middle
+line and its depth across it, and `at` is the middle of that line, halfway along. It is drawn,
+raised in 3D, exported and checked as the curved shape it is, never as a wall; a radius no more
+than half its depth, or a length past a whole turn, is `item/bad-curve` and leaves it out. An
+item may state `stools`, how many stand along its front: they are drawn there, spread along its
+length, each 0.4 m across (`stoolSize`), raised in 3D and counted as seats, and take no floor. And
+`pass`, the id of the opening it stands in as a serving pass (a kitchen's pass, a hatch, a bar's
+opening between two rooms): that opening is then no way through for the routes and is named
+blocked by none, and the item standing in it is not named as blocking it, standing in no room or
+leaving its room. An item that names a pass whose hole it does not reach into, or an opening the
+plan does not have, is `item/pass-astray`, and the opening is read as before. An item may instead name
 a library entry in `library`, which gives what it leaves out (CNT-20, C30: [library.md](library.md)).
 Every other figure is the author's.
 
