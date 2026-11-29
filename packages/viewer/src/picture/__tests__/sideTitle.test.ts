@@ -57,7 +57,7 @@ describe("an elevation's and a section's title (VEW-92)", () => {
 
 describe('the band under a drawing at a paper scale (VEW-92)', () => {
   const plan = house({ north: 0 })
-  const line = { from: { x: -1, y: 3 }, to: { x: 13, y: 3 } }
+  const line = { from: { x: -1, y: 3 }, to: { x: 13, y: 3 }, toward: 'left' as const }
 
   it('draws the title and a scale bar under an elevation only when asked', () => {
     const plain = facadePicture(plan, { side: 'east' })
