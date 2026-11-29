@@ -1978,6 +1978,8 @@ export const es: Messages = {
   'tool.schedule.outside': "exterior",
   'measure.rule.height': "Una estancia tiene la altura que el plano indica para ella. Cuando no indica ninguna, la estancia tiene la altura del muro macizo más bajo que la rodea, ya que un techo plano se apoya en todos ellos; las líneas divisorias no tienen altura y se dejan fuera. Bajo una cubierta que indica su planta, una estancia que no indica altura tiene la de la cubierta que tiene encima, dada de la más baja a la más alta.",
   'tool.answer.inEnglish': "Esta herramienta aún escribe sus propias palabras en inglés: sus códigos, identificadores y cifras son los mismos en todos los idiomas, así que cuénteselas a la persona en su idioma.",
+  'tool.answer.lacked': "Grid no tiene palabras en {language} para esto, así que esta respuesta está en inglés: sus códigos, identificadores y cifras son los mismos en todos los idiomas, así que cuénteselas a la persona en su idioma.",
+  'tool.answer.noSuchLanguage': "Grid no conoce ningún idioma llamado {language}, así que esta respuesta está en inglés: nombre el idioma por su etiqueta, como es, de o pt-BR.",
   'state.roomOnFloor': "{room} en {floor}",
   'state.notLookedAt.nothing': "; no examinado: no se pudo medir nada de lo que lo forma",
   'state.leavesOut': "excluye {rooms}, que no se pudo medir",

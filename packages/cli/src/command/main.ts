@@ -27,7 +27,8 @@ import { TextNotDecoded } from '../fs/textEncoding'
 import { FontsMissing } from '../sheet/fonts'
 import { linkSeats, occupancyFileOf, occupancyText, OccupancyRefused, readOccupancy } from '../occupancy/occupancy'
 import { checkDrawingRequest, drawingIntoProject, drawingLine, drawingOutFiles, makeDrawing, makeSheet, readSheetWords, sheetIntoProject, sheetKindOf, sheetLanguage, type SheetRequest } from '../sheet/sheetFile'
-import { askedLanguage, languageFor, spokenPlan } from './language'
+import { askedLanguage, languageFor, spokenPlan, unknownLanguage } from './language'
+import { closingLine, unknownLanguageLine } from '../mcp/closingLine'
 import { inLanguage } from './words'
 import { startToolServer } from '../mcp/serve'
 import { PREVIEW_PORT, startLocalPreview } from '../preview/localServer'
@@ -50,7 +51,7 @@ import { MARKERS_MAX, MarkerRefused } from '../versions/markers'
 import { GitUnread } from '../versions/git'
 import { worldFileName } from '../draw/pictureFiles'
 import { worldFileText } from '../draw/pictureTransform'
-import { say } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, isLanguage, listenForKeys, readLanguage, say } from '@ongrid/floorplan/messages'
 import { checkDrawRequest, DRAW_OPTIONS, drawFormat, drawFile, drawsPng, PNG_TO_TERMINAL, undecidedNote } from './draw'
 import { ALL_FLOORS, approximatedText, checkExportRequest, dxfProfileLine, emptyFloorsText, EXPORT_OPTIONS, exportFile, exportsIntoProject, ExportWriteFailed, floorsText, leftOutText, sheetsText, writeMaterialsBeside } from './export'
 import { DxfProfileRefused } from '../export/dxfProfile'
@@ -750,6 +751,23 @@ async function tableCommand(io: CommandIo, projectOption: string | undefined, pl
   }
 }
 
+/**
+ * MSG-39: a command that takes `--lang`, and after what it wrote, on standard error, the one line
+ * about a language Grid lacks: a word that is no language tag, or words of Grid's said in English.
+ */
+async function runSayingItsLanguage(name: CommandName, args: readonly string[], io: CommandIo): Promise<number> {
+  const { result: code, keys } = await listenForKeys(() => runCommand(name, args, io))
+  const parsed = parseOptions(name, args, { ...COMMANDS[name].options, ...HELP_FLAG })
+  if (parsed.values.has('--help')) return code
+  const asked = textOf(parsed, '--lang')
+  const unknown = unknownLanguage(asked)
+  const language = readLanguage(asked)
+  // A shipped language's own words need no line; with none asked, only the plan's missing words do.
+  const line = unknown !== null ? unknownLanguageLine(unknown) : closingLine(language === null || isLanguage(language) ? DEFAULT_LANGUAGE : language, keys)
+  if (line !== null) io.stderr(`${line}\n`)
+  return code
+}
+
 /** Runs one command line, without `node` and the script. Resolves to the exit code. */
 export async function runGrid(argv: readonly string[], io: CommandIo): Promise<number> {
   const [first, ...rest] = argv
@@ -775,7 +793,7 @@ export async function runGrid(argv: readonly string[], io: CommandIo): Promise<n
     if (!isCommand(first)) {
       throw new UsageError(`There is no command ${JSON.stringify(first)}. Its commands: ${Object.keys(COMMANDS).join(', ')}.`)
     }
-    return await runCommand(first, rest, io)
+    return await (Object.hasOwn(COMMANDS[first].options, '--lang') ? runSayingItsLanguage(first, rest, io) : runCommand(first, rest, io))
   } catch (error) {
     if (error instanceof UsageError) {
       io.stderr(`grid: ${error.message}\n`)

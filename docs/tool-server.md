@@ -374,6 +374,11 @@ the same in every language. See [Languages](languages.md#the-language-setting).
   `grid_compare` and the walk too.
 - Every other tool's own sentences are English yet. Its answer in another language closes with
   one line in that language saying so, for the agent to retell it in the person's language.
+- A language Grid lacks is never an error (MSG-39). A tag Grid ships no words for (`de`) is
+  answered in the plan's words for it, else in English, and the answer closes with one line that
+  names it. A word that is no language tag (`german`) is answered in English, and the one line
+  quotes it and asks for a tag. `grid_set_plan` and `grid_words` write the language into the plan,
+  which holds only tags, so they refuse such a word by name.
 - An answer writes every figure with one decimal mark: the display's, which is the language's
   own (a comma in Spanish) unless the display states one. A CSV cell always takes a point, and its
   lengths are in the display's length unit, named in the column's head (`across ft`).

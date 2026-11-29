@@ -19,9 +19,11 @@ import { READ_TOOLS } from './readTools'
 import { reportProblemTool } from './reportTool'
 import { markSeenTool } from './seenTool'
 import { writeBriefTool } from './briefTool'
-import { wordsHint, wordsTool, WORDS_TOOL_NAME } from './wordsTool'
-import { DEFAULT_LANGUAGE, hasWording, listenForKeys, say, setPlanWords, type Language, type MessageKey } from '@ongrid/floorplan/messages'
+import { wordsTool, WORDS_TOOL_NAME } from './wordsTool'
+import { DEFAULT_LANGUAGE, listenForKeys, setPlanWords, type Language } from '@ongrid/floorplan/messages'
 import { askedAnswerLanguage, LANGUAGE_ARG_NAME, loadShipped, serverReadsLanguage, type Spoken } from './answerLanguage'
+import { closingLine, unknownLanguageLine } from './closingLine'
+import { unknownLanguage } from '../command/language'
 import { diffTool, markStartTool } from './diffTools'
 import { shapedData } from './figures'
 import { checkPage, PageRefused, PAGE_ARG_NAME, WHOLE_ARG_NAME, withinBudget } from './budget'
@@ -122,6 +124,9 @@ export const GRID_TOOLS: readonly GridTool[] = [
   saveViewTool,
 ]
 
+/** MSG-39: the tools that write the language they are given into the plan, which holds only language tags. */
+const WRITES_THE_LANGUAGE: ReadonlySet<string> = new Set([setPlanTool.name, WORDS_TOOL_NAME])
+
 async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promise<ToolAnswer> {
   try {
     const args = readArgs(tool, raw)
@@ -130,11 +135,14 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
     const page = Object.hasOwn(tool.args, PAGE_ARG_NAME) ? undefined : checkPage(args)
     if (!Object.hasOwn(tool.args, WHOLE_ARG_NAME)) delete args[WHOLE_ARG_NAME]
     if (!Object.hasOwn(tool.args, PAGE_ARG_NAME)) delete args[PAGE_ARG_NAME]
+    // MSG-39: a word that is no language tag is a language Grid lacks: the call is made in English
+    // and says so at its end. A tool that writes the language into the plan refuses it itself.
+    const unknown = WRITES_THE_LANGUAGE.has(tool.name) ? null : unknownLanguage(args[LANGUAGE_ARG_NAME])
+    if (unknown !== null) args[LANGUAGE_ARG_NAME] = DEFAULT_LANGUAGE
     // MSG-34: the answer's language, read here for a tool with no language of its own, and the
     // languages Grid ships loaded, so the plan's own can be said as soon as the tool reads it.
     const own = !serverReadsLanguage(tool)
-    const asked = askedAnswerLanguage(own ? undefined : args[LANGUAGE_ARG_NAME])
-    if (asked === null) throw new ToolRefusal(`language takes a language tag, such as en, es, de or pt-BR: ${JSON.stringify(String(args[LANGUAGE_ARG_NAME]).slice(0, 32))} is none.`)
+    const asked = askedAnswerLanguage(own ? undefined : args[LANGUAGE_ARG_NAME]) ?? undefined
     if (!own) delete args[LANGUAGE_ARG_NAME]
     await loadShipped(asked ?? (own ? askedAnswerLanguage(args[LANGUAGE_ARG_NAME]) ?? undefined : undefined))
     const spoken: Spoken = {}
@@ -149,8 +157,9 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
     const { result: made, keys } = guarded.answer
     // MSG-34: the language the answer is in: the one asked, else the plan's, else English.
     const language: Language = (own ? askedAnswerLanguage(args[LANGUAGE_ARG_NAME]) : asked) ?? spoken.display?.language ?? DEFAULT_LANGUAGE
-    // grid_words lists Grid's words for the agent to translate: it closes with neither line.
-    const closing = tool.name === WORDS_TOOL_NAME ? [] : [wordsHint(keys, hasWording), notInLanguage(language, keys)].filter((line): line is string => line !== null)
+    // grid_words lists Grid's words for the agent to translate: it closes with no such line.
+    const line = tool.name === WORDS_TOOL_NAME ? null : unknown === null ? closingLine(language, keys) : unknownLanguageLine(unknown)
+    const closing = line === null ? [] : [line]
     const result = labelled(closing.length === 0 ? made : { ...made, text: [made.text, ...closing].join('\n') }, !LABEL_SILENT_TOOLS.has(tool.name))
     // CMD-22: the figures in the data are written as the text writes them, once, here.
     const shaped = shapedData(tool, args, result.data)
@@ -170,19 +179,6 @@ async function answer(tool: GridTool, raw: unknown, context: ToolContext): Promi
     throw error
   }
 }
-
-/**
- * MSG-34: the one line an answer in a language other than English closes with when the tool said
- * none of its own words in it: its sentences are still English, and the codes and figures are
- * the same in every language.
- */
-function notInLanguage(language: Language, keys: ReadonlyMap<Language, ReadonlySet<MessageKey>>): string | null {
-  if (language === DEFAULT_LANGUAGE || [...(keys.get(language) ?? [])].some((key) => !FRAME_KEYS.some((prefix) => key.startsWith(prefix)))) return null
-  return say(language, 'tool.answer.inEnglish')
-}
-
-/** MSG-34: keys that frame an answer (a note about it, the language a write recorded) and say nothing of whether its own words are in the language. */
-const FRAME_KEYS: readonly string[] = ['tool.answer.', 'tool.budget.', 'write.language.']
 
 let common: ReadonlySet<string> | undefined
 /** CMD-52: the arguments many tools describe alike, listed short, worked out once over every tool. */

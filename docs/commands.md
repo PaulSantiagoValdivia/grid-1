@@ -898,7 +898,9 @@ Grid writes its own words in, the label first. Left out, the plan's own `display
 English. Spanish writes figures with a decimal comma unless the plan's `display.decimal` says
 `point`. Room names stay as the plan writes them, and the codes in brackets stay as they are. The
 Spanish words are a draft translation, not reviewed yet; see [Languages](languages.md). A
-language Grid does not write is refused by name. `grid draw --section` and `--facade` take it too:
+language Grid lacks never fails the command: a tag with no words (`fr`) or a word that is no tag
+(`french`) gives the plan's own words, else English, and one line on standard error says so,
+naming the language. `grid draw --section` and `--facade` take it too:
 the section's title, level names, list of what Grid took and the line on standard error follow it,
 and the level marks keep their decimal point. `grid describe --length walk` walks the plan in the language, and
 `grid sheet` writes its figures in the plan's display units with the language's decimal mark
