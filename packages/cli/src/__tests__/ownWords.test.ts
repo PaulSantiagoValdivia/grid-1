@@ -132,6 +132,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-59: the notes an edit caused, opening its answer.
   'packages/cli/src/edit/caused.ts': [1, 'notYet'],
   'packages/cli/src/edit/merge.ts': [32, 'notYet'],
+  // CMD-65: buildings, flats or rooms moved: the receipt and the refusals.
+  'packages/cli/src/edit/move.ts': [9, 'notYet'],
   'packages/cli/src/edit/types.ts': [18, 'notYet'],
   'packages/cli/src/edit/phases.ts': [8, 'notYet'],
   'packages/cli/src/edit/rename.ts': [9, 'notYet'],
@@ -309,6 +311,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/buildingTools.ts': [55, 'tools'],
   // LVL-24: grid_set_levels, its description and arguments.
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
+  // CMD-65: grid_move, its description, arguments and refusals.
+  'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // CNT-45: the item tools' help and refusals. CNT-47: twelve more, the row and side-clearance arguments. CNT-48: two more, a typical room's usual fixtures.
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.
@@ -732,7 +736,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
     // within the ceiling (odd/tasks/WRT-90.md).
     // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
-    expect(left).toBeLessThanOrEqual(2806)
+    // and CMD-65 19: buildings, flats or rooms moved (edit/move.ts 9) and grid_move (mcp/moveTool.ts 10)
+    // (odd/tasks/CMD-65.md).
+    expect(left).toBeLessThanOrEqual(2825)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
