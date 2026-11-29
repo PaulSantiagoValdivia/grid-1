@@ -49,6 +49,8 @@ export const EDIT_VERBS = {
   trace: 'grid_place_trace',
   // WRT-75: a fit-out started on a base plan.
   'fit-out': 'grid_start_fit_out',
+  // CMD-60: a plan copied to a new option file; grid copy runs it too.
+  copy: 'grid_copy_plan',
 } as const
 
 type Verb = keyof typeof EDIT_VERBS
@@ -65,7 +67,7 @@ function verbOptions(tool: GridTool): OptionSpecs {
   return { ...specs, '--json': { takesValue: false, help: 'Print the answer as JSON.' }, ...PROJECT_OPTION, '--help': { takesValue: false, help: 'Show this help.' } }
 }
 
-export const EDIT_SUMMARY = 'Changes the plan: one sentence of request is one command. Verbs: opening, type, move-side, merge, split, add-room, stretch, rename, mirror, square, place, fill, add-opening, phase, start-works, phase-from, fit-out.'
+export const EDIT_SUMMARY = 'Changes the plan: one sentence of request is one command. Verbs: opening, type, move-side, merge, split, add-room, stretch, rename, mirror, square, place, fill, add-opening, phase, start-works, phase-from, fit-out, copy.'
 export const EDIT_USAGE = 'grid edit <verb> [<plan.json>] [options] [--json] [--project <folder>]'
 
 function editHelp(): string {
@@ -134,7 +136,8 @@ export function asOptions(message: string, tool: GridTool): string {
   return text
 }
 
-export async function runEdit(args: readonly string[], cwd: string, stdout: (text: string) => void): Promise<void> {
+/** `command` is how the verb was typed: `edit copy`, or `copy` for CMD-60's `grid copy`. */
+export async function runEdit(args: readonly string[], cwd: string, stdout: (text: string) => void, command?: string): Promise<void> {
   const [verb, ...rest] = args
   if (verb === undefined || verb === '--help' || verb === '-h') {
     if (verb === undefined) throw new UsageError(`edit needs a verb: ${Object.keys(EDIT_VERBS).join(', ')}. Run grid edit --help for more.`)
@@ -144,14 +147,15 @@ export async function runEdit(args: readonly string[], cwd: string, stdout: (tex
   if (!Object.hasOwn(EDIT_VERBS, verb)) throw new UsageError(`edit has no verb ${JSON.stringify(verb)}. Its verbs: ${Object.keys(EDIT_VERBS).join(', ')}.`)
   const tool = toolOf(verb as Verb)
   const options = verbOptions(tool)
-  const parsed = parseOptions(`edit ${verb}`, withBooleanWords(rest, tool), options)
+  const typed = command ?? `edit ${verb}`
+  const parsed = parseOptions(typed, withBooleanWords(rest, tool), options)
   if (parsed.values.has('--help')) {
-    stdout(helpText(`grid edit ${verb} [<plan.json>] [options]`, `${tool.title}. ${tool.description.replace(/^Use this when /, 'For when ')}`, options))
+    stdout(helpText(`grid ${typed} [<plan.json>] [options]`, `${tool.title}. ${tool.description.replace(/^Use this when /, 'For when ')}`, options))
     return
   }
-  if (parsed.positionals.length > 1) throw new UsageError(`edit ${verb} takes one plan file, but was given ${parsed.positionals.length}.`)
+  if (parsed.positionals.length > 1) throw new UsageError(`${typed} takes one plan file, but was given ${parsed.positionals.length}.`)
   const plan = parsed.positionals[0]
-  if (plan === '-') throw new UsageError(`edit ${verb} reads a plan from a file, not from standard input: name the file.`)
+  if (plan === '-') throw new UsageError(`${typed} reads a plan from a file, not from standard input: name the file.`)
   const given: Record<string, unknown> = plan === undefined ? {} : { plan }
   for (const [name, spec] of Object.entries(tool.args)) {
     const value = parsed.values.get(optionOf(name))

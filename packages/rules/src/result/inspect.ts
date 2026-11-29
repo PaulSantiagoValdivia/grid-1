@@ -24,8 +24,12 @@ import {
   planInState,
   planFloors,
   checkDoorSweeps,
+  siteMeasures,
+  siteThingMeasures,
   siteThingsSaid,
   spokenIn,
+  areaText,
+  metresText,
   tapedLengths,
   tapedMissingSaid,
   validatePlan,
@@ -947,6 +951,21 @@ function inspectRead(read: Extract<Read, { plan: FloorPlan }>, inspectOptions: I
         floors: names.floors
       })
     )
+    // WRT-90: a thing under the building, past the boundary, or a tree's canopy over the building.
+    const placing = siteThingMeasures(plan, siteMeasures(plan)).placing
+    const CODES = { under: 'plan/site-thing-under-building', past: 'plan/site-thing-past-boundary', canopy: 'plan/site-canopy-over-building' } as const
+    for (const p of placing) {
+      const label = said('line.part.siteThing.named', { kind: said(`diff.massing.kind.${p.kind}`), id: name(p.id) })
+      const why =
+        p.what === 'past'
+          ? said('line.part.siteThing.past', { distance: num(metresText(p.amount)) })
+          : p.what === 'canopy'
+            ? said('line.part.siteThing.canopy', { area: num(areaText(p.amount)) })
+            : p.amount === 0
+              ? said('line.part.siteThing.underPoint')
+              : said('line.part.siteThing.underArea', { area: num(areaText(p.amount)) })
+      lines.push(line(CODES[p.what], 'worth-a-look', { kind: 'plan', id: '' }, null, { ...blank(label), also: [p.id], floors: names.floors, said: why }))
+    }
   })
   // CNT-3: a front that names no outside part, and a plan whose y runs down the page.
   stage('orientation', () => {
