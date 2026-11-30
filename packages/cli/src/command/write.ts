@@ -24,6 +24,7 @@ import { TAPED_ROWS_IN_AN_EDIT, tapedRows, tapedTable } from '../taped/table'
 import { TextNotDecoded } from '../fs/textEncoding'
 import { occupancyFileOf } from '../occupancy/occupancy'
 import { comparePlans } from '../quantities/compare'
+import { withOutside } from '../quantities/outside'
 import { displayFor } from '../quantities/units'
 import { surveyPlan } from '../quantities/survey'
 import { siteDescription } from '../quantities/site'
@@ -481,7 +482,9 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   const taped = tapedRows(nextPlan)
   const origin = originOfWrite(nextPlan)
 
-  const verdict = before === null || own === null || nothingToLose(own) ? null : comparePlans(surveyPlan(withPatterns(before)), surveyPlan(withPatterns(nextPlan)), dryRun ? NOW_AND_TEXT : ['the plan before', 'the plan now'], { display: displayFor(undefined, undefined, nextPlan) }).verdict
+  // CMD-66: then what the text does to the outside outline, brief or none.
+  const display = displayFor(undefined, undefined, nextPlan)
+  const verdict = before === null || own === null || nothingToLose(own) ? null : withOutside(comparePlans(surveyPlan(withPatterns(before)), surveyPlan(withPatterns(nextPlan)), dryRun ? NOW_AND_TEXT : ['the plan before', 'the plan now'], { display }).verdict, before, nextPlan, { redrawn: true, display })
   // WRT-4 with LVL-8: the file's opening patterns are kept and name their walls by id, so the plan
   // written is counted with them, and what the new walls keep from being placed is said here.
   const patterns = before?.patterns ?? []
