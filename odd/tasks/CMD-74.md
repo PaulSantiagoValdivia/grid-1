@@ -41,12 +41,12 @@ into with its value, and the difference. Grid checks nothing against the facts: 
 
 ## Done
 
-- `packages/cli/src/quantities/__tests__/queryThrough.test.ts`: on a small cleanroom suite with a
-  pressure fact on each room, the from and into rooms of each door, a fact and a Grid field read
-  through it, the difference across it (as a number, as text with a unit, and missing with
-  mismatched units, an outside side or no swing), conditions, groups and sums on it, and each
-  refusal. It fails before the change (the field names are unknown) and passes after.
-- `packages/cli/src/mcp/__tests__/scheduleAcross.test.ts`: through the tool server, `grid_find`
-  and `grid_count` on the through fields, and `grid_schedule of=openings across=pressure` and
-  `of=doors` giving the rows' data, text and CSV; `across` refused with another `of`.
-- `ownWords.test.ts`, the contract test, typecheck, lint, build and the scoreboard (no count moves).
+- `packages/cli/src/mcp/__tests__/doorThrough.test.ts`, through the tool server, on a small
+  cleanroom suite with a pressure fact on each room: the from and into rooms of each door, a fact
+  and a Grid field read through it, the difference across it (as a number, as text with one unit,
+  and missing with mismatched units, an outside side or no swing), conditions, groups and sums on
+  it, each refusal; and `grid_schedule of=openings across=pressure` and `of=doors` giving the
+  rows' data, text and CSV, with `across` refused beside another `of`. It fails before the change
+  (the field names are unknown) and passes after.
+- `ownWords.test.ts`, the contract test, the tool list test, the cli's `mcp` and `quantities`
+  folders and the messages folder, typecheck, lint, build and the scoreboard (no count moves).

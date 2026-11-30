@@ -2219,6 +2219,12 @@ export const en = {
   'tool.schedule.count.flat.one': "{count} flat",
   'tool.schedule.sill': ", sill {sill}",
   'tool.schedule.opens': ", opens {width} × {height}",
+  // CMD-74: a room field or fact across each door, in the door schedule.
+  'tool.schedule.across': "{field}: from {from} into {into}{difference}",
+  'tool.schedule.across.difference': ", a difference of {difference}",
+  'tool.schedule.across.noWay': "{field}: the door states no swing, so neither side is the one it opens from",
+  'tool.schedule.across.notStated': "not stated",
+  'tool.schedule.across.heading': "{field} across each door, the room it opens into less the room it opens from:",
   'tool.schedule.materialNotStated': "material not stated",
   'tool.schedule.glazed': ", glazed",
   'tool.schedule.typeKey': "(type {key})",

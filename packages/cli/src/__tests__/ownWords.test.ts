@@ -274,7 +274,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: one more, a site thing measured that cannot be drawn.
   // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
   // ARE-89: three more, grid_measure's vehicle and gap and the refusal of from without to for lanes.
-  'packages/cli/src/mcp/readTools.ts': [447, 'tools'],
+  // CMD-74: four more, the through fields and across in grid_find's, grid_count's and grid_schedule's descriptions and across refused.
+  'packages/cli/src/mcp/readTools.ts': [451, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -424,7 +425,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-80: eight more, the geometry fields' descriptions and the refusals of a test, a group and a sum of coordinates.
   // WRT-90: two more, the site thing's kind and bays fields.
   // ARE-87: three more, the opening kind, opening type and side fields.
-  'packages/cli/src/quantities/query.ts': [63, 'tools'],
+  // CMD-74: nine more, the from room and into room fields, a field read through a door and its refusals.
+  'packages/cli/src/quantities/query.ts': [72, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   'packages/cli/src/quantities/seats.ts': [4, 'notYet'],

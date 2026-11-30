@@ -11,6 +11,7 @@ import { AREA_RULES, FLAT_RULE, notCounted, planAreas, type RoomNotCounted } fro
 import { bedsIn, planBeds } from './beds'
 import { flatOfRoom, planFlatTypes, planFlats } from '@ongrid/floorplan/geometry'
 import { HEIGHT_RULE, roomHeight } from './measure'
+import { valueWords, type DoorAcross, type Value } from './query'
 import { joinStates, type AreaState, type NumberState } from './state'
 import { roomCalled, sideNames, surveyPlan, type Survey } from './survey'
 import { csv, csvLengths, csvLengthUnit, sqFt } from './units'
@@ -630,8 +631,16 @@ export function roomScheduleCsv(schedule: RoomSchedule, display?: Pick<Display, 
 }
 
 /** The opening schedule as CSV: one row per opening, each listed once. */
-export function openingScheduleCsv(schedule: OpeningSchedule, display?: Pick<Display, 'length'>): string {
+export function openingScheduleCsv(schedule: OpeningSchedule, display?: Pick<Display, 'length'>, across?: { readonly field: string; readonly doors: ReadonlyMap<string, DoorAcross> }): string {
   const name = 'opening schedule'
+  // CMD-74: a room field or fact across each door, its two rooms by direction and the difference.
+  const acrossCells = (id: string): Cell[] => {
+    if (across === undefined) return []
+    const door = across.doors.get(id)
+    const cell = (value: Value | undefined): Cell => (value === undefined || value === null ? null : typeof value === 'number' || typeof value === 'string' ? value : valueWords(value))
+    return [door?.from?.room ?? null, cell(door?.from?.value), door?.into?.room ?? null, cell(door?.into?.value), door?.difference ?? null]
+  }
+  const acrossHeads = across === undefined ? [] : ['opens from', `${across.field} from`, 'opens into', `${across.field} into`, `${across.field} difference`]
   const columns = factColumns(schedule.rows)
   // CNT-14: the kind, the part that opens and the handing, each only when some opening states it,
   // so a schedule of a plan that states none is as before.
@@ -648,11 +657,11 @@ export function openingScheduleCsv(schedule: OpeningSchedule, display?: Pick<Dis
       ...(parts ? csvLengths(display, [r.opens?.width ?? null, r.opens?.height ?? null]) : []),
       ...(handings ? [r.handing] : []),
       textCell(name, n, 'floor', r.floorName), textCell(name, n, 'room on one side', r.between[0]), textCell(name, n, 'room on the other side', r.between[1]), 1,
-      r.phase, removalSection(r.phase), ...factCells(r.properties, columns),
+      r.phase, removalSection(r.phase), ...factCells(r.properties, columns), ...acrossCells(r.id),
     ]
   })
   return csv(
-    ['number', 'mark', 'id', 'type', ...(kinds ? ['kind'] : []), `width ${unit}`, `height ${unit}`, `sill ${unit}`, ...(parts ? [`opens width ${unit}`, `opens height ${unit}`] : []), ...(handings ? ['handing'] : []), 'floor', 'side 1', 'side 2', 'count', 'phase', 'section', ...columns],
+    ['number', 'mark', 'id', 'type', ...(kinds ? ['kind'] : []), `width ${unit}`, `height ${unit}`, `sill ${unit}`, ...(parts ? [`opens width ${unit}`, `opens height ${unit}`] : []), ...(handings ? ['handing'] : []), 'floor', 'side 1', 'side 2', 'count', 'phase', 'section', ...columns, ...acrossHeads],
     rows,
   )
 }

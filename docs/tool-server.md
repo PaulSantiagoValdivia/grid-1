@@ -324,6 +324,30 @@ or the top of the drawing; none for an opening not in an outside wall). `grid_co
 each side, and `by` `wall` groups openings by the wall they are in. Each group gives its ids and
 a `view` that colours it.
 
+### The rooms on each side of a door
+
+A door reads the rooms on its two sides by the way it opens (CMD-74): `from room` is the id of
+the room it opens from and `into room` the room it opens into, `outside` where no room is, by the
+swing the plan states, as the schedule's handing says it. Any room field or fact is read through
+it: `from.<name>` and `into.<name>` give that room's value, and `across.<name>` the value of the
+room it opens into less the value of the room it opens from. A pressure cascade is one call:
+`grid_find` with `{ "kind": ["door"], "fields": ["from room", "into room", "across.pressure"] }`,
+or `{ "where": ["across.pressure < 10"] }` for the doors with a small step; `grid_count` groups
+and sums by `across.pressure` as by any field. A fact written as text with a number and a unit
+(`"15 Pa"`) is read as its number when both sides give the same unit; a number on one side and
+text on the other, a side with no room or a value that is not a number has no difference. A door
+that states no swing, a window and a doorless opening have no direction, so all of these are
+missing on them: Grid never guesses which way a door opens. A field a room does not have, a field
+of coordinates, a second reading through a door or a difference of text Grid works out
+(`across.name`) is refused, saying why.
+
+`grid_schedule` takes `across`, a room field or fact by name, with `of=openings` or `of=doors`:
+each door's row (each door of a type, for `of=doors`) gains `across` (`field`, `from` and `into`,
+each `{ room, value }` or null for a door with no swing, `difference` and the field's `unit`), the
+text says it after the door's handing, `"pressure": from "Gowning" 15 into "Fill room" 30, a
+difference of +15`, and the CSV of `of=openings` adds the columns `opens from`, `<name> from`,
+`opens into`, `<name> into` and `<name> difference`. Grid checks nothing against the values.
+
 ### Rooms in groups
 
 Rooms are grouped by what the plan already holds (CNT-57): the firm's room type (`roomType`,
