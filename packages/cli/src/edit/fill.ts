@@ -63,14 +63,14 @@ export interface FillRequest {
 /** What gave up a spot of the lattice. */
 type Lost = 'door' | 'column' | 'item' | 'shape' | 'checks'
 
-interface Obstacle {
+export interface Obstacle {
   readonly what: Exclude<Lost, 'shape' | 'checks'>
   readonly id: string
   readonly outline: readonly Vec2[]
   readonly box: Box
 }
 
-interface Box {
+export interface Box {
   readonly x0: number
   readonly y0: number
   readonly x1: number
@@ -99,13 +99,13 @@ const n2 = (value: number): string => value.toFixed(2)
 /** Degrees as few figures as they need: 90, 22.5. */
 const degrees = (value: number): string => String(Math.round(value * 100) / 100)
 const deg = (value: number): number => Math.round((((value % 360) + 360) % 360) * 1e6) / 1e6
-const boxOf = (points: readonly Vec2[]): Box => ({
+export const boxOf = (points: readonly Vec2[]): Box => ({
   x0: Math.min(...points.map((p) => p.x)),
   y0: Math.min(...points.map((p) => p.y)),
   x1: Math.max(...points.map((p) => p.x)),
   y1: Math.max(...points.map((p) => p.y)),
 })
-const meet = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+export const meet = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 
 /** Turns a point by `turn` degrees counter-clockwise about the origin. */
 function turned(p: Vec2, turn: number): Vec2 {
@@ -116,7 +116,7 @@ function turned(p: Vec2, turn: number): Vec2 {
 }
 
 /** The floor kept clear in front of each door and doorless opening on the floor, out from both faces of its wall. */
-function doorZones(plan: FloorPlan, floor: string, clear: number): Obstacle[] {
+export function doorZones(plan: FloorPlan, floor: string, clear: number): Obstacle[] {
   const walls = new Map(plan.walls.map((wall) => [wall.id, wall]))
   const out: Obstacle[] = []
   for (const opening of withPatterns(plan).openings) {
@@ -138,7 +138,7 @@ function doorZones(plan: FloorPlan, floor: string, clear: number): Obstacle[] {
 }
 
 /** The columns and the items already on the floor, each item with the floor it keeps clear in front. */
-function standing(plan: FloorPlan, floor: string, leaving: ReadonlySet<string>): Obstacle[] {
+export function standing(plan: FloorPlan, floor: string, leaving: ReadonlySet<string>): Obstacle[] {
   const out: Obstacle[] = []
   for (const column of columnsOnFloor(plan, floor)) {
     try {

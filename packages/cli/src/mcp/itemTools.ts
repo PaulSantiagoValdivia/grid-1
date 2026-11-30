@@ -1,7 +1,8 @@
 /**
  * The items' tools (CNT-45): `grid_add_item` puts a fixture or a piece of furniture against a
  * side of a room, its turn worked out, or at a point; `grid_move_item` moves or turns one;
- * `grid_remove_item` takes items out; `grid_furnish_rooms` (CNT-61) furnishes rooms with their usual sets. Each goes through `writeChange`, as every change does, and
+ * `grid_remove_item` takes items out; `grid_furnish_rooms` (CNT-61) furnishes rooms with their usual sets; `grid_lay_seats`
+ * (CNT-65) lays seat rows out along a room's edge, with aisles. Each goes through `writeChange`, as every change does, and
  * answers with the room the item stands in and what Grid's checks say of it. The words are rooms
  * text's own (`item tub bath in bathroom against north, at west`); the changes are `edit/items.ts`.
  */
@@ -12,8 +13,9 @@ import { PathRefused } from '../fs/projectFiles'
 import { addItem, moveItem, removeItems, type ItemPlace } from '../edit/items'
 import { addFixtureSet, typicalRoomOf } from '../edit/fixtureSets'
 import { libraryFor } from '../library/office'
-import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, floorArg, ID_MAX, ID_PATTERN, listSchema, NULLABLE_STRING, objectSchema, PLAN_ARG, planFileOf, projectOf, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool, type ToolContext } from './toolkit'
+import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, NUMBER, floorArg, ID_MAX, ID_PATTERN, listSchema, NULLABLE_STRING, objectSchema, PLAN_ARG, planFileOf, projectOf, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool, type ToolContext } from './toolkit'
 import { furnishRooms, USUAL_SETS } from '../edit/furnish'
+import { laySeats, SEAT_ROWS_MOST, SEAT_SIDES, SEATS_MOST, type SeatSide } from '../edit/seatRows'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 import { readSet } from './factsTool'
 
@@ -297,4 +299,91 @@ export const furnishRoomsTool: GridTool = {
   },
 }
 
-export const ITEM_TOOLS: readonly GridTool[] = [addItemTool, moveItemTool, removeItemTool, furnishRoomsTool]
+/** CNT-65: a point written `x,y`, in metres. */
+function centreArg(text: string): readonly [number, number] {
+  const parts = text.split(',').map((p) => p.trim())
+  const point = parts.map(Number)
+  if (parts.length !== 2 || parts.some((p) => p === '') || !point.every((v) => Number.isFinite(v) && Math.abs(v) <= limit('largest'))) throw new ToolRefusal('centre takes a point written x,y, in metres (12.5,30).')
+  return [point[0]!, point[1]!]
+}
+
+export const laySeatsTool: GridTool = {
+  name: 'grid_lay_seats',
+  title: 'Lay out seat rows along a room\'s edge',
+  hint: 'change-plan',
+  description:
+    'Use this when a hall, a lecture room, an auditorium, a lounge or a stand needs its rows of seats: "fill the stalls with seats facing the stage, two aisles", "curved rows round the platform, 0.95 m apart", "how many seats fit in the lounge at 0.55 m a seat". '
+    + 'Give room and the edge the rows follow and face: front (a side of the room: straight rows parallel to it), wall (a wall\'s id: straight rows along a straight wall, rows curved round a curved wall\'s centre) or centre ("x,y": rows curved round that point, all round it when it is inside the room; radius is the first row\'s distance from it). '
+    + 'seat_width and seat_depth (the library\'s seat when left out), row_spacing (back to back), aisles (how many cut across the rows, evenly spaced and lined up row behind row) and aisle (their width), side_clear (kept clear of the walls) and front_clear (the first row from the edge) are your figures; Grid\'s own, not a code\'s, when left out, said in guessed. '
+    + 'Seats are left out where they would stand outside the room, on the floor kept in front of a door, on a column or on an item already there. Each seat is a plain seat item, <group>-<row>-<n> from the front row and the left, drawn, counted and checked as any other; laying the group out again replaces it. '
+    + 'It answers with how many seats in how many rows and blocks, and the seats in the room, on its floor and in the plan once they are in (as grid_measure what=seats counts them). '
+    + 'Do not use for desks or tables at a pitch (grid_fill_room), one item or a short row of them (grid_add_item with repeat), or parking bays (grid_place_bays). It replaces the plan file unless out is given. Lengths are metres.',
+  args: {
+    plan: PLAN_ARG,
+    decimal: DECIMAL_IN_ARG,
+    room: { type: 'string', id: true, required: true, description: 'The room the seats go in.', examples: ['stalls', 'lecture-1'] },
+    group: { type: 'string', id: true, description: 'The seats\' ids are <group>-<row>-<n>; <room>-seat when left out. Laying a group out again replaces its seats.', examples: ['stalls-seat', 'balcony'] },
+    front: { type: 'string', enum: SEAT_SIDES, description: 'The side of the room the rows follow and face (north is up the drawing): straight rows parallel to it.', examples: ['north'] },
+    wall: { type: 'string', id: true, description: 'In place of front: the wall the rows follow and face, straight or curved; a curved one\'s rows curve round its centre.', examples: ['stage-edge'] },
+    centre: { type: 'string', maxLength: 60, description: 'In place of front or wall: "x,y", the point the rows curve round and face, in metres.', examples: ['20,35'] },
+    radius: { type: 'number', length: true, description: 'With centre: the first row\'s front from it, in place of front_clear.', examples: [6], minimum: 0.1, maximum: 1000 },
+    seat_width: { type: 'number', length: true, description: 'A seat\'s width along its row, middle to middle.', examples: [0.5, 0.55], minimum: 0.2, maximum: 5 },
+    seat_depth: { type: 'number', length: true, description: 'A seat\'s depth, back to front.', examples: [0.6], minimum: 0.2, maximum: 5 },
+    row_spacing: { type: 'number', length: true, description: 'From one row\'s back to the next row\'s back; at least seat_depth.', examples: [0.9, 1.05], minimum: 0.2, maximum: 10 },
+    aisles: { type: 'number', description: 'How many aisles cut across the rows, evenly spaced over the room. None when left out.', examples: [2], minimum: 0, maximum: 50 },
+    aisle: { type: 'number', length: true, description: 'Each aisle\'s width.', examples: [1.2], minimum: 0.2, maximum: 20 },
+    side_clear: { type: 'number', length: true, description: 'The floor kept clear between the seats and the walls (0 for none).', examples: [1.2, 0], minimum: 0, maximum: 50 },
+    front_clear: { type: 'number', length: true, description: 'The first row\'s front from the edge the rows follow.', examples: [2.5], minimum: 0, maximum: 200 },
+    rows: { type: 'number', description: 'At most this many rows, from the front.', examples: [20], minimum: 1, maximum: SEAT_ROWS_MOST },
+    count: { type: 'number', description: `At most this many seats, row by row from the front. As many as fit, up to ${SEATS_MOST}, when left out.`, examples: [1800], minimum: 1, maximum: SEATS_MOST },
+    label: { type: 'string', maxLength: NAME_MAX, description: 'What the drawing calls each seat.', examples: ['Stalls seat'] },
+    out: OUT_ARG,
+  },
+  outputSchema: {
+    ...EDIT_OUTPUT,
+    properties: {
+      ...(EDIT_OUTPUT['properties'] as Record<string, unknown>),
+      seats: NUMBER,
+      group: STRING,
+      first: STRING,
+      last: STRING,
+      rows: NUMBER,
+      perRow: listSchema(NUMBER),
+      blocks: NUMBER,
+      removed: NUMBER,
+      leftOut: objectSchema({ door: NUMBER, column: NUMBER, item: NUMBER }),
+      counts: objectSchema({ room: objectSchema({ id: STRING, seats: NUMBER }), floor: objectSchema({ id: STRING, seats: NUMBER }), plan: NUMBER }),
+    },
+  },
+  run(args, context) {
+    outFirst(context, args)
+    for (const key of ['aisles', 'rows', 'count']) {
+      const n = args[key] as number | undefined
+      if (n !== undefined && !Number.isInteger(n)) throw new ToolRefusal(`${key} is a whole number, not ${n}.`)
+    }
+    const centre = args['centre'] === undefined ? undefined : centreArg(args['centre'] as string)
+    const given = <T>(key: string, as: string = key): { [k: string]: T } => (args[key] === undefined ? {} : { [as]: args[key] as T })
+    return writeChange(context, args, (survey) =>
+      laySeats(survey, {
+        room: roomArg(survey.plan, args['room'] as string, 'room'),
+        ...given<string>('group'),
+        ...given<SeatSide>('front'),
+        ...given<string>('wall'),
+        ...(centre === undefined ? {} : { centre }),
+        ...given<number>('radius'),
+        ...given<number>('seat_width', 'seatWidth'),
+        ...given<number>('seat_depth', 'seatDepth'),
+        ...given<number>('row_spacing', 'rowSpacing'),
+        ...given<number>('aisles'),
+        ...given<number>('aisle'),
+        ...given<number>('side_clear', 'sideClear'),
+        ...given<number>('front_clear', 'frontClear'),
+        ...given<number>('rows'),
+        ...given<number>('count'),
+        ...(args['label'] === undefined ? {} : { label: (args['label'] as string).normalize('NFC') }),
+      })
+    )
+  },
+}
+
+export const ITEM_TOOLS: readonly GridTool[] = [addItemTool, moveItemTool, removeItemTool, furnishRoomsTool, laySeatsTool]
