@@ -118,6 +118,11 @@
  *       a flat type (CNT-4): every placement of it is a flat of that type in the plan's flats,
  *       with its label as id, the flat name with {n} as the label, its rooms, and mirrored
  *       when it is placed mirrored; the type is in the plan's flat types, by the unit's name
+ *   unit <name> [flat ...] floors <n> ... storey 2 ... [storey <k> ...] end
+ *       WRT-94: a home on n storeys, each written in the unit's own frame; `through <k>|top` on a
+ *       room of it stands the room on its storeys up to that one (the house's stair). Placed on a
+ *       floor, each next storey stands on the next floor written, moved as the storey below, and a
+ *       flat type's flat holds the rooms of every storey
  *   place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...]
  *   repeat <unit> <n> <direction> of <room or unit> as <first label> [...]
  *   repeat <unit> <n> <direction> as <first label> <where the first goes> [mirror ...] [gap <t>] [setting=value ...]

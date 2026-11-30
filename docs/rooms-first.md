@@ -514,8 +514,25 @@ place flat1 as B east of riser gap 0.3 mirror east-west fh=east
 
 A floor copied from one with flats has them too, each with its floor's id in front when the label
 is on an earlier floor too (`f1-A`). `grid write` writes the flat types and the flats a text places
-over the file's; a text that places none keeps the file's, and says so. A duplex, a flat on two
-floors, is written in the plan file's `flats`: rooms text places a unit on one floor.
+over the file's; a text that places none keeps the file's, and says so.
+
+A home on two or more floors (a townhouse, a maisonette, a duplex) is one unit that holds its
+floors and its stair (WRT-94): `unit th flat "Townhouse" "House {n}" floors 2`. Its lines up to a
+`storey 2` line are its lowest storey, and `storey <k>` starts each next one, in order; every
+storey is written in the unit's own frame, so a room `at 0,0` on storey 2 stands over the room
+`at 0,0` below. `through <k>` (or `through top`) on a room of the unit stands it on every storey
+up to that one, in the same place, and the storeys above name it as one of their own rooms
+(`room landing ... east of stair`): the house's stair. A placement or a repeat on a floor stands the
+lowest storey there and each next storey on the next floor written after it, moved by exactly what
+moved the storey below, so a row of houses keeps one pitch and the same party walls on every
+storey. On those floors the placement's label names that storey's rooms (`north of 1`); they are
+placed as the floor starts, before its own lines, so a `walls` line for them goes before the floor
+line. A flat type's home is one flat holding the rooms of all its storeys, its stair on each, so the
+flat schedule counts every bedroom and the whole area. The answer says where each storey went.
+Refused, each with what to write: a `storey` line in a unit with no floors or out of order, a
+storey with no room of its own, `through` past the unit's top storey, a placement whose storeys
+run past the last floor written (`rooms/unknown-floor`), a floor that both takes a storey and
+copies a floor, and, for now, a unit with floors turned or placed round a circle.
 
 An [opening pattern](plan-file.md#opening-patterns) is not rooms text, in a unit or out of one: a
 `pattern` line is refused with where it goes. It lives in the plan file's `patterns`, naming its
@@ -825,6 +842,31 @@ end
 repeat cell 4 east as 101 at 0,0
 room corridor "Corridor" corridor * x 1.5 north of 101 until 104
 repeat cell 4 east as 105 north of corridor mirror north-south
+```
+
+### Homes on several floors
+
+unit <name> [flat "<type>" ["House {n}"]] floors <n> holds a home on n storeys: its lines up to storey 2 are its lowest storey, and storey <k> starts the next, each written in the unit's own frame (at 0,0 on storey 2 stands over at 0,0 below). through <k>|top on a room of it stands the room on its storeys up to that one, in the same place: the house's stair, which the storeys above name as their own room. Place or repeat it on the lowest floor: each next storey stands on the next floor written, moved as the storey below, so a row keeps one pitch and the same party walls on every storey, and a flat type's home holds the rooms of all its storeys. Write a townhouse or a maisonette this way, never as one unit per floor.
+
+```rooms
+walls outside 0.3 inside 0.1 height 2.7
+unit th flat "Townhouse" "House {n}" floors 2
+  room living "Living {n}" living 4.5 x 5 at 0,0
+  room stair "Stair {n}" stair 1 x 4 north of living align west through top
+  room kitchen "Kitchen {n}" kitchen 3.4 x 4 east of stair
+  door d-in in living south, centred, 0.9 wide
+  opening o-st between living and stair, centred, 0.9 wide
+storey 2
+  room bed1 "Bedroom {n}" bedroom 4.5 x 5 at 0,0
+  room landing "Landing {n}" corridor 1.2 x 4 east of stair
+  room bed2 "Bedroom {n}b" bedroom 2.1 x 4 east of landing
+  opening o-up between stair and landing, centred, 0.9 wide
+  door d-bed1 between landing and bed1, centred, 0.8 wide
+  door d-bed2 between landing and bed2, centred, 0.8 wide
+end
+floor ground "Ground floor" level 0 elevation 0
+repeat th 3 east as 1 at 0,0
+floor first "First floor" level 1 elevation 2.95
 ```
 
 ### Turned wings
