@@ -101,6 +101,8 @@ describe('the tolerance table', () => {
       headroomFull: 2.2,
       layoutHall: 1.1,
       layoutNarrowest: 1.2,
+      // CMD-72: the yard between bars of a first layout, and its court's smallest side.
+      layoutYard: 12,
       storeyLowest: 2,
       stairDoorLowest: 1.8,
       homeRoomNarrowest: 1.8,
