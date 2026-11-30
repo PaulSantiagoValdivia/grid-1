@@ -74,10 +74,10 @@ describe('a language Grid lacks', () => {
   })
 
   it.each(CALLS)('%s answers a tag Grid ships no words for in English, with one line naming it', async (tool, args) => {
-    const reply = await ok(tool, { ...args, language: 'de-AT' })
+    const reply = await ok(tool, { ...args, language: 'it-IT' })
     const lines = closing(reply.text)
     expect(lines, reply.text).toHaveLength(1)
-    expect(lines[0]).toContain('"de"')
+    expect(lines[0]).toContain('"it"')
   })
 
   it('records no language on a plan written with a word that is no tag', async () => {
@@ -185,7 +185,7 @@ describe('the CSV tables in the plan\'s units', () => {
 
 describe('the closing line on an answer that is rooms text or a CSV table (MSG-39)', () => {
   it('is a comment in rooms text, which reads back, and a row of one cell in a CSV table', async () => {
-    for (const language of ['german', 'de']) {
+    for (const language of ['german', 'it']) {
       const rooms = (await ok('grid_describe', { plan: 'house.json', as: 'rooms', language })).text
       expect(rooms.split('\n').at(-1)).toMatch(/^# /)
       await ok('grid_write_rooms', { plan: `back-${language}.json`, rooms })
@@ -206,7 +206,7 @@ describe('grid_write_rooms records the person\'s language', () => {
   it('from the call, and never over a language the plan states', async () => {
     await ok('grid_write_rooms', { plan: 'asked.json', rooms: HOUSE.join('\n'), language: 'es' })
     expect((file('asked.json')['display'] as Record<string, unknown>)['language']).toBe('es')
-    const again = await ok('grid_write_rooms', { plan: 'asked.json', rooms: CASA.join('\n'), language: 'de' })
+    const again = await ok('grid_write_rooms', { plan: 'asked.json', rooms: CASA.join('\n'), language: 'it' })
     expect((file('asked.json')['display'] as Record<string, unknown>)['language']).toBe('es')
     expect(again.data!['language']).toBeNull()
   })

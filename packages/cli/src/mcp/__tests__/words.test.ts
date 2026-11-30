@@ -33,7 +33,7 @@ const planFile = (file: string): any => JSON.parse(readFileSync(join(b.folder, f
 describe('grid_words (MSG-24)', () => {
   it('lists the keys an output prints for this plan, with their English and placeholders, and writes nothing', async () => {
     const before = readFileSync(join(b.folder, 'plan.json'), 'utf8')
-    const reply = await b.call('grid_words', { plan: 'plan.json', language: 'de', output: 'check' })
+    const reply = await b.call('grid_words', { plan: 'plan.json', language: 'it', output: 'check' })
     expect(reply.isError, reply.text).toBe(false)
     const data = reply.data as unknown as KeysData
     expect(data.keys.length).toBeGreaterThan(5)
@@ -50,7 +50,7 @@ describe('grid_words (MSG-24)', () => {
 
   it('refuses every word when one has a placeholder the English key does not, and writes none', async () => {
     const before = readFileSync(join(b.folder, 'plan.json'), 'utf8')
-    const reply = await b.call('grid_words', { plan: 'plan.json', language: 'de', words: { label: LABEL_DE, 'check.passage.door.width': 'Die Tür ist {breite} m breit', 'no.such.key': 'x' } })
+    const reply = await b.call('grid_words', { plan: 'plan.json', language: 'it', words: { label: LABEL_DE, 'check.passage.door.width': 'Die Tür ist {breite} m breit', 'no.such.key': 'x' } })
     expect(reply.isError).toBe(true)
     expect(reply.text).toContain('No word was written: 2 of the 3 sent cannot be taken')
     expect(reply.text).toContain('"check.passage.door.width" must hold the placeholders {size}, as the English does, not {breite}.')
@@ -59,7 +59,7 @@ describe('grid_words (MSG-24)', () => {
   })
 
   it('refuses a word that reads as an approval, and English', async () => {
-    const approved = await b.call('grid_words', { plan: 'plan.json', language: 'de', words: { label: 'Approved plan' } })
+    const approved = await b.call('grid_words', { plan: 'plan.json', language: 'it', words: { label: 'Approved plan' } })
     expect(approved).toMatchObject({ isError: true })
     expect(approved.text).toContain('reads as a pass or an approval')
     const englishToo = await b.call('grid_words', { plan: 'plan.json', language: 'en-GB', output: 'check' })
@@ -70,17 +70,17 @@ describe('grid_words (MSG-24)', () => {
     const listed = new Set<MessageKey>()
     for (const output of ['drawing', 'sheet', 'check']) {
       // SHT-23: the sheet's keys, with its elevations and sections, pass the 20 KB an answer is kept to.
-      const reply = await b.call('grid_words', { plan: 'plan.json', language: 'de', output, whole: true })
+      const reply = await b.call('grid_words', { plan: 'plan.json', language: 'it', output, whole: true })
       expect(reply.isError, reply.text).toBe(false)
       for (const row of (reply.data as unknown as KeysData).keys) listed.add(row.key)
     }
     const words = Object.fromEntries([...listed].map((key) => [key, key === 'label' ? LABEL_DE : german(key)]))
-    const wrote = await b.call('grid_words', { plan: 'plan.json', language: 'de-DE', words, plan_language: true, decimal: 'comma', output: 'check' })
+    const wrote = await b.call('grid_words', { plan: 'plan.json', language: 'it-IT', words, plan_language: true, decimal: 'comma', output: 'check' })
     expect(wrote.isError, wrote.text).toBe(false)
-    expect(wrote.text).toContain(`Wrote ${listed.size} words in "de" into "plan.json"`)
+    expect(wrote.text).toContain(`Wrote ${listed.size} words in "it" into "plan.json"`)
     expect((wrote.data as unknown as KeysData).toWrite).toBe(0)
     const file = planFile('plan.json')
-    expect(file.display).toEqual({ words: { de: words }, language: 'de', decimal: 'comma' })
+    expect(file.display).toEqual({ words: { it: words }, language: 'it', decimal: 'comma' })
     // The building is as it was.
     expect(file.walls).toEqual(twoBedFlat()['walls'])
 
@@ -119,7 +119,7 @@ describe('grid_words (MSG-24)', () => {
     const text = (rooms.data as { text: string }).text
     const again = await b.call('grid_write_rooms', { plan: 'plan.json', rooms: text.includes('\ndisplay ') ? text : `display m decimal comma\n${text}` })
     expect(again.isError, again.text).toBe(false)
-    expect(planFile('plan.json').display.words.de.label).toBe(LABEL_DE)
+    expect(planFile('plan.json').display.words.it.label).toBe(LABEL_DE)
   }, 60_000)
 
   it('writes a language with no words in English, and says so once', async () => {

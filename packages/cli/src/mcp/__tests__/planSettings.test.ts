@@ -59,7 +59,7 @@ describe('grid_set_plan', () => {
   })
 
   it('says when Grid ships no words for the language', async () => {
-    const reply = await ok('grid_set_plan', { plan: 'house.json', language: 'de', out: 'german.json' })
+    const reply = await ok('grid_set_plan', { plan: 'house.json', language: 'it', out: 'german.json' })
     expect(reply.text).toContain('grid_words lists them to write')
   })
 

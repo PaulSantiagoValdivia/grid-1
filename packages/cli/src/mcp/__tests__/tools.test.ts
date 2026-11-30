@@ -331,7 +331,7 @@ describe('the tools on a two-bedroom flat', () => {
     grid_mark_start: { plan: 'noted.json' },
     grid_mark_seen: { plan: 'noted.json', line: 1, code: 'plan/unknown-field', reason: 'Kept for our own tool', by: 'Owner' },
     grid_write_brief: { plan: 'plan.json', brief: { rooms: [{ name: 'Bathroom', area: 4.5, level: 'must', source: 'given', quote: 'a bathroom of 4.5 square metres' }], figures: { door_width: { value: 0.8, level: 'must', source: 'given', quote: 'doors of 80 cm' } } } },
-    grid_words: { plan: 'plan.json', language: 'de', output: 'describe' },
+    grid_words: { plan: 'plan.json', language: 'it', output: 'describe' },
     // CMD-44: the change made to undo.json before these calls, and plan.json back at its start marker.
     grid_undo: { plan: 'undo.json' },
     grid_restore: { since: 'start' },

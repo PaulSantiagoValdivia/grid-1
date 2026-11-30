@@ -14,7 +14,7 @@
 
 import { textProblem } from '../types/planText'
 import { en, type MessageKey } from './en'
-import { DEFAULT_LANGUAGE, GROUND_FLOOR_NAME, isLanguage, readLanguage, type Language } from './languages'
+import { DEFAULT_LANGUAGE, GROUND_FLOOR_NAME, ofLanguage, readLanguage, type Language } from './languages'
 
 /** The plan's words as the file holds them: each language's own map from key to wording. */
 export type PlanWords = Readonly<Record<Language, Readonly<Record<string, string>>>>
@@ -151,5 +151,5 @@ export async function listenForKeys<T>(make: () => T | Promise<T>): Promise<{ re
 export function groundFloorName(language: Language): string {
   if (language === DEFAULT_LANGUAGE) return GROUND_FLOOR_NAME.en
   heard(language, 'floor.ground')
-  return planWord(language, 'floor.ground') ?? (isLanguage(language) ? GROUND_FLOOR_NAME[language] : GROUND_FLOOR_NAME.en)
+  return planWord(language, 'floor.ground') ?? (ofLanguage(GROUND_FLOOR_NAME, language) ?? GROUND_FLOOR_NAME.en)
 }
