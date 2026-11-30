@@ -120,6 +120,19 @@ describe('grid_link: typical floors', () => {
     for (const id of ['wc', 'f2-wc', 'f3-wc']) expect(byId(moved, 'items', id)!['at'], id).toEqual([9.5, 1])
   })
 
+  it('adds a window on every floor, and splits a room on every floor, each part with an id of its floor', async () => {
+    await call('grid_add_opening', { plan: 'typical.json', type: 'window', room: 'f2-office', side: 'north', out: 'windows.json' })
+    const windows = list(file('windows.json'), 'openings').filter((o) => o['type'] === 'window')
+    expect(windows.map((o) => o['wall']).sort()).toEqual(['f2-o-n', 'f3-o-n', 'o-n'])
+    expect(new Set(windows.map((o) => o['offset'])).size).toBe(1)
+    await call('grid_split_room', { plan: 'typical.json', room: 'office', side: 'east', size: 3, new_room: 'meeting', new_name: 'Meeting', new_use: 'meeting', out: 'split.json' })
+    const plan = file('split.json')
+    const meetings = list(plan, 'rooms').filter((r) => r['name'] === 'Meeting')
+    expect(meetings.map((r) => [r['id'], r['floor']]).sort()).toEqual([['f2-meeting', 'f2'], ['f3-meeting', 'f3'], ['meeting', 'f1']])
+    const offices = ['office', 'f2-office', 'f3-office'].map((id) => (byId(plan, 'rooms', id)!['boundary'] as string[]).length)
+    expect(new Set(offices).size).toBe(1)
+  })
+
   it('leaves a copy changed apart, and says it did', async () => {
     const plan = file('typical.json')
     for (const id of ['f2-l-s', 'f2-l-e', 'f2-l-n', 'f2-l-w']) {
@@ -199,6 +212,18 @@ describe('grid_link: unit types', () => {
     expect(byId(plan, 'openings', 'door-a')!['offset']).toBeCloseTo(0.5, 6)
     // B's door keeps 0.5 m from its east corner: its wall runs west to east, 4 m long.
     expect(byId(plan, 'openings', 'door-b')!['offset']).toBeCloseTo(4 - 0.5 - 0.9 + 0, 2)
+  })
+
+  it('adds a window to one studio, and its mirrored twin gets the mirrored window', async () => {
+    await call('grid_add_opening', { plan: 'unit.json', type: 'window', room: 'room-a', side: 'north', from: 'west', distance: 0.5, width: 1.2, out: 'unit-window.json' })
+    const windows = list(file('unit-window.json'), 'openings').filter((o) => o['type'] === 'window')
+    expect(windows.map((o) => o['wall']).sort()).toEqual(['a-n', 'b-n'])
+    // Both walls run east to west: A's from x 4, its window 0.5 m from A's west face (x 0.1); B's
+    // from x 8, its window 0.5 m from B's east face (x 7.9).
+    const a = windows.find((o) => o['wall'] === 'a-n')!
+    const b2 = windows.find((o) => o['wall'] === 'b-n')!
+    expect(4 - (a['offset'] as number) - 1.2).toBeCloseTo(0.6, 6)
+    expect(b2['offset'] as number).toBeCloseTo(0.6, 6)
   })
 
   it('takes one placement out with its walls and door, and leaves the unit type its other placement', async () => {

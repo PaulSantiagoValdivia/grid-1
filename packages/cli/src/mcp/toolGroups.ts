@@ -50,6 +50,8 @@ const NAMED: Readonly<Record<string, ToolGroup>> = {
   grid_place_trace: 'write',
   grid_set_building: 'write',
   grid_set_levels: 'write',
+  // LVL-37: which floors and rooms are copies of which, beside the floors' levels.
+  grid_link: 'write',
 }
 
 const BY_HINT: Readonly<Record<Hint, ToolGroup>> = { read: 'view', 'write-file': 'write', 'change-plan': 'edit' }

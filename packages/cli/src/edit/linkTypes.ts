@@ -90,7 +90,7 @@ function nameFloors(survey: Survey, request: LinkRequest): Patch {
   const kept = floorTypesOf(plan).find((t) => t.id === id)
   const next = [...floorTypesOf(plan).filter((t) => t.id !== id), { ...type, ...(kept?.own !== undefined && { own: kept.own }) }]
   const after = { ...plan, floorTypes: next } as FloorPlan
-  const said = [say('edit.link.floors', { name: type.name ?? id, id, count: floors.length, floors: quotedList(floors, 8), what: rooms.length > 0 ? quotedList(rooms) : 'every part' })]
+  const said = [say('edit.link.floors', { name: type.name ?? id, id, count: floors.length, floors: quotedList(floors, 8), what: rooms.length > 0 ? quotedList(rooms) : say('edit.link.everyPart') })]
   for (const differ of differences(after, 'floor', id)) said.push(say('edit.link.differ', { copy: differ.copy, first: floors[0]!, count: differ.parts.length, parts: quotedList(differ.parts) }))
   return { ...emptyPatch(said), plan: { floorTypes: next } }
 }
@@ -110,7 +110,7 @@ function placementOf(plan: FloorPlan, text: string): UnitPlacement {
   }
   if (words.length === 0) return refuse('edit.link.placementWords', { text })
   const unknown = words.filter((room) => !plan.rooms.some((r) => r.id === room))
-  if (unknown.length > 0) refuse('edit.link.unknownRooms', { rooms: quotedList(unknown), floor: 'any floor' })
+  if (unknown.length > 0) refuse('edit.link.unknownRooms', { rooms: quotedList(unknown), floor: say('edit.link.anyFloor') })
   const floors = new Set(words.map((room) => floorOf(plan.rooms.find((r) => r.id === room)!)))
   if (floors.size > 1) refuse('edit.link.placementFloors', { id: match[1]!, floors: quotedList([...floors]) })
   return { id: match[1]!, floor: [...floors][0]!, rooms: words, ...(mirror !== undefined && { mirror }) }
@@ -144,12 +144,12 @@ function nameUnit(survey: Survey, request: LinkRequest): Patch {
 /** The type a request names, by id: a typical floor or a unit type. */
 function typeNamed(plan: FloorPlan, id: string | undefined): { kind: 'floor'; type: FloorType } | { kind: 'unit'; type: UnitType } {
   const known = [...floorTypesOf(plan).map((t) => t.id), ...unitTypesOf(plan).map((t) => t.id)]
-  if (id === undefined) return refuse('edit.link.noType', { id: '', types: known.length === 0 ? 'none' : quotedList(known, 12) })
+  if (id === undefined) return refuse('edit.link.noType', { id: '', types: known.length === 0 ? say('edit.link.noTypes') : quotedList(known, 12) })
   const floor = floorTypesOf(plan).find((t) => t.id === id)
   if (floor !== undefined) return { kind: 'floor', type: floor }
   const unit = unitTypesOf(plan).find((t) => t.id === id)
   if (unit !== undefined) return { kind: 'unit', type: unit }
-  return refuse('edit.link.noType', { id, types: known.length === 0 ? 'none' : quotedList(known, 12) })
+  return refuse('edit.link.noType', { id, types: known.length === 0 ? say('edit.link.noTypes') : quotedList(known, 12) })
 }
 
 /** Parts kept as their copy's own, or shared again. */
@@ -211,10 +211,10 @@ function removeRooms(survey: Survey, request: LinkRequest): Patch {
     rooms = [...placement.rooms]
   } else {
     rooms = [...(request.rooms ?? [])]
-    if (rooms.length === 0) refuse('edit.link.needs', { action: 'remove', what: 'rooms, or a unit type and its placement' })
+    if (rooms.length === 0) refuse('edit.link.needs', { action: 'remove', what: say('edit.link.removeNeeds') })
   }
   const unknown = rooms.filter((id) => !plan.rooms.some((r) => r.id === id))
-  if (unknown.length > 0) refuse('edit.link.unknownRooms', { rooms: quotedList(unknown), floor: 'any floor' })
+  if (unknown.length > 0) refuse('edit.link.unknownRooms', { rooms: quotedList(unknown), floor: say('edit.link.anyFloor') })
   let out = new Set(rooms)
   if (request.floors !== undefined) {
     const floors = new Set(floorsOf(plan, request.floors))

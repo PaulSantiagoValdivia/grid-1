@@ -234,7 +234,9 @@ describe('tools/list', () => {
     // named, so survey agents read the plan's schema to find them and sketch agents recorded none.
     // 78 since CMD-75: zones marked inside one open room, which agents kept as item ids only and
     // counted seats and areas by hand.
-    expect((await listed()).length).toBeLessThanOrEqual(78)
+    // 79 since LVL-37: typical floors and unit types linked, so a change reaches every copy, which
+    // agents made floor by floor, missing some.
+    expect((await listed()).length).toBeLessThanOrEqual(79)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
@@ -271,7 +273,7 @@ describe('tools/list', () => {
 
   it('says the units are metres wherever a tool takes or gives a length', async () => {
     for (const tool of await full()) {
-      if (['grid_describe', 'grid_check', 'grid_preview', 'grid_preview_sync', 'grid_export', 'grid_sheet', 'grid_mark_start', 'grid_mark_seen', 'grid_mirror', 'grid_rename_room', 'grid_project', 'grid_words', 'grid_remove_item', 'grid_add_storey', 'grid_remove_building', 'grid_set_party_wall', 'grid_copy_plan'].includes(tool.name)) continue
+      if (['grid_describe', 'grid_check', 'grid_preview', 'grid_preview_sync', 'grid_export', 'grid_sheet', 'grid_mark_start', 'grid_mark_seen', 'grid_mirror', 'grid_rename_room', 'grid_project', 'grid_words', 'grid_remove_item', 'grid_add_storey', 'grid_remove_building', 'grid_set_party_wall', 'grid_copy_plan', 'grid_link'].includes(tool.name)) continue
       expect(tool.description, tool.name).toMatch(/metres/)
     }
   })

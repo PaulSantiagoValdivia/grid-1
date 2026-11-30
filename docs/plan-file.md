@@ -71,7 +71,7 @@ file never reaches the exports with its letters turned into question marks. A fi
 | the wall types, door types or window types | 50,000 of each | |
 | the facts one wall, opening, room or floor carries | 100 | |
 | a thing on the site: its id; its label | 64 characters; 120 | the same |
-| walls, rooms, openings, floors, items, stairs, opening patterns, annotations, sketch items, saved views, things on the site, taped lengths, flats, flat types, buildings, context shapes, columns, structural grids, parking bays, ramps, module types or modules | 50,000 of each | |
+| walls, rooms, openings, floors, items, stairs, opening patterns, annotations, sketch items, saved views, things on the site, taped lengths, flats, flat types, typical floors, unit types, buildings, context shapes, columns, structural grids, parking bays, ramps, module types or modules | 50,000 of each | |
 | the floors one building lists | 50,000, and at least one | |
 | the rooms one flat lists | 50,000, and at least one | |
 | the floors one opening pattern repeats on | 200 | |
@@ -938,6 +938,58 @@ without it:
 Both lists are optional and never defaulted, so a plan written before them reads with no key
 added (version 1). Grid's edits do not carry a flat yet: a room merged or split away is named by
 `flat/unknown-room` until the flat lists the room that is there now.
+
+## Typical floors and unit types, kept linked
+
+A plan may say which floors are copies of one typical floor, in `floorTypes`, and which groups of
+rooms are placements of one unit type, in `unitTypes` (LVL-37). The parts stay in the plan's lists
+as they are, every copy whole; a type only says which parts are copies of which, so a change made
+to one copy is made to the others (`geometry/linked.ts`, `grid_link`).
+
+```json
+"floorTypes": [
+  { "id": "typical-office", "name": "Typical office floor", "floors": ["l04", "l05", "l06"] },
+  { "id": "core", "name": "Core", "floors": ["l00", "l01", "l02"], "rooms": ["lift", "stair"] }
+],
+"unitTypes": [
+  { "id": "studio", "name": "Studio", "placements": [
+    { "id": "s1", "floor": "l01", "rooms": ["s1-living", "s1-bath"] },
+    { "id": "s2", "floor": "l01", "rooms": ["s2-living", "s2-bath"], "mirror": "east-west" }
+  ], "own": ["s2-bath"] }
+]
+```
+
+| Field | What it states |
+|---|---|
+| `floorTypes[].id`, `name` | A typical floor, stated once |
+| `floorTypes[].floors` | Its floors, by id; the first is the one it is read from |
+| `floorTypes[].rooms` | Only these rooms of its first floor are typical (a core through the floors), with their walls, openings and fixtures; the whole floor when left out |
+| `unitTypes[].id`, `name` | A unit type, stated once and placed many times |
+| `unitTypes[].placements[]` | Each placement: its `id`, its `floor`, its `rooms` by id, and `mirror` (`east-west` or `north-south`) when it is the first placement's mirror image |
+| `own` | Parts, by id, that are their own copy's: a change to them is made on no other copy, nor one to the other copies on them |
+
+Two parts on two floors of a typical floor are copies when they stand in the same place (floors
+share one origin): walls by their ends and thickness, rooms by their outline, openings by their
+wall's copy and their middle, fixtures by their kind, place and turn, all within `linkedPlace`.
+On two placements of a unit, a point is carried from the box round one placement's rooms to the
+other's, mirrored in it when one of the two is a mirror image; a wall is the copy that lies on
+the same line, as thick, sharing most of its length, since a unit's walls meet the walls round
+it, which need not be alike. A wall that rises through the floors (C19) is one wall.
+
+A change made by any change tool (`grid_move`, `grid_stretch`, `grid_change_opening`,
+`grid_add_opening`, `grid_split_room`, `grid_move_item` and the rest) is made on each copy of each
+part it touches, and of their copies (a unit placed on a typical floor reaches every floor and
+every placement): ends and places carried, an opening's place along its wall's copy and its
+handing turned with a mirrored copy, and a part added given an id of its own on each copy. A
+copy that no longer stands as the part does (changed apart) or that a type keeps as its `own` is
+left, and the answer names the copies the change did not reach. A change of the whole plan (a
+mirror, a turn) is not carried. `grid_link action=remove` takes rooms out of some copies only,
+and is not carried.
+
+Ids a type names that are no floor, room or part are left out, never refused. Both lists are
+optional and never defaulted, so a plan with none reads and changes as before (version 1). Rooms
+text does not write them yet: a plan written from `copy`, `repeat floors`, `unit` and `place`
+lines is linked afterwards with `grid_link`.
 
 ## Part of a larger building
 

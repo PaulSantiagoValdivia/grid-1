@@ -108,6 +108,28 @@ export function carriedPatch(plan: FloorPlan, patch: Patch): Carried {
   // The ids of the parts a copy's records name, mapped to that copy's.
   const mapped = (list: LinkedList, id: string, place: CopyPlace, fresh: ReadonlyMap<string, string>): string | null => fresh.get(id) ?? linked.copyIn(list, id, place)?.id ?? null
 
+  // Parts added: each goes to every place a copy of where it stands is, under an id of its own there.
+  const placed: Array<{ place: CopyPlace; fresh: Map<string, string> }> = []
+  const added = addedParts(plan, patch)
+  if (added.length > 0) {
+    const first = added[0]!
+    // An opening added in a wall that stands already is in the copies its wall is in.
+    const homes = first.list === 'openings' && byId.walls.has(first.record['wall'] as string) ? linked.homesOf('walls', first.record['wall'] as string) : null
+    for (const place of linked.placesOf(first.floor, first.point, first.room, homes)) {
+      const fresh = new Map<string, string>()
+      for (const part of added) fresh.set(part.record['id'] as string, idIn(part.record['id'] as string, place, taken))
+      placed.push({ place, fresh })
+    }
+  }
+  /** The ids given to the parts added, on the copy a part's copy stands in. */
+  const freshFor = (copy: PartCopy): ReadonlyMap<string, string> | null => {
+    const probe = added[0]?.point
+    if (probe === undefined || probe === null) return null
+    const there = copy.point(probe)
+    const within = 1e-6
+    return placed.find(({ place }) => place.floor === copy.floor && Math.hypot(place.point(probe)[0] - there[0], place.point(probe)[1] - there[1]) <= within)?.fresh ?? null
+  }
+
   for (const [id, change] of patch.walls) {
     for (const copy of copiesOf('walls', id)) {
       if (touched(copy.id)) continue
@@ -122,12 +144,12 @@ export function carriedPatch(plan: FloorPlan, patch: Patch): Carried {
       reached.add(copy.copy)
     }
   }
-  // A room's new boundary that names a wall the change adds is carried with the parts added, not here.
-  const fresh0 = new Set((patch.addWalls ?? []).map((w) => w['id'] as string))
+  // A room's new boundary may name a wall the change adds: on a copy, that wall's id there.
   for (const [id, change] of patch.rooms) {
     for (const copy of copiesOf('rooms', id)) {
       if (touched(copy.id)) continue
-      const next = roomIn(change, copy.flip, (wall) => (fresh0.has(wall) ? null : linked.copyIn('walls', wall, copy)?.id ?? null), (room) => linked.copyIn('rooms', room, copy)?.id ?? null)
+      const fresh = freshFor(copy)
+      const next = roomIn(change, copy.flip, (wall) => fresh?.get(wall) ?? linked.copyIn('walls', wall, copy)?.id ?? null, (room) => fresh?.get(room) ?? linked.copyIn('rooms', room, copy)?.id ?? null)
       if (next === null) {
         missed.add(copy.copy)
         continue
@@ -179,33 +201,27 @@ export function carriedPatch(plan: FloorPlan, patch: Patch): Carried {
     }
   }
 
-  // Parts added: each goes to every place a copy of where it stands is, under an id of its own there.
-  const added = addedParts(plan, patch)
-  if (added.length > 0) {
-    const first = added[0]!
-    for (const place of linked.placesOf(first.floor, first.point, first.room)) {
-      const fresh = new Map<string, string>()
-      for (const part of added) fresh.set(part.record['id'] as string, idIn(part.record['id'] as string, place, taken))
-      const made: Record<'walls' | 'rooms' | 'openings' | 'items', RawRecord[]> = { walls: [], rooms: [], openings: [], items: [] }
-      let whole = true
-      for (const part of added) {
-        const record = addedIn(part, place, fresh, mapped, linked, byId.walls)
-        if (record === null) {
-          whole = false
-          break
-        }
-        made[part.list].push(record)
+  for (const { place, fresh } of placed) {
+    const made: Record<'walls' | 'rooms' | 'openings' | 'items', RawRecord[]> = { walls: [], rooms: [], openings: [], items: [] }
+    let whole = true
+    for (const part of added) {
+      const record = addedIn(part, place, fresh, mapped, linked, byId.walls)
+      if (record === null) {
+        whole = false
+        break
       }
-      if (!whole) {
-        missed.add(place.steps[place.steps.length - 1]!.to)
-        continue
-      }
-      addWalls.push(...made.walls)
-      addRooms.push(...made.rooms)
-      addOpenings.push(...made.openings)
-      addItems.push(...made.items)
-      reached.add(place.steps[place.steps.length - 1]!.to)
+      made[part.list].push(record)
     }
+    const to = place.steps[place.steps.length - 1]!.to
+    if (!whole) {
+      missed.add(to)
+      continue
+    }
+    addWalls.push(...made.walls)
+    addRooms.push(...made.rooms)
+    addOpenings.push(...made.openings)
+    addItems.push(...made.items)
+    reached.add(to)
   }
 
   for (const copy of reached) missed.delete(copy)

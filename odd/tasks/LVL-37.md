@@ -49,9 +49,16 @@ built so that change can write and read them.
   carried.
 - Tool (`packages/cli/src/mcp/linkTools.ts`, its change `edit/linkTypes.ts`):
   `grid_link` with `action`: `floors` (name a typical floor over a floor range, optionally only
-  some rooms), `unit` (name a unit type from placements given as room lists), `own` (keep parts
-  as a copy's own), `remove` (take one unit placement, or its copies on a floor range, out),
-  `unlink` (forget a type, every part kept as it is). Registered in `serveTools.ts` only.
+  some rooms), `unit` (name a unit type from placements given as room lists), `own` and `share`
+  (keep parts as a copy's own, or share them again), `remove` (rooms or a unit placement taken
+  out with the walls no other room has, on a floor range only; marked `notCarried` on the patch
+  so it is not carried), `unlink` (forget a type, every part kept as it is). Registered in
+  `serveTools.ts`, listed in the `write` group beside `grid_set_levels`.
+- Decisions: the parts stay whole in the plan's lists and a type only links them, so every
+  reader, export and check reads the plan as before and nothing expands on reading; copies are
+  found by where they stand, so a copy changed apart becomes an override with no bookkeeping;
+  a change is carried to every copy by default, since the person's words were "the typical
+  floor"; a removal is never carried.
 - Words in `packages/floorplan/src/messages/en.ts` (and the draft `es.ts`), never in code.
 - The sheet's coverage (`packages/cli/src/sheet/coverage.ts`) places the two new lists.
 
@@ -59,10 +66,13 @@ built so that change can write and read them.
 
 - `packages/floorplan/src/geometry/__tests__/linked.test.ts`: copies found on floors and on
   placements, mirrored too; a changed copy is not found; ranges read by id and name.
-- `packages/cli/src/edit/__tests__/linked.test.ts`: a lift shaft moved on one floor of a
-  three-floor type moves on all three; a core room linked through floors moves as one; a unit's
-  room stretched on one placement stretches on a mirrored one; an `own` part is left; a unit
-  removed from one copied floor stays on the others; a range limits the floors.
-- `packages/cli/src/mcp/__tests__/linkTools.test.ts`: the tool over a plan file, end to end.
+- `packages/cli/src/mcp/__tests__/linkTools.test.ts`, the tools over plan files end to end: a
+  lift shaft moved on one floor of a three-floor type moves on all three; a door widened, a
+  fixture moved, a window added and a room split on one floor are on every floor, each new part
+  with an id of its floor; a copy changed apart is left and named; a room kept as one floor's own
+  is left, and shared again; a core of named rooms moves as one while the rest of the floor does
+  not follow; a room taken out of one copied floor stays on the others; a type forgotten stops
+  the carrying; a unit's door moved and a window added on one placement land mirrored on the
+  other; a placement taken out leaves its type the other.
 - `npm run typecheck`, `npm run lint`, `npm run build`, vitest on the folders changed plus
   `ownWords`, `tolerances` and the result contract, `npm run scoreboard` (no new figures).

@@ -317,12 +317,13 @@ export class LinkedParts {
   /**
    * The other places a part added at `point` on `floor` (in `room`, when it is known) goes to: each
    * other copy of every copy it stands in, and theirs, with the carry there and the steps taken.
+   * `homes`, when given, are the copies it stands in (an opening's: its wall's).
    */
-  placesOf(floor: string, point: Pair | null, room: string | null): CopyPlace[] {
+  placesOf(floor: string, point: Pair | null, room: string | null, homes: CopyHome[] | null = null): CopyPlace[] {
     const out: CopyPlace[] = []
     const seen = new Set<string>()
     const start: CopyPlace = { floor, point: (p) => [p[0], p[1]], flip: false, loose: false, steps: [] }
-    const queue: Array<{ place: CopyPlace; homes: CopyHome[] }> = [{ place: start, homes: this.homesAt(floor, point, room) }]
+    const queue: Array<{ place: CopyPlace; homes: CopyHome[] }> = [{ place: start, homes: homes ?? this.homesAt(floor, point, room) }]
     for (const home of queue[0]!.homes) seen.add(`${home.group.id}\u0000${home.copy.id}`)
     while (queue.length > 0) {
       const { place, homes } = queue.shift()!

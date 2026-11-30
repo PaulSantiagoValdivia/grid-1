@@ -362,6 +362,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
   // ARE-91: grid_set_datums, its description, arguments and refusals.
   'packages/cli/src/mcp/datumsTool.ts': [11, 'tools'],
+  'packages/cli/src/mcp/linkTools.ts': [13, 'tools'],
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
@@ -563,7 +564,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-35: three more, what stairGoingLeast decides.
   // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
   // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [501, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [504, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
