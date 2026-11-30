@@ -1,0 +1,85 @@
+/**
+ * CMD-73: the built library as a program uses it. In an empty folder whose `node_modules/ongrid`
+ * is this package, `import('ongrid')` gives the functions and runs no command, and a TypeScript
+ * file that calls them type-checks against `dist/index.d.ts` with nothing else installed, while
+ * one that reads a field the plan does not have is refused. Run after `npm run build`.
+ */
+import { spawnSync } from 'child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join, resolve } from 'path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+const cli = resolve(__dirname, '../../..')
+const tsc = resolve(cli, '../../node_modules/typescript/bin/tsc')
+let folder: string
+
+beforeAll(() => {
+  if (!existsSync(join(cli, 'dist', 'index.mjs')) || !existsSync(join(cli, 'dist', 'index.d.ts'))) throw new Error('Build first: npm run build')
+  folder = mkdtempSync(join(tmpdir(), 'grid-library-'))
+  mkdirSync(join(folder, 'node_modules'))
+  symlinkSync(cli, join(folder, 'node_modules', 'ongrid'), 'dir')
+  writeFileSync(join(folder, 'package.json'), '{ "type": "module", "private": true }\n')
+  writeFileSync(join(folder, 'tsconfig.json'), `${JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'es2022', module: 'nodenext', moduleResolution: 'nodenext', types: [], skipLibCheck: false } })}\n`)
+})
+
+afterAll(() => {
+  if (folder) rmSync(folder, { recursive: true, force: true })
+})
+
+function typeCheck(source: string): { status: number | null; out: string } {
+  writeFileSync(join(folder, 'use.ts'), source)
+  const result = spawnSync(process.execPath, [tsc, '-p', '.'], { cwd: folder, encoding: 'utf8', timeout: 120_000 })
+  return { status: result.status, out: `${result.stdout}${result.stderr}` }
+}
+
+const USE = `import { checkPlan, compileRooms, mergeRooms, planAreas, type FloorPlan, type GridResult } from 'ongrid'
+const written = compileRooms('room living "Living room" living 4.4 x 4.2')
+if (written.ok) {
+  const plan: FloorPlan = written.plan
+  const thickness: number = plan.walls[0]!.thickness
+  const check: GridResult = checkPlan(written.file)
+  const areas = planAreas(written.file)
+  const net: number | null = areas.ok ? areas.areas.floors[0]!.rooms[0]!.net : null
+  const merged = mergeRooms(written.file, { room: 'living', with: 'kitchen', use: 'living' })
+  if (!merged.ok) console.log(merged.error.code, merged.error.retryable, thickness, check.count, net)
+}
+`
+
+describe('the built library', () => {
+  it('imports in Node, runs no command, and answers in memory', () => {
+    const program = [
+      "import * as grid from 'ongrid'",
+      "const written = grid.compileRooms('room living \"Living room\" living 4.4 x 4.2')",
+      "const svg = grid.planToSvg(written.file)",
+      "console.log(JSON.stringify({ names: Object.keys(grid).sort(), ok: written.ok, rooms: written.plan.rooms.length, svg: svg.ok && svg.svg.startsWith('<svg') }))",
+    ].join('\n')
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', program], { cwd: folder, encoding: 'utf8', timeout: 60_000 })
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    // One line, the program's own: the command's help or answer would be more.
+    const lines = result.stdout.trim().split('\n')
+    expect(lines).toHaveLength(1)
+    const said = JSON.parse(lines[0]!) as { names: string[]; ok: boolean; rooms: number; svg: boolean }
+    expect(said.names).toEqual(['addOpening', 'addRoom', 'changeOpening', 'checkPlan', 'compileRooms', 'mergeRooms', 'moveParts', 'moveRoomSide', 'planAreas', 'planJsonSchema', 'planToSvg', 'readPlan', 'renameRoom', 'setFields', 'splitRoom'])
+    expect(said).toMatchObject({ ok: true, rooms: 1, svg: true })
+  }, 60_000)
+
+  it('is typed by its own .d.ts, with nothing else installed', () => {
+    const good = typeCheck(USE)
+    expect(good.out).toBe('')
+    expect(good.status).toBe(0)
+  }, 120_000)
+
+  it('refuses at type-check a field the plan does not have and a request that is wrong', () => {
+    const bad = typeCheck(`${USE}
+if (written.ok) {
+  console.log(written.plan.walls[0]!.thicknes)
+  mergeRooms(written.file, { room: 'living' })
+}
+`)
+    expect(bad.status).not.toBe(0)
+    expect(bad.out).toMatch(/thicknes/)
+    expect(bad.out).toMatch(/'with'/)
+  }, 120_000)
+})

@@ -79,6 +79,9 @@ try {
   const stage = join(work, 'package')
   mkdirSync(stage)
   cpSync(built, join(stage, 'grid.mjs'))
+  // CMD-73: the library and its types.
+  cpSync(join(cli, 'dist', 'index.mjs'), join(stage, 'index.mjs'))
+  cpSync(join(cli, 'dist', 'index.d.ts'), join(stage, 'index.d.ts'))
   cpSync(join(cli, 'dist', 'chunks'), join(stage, 'chunks'), { recursive: true })
   cpSync(join(cli, 'dist', 'fonts'), join(stage, 'fonts'), { recursive: true })
   // CMD-7: the plan's JSON Schema, as the build wrote it, and the guide for agents.

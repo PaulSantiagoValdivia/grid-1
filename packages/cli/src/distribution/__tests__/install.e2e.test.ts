@@ -226,14 +226,28 @@ describe('each install artefact installs and makes one call', () => {
 
   it('installs the one bundled file and nothing else', () => {
     const files = readdirSync(join(installed, 'node_modules', 'ongrid')).sort()
-    // CMD-7: with the guide for agents and the plan's JSON Schema.
-    expect(files).toEqual(['LICENSE', 'NOTICE', 'README.md', 'chunks', 'docs', 'fonts', 'grid.mjs', 'guide.md', 'package.json', 'plan.schema.json'])
+    // CMD-7: with the guide for agents and the plan's JSON Schema. CMD-73: and the library with its types.
+    expect(files).toEqual(['LICENSE', 'NOTICE', 'README.md', 'chunks', 'docs', 'fonts', 'grid.mjs', 'guide.md', 'index.d.ts', 'index.mjs', 'package.json', 'plan.schema.json'])
     expect(readdirSync(join(installed, 'node_modules', 'ongrid', 'fonts'))).toEqual(expect.arrayContaining(['SourceSans3-Regular.otf', 'OFL-SourceSerif4.txt', 'OFL-SourceSans3.txt']))
     expect(readdirSync(join(installed, 'node_modules')).filter((name) => !name.startsWith('.'))).toEqual(['ongrid'])
     const manifest = JSON.parse(readFileSync(join(installed, 'node_modules', 'ongrid', 'package.json'), 'utf8')) as Record<string, unknown>
     expect(manifest).toMatchObject({ name: 'ongrid', version, private: true, mcpName: 'io.github.ongrid-arch/grid' })
     const { stdout } = run('npx', ['ongrid', 'mcp', '--help'], installed)
     expect(stdout).toContain('grid mcp')
+  }, 60_000)
+
+  it('imports as a library, runs no command on import, and calls in memory (CMD-73)', () => {
+    const program = [
+      "import * as grid from 'ongrid'",
+      "const written = grid.compileRooms('room living \"Living room\" living 4.4 x 4.2')",
+      'const check = grid.checkPlan(written.file)',
+      "const schema = (await import('ongrid/plan.schema.json', { with: { type: 'json' } })).default",
+      'console.log(JSON.stringify({ names: Object.keys(grid).sort(), ok: written.ok, read: check.read, schema: schema.$schema }))',
+    ].join('\n')
+    const { stdout } = run(process.execPath, ['--input-type=module', '--eval', program], installed)
+    const said = JSON.parse(stdout) as { names: string[]; ok: boolean; read: boolean; schema: string }
+    expect(said.names).toEqual(expect.arrayContaining(['checkPlan', 'compileRooms', 'mergeRooms', 'planAreas', 'planJsonSchema', 'planToSvg', 'readPlan']))
+    expect(said).toMatchObject({ ok: true, read: true, schema: 'http://json-schema.org/draft-07/schema#' })
   }, 60_000)
 
   it('the registry entry names the package that was packed', () => {
