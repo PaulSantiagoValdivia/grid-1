@@ -311,6 +311,19 @@ of them; a column on a room line is in both). `floor` picks a column on every fl
 A column carries no facts of the person's own, and one the drawing's checks leave out is not
 listed.
 
+### Doors and windows by kind, type and side
+
+Three fields ask of the doors and windows: `opening kind` (single, double, sliding, pocket,
+folding, roller, garage, fixed or high-level, as the plan states it or its type fills it; also
+asked as `door kind` or `window kind`), `opening type` (the name of the door or window type it
+takes, else the type's id; also `door type` or `window type`, since `type` alone is a room's) and
+`side` (the side of the building it faces, from `grid_measure what=facing`, from the plan's north
+or the top of the drawing; none for an opening not in an outside wall). `grid_count` with
+`{ "kind": ["door"], "by": "opening kind" }` counts the garage and roller doors,
+`{ "kind": ["door"], "where": ["opening type = dock door"], "by": "side" }` counts the docks on
+each side, and `by` `wall` groups openings by the wall they are in. Each group gives its ids and
+a `view` that colours it.
+
 ### Rooms in groups
 
 Rooms are grouped by what the plan already holds (CNT-57): the firm's room type (`roomType`,
