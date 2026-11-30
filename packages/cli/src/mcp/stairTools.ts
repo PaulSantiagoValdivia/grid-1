@@ -60,8 +60,8 @@ const STAIR_ARGS: ArgSpecs = {
   along: { type: 'string', enum: STAIR_WAYS, description: 'For a straight stair: the side of the room it goes up against, across runs. Centred across the room when left out.', examples: ['east'] },
   run: { type: 'array', items: { maxLength: POINT_MAX }, minItems: 1, maxItems: RUN_MAX, description: 'In place of room, shape and runs: the walking line down the middle of the flight, each point "x,y": its foot on the from floor, each turn (a square landing as wide as the flight), and its head. A curved stair\'s is its foot alone, or its foot and head.', examples: [['1.2,1', '1.2,4.5']] },
   kind: { type: 'string', enum: STAIR_KINDS, description: 'A ladder or an escalator. A stair when left out; each joins its floors for routes and has its own symbol, section and 3D; a ladder is never a stair with 5 cm treads, nor an escalator one with short goings, and only a stair is asked about a going under Grid\'s own least.', examples: ['ladder'] },
-  centre: { type: 'string', maxLength: POINT_MAX, description: 'A curved stair\'s centre, "x,y". With sweep; run is then its foot, or its foot and head.' },
-  sweep: { type: 'number', description: 'A curved stair\'s turn, in degrees. Counter-clockwise positive from its foot on the from floor; 360 is a whole turn, 1080 the most either way.', examples: [360] },
+  centre: { type: 'string', maxLength: POINT_MAX, description: 'A curved stair\'s centre, "x,y". With sweep; run is then its foot, or its foot and head.', examples: ['2,2'] },
+  sweep: { type: 'number', description: 'A curved stair\'s turn, in degrees. Counter-clockwise positive from its foot on the from floor; 360 is a whole turn.', examples: [360], minimum: -1080, maximum: 1080 },
   risers: { type: 'number', description: 'How many risers, when the design has chosen. Grid works the count out from the rise and the going when left out; 0 leaves it to Grid again.', examples: [16], minimum: 0, maximum: 600 },
   name: { type: 'string', maxLength: NAME_MAX, description: 'The person\'s name for it.', examples: ['Main stair'] },
 }

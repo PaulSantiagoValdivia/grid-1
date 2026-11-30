@@ -148,7 +148,8 @@ const after = (made: StairMade): string[] => [...made.guesses.map(sentence), sen
 
 /** LVL-35: a stair laid out by its words, made the kind given and laid out again as that kind, for its warnings. */
 function kinded(plan: FloorPlan, made: StairMade, kind: StairKind | undefined): StairMade {
-  const { kind: _was, ...rest } = made.stair
+  const rest: Stair = { ...made.stair }
+  delete rest.kind
   const stair: Stair = kind === undefined || kind === 'stair' ? rest : { ...rest, kind }
   const laid = planStairs({ ...plan, stairs: [...(plan.stairs ?? []).filter((s) => s.id !== stair.id), stair] }, () => new Set())
   const layout = laid.stairs.find((s) => s.id === stair.id) ?? made.layout

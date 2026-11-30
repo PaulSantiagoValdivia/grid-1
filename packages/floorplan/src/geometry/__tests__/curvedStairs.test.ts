@@ -31,7 +31,7 @@ describe('a curved stair in the plan file', () => {
   it('reads its arc, and adds no key to a stair that states none', () => {
     const stair = { id: 'sp', from: 'ground', to: 'first', width: 0.9, run: [[3.2, 2], [3.2, 2]], arc: { centre: [2, 2], sweep: 360 } }
     expect(parseFloorPlan({ walls: [], stairs: [stair] }).stairs).toEqual([stair])
-    const { arc: _arc, ...straight } = stair
+    const straight = { id: stair.id, from: stair.from, to: stair.to, width: stair.width, run: stair.run }
     expect('arc' in parseFloorPlan({ walls: [], stairs: [straight] }).stairs![0]!).toBe(false)
   })
 
