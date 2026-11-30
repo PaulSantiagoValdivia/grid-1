@@ -1263,6 +1263,28 @@ the plan states no depth, retaining wall or dig. It takes no other argument. A p
 below the ground says so. `grid describe` says the same depth on each such floor's line (for an
 agent, `below-ground 3.2`, or `0-2.1` on a slope).
 
+## Vehicle lanes: length, vehicles held and the way along them
+
+Read this when the person plans a ferry's marshalling yard, a lorry park, a drive-through or any
+queue of vehicles and asks how long each lane is, how many cars or lorries it holds, or how far a
+vehicle drives from one lane to another. A lane is a site thing of its own (ARE-89), never a room
+between thin walls: `grid_change_site` with `kind: "lane"`, its centre line through `points`, its
+`width`, `direction` `one-way` (along its points, first to last) or `two-way` (the default), and
+`vehicle`, the length of the vehicle it queues; a stop line or a lane line is `kind: "marking"`, a
+line. `grid_measure` with `what=lanes` gives each lane's length along its centre line, its width
+and area, its direction and how many vehicles it holds nose to tail (n vehicles take n lengths
+and n - 1 gaps), the queue's length and what is spare; the lanes and vehicles in all; and each
+marking's length. `vehicle` and `gap` count every lane by the figures given; left out, a lane is
+counted by its own `vehicle`, else by Grid's own 5 m and 1 m gap (`laneVehicleLength`,
+`laneVehicleGap`), and the answer says so beside every figure of Grid's own. With `from` and `to`,
+two lanes' ids, it gives the way from the first point of one to the last point of the other along
+the lanes, joined where one lane's end lies on another's centre line or near another's end
+(within half the wider lane's width), keeping to every one-way lane, with its length and the
+lanes on it, or says no way leads there. No turning circle or swept path is checked. The data
+holds `lanes` (each with `length`, `width`, `area`, `direction`, `vehicle`, `vehicleFrom`
+`asked`, `lane` or `grid`, `gap`, `gapFrom`, `holds`, `queue` and `spare`), `length`, `holds`,
+`markings` and, with `from` and `to`, `route`.
+
 ## The plot: distances to the boundary, and the coverage
 
 Read this when the person asks how far the house is from the boundary, whether it keeps the

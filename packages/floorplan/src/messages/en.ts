@@ -5155,6 +5155,25 @@ export const en = {
   'depth.excavation': 'Excavation in all: {volume}, assumed.',
   'depth.none': 'No floor stands below the ground: every floor\'s level is at or above the ground round it.',
   'depth.rule': 'A floor\'s depth is the ground round it less its floor level, from the lowest to the highest ground under its outer walls; the ground is its building\'s own pad, else the site\'s stated ground or slope, else the ground floor\'s level. Its formation level is the underside of the part of its slab that rests on the ground, the level the dig goes down to; a blinding or sub-base under it is not in the plan. The retained height on a side is the most earth any outer wall facing that way holds above the floor, no higher than the wall, the side by the plan\'s north. The area below the ground is the floor\'s gross external area. The dig is the area of its slab on the ground times the depth from the ground at its middle to the slab\'s underside. A depth within the floor-level tolerance is none. Grid applies no rule to any of these.',
+  // ARE-89: grid_measure what=lanes, the site's vehicle lanes, their capacity and a way along them.
+  'lanes.heading': 'The vehicle lanes on the site, each measured along its centre line, and how many vehicles each holds nose to tail:',
+  'lanes.lane': '{lane}: {length} long, {width} wide ({area}), {direction}; it holds {holds} vehicles {vehicle} long with {gap} between them, a queue {queue} long, {spare} to spare.',
+  'lanes.lane.none': '{lane}: {length} long, {width} wide ({area}), {direction}; it is shorter than one vehicle {vehicle} long, so it holds none.',
+  'lanes.direction.oneWay': 'one-way, from its first point to its last',
+  'lanes.direction.twoWay': 'two-way',
+  'lanes.direction.unstated': 'two-way (it states no direction)',
+  'lanes.from.asked': '{length}',
+  'lanes.from.lane': '{length} (the lane\'s own)',
+  'lanes.from.grid': '{length} (Grid\'s own figure, not from any code; give vehicle and gap for yours)',
+  'lanes.total': 'In all: {count} lanes, {length} of lane, holding {holds} vehicles.',
+  'lanes.none': 'The site has no vehicle lanes: add one with grid_change_site kind=lane, its centre line through points and its width.',
+  'lanes.markings': 'Markings: {markings}.',
+  'lanes.marking': '{marking} {length}',
+  'lanes.route': 'From the start of {from} to the end of {to}: {length} along the lanes {lanes}, keeping to every one-way lane.',
+  'lanes.route.none': 'No way leads from the start of {from} to the end of {to} along the lanes keeping to every one-way lane: they do not join, or a one-way lane runs the other way.',
+  'lanes.unknown': '{id} is not one of the site\'s vehicle lanes: they are {lanes}.',
+  'lanes.unknown.none': '{id} is not a vehicle lane: the site has none.',
+  'lanes.rule': 'A lane\'s length is along its centre line, and its area that length times its width. The vehicles it holds stand nose to tail with the gap between each two, so n vehicles take n lengths and n - 1 gaps; what is left is spare. Lanes join where one lane\'s end lies on another\'s centre line, or near another\'s end, within half the wider lane\'s width; a way along them runs from the first point of one to the last point of the other, along a one-way lane only from its first point to its last. No turning circle or swept path is checked. Grid applies no rule to any of these.',
 } as const satisfies Record<string, string>
 
 export type MessageKey = keyof typeof en

@@ -11,7 +11,7 @@
  */
 import { areaText, groundSurface, metresText, pointInPolygon, SITE_THING_WORDS, tolerance, waterFigures } from '@ongrid/floorplan/geometry'
 import { northWordsOf, plotCorners, siteEdges, type SetbackWords } from '@ongrid/floorplan/rooms'
-import { SiteSchema, SiteThingSchema, WaterBodySchema, boundaryEdgeCount, type FallToward, type FloorPlan, type Site, type SiteThing, type SiteThingKind, type WaterBody } from '@ongrid/floorplan/types/floorplan'
+import { SiteSchema, SiteThingSchema, WaterBodySchema, boundaryEdgeCount, type FallToward, type FloorPlan, type LaneDirection, type Site, type SiteThing, type SiteThingKind, type WaterBody } from '@ongrid/floorplan/types/floorplan'
 import { english, name, said as sentence } from '@ongrid/floorplan/messages'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch } from './edits'
@@ -323,6 +323,9 @@ export interface ThingRequest {
   readonly height?: number
   /** WRT-90: a car park's bays. */
   readonly bays?: number
+  /** ARE-89: a lane's direction and the length of the vehicle it queues. */
+  readonly direction?: LaneDirection
+  readonly vehicle?: number
   readonly label?: string
 }
 
@@ -411,9 +414,11 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.canopy === undefined ? {} : { canopy: request.canopy }),
       ...(request.height === undefined ? {} : { height: request.height }),
       ...(request.bays === undefined ? {} : { bays: request.bays }),
+      ...(request.direction === undefined ? {} : { direction: request.direction }),
+      ...(request.vehicle === undefined ? {} : { vehicle: request.vehicle }),
       ...(request.label === undefined ? {} : { label: request.label }),
     })
-    const size = thing.width !== undefined ? `, ${M(thing.width)} wide` : thing.canopy !== undefined ? `, its canopy ${M(thing.canopy)} across` : ''
+    const size = (thing.width !== undefined ? `, ${M(thing.width)} wide` : thing.canopy !== undefined ? `, its canopy ${M(thing.canopy)} across` : '') + (thing.direction === undefined ? '' : `, ${thing.direction}`)
     return { ...emptyPatch(after(thing, `Added the ${word(thing.kind)} ${thing.id} ${placeText(thing)}${size}.`)), plan: withThings([...things, thing]), extra: { thing: id } }
   }
 
@@ -440,14 +445,18 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.canopy === undefined ? {} : { canopy: request.canopy }),
       ...(request.height === undefined ? {} : { height: request.height }),
       ...(request.bays === undefined ? {} : { bays: request.bays }),
+      ...(request.direction === undefined ? {} : { direction: request.direction }),
+      ...(request.vehicle === undefined ? {} : { vehicle: request.vehicle }),
       ...(request.label === undefined ? {} : { label: request.label }),
     }
-    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, bays, points, at or label: what changes.')
-    const was = (key: 'width' | 'canopy' | 'height'): string => (thing[key] === undefined ? 'none' : M(thing[key]!))
+    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, bays, direction, vehicle, points, at or label: what changes.')
+    const was = (key: 'width' | 'canopy' | 'height' | 'vehicle'): string => (thing[key] === undefined ? 'none' : M(thing[key]!))
     const parts = [
       ...(request.width === undefined ? [] : [`width ${was('width')} to ${M(request.width)}`]),
       ...(request.canopy === undefined ? [] : [`canopy ${was('canopy')} to ${M(request.canopy)}`]),
       ...(request.height === undefined ? [] : [`height ${was('height')} to ${M(request.height)}`]),
+      ...(request.direction === undefined ? [] : [request.direction]),
+      ...(request.vehicle === undefined ? [] : [`vehicle ${was('vehicle')} to ${M(request.vehicle)}`]),
       ...(request.points === undefined && request.at === undefined ? [] : [placeText({ ...thing, ...change } as SiteThing)]),
       ...(request.label === undefined ? [] : ['its label']),
     ]

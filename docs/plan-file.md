@@ -2315,6 +2315,8 @@ wall, no area, no note and no storey height, and the roof stays where the walls 
 | `hedge`, `kerb`, `edging`, `retaining-wall` | `points`, two or more, along it; `width` and `height` if known (WRT-90) |
 | `light`, `assembly-point` | `at`, where it stands (WRT-90) |
 | `other` | `at`, or `points`, two or more; its `label` says what it is (WRT-90) |
+| `lane` | `points`, two or more, along its centre line, and its `width`; `direction`, `one-way` (along its points, first to last) or `two-way` (unstated: two-way), and `vehicle`, the length in metres of the vehicle it queues, if known (ARE-89) |
+| `marking` | `points`, two or more, along it: a stop line, a lane line, a hatched area's edge (ARE-89) |
 
 A thing of a kind Grid does not know is read as `other`, its word kept as its `label`, so it is
 drawn and measured instead of being left out (WRT-90).

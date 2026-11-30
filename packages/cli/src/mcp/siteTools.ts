@@ -8,7 +8,7 @@
  * A point is text, `x,y`, as rooms text writes it (a tool's lists hold text): each length in
  * metres, or with its unit (`40ft,0`). The changes are `edit/site.ts`.
  */
-import { FALL_TOWARD, SITE_THING_KINDS, type FallToward, type SiteThingKind } from '@ongrid/floorplan/types/floorplan'
+import { FALL_TOWARD, LANE_DIRECTIONS, SITE_THING_KINDS, type FallToward, type LaneDirection, type SiteThingKind } from '@ongrid/floorplan/types/floorplan'
 import { groundLineOfWords, NORTH_WAYS, setbackOfWords, streetsOfWords, type SetbackWords } from '@ongrid/floorplan/rooms'
 import { siteThingsText } from '@ongrid/floorplan/geometry'
 import { LengthRefused, readLength } from '@ongrid/floorplan/types/units'
@@ -238,7 +238,7 @@ export const changeSiteTool: GridTool = {
   description:
     'Use this when the person asks to change what stands on the site, outside the building: "move the tree 2 m east", "widen the path to 3 m", "add a gate in the fence", "a pool behind the house", "take the old fence out", "an 80 m jetty". '
     + 'One call is one change of one thing: action add (kind, and points or at), move (id, and by: how far, or to: where its middle goes), resize (id, and its new width, canopy, height, points, at or label) or remove (id). A fence is a line through points, a gate the two posts it hangs between, a path its middle line through points with its width (a jetty or boardwalk is a path), paving and a pool a shape through three or more points, and a tree its trunk at a point with its canopy across. '
-    + 'The rest of the ground is its own kind, never a room behind thin walls: parking (with bays, the bays it holds), bike-store, lawn, courtyard, planting, deck, steps, pergola and pond are shapes; road and street a middle line with its width; hedge, kerb, edging and retaining-wall lines; light and assembly-point a point at; other anything else, with its label. '
+    + 'The rest of the ground is its own kind, never a room behind thin walls: parking (with bays, the bays it holds), bike-store, lawn, courtyard, planting, deck, steps, pergola and pond are shapes; road and street a middle line with its width; hedge, kerb, edging and retaining-wall lines; light and assembly-point a point at; other anything else, with its label. A vehicle lane (a ferry\'s or lorry park\'s marshalling lane, a drive-through queue) is kind lane: its centre line through points, its width, direction one-way (along its points) or two-way, and vehicle, the length of the vehicle it queues; a stop line or lane line painted on the ground is kind marking, a line; grid_measure what=lanes gives each lane\'s length and how many vehicles it holds. '
     + 'A pond, lake or basin is kind water: points round its shoreline at its normal water level, level (that water level, from the ground floor\'s floor level), and when known bank (the top of its bank), bottom, slope (metres across per metre up or down its sides: 3 for 3:1) and shelf_width with shelf_depth (a shelf under the water round its edge); it is drawn as water in the site plan, the sections and 3D, and grid_measure what=site gives its area, shoreline, shelf band, area inside the top of its bank and volumes, so a lake is never drawn as a room. '
     + 'Things add no wall, room or floor area: grid_measure what=site measures them for the external works (fences in metres, paving in square metres, the bays) and the soft remainder of the plot, and grid_check says one under the building or past the boundary. It answers with what changed, and says when a thing stands outside the plot\'s boundary. '
     + 'Do not use for the plot, its streets, set-backs or north (grid_set_site), or for a terrace or deck that is outdoor space of the building (a room, outdoor). It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
@@ -256,6 +256,9 @@ export const changeSiteTool: GridTool = {
     canopy: number('A tree\'s canopy, across its crown.', [5], 0.1, 200),
     height: number('A fence\'s, a gate\'s or a tree\'s height, drawn only.', [1.8], 0.05, 200),
     bays: number('Parking: how many bays the car park holds, a whole number, counted in grid_measure what=site.', [24], 0, 100000, false),
+    // ARE-89: a lane's direction and the vehicle it queues.
+    direction: { type: 'string', enum: LANE_DIRECTIONS, description: 'Lane: one-way, driven from its first point to its last, or two-way (the default).', examples: ['one-way'] },
+    vehicle: number('Lane: the length of the vehicle it queues, which grid_measure what=lanes counts its capacity by unless asked for another.', [4.5, 16.5], 0.5, 100),
     label: { type: 'string', maxLength: NAME_MAX, description: 'The person\'s word for it.', examples: ['Old oak', 'Jetty'] },
     // VEW-91: a pond's or lake's levels, slope and shelf.
     level: number('Water: its normal water level, from the ground floor\'s floor level.', [-1.2], -LARGEST, LARGEST),
@@ -288,6 +291,8 @@ export const changeSiteTool: GridTool = {
         ...(args['canopy'] === undefined ? {} : { canopy: args['canopy'] as number }),
         ...(args['height'] === undefined ? {} : { height: args['height'] as number }),
         ...(args['bays'] === undefined ? {} : { bays: args['bays'] as number }),
+        ...(args['direction'] === undefined ? {} : { direction: args['direction'] as LaneDirection }),
+        ...(args['vehicle'] === undefined ? {} : { vehicle: args['vehicle'] as number }),
         ...(args['label'] === undefined ? {} : { label: args['label'] as string }),
       })
     )
