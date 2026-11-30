@@ -26,6 +26,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Fixtures](#fixtures): `item/unknown-kind`, `item/too-large`, `item/no-size`, `item/duplicate-id`, `item/unknown-floor`, `item/outside-rooms`, `item/into-wall`, `item/too-tall`, `item/blocks-doorway`, `item/blocks-window`, `opening/door-hits-item`
 - [Columns and a structural grid](#columns-and-a-structural-grid): `plan/column-too-large`, `plan/column-duplicate-id`, `plan/column-unknown-floor`, `plan/column-through-floor`, `plan/grid-unknown-floor`
 - [Parking bays and ramps](#parking-bays-and-ramps): `plan/bay-too-large`, `plan/bay-duplicate-id`, `plan/bay-unknown-floor`, `plan/bay-number-repeated`, `plan/bays-overlap`, `plan/ramp-too-large`, `plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`, `plan/ramp-no-rise`, `plan/ramp-no-run`, `plan/ramp-slope-differs`
+- [Volumetric modules](#volumetric-modules): `plan/module-too-large`, `plan/module-duplicate-id`, `plan/module-unknown-floor`, `plan/module-unknown-type`, `plan/module-no-inside`, `plan/modules-overlap`, `plan/module-joint-narrow`
 - [Writing on the drawing, and the sketch layer](#writing-on-the-drawing-and-the-sketch-layer): `floor/sketch-drawn-only`, `plan/note-no-place`
 - [Facts of your own, and room numbers](#facts-of-your-own-and-room-numbers): what a part may carry, and where it goes
 - [Kinds of door and window, their handing and the part that opens](#kinds-of-door-and-window-their-handing-and-the-part-that-opens): `opening/wide-single-leaf`, `opening/kind-not-for-type`, `opening/part-too-large`, `floor/not-checked-door-swings`
@@ -70,7 +71,7 @@ file never reaches the exports with its letters turned into question marks. A fi
 | the wall types, door types or window types | 50,000 of each | |
 | the facts one wall, opening, room or floor carries | 100 | |
 | a thing on the site: its id; its label | 64 characters; 120 | the same |
-| walls, rooms, openings, floors, items, stairs, opening patterns, annotations, sketch items, saved views, things on the site, taped lengths, flats, flat types, buildings, context shapes, columns, structural grids, parking bays or ramps | 50,000 of each | |
+| walls, rooms, openings, floors, items, stairs, opening patterns, annotations, sketch items, saved views, things on the site, taped lengths, flats, flat types, buildings, context shapes, columns, structural grids, parking bays, ramps, module types or modules | 50,000 of each | |
 | the floors one building lists | 50,000, and at least one | |
 | the rooms one flat lists | 50,000, and at least one | |
 | the floors one opening pattern repeats on | 200 | |
@@ -1467,6 +1468,53 @@ is a number.
 - Whether a car can turn into a bay or up a ramp is a swept-path check: bays and ramps make one
   possible, and Grid does not make it. Nothing here says a bay or a ramp is large enough or not
   too steep: General guidance, not your local rules.
+
+## Volumetric modules
+
+Read this when the building is made of volumetric modules, boxes made in a factory: a modular
+school, a block of flats, a tiny house. A module is a part of its own (LVL-33, C23): never rooms
+whose walls Grid joins to the neighbour's, so two modules side by side keep two walls, the joint
+between them is a gap and no floor area, and the plan can count its modules by type.
+
+```json
+"moduleTypes": [
+  { "id": "classroom", "name": "Classroom module", "width": 3.6, "length": 12, "height": 3.2,
+    "wallThickness": 0.15, "floorThickness": 0.25, "ceilingThickness": 0.2, "joint": 0.02 }
+],
+"modules": [
+  { "id": "m-1", "type": "classroom", "at": [1.8, 6] },
+  { "id": "m-2", "type": "classroom", "at": [5.42, 6] },
+  { "id": "m-3", "type": "classroom", "at": [1.8, 6], "floor": "first" }
+]
+```
+
+- A module type is a box: `width` its outside size across its own x, `length` along its own y,
+  `height` from the underside of its floor to the top of its ceiling, and the thickness of its own
+  walls, floor and ceiling, all in metres. `joint` is the gap it keeps from the next module.
+- A module's `at` is its middle on the plan; unturned its width runs along the plan's x, and
+  `turn` turns it counter-clockwise about its middle, in degrees. It stands on its `floor`
+  (unstated, the ground floor), its underside at that floor's level: modules stack by standing on
+  the floors above. `label` is its mark as you write it.
+- Its gross area is its outside footprint and its net area the floor inside its own walls. Grid
+  counts each module once, on its floor, under its type: `grid_schedule of=modules` gives the
+  module count and the schedule by type, each type with its size, its count on each floor and its
+  gross and net area each and in all, never counting a joint.
+- Two modules of one floor that share more than `moduleOverlap` (0.01 m²) of floor are said
+  (`plan/modules-overlap`), and two that stand closer than the joint their types state, by more
+  than `moduleJointShort` (1 mm), are said with the gap and the joint (`plan/module-joint-narrow`);
+  both are counted. A module with an id another part has, on a floor the plan does not have, of a
+  type the plan does not hold, whose walls, floor and ceiling leave no room inside, or too large
+  to build is left out of every count and export (`plan/module-duplicate-id`,
+  `plan/module-unknown-floor`, `plan/module-unknown-type`, `plan/module-no-inside`,
+  `plan/module-too-large`).
+- The IFC writes each module as one `IfcElementAssembly` made in the factory, holding its floor
+  (an `IfcSlab`), its four walls (`IfcWall`) and its ceiling, with a `Grid_Module` set of its
+  type, its gross and net area and its joint.
+- `grid_place_modules` places a row of modules of a type, side by side or end to end, the joint
+  between them, on the floors named so they stack, and adds the type when it is new.
+- Rooms inside a module, and the drawing of modules in the plan, the 3D view and the sheet, are
+  not there yet; rooms text has no module line yet, and its read-back names the modules as what
+  it does not hold.
 
 ## The plan's name
 

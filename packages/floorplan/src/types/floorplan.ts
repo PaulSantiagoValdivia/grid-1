@@ -268,7 +268,7 @@
  *   module whose type the plan does not hold is left out and said, never refused. Optional and
  *   never defaulted: a plan with none reads exactly as before (version 1).
  *
- * C24 ·Named wall, door and window types, and room finishes (CNT-15)
+ * C24 · Named wall, door and window types, and room finishes (CNT-15)
  *   A plan MAY hold a short list of named types in `types`: `walls` (each a name, and any of a
  *   thickness, a height rule, a kind, whether it is glazed and a material), `doors` and `windows`
  *   (a name, and any of a width, a height, a window's sill, a kind (C20), the part that opens, whether
