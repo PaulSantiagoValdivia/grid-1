@@ -331,7 +331,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: two more, the rest of the ground's kinds and what measures them.
   // LVL-30: five more, the breaklines and pads arguments, their refusals and the tool's words on them.
   // ARE-89: two more, a lane's direction and vehicle.
-  'packages/cli/src/mcp/siteTools.ts': [78, 'tools'],
+  // ARE-90: eight more, the garden's levels in grid_change_site.
+  'packages/cli/src/mcp/siteTools.ts': [86, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -536,7 +537,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-89: two more, what the lanes' vehicle length and gap decide.
   // CMD-72: six more, what layoutWingRooms, layoutYard and layoutOptions decide.
   // LVL-33: four more, what moduleOverlap and moduleJointShort decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [480, 'developer'],
+  // ARE-90: one more, what retainingWallDrawn decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [481, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -588,7 +590,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
   // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
   // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
-  'packages/floorplan/src/types/floorplan.ts': [80, 'notYet'],
+  'packages/floorplan/src/types/floorplan.ts': [82, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
