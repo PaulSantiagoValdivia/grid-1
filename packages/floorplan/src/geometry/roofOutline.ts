@@ -3,10 +3,10 @@
  *
  * A roof's walls are read as their centre lines, a curved wall as the chords it is traced by
  * (`wallSegments`), so a round or oval floor's roof stands on its curve and not on its walls' end
- * points. Joined end to end they make the eaves line (`eavesRing`): one closed ring, turning
- * counter-clockwise, with the corners where it runs straight on taken out. Where the lines do not
- * close into exactly one ring (a wall standing apart, a T where three meet, two separate blocks)
- * there is no ring, and the roof stands on its rectangle as before.
+ * points. Joined end to end they make the eaves line (`eavesRings`): closed rings, one per separate
+ * block, each turning counter-clockwise, with the corners where it runs straight on taken out. Where
+ * the lines do not close into rings (a wall standing apart, a T where three meet) there are none,
+ * and the roof stands on its rectangle as before.
  *
  * Over a ring whose sides all run along the roof frame's two axes (an L, a T, a U), the roof is laid
  * as wings: the largest rectangles the ring holds (`roofWings`), overlapping, each roofed on its own.
@@ -16,6 +16,7 @@
 
 import type { Wall } from './plan'
 import { wallSegments } from './wall'
+import { inRing, ringOf } from './polygons'
 import { limit, tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
 import type { RoofFrame } from '../types/roofFrame'
@@ -48,12 +49,18 @@ const signedArea = (ring: readonly Vec2[]): number => {
 /** The turn at `b` from `a` to `c`: positive to the left. */
 const turn = (a: Vec2, b: Vec2, c: Vec2): number => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
 
-/**
- * The lines joined end to end into one closed ring, counter-clockwise, its straight-on corners
- * taken out; null when they do not make exactly one ring with an area. Ends closer than `joint`
- * are one point.
- */
+/** The lines joined end to end into one closed ring (`eavesRings`), or null when they make none or several. */
 export function eavesRing(lines: readonly EavesLine[]): Vec2[] | null {
+  const rings = eavesRings(lines)
+  return rings !== null && rings.length === 1 ? rings[0]! : null
+}
+
+/**
+ * The lines joined end to end into closed rings, each counter-clockwise, its straight-on corners
+ * taken out; null when they do not all make rings with an area. Ends closer than `joint` are one
+ * point.
+ */
+export function eavesRings(lines: readonly EavesLine[]): Vec2[][] | null {
   const near = tolerance('joint')
   const points: Vec2[] = []
   const pointOf = ([x, y]: readonly [number, number]): number => {
@@ -75,24 +82,33 @@ export function eavesRing(lines: readonly EavesLine[]): Vec2[] | null {
     link(a, b)
     link(b, a)
   }
-  if (points.length < 3 || [...links.values()].some((next) => next.length !== 2)) return null
-  // Walk round from the first point; every point must be met once.
-  const order: number[] = [0]
-  let previous = -1
-  let at = 0
-  for (;;) {
-    const next = links.get(at)!.find((n) => n !== previous) ?? links.get(at)![0]!
-    if (next === 0) break
-    if (order.includes(next)) return null
-    order.push(next)
-    previous = at
-    at = next
+  if (points.length < 3 || points.some((_, i) => links.get(i)?.length !== 2)) return null
+  // Walk round from each point not yet met; every point is met once.
+  const met = new Set<number>()
+  const rings: Vec2[][] = []
+  for (let first = 0; first < points.length; first++) {
+    if (met.has(first)) continue
+    const order: number[] = [first]
+    met.add(first)
+    let previous = -1
+    let at = first
+    for (;;) {
+      const next = links.get(at)!.find((n) => n !== previous) ?? links.get(at)![0]!
+      if (next === first) break
+      if (met.has(next)) return null
+      order.push(next)
+      met.add(next)
+      previous = at
+      at = next
+    }
+    let ring = order.map((i) => points[i]!)
+    if (ring.length < 3 || Math.abs(signedArea(ring)) <= tolerance('noArea')) return null
+    if (signedArea(ring) < 0) ring = ring.reverse()
+    rings.push(straightOn(ring))
   }
-  if (order.length !== points.length) return null
-  let ring = order.map((i) => points[i]!)
-  if (Math.abs(signedArea(ring)) <= tolerance('noArea')) return null
-  if (signedArea(ring) < 0) ring = ring.reverse()
-  return straightOn(ring)
+  // A ring inside another (a courtyard) is no separate block: the outline is not read as rings.
+  if (rings.some((ring, i) => rings.some((other, j) => j !== i && inRing(ring[0]!, ringOf(other))))) return null
+  return rings
 }
 
 /** The ring less its corners where it runs straight on. */

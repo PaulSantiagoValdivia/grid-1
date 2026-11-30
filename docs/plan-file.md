@@ -641,8 +641,13 @@ The roof follows the walls where they close into one ring (LVL-36):
   gable or hip. Where wings overlap the higher one is the roof, so a hip closes with a valley at
   each inside corner and every wing's eaves meet its walls; gables cross, each running the length of
   its wing with its gable ends on the outside walls. A stated ridge is the highest wing's.
-- A flat or mono-pitch roof is one plane cut to the outline, and an outline that closes no ring (a
-  wall standing off it, two separate blocks) keeps one roof over its rectangle.
+- Over separate blocks of one floor, each block has its own roof, rising from its own walls (a
+  stated ridge is each block's top).
+- A flat or mono-pitch roof over one block is one plane cut to the outline, and walls that close no
+  ring (a wall standing off the outline, a courtyard) keep one roof over their rectangle.
+
+Unstated, Grid's flat roof over a block standing apart from the rest lies on the tallest wall of
+that block, not of the floor, unless the floor states its height (LVL-36).
 
 A stated roof that is not drawn is named (`floor/roof-not-drawn`): its walls hold no area, or the
 floor says something other than the open air lies above it.

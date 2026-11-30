@@ -63,10 +63,11 @@ import type { Floor, FloorPlan, PlanIndex, Room } from './plan'
 import { indexPlan, roomWallIds } from './plan'
 import { floorJoins, roomOutlinesByFloor, type OutlinesByFloor } from './floorJoins'
 import { outlineKnown, slabOutline, type FloorOutline, type FloorOutlineUnknown } from './outline'
-import { boxOfRings, cutOutline, inRing, multiArea, overlaps, pointInside, ringOf, union, type Box } from './polygons'
+import { boxOfRings, cutOutline, inPieces, inRing, multiArea, overlaps, pointInside, ringOf, union, type Box } from './polygons'
 import { outerWallBand, floorWalls } from './areas'
 import { planWallSides } from './exposure'
 import { tryRoomShape } from './room'
+import { wallLength, wallPointAt } from './wall'
 import { roomFloorOffset } from './steps'
 import { brokenOnFloor } from './validate'
 import { tolerance } from './tolerances'
@@ -422,7 +423,9 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
       const grownCovered = grownOut === null ? covered : cutBack.length === 0 ? grownOut : (cutOutline('difference', grownOut, cutBack) ?? covered)
       const grown = rest.length === 0 ? grownCovered : (cutOutline('union', grownCovered, [rest]) ?? pieces)
       const overhangArea = grownOut === null ? 0 : Math.max(0, multiArea(grownCovered) - multiArea(covered))
-      const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, shape === null ? raisedRooms(sliceOf(floor.id), clear) : [])
+      // LVL-36: Grid's flat roof over a block standing apart from the rest lies on that block's own walls.
+      const stepped = shape === null ? [...raisedRooms(sliceOf(floor.id), clear), ...lowBlocks(plan, floor, grownCovered, clear, canopy)] : []
+      const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, stepped)
       const restFacets = rest.length === 0 ? [] : roofPieces(null, rest, clear, raisedRooms(sliceOf(floor.id), clear)).facets
       const partFacets = shape === null ? [] : roofPartFacets(shape, shape.cover === null ? own.pieces : (cutOutline('intersection', own.pieces, [shape.cover]) ?? own.pieces))
       const facets = [...roofFacetList, ...restFacets, ...partFacets]
@@ -507,7 +510,8 @@ function roofPieces(shape: RoofShapeOverFloor | null, pieces: MultiPolygon, clea
     let rest = pieces
     const over: RoofFacetPieces[] = []
     for (const room of raised) {
-      const under = cutOutline('intersection', pieces, [room.pieces])
+      // LVL-36: each part of the roof once, the first that takes it keeping it.
+      const under = cutOutline('intersection', rest, [room.pieces])
       if (under === null || under.length === 0) continue
       rest = cutOutline('difference', rest, [room.pieces]) ?? rest
       const area = multiArea(under)
@@ -533,6 +537,21 @@ function roofPartFacets(shape: RoofShapeOverFloor, outline: MultiPolygon): RoofF
     const place = roofPartPlace(part, shape.frame, outline)
     if ('problem' in place) return []
     return [{ plane: { z0: place.height, gx: 0, gy: 0 }, pieces: place.pieces, area: place.area, slopeArea: place.area, part: { id: place.id, kind: place.kind } }]
+  })
+}
+
+/**
+ * LVL-36: the blocks of a floor's roof standing apart from one another whose own walls stop under
+ * the roof's height: each, with the tallest wall standing in it, so Grid's flat roof lies on its
+ * walls and not on the tallest wall of the floor. None on a floor that states its height, on a
+ * canopy, or on a roof of one piece.
+ */
+function lowBlocks(plan: FloorPlan, floor: Floor, pieces: MultiPolygon, clear: number, canopy: boolean): RaisedRoom[] {
+  if (pieces.length < 2 || canopy || (floor.height !== undefined && Number.isFinite(floor.height) && floor.height > 0)) return []
+  return pieces.flatMap((polygon): RaisedRoom[] => {
+    const own: MultiPolygon = [polygon]
+    const top = tallestDrawnWall(plan, floor, (wall) => inPieces(own, wallPointAt(wall, wallLength(wall) / 2)))
+    return top > 0 && top < clear - tolerance('sameFloorLevel') ? [{ pieces: own, top }] : []
   })
 }
 

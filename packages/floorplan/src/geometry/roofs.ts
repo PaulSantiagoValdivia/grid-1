@@ -57,7 +57,7 @@ import { limit, tolerance } from './tolerances'
 import { wallAxis } from './wall'
 import type { Vec2 } from './vec2'
 import { inRoofFrame, roofFrame, roofRun, roofSlope, roofTop, ridgeRunsOf, type RoofFrame } from '../types/roofFrame'
-import { eavesLines, eavesRing, isConvexRing, isFrameRectangle, roofWings } from './roofOutline'
+import { eavesLines, eavesRings, isConvexRing, isFrameRectangle, roofWings } from './roofOutline'
 import { inCover, roofCover } from './roofCover'
 import type { MultiPolygon } from 'polygon-clipping'
 import { said, type Said } from '../messages/say'
@@ -98,8 +98,11 @@ export interface RoofShapeOverFloor {
    * underside is the lowest of `planes`. `planes` then holds every wing's planes.
    */
   readonly wings: readonly RoofWing[]
-  /** LVL-36: the line its eaves follow, its walls' centre lines joined, counter-clockwise; null where they close no one ring. */
-  readonly eavesLine: readonly Vec2[] | null
+  /**
+   * LVL-36: the lines its eaves follow, its walls' centre lines joined into one ring per separate
+   * block, counter-clockwise; none where they do not close into rings.
+   */
+  readonly eavesRings: readonly (readonly Vec2[])[]
 }
 
 /** LVL-36: a wing of a roof: its rectangle, in the roof frame's axes, and the planes over it. */
@@ -128,8 +131,7 @@ function wingsAt(shape: RoofShapeOverFloor, p: Vec2): readonly RoofWing[] {
   const slack = tolerance('gap')
   const holding = shape.wings.filter((wing) => inRoofFrame(wing.frame, p, slack))
   if (holding.length > 0) return holding
-  const ring = shape.eavesLine
-  if (ring !== null && !inPieces([[ringOf(ring)]], p)) {
+  if (shape.eavesRings.length > 0 && !shape.eavesRings.some((ring) => inPieces([[ringOf(ring)]], p))) {
     const reaching = shape.wings.filter((wing) => inRoofFrame(wing.frame, p, wing.reach + slack))
     if (reaching.length > 0) return reaching
   }
@@ -217,12 +219,12 @@ function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
   const { east, north } = frame
   const at = (u: number, v: number): Vec2 => ({ x: u * east.x + v * north.x, y: u * east.y + v * north.y })
   const footprint = [at(frame.west, frame.south), at(frame.eastEdge, frame.south), at(frame.eastEdge, frame.northEdge), at(frame.west, frame.northEdge)]
-  const ring = eavesRing(lines)
+  const rings = eavesRings(lines) ?? []
   const thickest = Math.max(0, ...standing.map((line) => {
     const thickness = (line as Partial<Wall>).thickness
     return typeof thickness === 'number' && Number.isFinite(thickness) ? thickness : 0
   }))
-  const laid = laidPlanes(roof, frame, ring, overhangMost(roof) + thickest / 2)
+  const laid = laidOver(roof, frame, rings, standing, overhangMost(roof) + thickest / 2)
   const planes = laid.slope > 0 ? laid.planes : []
   const bare: RoofShapeOverFloor = {
     floor,
@@ -236,7 +238,7 @@ function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
     dormers: [],
     cover: over === null ? null : over.pieces,
     wings: planes.length === 0 ? [] : laid.wings,
-    eavesLine: ring
+    eavesRings: rings
   }
   const dormers = (roof.dormers ?? []).flatMap((dormer) => {
     const place = dormerPlace(bare, dormer)
@@ -275,6 +277,25 @@ interface Laid {
   readonly wings: readonly RoofWing[]
   readonly slope: number
   readonly top: number
+}
+
+/**
+ * LVL-36: the planes a roof is laid in over its eaves rings: over one ring (or none) by
+ * `laidPlanes`; over separate blocks, each block its own roof, as wings that do not overlap, each
+ * rising from its own walls (a stated ridge is each block's top).
+ */
+function laidOver(roof: Roof, frame: RoofFrame, rings: readonly (readonly Vec2[])[], standing: readonly { readonly start: readonly [number, number]; readonly end: readonly [number, number] }[], reach: number): Laid {
+  if (rings.length <= 1 || roof.shape === 'flat') return laidPlanes(roof, frame, rings[0] ?? null, reach)
+  const parts = rings.flatMap((ring) => {
+    const own = roofFrame(ring.map((p, i) => ({ start: [p.x, p.y] as const, end: [ring[(i + 1) % ring.length]!.x, ring[(i + 1) % ring.length]!.y] as const })), standing)
+    if (own === null) return []
+    const laid = laidPlanes(roof, own, ring, reach)
+    return [{ laid, wings: laid.wings.length > 0 ? laid.wings : [{ frame: own, planes: laid.planes, reach }] }]
+  })
+  if (parts.length !== rings.length || !parts.every((part) => part.laid.slope > 0)) return laidPlanes(roof, frame, null, reach)
+  const wings = parts.flatMap((part) => part.wings)
+  const planes = wings.flatMap((wing) => wing.planes).filter((plane, i, all) => all.findIndex((p) => p.z0 === plane.z0 && p.gx === plane.gx && p.gy === plane.gy) === i)
+  return { planes, wings, slope: Math.max(...parts.map((part) => part.laid.slope)), top: Math.max(...parts.map((part) => part.laid.top)) }
 }
 
 /**
@@ -457,9 +478,8 @@ function boxOf(frame: RoofFrame, grow: number): Vec2[] {
 /** LVL-36: where a wing stands: its rectangle, and outside the eaves line as far as it reaches. */
 function wingDomain(shape: RoofShapeOverFloor, wing: RoofWing): MultiPolygon {
   const own: MultiPolygon = [[ringOf(boxOf(wing.frame, tolerance('gap')))]]
-  const ring = shape.eavesLine
-  if (ring === null) return own
-  const out = cutOutline('difference', [[ringOf(boxOf(wing.frame, wing.reach + tolerance('gap')))]], [[[ringOf(ring)]]])
+  if (shape.eavesRings.length === 0) return own
+  const out = cutOutline('difference', [[ringOf(boxOf(wing.frame, wing.reach + tolerance('gap')))]], shape.eavesRings.map((ring): MultiPolygon => [[ringOf(ring)]]))
   return out === null || out.length === 0 ? own : (cutOutline('union', own, [out]) ?? own)
 }
 

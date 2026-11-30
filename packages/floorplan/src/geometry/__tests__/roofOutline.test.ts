@@ -5,7 +5,7 @@
  * that is not drawn is named by the check.
  */
 import { describe, expect, it } from 'vitest'
-import type { FloorPlan } from '../../types/floorplan'
+import { parseFloorPlan, type FloorPlan } from '../../types/floorplan'
 import { compileRoomsText } from '../../rooms/compile'
 import { planEnvelope } from '../envelope'
 import { floorRoofShape, roofHeightAt, wallTopProfile, type RoofShapeOverFloor } from '../roofs'
@@ -17,7 +17,7 @@ const WALLS = 'walls outside 0.3 inside 0.1 height 3'
 function written(...lines: string[]): FloorPlan {
   const result = compileRoomsText([WALLS, ...lines].join('\n'))
   expect(result.problems).toEqual([])
-  return result.plan!
+  return parseFloorPlan(result.plan)
 }
 
 const shapeOf = (plan: FloorPlan): RoofShapeOverFloor => {
@@ -84,7 +84,7 @@ describe('a hip over an L', () => {
     expect(shape.wings).toHaveLength(2)
     // The wings are 4.3 m wide on the walls' lines, so each ridge is 2.15 m over the eaves.
     expect(shape.top).toBeCloseTo(3 + 2.15, 6)
-    for (const corner of shape.eavesLine!) expect(roofHeightAt(shape, corner)).toBeCloseTo(3, 6)
+    for (const corner of shape.eavesRings[0]!) expect(roofHeightAt(shape, corner)).toBeCloseTo(3, 6)
     // The inside corner is at (4.15, 4.15): a metre in along the valley the roof has risen a metre.
     expect(roofHeightAt(shape, { x: 3.15, y: 3.15 })).toBeCloseTo(4, 6)
     // Along each wing's ridge.
@@ -119,7 +119,7 @@ describe('a hip over a T', () => {
     const plan = written('room bar "Bar" living 12 x 4 at 0,6', 'room stem "Stem" living 4 x 6 at 4,0 open bar', 'roof hip pitch 45 eaves 3')
     const shape = shapeOf(plan)
     expect(shape.wings).toHaveLength(2)
-    for (const corner of shape.eavesLine!) expect(roofHeightAt(shape, corner)).toBeCloseTo(3, 6)
+    for (const corner of shape.eavesRings[0]!) expect(roofHeightAt(shape, corner)).toBeCloseTo(3, 6)
     for (const wall of plan.walls.filter((w) => w.kind === 'exterior')) expect(wallTopProfile(plan, wall)).toBeNull()
     facetsCover(plan)
   })
@@ -184,5 +184,34 @@ describe('a stated roof that is not drawn', () => {
     }
     const lone = validatePlan(yard).issues.find((issue) => issue.code === 'floor/roof-not-drawn' && issue.id === 'yard')
     expect(lone?.message).toMatch(/the walls it stands on hold no area/)
+  })
+})
+
+describe('separate blocks on one floor', () => {
+  const blocks = (roof?: string): FloorPlan => written('room low "Low" living 6 x 4 at 0,0', 'room hall "Hall" living 8 x 8 at 20,0', ...(roof === undefined ? [] : [roof]))
+
+  it('each have their own stated roof, rising from their own walls', () => {
+    const plan = blocks('roof hip pitch 45 eaves 3')
+    const shape = shapeOf(plan)
+    expect(shape.eavesRings).toHaveLength(2)
+    expect(shape.wings).toHaveLength(2)
+    // Each hip's ridge is half its own width over the eaves: 2.15 m over the low block, 4.15 m over the hall.
+    expect(roofHeightAt(shape, { x: 3, y: 2 })).toBeCloseTo(3 + 2.15, 6)
+    expect(roofHeightAt(shape, { x: 24, y: 4 })).toBeCloseTo(3 + 4.15, 6)
+    for (const ring of shape.eavesRings) for (const corner of ring) expect(roofHeightAt(shape, corner)).toBeCloseTo(3, 6)
+    for (const wall of plan.walls.filter((w) => w.kind === 'exterior')) expect(wallTopProfile(plan, wall)).toBeNull()
+    facetsCover(plan)
+  })
+
+  it("take Grid's flat roof each on its own walls, not on the tallest wall of the floor", () => {
+    const plan = blocks()
+    const hall = new Set(plan.rooms.find((room) => room.id === 'hall')!.boundary)
+    const tall: FloorPlan = { ...plan, walls: plan.walls.map((wall) => (hall.has(wall.id) ? { ...wall, height: 7 } : wall)) }
+    const roof = roofOf(tall)
+    const levels = roof.facets.map((facet) => [facet.plane.z0, Math.round(facet.area)])
+    expect(levels).toEqual([
+      [7, 74],
+      [3, 30]
+    ])
   })
 })

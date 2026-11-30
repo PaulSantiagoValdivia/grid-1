@@ -168,8 +168,11 @@ export interface BuildingElevations {
   readonly roof: { readonly bottom: number; readonly top: number }
 }
 
-/** The tallest wall a floor draws, as its roof cuts it (LVL-6), or 0 when it draws none or cannot be analysed. */
-export function tallestDrawnWall(plan: FloorPlan, floor: Floor): number {
+/**
+ * The tallest wall a floor draws, as its roof cuts it (LVL-6), or 0 when it draws none or cannot be
+ * analysed. LVL-36: of the walls `where` takes, when given.
+ */
+export function tallestDrawnWall(plan: FloorPlan, floor: Floor, where?: (wall: Wall) => boolean): number {
   try {
     // LVL-5: a wall through floors counts toward the floor it rises through, with its own height.
     const slice = storeySlice(plan, floor.id)
@@ -186,7 +189,7 @@ export function tallestDrawnWall(plan: FloorPlan, floor: Floor): number {
     let ownRooms = 0
     for (const wall of slice.walls) {
       // LVL-6: a wall the floor's roof cuts is as tall as the roof leaves it.
-      if (!isDrawnWall(wall, broken) || open.has(wall.id)) continue
+      if (!isDrawnWall(wall, broken) || open.has(wall.id) || (where !== undefined && !where(wall))) continue
       const peak = wallPeak(slice, wall)
       // WRT-89: so is a wall holding earth back, which may stand past its storey up the hill.
       if (raisedByRoom(wall, index) || wall.retains !== undefined) ownRooms = Math.max(ownRooms, peak)
