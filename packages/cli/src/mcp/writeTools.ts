@@ -11,7 +11,7 @@ import { baseRefusal, baseTouched, phasedPatch } from '../edit/phases'
 import { planInMetres } from '@ongrid/floorplan/types/units'
 import { DOOR_KINDS, OPENING_KINDS, WINDOW_KINDS, WallKindSchema, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { changeType, TYPE_FIELDS, TYPE_OF, type TypeOf } from '../edit/types'
-import { ARC_SEGMENTS_RANGE, GLB_DOOR_MODES, GLB_WALL_MODES, limit, planFloors, phaseCounts, planInState, polygonsOnCircles, validatePlan, type FloorPlan, type PlanState } from '@ongrid/floorplan/geometry'
+import { ARC_SEGMENTS_RANGE, GLB_DOOR_MODES, GLB_WALL_MODES, limit, planFloors, phaseCounts, planHasPhases, planInState, polygonsOnCircles, validatePlan, type FloorPlan, type PlanState } from '@ongrid/floorplan/geometry'
 import { deepFreeze } from '@ongrid/floorplan/geometry/kept'
 import { keptDerived, LAYOUT_SHAPES, type LayoutShape } from '@ongrid/floorplan/rooms'
 import { doorsThatChangedRooms } from '@ongrid/floorplan/geometry/rules/doors'
@@ -492,22 +492,48 @@ function renamesIn(plan: FloorPlan, patch: Patch): [string, string][] {
   return out
 }
 
+/** The parts new or demolished in a plan: the building work it holds. */
+function workIn(plan: FloorPlan): number {
+  const { new: made, demolished } = phaseCounts(plan)
+  return made.walls + made.openings + made.rooms + demolished.walls + demolished.openings + demolished.rooms
+}
+
+/**
+ * CMD-64: the guess a change made the first building work in a plan with phases, when its tool
+ * takes `correction` and none was passed: before the change no part was new or demolished, after
+ * it one is. A survey fixed after `grid_start_works` is told how to make the fix a correction.
+ */
+function firstWork(loaded: LoadedPlan, after: FloorPlan, args: Record<string, unknown>, how: ChangeWriting): string[] {
+  if (how.correctable !== true || args['correction'] === true || loaded.base !== undefined) return []
+  if (!planHasPhases(loaded.plan) || workIn(loaded.plan) > 0 || workIn(after) === 0) return []
+  return [say('en', 'edit.phases.firstWork', {})]
+}
+
 /**
  * Applies a patch to the plan file, or refuses it with nothing written. CMD-41: it holds the plan's
  * lock from reading the plan to writing it back, so no other change, in this process or another,
  * comes between; `grid edit` gets it here too, the server already holds it (`revisions.ts`).
  */
-export function writeChange(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } {
+/** CMD-64: how a change is written: `correctable` when its tool takes `correction`. */
+export interface ChangeWriting {
+  readonly correctable?: boolean
+}
+
+export function writeChange(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch, how: ChangeWriting = {}): { text: string; data: Record<string, unknown> } {
   const project = projectOf(context)
   try {
-    return withPlanLock(project, planFileOf(project, args['plan']), () => writeChangeHeld(context, args, make))
+    return withPlanLock(project, planFileOf(project, args['plan']), () => writeChangeHeld(context, args, make, how))
   } catch (error) {
     if (error instanceof PlanBusy) throw new ToolRefusal(error.message)
     throw error
   }
 }
 
-function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } {
+/** CMD-64: a change written by a tool that takes `correction` (WRT-73). */
+export const writeCorrectable = (context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } =>
+  writeChange(context, args, make, { correctable: true })
+
+function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch, how: ChangeWriting): { text: string; data: Record<string, unknown> } {
   const { project, file, loaded } = readPlan(context, args['plan'], { whole: true, leftOutKept: true })
   const out = (args['out'] as string | undefined) ?? file
   if (!out.toLowerCase().endsWith('.json')) throw new ToolRefusal('out must name a .json file.')
@@ -598,7 +624,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   const throughKey = (question: HomeQuestion): string => `${question.home ?? ''}|${question.room ?? ''}|${question.through.join(',')}`
   const throughBefore = new Set(throughQuestions(before).map(throughKey))
   const homesCaused = throughQuestions(surveyPlan(after)).filter((question) => !throughBefore.has(throughKey(question))).map((question) => question.text)
-  const guessed = [...(patch.guessed ?? [])]
+  const guessed = [...(patch.guessed ?? []), ...firstWork(loaded, after, args, how)]
   const couldNotKeep = [...(patch.notKept ?? [])]
   // WRT-73: edits are worked out on the building after the work, so a correction does not reach what stands only before it.
   if (args['correction'] === true && patch.whole !== true && phaseCounts(loaded.plan).demolished.walls > 0) {
@@ -670,7 +696,7 @@ const changeOpeningTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const id = openingArg(survey.plan, args['opening'])
       if (args['room'] !== undefined) roomArg(survey.plan, args['room'])
       if (args['opens_into'] !== undefined && args['opens_into'] !== 'outside') roomArg(survey.plan, args['opens_into'], 'opens_into room')
@@ -723,7 +749,7 @@ const changeWallTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => changeWallThickness(survey, wallArg(survey.plan, args['wall']), args['thickness'] as number))
+    return writeCorrectable(context, args, (survey) => changeWallThickness(survey, wallArg(survey.plan, args['wall']), args['thickness'] as number))
   },
 }
 
@@ -797,7 +823,7 @@ const moveSideTool: GridTool = {
     if (args['by'] === undefined && args['to'] === undefined) throw new ToolRefusal('Pass by (metres to move it) or to (the inside size it should have).')
     if (args['by'] !== undefined && args['to'] !== undefined) throw new ToolRefusal('Pass by or to, not both.')
     if (args['by'] === 0) throw new ToolRefusal('by is 0: nothing would move.')
-    return writeChange(context, args, (survey, problemsOf) => {
+    return writeCorrectable(context, args, (survey, problemsOf) => {
       const id = roomArg(survey.plan, args['room'])
       const room = survey.byId.get(id)
       if (!room || room.polygon.length < 3) throw new EditRefused('That room has no outline Grid can measure; grid_check says why.')
@@ -841,10 +867,10 @@ const mirrorTool: GridTool = {
     if (how === undefined && turn === undefined) throw new ToolRefusal('Pass how (left-right or top-bottom) to mirror the plan, or turn (90, 180, 270 or -90 degrees) to turn it.')
     // WRT-73: a correction mirrors or turns the whole plan, what is to be demolished with the rest.
     const all = (survey: Survey, stated: FloorPlan): Survey => (args['correction'] === true ? { ...survey, plan: stated } : survey)
-    if (turn === undefined) return writeChange(context, args, (survey, _, stated) => mirrorPlan(all(survey, stated), how!, { keepNorth: args['keep_north'] === true }))
+    if (turn === undefined) return writeCorrectable(context, args, (survey, _, stated) => mirrorPlan(all(survey, stated), how!, { keepNorth: args['keep_north'] === true }))
     const degrees = ((turn % 360) + 360) % 360
     if (!(TURNS as readonly number[]).includes(degrees)) throw new ToolRefusal(`turn is ${turn}: Grid turns a plan by quarter turns only, 90, 180, 270 or -90 degrees.`)
-    return writeChange(context, args, (survey, _, stated) => turnPlanBy(all(survey, stated), degrees as Turn))
+    return writeCorrectable(context, args, (survey, _, stated) => turnPlanBy(all(survey, stated), degrees as Turn))
   },
 }
 
