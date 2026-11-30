@@ -188,3 +188,22 @@ describe('turning the plan a quarter (grid_mirror turn, WRT-4)', () => {
     expect((await b.call('grid_mirror', { plan: 'plain.json' })).text).toContain('Pass how (left-right or top-bottom) to mirror the plan, or turn')
   })
 })
+
+describe('the bearing of a wall in the text (grid_measure what=facing)', () => {
+  it('says the bearing of every outside face, with the north the plan states', async () => {
+    const reply = await ok('grid_measure', { plan: 'tilted.json', what: 'facing' })
+    expect(reply.text).toContain('Bearing of each outside face, in degrees clockwise from north:')
+    expect(reply.text).toMatch(/wall "s1", 0\.00 to 3\.00 m along it: faces \w+, bearing 150°/)
+  })
+
+  it('answers for one wall, and gives both faces of a dividing wall', async () => {
+    const one = await ok('grid_measure', { plan: 'north.json', what: 'facing', wall: 'e' })
+    expect(one.text).toContain('wall "e"')
+    expect(answer(one).walls.every((w) => w.wall === 'e')).toBe(true)
+    const mid = await ok('grid_measure', { plan: 'north.json', what: 'facing', wall: 'mid' })
+    expect(mid.text).toContain('Wall "mid" is not an outside wall; its two faces are')
+    expect(mid.text).toContain('bearing 0°')
+    expect(mid.text).toContain('bearing 180°')
+    expect((await b.call('grid_measure', { plan: 'north.json', what: 'facing', wall: 'nope' })).isError).toBe(true)
+  })
+})
