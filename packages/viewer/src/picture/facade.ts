@@ -331,14 +331,16 @@ export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, 
 /** VEW-84: a facade's level marks: their words and parts, each with where its part stands across the facade. */
 function facadeMarkInputs(facade: Facade, words: DrawingWords, units: Display): LevelMarkInput[] {
   const names = new Map(facade.levels.map((l) => [l.floor, l.name]))
-  return facade.marks.map((mark) => {
+  const marks: LevelMarkInput[] = facade.marks.map((mark) => {
     // On a slope the ground is marked where it meets the building on the right, the side it is marked on.
     const level = mark.kind === 'ground' && (facade.ground.fall !== undefined || facade.ground.profile !== undefined) ? facadeGroundAt(facade, mark.u1) : mark.level
     const text = levelText(level, units)
     const said = mark.kind === 'floor' ? `${text} ${names.get(mark.floor ?? '') ?? mark.floor}` : drawingText(words, MARK_WORDS[mark.kind], { level: text })
     const at = mark.kind === 'ground' ? {} : { from: mark.u0, to: mark.u1 }
     return { level, words: said, part: MARK_PARTS[mark.kind], prefer: 'right' as const, ...at, attrs: mark.floor === null ? {} : { 'data-floor': mark.floor } }
-  }).concat(datumMarkInputs(facade, units))
+  })
+  // ARE-91: the site's named datums, marked on the left.
+  return [...marks, ...datumMarkInputs(facade, units)]
 }
 
 /** VEW-84: the words of each kind of mark but a floor's, which is its level and its name. */
