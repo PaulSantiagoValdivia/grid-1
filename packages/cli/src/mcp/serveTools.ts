@@ -52,6 +52,7 @@ import { moveTool } from './moveTool'
 import { setLevelsTool } from './levelsTool'
 import { ITEM_TOOLS } from './itemTools'
 import { PARKING_TOOLS } from './parkingTools'
+import { MODULE_TOOLS } from './moduleTools'
 import { placeTraceTool } from './traceTool'
 import { annotateTool } from './annotateTool'
 import { VERSION_TOOLS } from './versionTools'
@@ -117,6 +118,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...ITEM_TOOLS,
   // CNT-46: rows of parking bays placed and a ramp added between two floors, after the stairs.
   ...PARKING_TOOLS,
+  // LVL-33: a row of volumetric modules placed, stacked on the floors named.
+  ...MODULE_TOOLS,
   // CNT-41: the plot, north and the site's things: the ground, never the building.
   ...SITE_TOOLS,
   // CNT-60: party walls and the neighbours round the plan, after the site's tools.

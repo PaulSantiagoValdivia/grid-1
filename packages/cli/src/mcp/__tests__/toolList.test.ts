@@ -38,8 +38,9 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * it cannot be as short as one group's. Raise one only with the reason, as tools are added.
  * CMD-69: edit from 23,000 to 23,600, for grid_rename's change of use (with, ensuites,
  * ensuite_use, doors, type) and what it answers.
+ * LVL-33: edit 1,000 more, to 24,600, for grid_place_modules, a row of volumetric modules placed and stacked.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 45_000, view: 9_000, areas: 7_000, write: 8_000, edit: 23_600 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 45_000, view: 9_000, areas: 7_000, write: 8_000, edit: 24_600 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {
