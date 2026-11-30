@@ -442,6 +442,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_place_building', { plan: '@', from: 'house', id: 'house-2', move: '20,0' }), given: asIs },
     { arg: 'out', call: tool('grid_place_building', { plan: PLAN, from: 'house', id: 'house-2', move: '20,0', out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  // CMD-65: buildings, flats or rooms moved, written into the plan.
+  grid_move: [
+    { arg: 'plan', call: tool('grid_move', { plan: '@', ids: ['house'], dx: 20 }), given: asIs },
+    { arg: 'out', call: tool('grid_move', { plan: PLAN, ids: ['house'], dx: 20, out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // LVL-24: the floors' floor-to-floor, written into the plan.
   grid_set_levels: [
     { arg: 'plan', call: tool('grid_set_levels', { plan: '@', floorToFloor: 3.2 }), given: asIs },

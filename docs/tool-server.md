@@ -88,6 +88,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_add_storey` | Adds a storey on top of a building, laid out like one of its floors (its top floor when `like` is left out), its parts copied with ids of the new floor; the building's record takes it, its cores (walls and columns through the old top, stairs to it) go up with it and the old top's roof moves up |
 | `grid_remove_building` | Takes a building out with its floors and everything on them, and the stairs and ramps between it and another building |
 | `grid_place_building` | Places a copy of a building (a house type, a unit) on another lot: every floor and part copied with ids of its own, moved by `move` or with the south-west corner of its walls' box `at` a point; warns when it overlaps another building's box |
+| `grid_move` | Moves buildings, flats or rooms (`ids`) as they are, by `dx` and `dy` (east and north) or with a side of their walls' outside faces on a line (`west`, `east`, `south`, `north`), one per axis: their walls with every door and window in them, their rooms and the items, columns, stairs, notes and sketch lines standing in them; a building moves everything on its floors. Ids stay as they are and nothing else moves; a wall shared with a room left in place, or a stair to a building left in place, is refused by name ([below](#one-building-of-a-site-of-many)) |
 | `grid_set_levels` | Sets the floor-to-floor (`floorToFloor`, from each floor's level to the next one's) of every floor, one `building`'s or the `floors` listed, as the floors' elevations: the lowest floor at or above level 0 keeps its level, the floors over a floor set move with it, and each floor set gets the floor-to-floor less the slab over it as its height (saying the height it replaces); `ceiling` sets its rooms' height. Answers with every floor's level, floor-to-floor and clear height, and the building's height from its datum (`levels`) |
 | `grid_add_item` | Adds a fixture or a piece of furniture (`name`: a library entry or a kind) with its back against a side of a room (`room`, `against`), its turn worked out so it faces into the room: centred, in a corner (`end`), a distance from one (`from`, `distance`) or the full width of the side (`full_width`, a built-in wardrobe); or at a point (`x`, `y`, `turn`). The same words as a rooms text `item` line. It says the room it stands in and whether it fits; with `name` a typical room (`kitchen`, `bathroom`, `shower-room`, `cloakroom`) and `room` alone, sets out that room's usual fixtures, each against a side where it fits, and lists what fits nowhere (`notPlaced`, CNT-48). A point (an `extinguisher`, an `aed`, a `camera`, an `exit`, an `assembly-point`...) goes at `x` and `y`, on a wall or outside, and `facts` gives any item facts of the person's own (CNT-52) |
 | `grid_move_item` | Moves or turns an item by id: against another side or into another room, to a point, by a distance (`dx`, `dy`) or turned where it stands, keeping its kind and size, and says whether it fits |
@@ -433,6 +434,12 @@ building at a time (CMD-47):
   `grid_remove_building id=<id>` takes a building out with everything on its floors;
   `grid_place_building from=<id> id=<new> move=dx,dy` (or `at=x,y`) places a copy of it on another
   lot, its floors and parts with ids of their own. A copy is moved, never turned.
+- `grid_move ids=<ids> dx=<east> dy=<north>` (CMD-65) moves buildings, flats or rooms where they
+  stand, keeping their ids: twelve villas taken back behind a set-back are one call
+  (`ids=villa-1,...,villa-12 dy=-12.25`), and `south=6` puts the south faces of what moves on the
+  line y = 6. A flat or a room moves its own walls only, so a wall it shares with a room left
+  where it is would tear that room open: the move is refused naming the wall and the room, and
+  the room goes in `ids` too, or the whole building moves.
 
 Each is a change like any other: logged beside the plan, undone by `grid_undo`, and refused when it
 would break the drawing, a copy put over another building's walls among them.
