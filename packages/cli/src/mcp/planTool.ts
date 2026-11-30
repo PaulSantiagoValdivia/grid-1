@@ -53,7 +53,7 @@ export const setPlanTool: GridTool = {
     let language: string | undefined
     if (given('language')) {
       language = readLanguage(args['language']) ?? undefined
-      if (language === undefined) throw new ToolRefusal('language takes a language tag, such as en, es, de or pt-BR.')
+      if (language === undefined) throw new ToolRefusal(`language takes a language tag, such as en, es, de or pt-BR: ${JSON.stringify(String(args['language']).slice(0, 32))} is none.`)
     }
     const floors: Record<string, string> = {}
     for (const entry of (args['floor_names'] as string[] | undefined) ?? []) {

@@ -610,6 +610,8 @@ function noticeCode(notice: NotChecked): string {
       return 'floor/not-checked-above-escape-storeys'
     case 'no_rooms':
       return 'plan/not-checked-no-rooms'
+    case 'kind_not_said':
+      return 'plan/not-checked-building-kind'
     case 'boundary_not_measured':
       return 'plan/not-checked-boundary'
     case 'not_for_building': {

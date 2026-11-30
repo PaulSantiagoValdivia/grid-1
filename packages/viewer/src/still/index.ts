@@ -7,16 +7,17 @@
  */
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import type { CameraRecord } from '@ongrid/floorplan/geometry'
+import { withPorchPosts } from '@ongrid/floorplan/geometry'
 import { GROUND_GRID, type SceneSun } from '../canvas3d/BuildingScene'
 import { stillRoofShown } from '../canvas3d/building'
 import type { PlanColors3D } from '../canvas3d/usePlanColors'
-import { DARK_COLORS_3D, LIGHT_COLORS_3D } from './look3d'
+import { DARK_COLORS_3D, LIGHT_COLORS_3D, PRESENTATION_COLORS_3D, PRESENTATION_SKY } from './look3d'
 import { rasterise, type RasterImage } from './rasterise'
 import { stillScene } from './stillScene'
 import { SKY } from '../canvas3d/finishTint'
 
 export { OPENING_CAMERA, openingCamera, recordCamera, type RecordCameraProps, type ViewCamera } from '../canvas3d/camera'
-export { LIGHT_COLORS_3D, DARK_COLORS_3D } from './look3d'
+export { LIGHT_COLORS_3D, DARK_COLORS_3D, PRESENTATION_COLORS_3D, PRESENTATION_SKY } from './look3d'
 export { stillRoofShown } from '../canvas3d/building'
 export { stillScene, type StillScene, type StillSceneOptions } from './stillScene'
 export { rasterise, type RasterImage, type RasteriseOptions, type GroundGrid, type Sky } from './rasterise'
@@ -32,7 +33,12 @@ export interface StillOptions {
   /** In pixels: 1200 by 800 by default. */
   readonly width?: number
   readonly height?: number
-  readonly look?: 'light' | 'dark' | PlanColors3D
+  /**
+   * VEW-93: `presentation` is the look for a picture to show a person: light walls or their
+   * material's tone, a tinted roof, a sky, a soft shadow on the ground, the site as always, and a
+   * roofed outdoor space on posts (`withPorchPosts`). `light` by default.
+   */
+  readonly look?: 'light' | 'dark' | 'presentation' | PlanColors3D
   /**
    * Samples per pixel along each side, to smooth edges. 2 by default, and 1 for a still of
    * more than `SMOOTHED_PIXELS`, which would otherwise take a great deal of memory.
@@ -79,19 +85,22 @@ export function planStill(plan: FloorPlan, options: StillOptions = {}): RasterIm
   if (width * height > MAX_STILL_PIXELS) {
     throw new RangeError(`A still of ${width} by ${height} pixels is larger than ${MAX_STILL_PIXELS} pixels`)
   }
+  const presentation = options.look === 'presentation'
   const colors =
-    options.look === 'dark' ? DARK_COLORS_3D : options.look === undefined || options.look === 'light' ? LIGHT_COLORS_3D : options.look
+    options.look === 'dark' ? DARK_COLORS_3D : presentation ? PRESENTATION_COLORS_3D : options.look === undefined || options.look === 'light' ? LIGHT_COLORS_3D : options.look
 
   const camera = options.camera
   const focus = options.focus !== undefined ? options.focus : (camera?.cut ?? null)
   const standing = camera !== undefined && camera.standingIn.room !== null
   const inside = options.inside ?? standing
   const roof = options.roof ?? stillRoofShown(plan, { focus, inside: standing })
-  const still = stillScene(plan, { focus, colors, width, height, roof, inside, ...(camera ? { camera } : {}), ...(options.sun ? { sun: options.sun } : {}) })
+  // VEW-93: seen from outside, a presentation still stands its porches on posts and lays a soft shadow.
+  const outside = presentation && !inside
+  const still = stillScene(outside ? withPorchPosts(plan) : plan, { focus, colors, width, height, roof, inside, ...(camera ? { camera } : {}), ...(options.sun ? { sun: options.sun } : {}), ...(outside ? { groundShadow: true } : {}) })
   try {
     const [cx, , cz] = still.frame.target
     // A camera standing in a room sees the room, not the ground under its floor.
-    const ground = standing || inside
+    const ground = standing || inside || presentation
       ? {}
       : {
           // VEW-66: at the ground, as the scene's own ground surface.
@@ -103,7 +112,7 @@ export function planStill(plan: FloorPlan, options: StillOptions = {}): RasterIm
       supersample: options.supersample ?? (width * height > SMOOTHED_PIXELS ? 1 : 2),
       ...ground,
       // VEW-78: from inside, the glass looks out at a sky, not at the page.
-      ...(inside ? { sky: SKY } : {})
+      ...(inside ? { sky: SKY } : presentation ? { sky: PRESENTATION_SKY } : {})
     })
   } finally {
     still.close()

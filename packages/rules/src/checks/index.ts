@@ -46,3 +46,4 @@ export {
   figureValueText
 } from './figureWords'
 export { coverageOnFloor, LOOKS_AT, roomsLookedAt, skipWhy, skipWhySaid } from './coverage'
+export { messages as figureMessages } from './messages'

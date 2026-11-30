@@ -7,7 +7,7 @@
  * Every answer is short text in Grid's own words, with the same facts as data under the tool's
  * output schema. Names and ids that come from the plan file are quoted.
  */
-import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
+import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
 import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera, type CameraAsk, type CameraFit } from '../draw/cameraAsk'
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
@@ -2923,7 +2923,7 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const profile = facade.extent === null ? undefined : facade.ground.profile
   const along = profile === undefined || facade.extent === null ? null : facadeGroundLine(facade, facade.extent.u0, facade.extent.u1).map(([, z]) => z)
   const ground = along !== null
-    ? `The ground follows the spot levels the site states along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
+    ? `The ground follows the levels the site states (its spot levels, breaklines and pads) along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
     : ends !== null
     ? `The ground falls along this face, from ${levelText(ends[0]!, units)} at its left to ${levelText(ends[1]!, units)} at its right, the slope the site states.`
     : facade.ground.stated ? `The ground line is at ${levelText(facade.ground.level, units)}, the level the site states.` : "The site states no ground level: the ground line is drawn at the ground floor's floor level. " + english(said('site.ground.how'))
@@ -3001,6 +3001,13 @@ function viewSizeOf(args: Record<string, unknown>, ext: string | null): PictureS
   return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }) }
 }
 
+/** VEW-93: what the presentation look drew, for the answer. */
+function presentationLine(plan: FloorPlan, camera: CameraRecord): string {
+  if (camera.standingIn.room !== null) return 'In the presentation look, seen from inside: its colours and the sky behind the glass; the shadow and the posts are for a view from outside.'
+  const posts = porchWalls(plan).size
+  return `In the presentation look: light walls or their type's material, a tinted roof, a sky, a soft shadow on the ground from the light${posts === 0 ? '' : `, and each roofed outdoor space on posts (${posts} of its own edges drawn as posts)`}. The site is drawn as it is stated: a plot, paving, a pool or a lake shows only when the plan holds it (grid_change_site).`
+}
+
 /** The width a view is drawn at when none is asked. */
 const DEFAULT_VIEW_WIDTH = 1200
 
@@ -3045,7 +3052,7 @@ const viewTool: GridTool = {
     room: { type: 'string', id: true, description: 'For eye: the room to stand in. For 3d: the room to point the camera at, the middle of its floor half way up its storey.', examples: ['kitchen', 'living'] },
     toward: { type: 'string', maxLength: 64, description: 'For eye: an opening or item id to look at, or a compass direction (north, north-east, east, south-east, south, south-west, west, north-west), by the north the plan states, or with north the top of the drawing when it states none. The room\'s first window when left out; standing in a doorway or a corner, the far corner of the room, diagonally across; in front of an item, the way it faces. Not with look_at. For section, and for plan with marks section: left or right, the side of the cut the section looks toward, walking from its from point to its to point; left when left out.', examples: ['back-door', 'north', 'left'] },
     eye_height: { type: 'number', length: true, description: 'For eye: metres above the room\'s own floor (its storey and its floor offset), 0.3 to 3; 1.6 standing when left out; about 1.2 seated. For 3d: metres from the floor of the room pointed at (or the floor cut away, or the ground floor) up to the camera: with a tilt the camera stands back until it is that high; level, or with a distance, the point it looks at moves to meet it.', examples: [1.6, 1.2], minimum: 0, maximum: 10000 },
-    look: { type: 'string', enum: LOOKS, description: 'For plan, facade and section: working (the default for a plan and a facade: clear labels and strong contrast, for checking the drawing), simple for a picture to show a person (rooms coloured by use, each room\'s width × depth and area in two units, the overall sizes only, the title and the floor\'s total, none of grid_check\'s notes), large for large print (big names, no dimensions), technical for black on white as on a sheet, with lines in millimetres at the scale and doors with no stated swing marked "?" (the default for a section, as for a drawing file). A picture is always on light paper, so dark, the app\'s screen theme, draws working; a facade and a section draw simple and large as working. light and mono are older names for working and technical.', examples: ['simple', 'working', 'technical'] },
+    look: { type: 'string', enum: [...LOOKS, 'presentation'], description: 'For 3d: presentation, a picture to show a person (a hero shot, a listing): light walls or their wall type\'s material, a tinted roof, a sky, a soft shadow, the site\'s plot, paving and water, and a roofed porch or carport on posts; 15° down unless tilt is asked. For plan, facade and section: working (the default for a plan and a facade: clear labels and strong contrast, for checking the drawing), simple for a picture to show a person (rooms coloured by use, each room\'s width × depth and area in two units, the overall sizes only, the title and the floor\'s total, none of grid_check\'s notes), large for large print (big names, no dimensions), technical for black on white as on a sheet, with lines in millimetres at the scale and doors with no stated swing marked "?" (the default for a section, as for a drawing file). A picture is always on light paper, so dark, the app\'s screen theme, draws working; a facade and a section draw simple and large as working. light and mono are older names for working and technical.', examples: ['simple', 'working', 'technical'] },
     dimensions: { type: 'boolean', description: 'For plan: false to leave the sizes off, for a clean drawing. For section: false to leave its dimension chains off. true when left out.', examples: [true, false] },
     tile: { type: 'number', description: 'For plan: on a floor far longer than it is wide, which the answer says is drawn in pieces, the piece to draw, from 1 at its left (or top) end; each overlaps the next and is drawn large enough to read. The whole floor when left out. Not with crop.', examples: [1, 2], minimum: 1, maximum: 1000 },
     crop: { type: 'string', maxLength: 600, description: 'For plan: frame just these parts: a room, door, window, wall, item or site thing id, a room\'s name, a flat by its id or name, or the rooms that meet a condition on a field or fact as grid_find writes one (household = Rose); several of these joined by commas are framed together. A zone is a room, by its id. With no floor named, the first floor that holds them all is drawn. The whole floor when left out. Not with crop_box or tile.', examples: ['kitchen', 'kitchen, lounge', 'flat-2', 'household = Rose'] },
@@ -3143,7 +3150,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const { drawn: read, measured } = viewLoadedFor(asRead, args['state'])
     // MSG-11: the drawing's own words in the language asked for, else the plan's own. MSG-22: the
     // floor the plan names in no list, named in it.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     const loaded = spokenPlan(read, language)
     const survey = surveyPlan(measured === read ? loaded.plan : spokenPlan(measured, language).plan)
     // VEW-74: floor=all is every floor, unless a floor of the plan has that id.
@@ -3153,7 +3160,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const allowed: Record<string, readonly string[]> = {
       plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site'],
       facade: ['side', 'look'],
-      '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun'],
+      '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun', 'look'],
       eye: ['room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'lens', 'tilt', 'perspective', 'sun'],
       section: ['cut', 'toward', 'look', 'dimensions'],
       site: ['look'],
@@ -3161,6 +3168,9 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
     if (kind === 'eye' && args['from'] !== undefined) throw new ToolRefusal('For kind=eye, at says where to stand (a door or opening of the room, an item, or a corner such as south-west) and stand_at a point; from is for kind=3d.')
     if (stray.length > 0) throw new ToolRefusal(`kind=${kind} takes ${allowed[kind]!.join(', ')}, not ${stray.join(', ')}.`)
+    // VEW-93: a 3d view's one look is presentation, and no other kind has it.
+    if (kind === '3d' && args['look'] !== undefined && args['look'] !== 'presentation') throw new ToolRefusal(`kind=3d takes look=presentation, or no look for the working model; ${args['look'] as string} is a look for plan, facade, section and site.`)
+    if (kind !== '3d' && args['look'] === 'presentation') throw new ToolRefusal(`look=presentation is for kind=3d; kind=${kind} takes working, simple, large or technical.`)
     // VEW-74: every floor side by side, for a plan only, with its look and sizes.
     if (allFloors && kind !== 'plan') throw new ToolRefusal(`floor=all draws every floor's plan side by side: it is for kind=plan. kind=${kind} takes one floor's id.`)
     const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
@@ -3306,6 +3316,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const lens = args['lens'] as number | undefined
       if (lens !== undefined && lensProblem(lens) !== null) throw new ToolRefusal(`lens ${lensProblem(lens)}.`)
       let viewName: string | null = null
+      const presentation = args['look'] === 'presentation'
       let start = args['camera'] as CameraAsk['start'] | undefined
       if (args['view'] !== undefined) {
         const saved = findView(plan.views, args['view'] as string)
@@ -3330,6 +3341,8 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
         ...(args['turn'] !== undefined ? { turn: args['turn'] as number } : {}),
         ...(args['tilt_by'] !== undefined ? { tiltBy: args['tilt_by'] as number } : {}),
         ...(args['fit'] !== undefined ? { fit: args['fit'] as CameraFit } : {}),
+        // VEW-93: a presentation still looks lower, so the sky shows, unless a tilt or a camera is given.
+        ...(presentation && start === undefined && args['tilt'] === undefined && args['tilt_by'] === undefined && args['from'] !== 'above' ? { tilt: limit('presentationTilt') } : {}),
         // VEW-87: framed for the shape asked.
         ...(size?.aspect !== undefined ? { aspect: size.aspect } : {}),
       }
@@ -3348,7 +3361,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const asked = args['roof'] as 'show' | 'hide' | undefined
       // CNT-58: lit from the sun at the moment asked.
       const sun = sunOfArg(plan, args['sun'])
-      const view = await cameraView(plan, camera, language, asked === undefined ? undefined : asked === 'show', sun === null ? undefined : sceneSunOf(sun), size)
+      const view = await cameraView(plan, camera, language, asked === undefined ? undefined : asked === 'show', sun === null ? undefined : sceneSunOf(sun), size, presentation ? 'presentation' : 'light')
       const stated = statedRoofWords(plan, camera.floors)
       const roof = !view.roof
         ? stated === ''
@@ -3363,6 +3376,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
           `${what}${camera.cut ? `, floor ${q(camera.cut)} cut away` : ''}. ${roof} Look at the picture before you describe it.`,
           ...cameraLines(plan, camera),
           ...(sun === null ? [] : [litLine(sun, plan)]),
+          ...(presentation ? [presentationLine(plan, camera)] : []),
           ...fitLines(framed),
           ...savedViewsLine(plan),
         ].join('\n'),
@@ -3468,7 +3482,7 @@ const describeTool: GridTool = {
     // ARE-75: before or after the work, the plan as it stands then.
     const read = loadedFor(asRead, args['state'])
     // MSG-11: the description in the language asked for, else the plan's own.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     // MSG-22: the floor the plan names in no list, named in that language.
     const loaded = spokenPlan(read, language)
     const s = speakerFor(language, read.plan.display?.decimal ?? 'point')
@@ -3658,7 +3672,7 @@ const checkTool: GridTool = {
       // COD-8: the firm's own standards beside the plan, when it has a file of them.
       const firm = firmForCheck(project, file, loaded.plan)
       // MSG-11: the language asked for, else the plan's own, with its messages loaded.
-      const language = await languageFor(askedLanguage(args['language'], 'language'), loaded.plan)
+      const language = await languageFor(askedLanguage(args['language']), loaded.plan)
       const request = { ...(floor ? { floor } : {}), ...(args['country'] ? { country: args['country'] as string } : {}), ...(firm ? { firm } : {}), language }
       // CMD-51: kept with the plan version for the same request; in another language the words
       // Grid has none for are listened for as it is worked out, so it is worked out each time.

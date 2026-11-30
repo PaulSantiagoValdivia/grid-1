@@ -82,7 +82,9 @@
  *   `site.groundEdges`, the levels at the two corners of an edge of the plot (C13), a falling
  *   street. Grid takes the one even slope that fits every stated level. VEW-86 adds
  *   `site.spotLevels`, the ground's level at points of the plan; with them the ground passes
- *   through every stated level instead. CNT-50 adds
+ *   through every stated level instead. LVL-30 adds `site.breaklines` (a level at each point of a
+ *   line: a bank's top or toe, a kerb) and `site.pads` (an area flat at one level), which the
+ *   ground's triangles follow with the spot levels. CNT-50 adds
  *   `site.address` and `site.name`, the site's address and its own name in the person's words:
  *   one line each, kept as written and never looked up or checked against a map. All of them are
  *   optional and never defaulted, so a plan that states none reads exactly as before (version 1):
@@ -376,12 +378,12 @@
  *   Optional and never defaulted: a plan with none reads exactly as before (version 1).
  */
 import { z } from 'zod'
-import { limit } from '../geometry/tolerances'
+import { limit, tolerance } from '../geometry/tolerances'
 import { BOUNDARY_MAX, PARTS_MAX, PROPERTIES_MAX, textProblem, type TextKind } from './planText'
 import { isOutsideGuid } from './identity'
 import { factKey } from './facts'
 import { placeProblem } from './places'
-import { roofFrame, roofTop } from './roofFrame'
+import { inRoofFrame, roofFrame, roofTop, type RoofFrame } from './roofFrame'
 import { en } from '../messages/en'
 import { readLanguage } from '../messages/languages'
 import { roomUseOfLabel } from '../messages/uses'
@@ -639,6 +641,39 @@ export const RoofPartSchema = z.object({
 })
 
 /**
+ * BRF-4 (C17): an outline on the plan, its corners in order round it, either way round; a last point
+ * on the first closes it. LVL-31: a roof's `over` takes one too.
+ */
+const outlineRing = () =>
+  z
+    .array(Vec2)
+    .min(3)
+    .max(BOUNDARY_MAX)
+    .superRefine((points, ctx) => {
+      const open = boundaryEdgeCount(points) === points.length ? points : points.slice(0, -1)
+      const problem = ringProblem(open.map(([x, y]) => ({ x, y })))
+      if (problem !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is not an outline: ${problem}` })
+    })
+
+/** LVL-31: the word `over` takes for a roof over only the part of its floor with nothing above it. */
+export const ROOF_OVER_OPEN = ['open'] as const
+
+/**
+ * LVL-31: the part of its floor a roof stands over (`geometry/roofCover.ts`): `open`, the part with
+ * no floor of a higher level over it; `rooms`, those rooms of the floor and their walls; or
+ * `outline`, that outline on the plan. Exactly one of `rooms` and `outline` in the object form.
+ */
+export const RoofOverSchema = z.union([
+  z.enum(ROOF_OVER_OPEN),
+  z
+    .object({
+      rooms: z.array(text('id').pipe(z.string().min(1))).min(1).max(PARTS_MAX).optional(),
+      outline: outlineRing().optional(),
+    })
+    .refine((over) => (over.rooms === undefined) !== (over.outline === undefined), { message: 'needs rooms or outline, one of the two' }),
+])
+
+/**
  * LVL-6: the roof over a floor, as planes its walls and rooms are cut to. Heights are metres
  * above the floor's level, to the roof's underside (the ceiling under it), measured on the lines
  * of the floor's outside walls: the roof's eaves lie along the sides of the smallest rectangle
@@ -655,6 +690,11 @@ export const RoofPartSchema = z.object({
  * (LVL-20, `DormerSchema`) raise its underside where they stand: sections and headroom read them;
  * the 3D model, elevations, exports and take-off do not yet, and the check says so. `overhang` and
  * `parts` (LVL-29, `RoofOverhangSchema`, `RoofPartSchema`) carry it past the walls.
+ *
+ * LVL-31: `over` (`RoofOverSchema`) says what part of the floor the roof stands over; its eaves then
+ * run round that part's rectangle (its walls' lines, or the outline's edges), and only the walls and
+ * rooms under it are cut to it. Optional and never defaulted: unstated, the roof stands over the
+ * whole floor (version 1).
  */
 export const RoofSchema = z
   .object({
@@ -668,6 +708,7 @@ export const RoofSchema = z
     dormers: parts(DormerSchema, 'dormers in one roof').optional(),
     overhang: RoofOverhangSchema.optional(),
     parts: parts(RoofPartSchema, 'parts of one roof').optional(),
+    over: RoofOverSchema.optional(),
   })
   .superRefine((roof, ctx) => {
     const add = (path: string, message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
@@ -727,16 +768,7 @@ export const FloorSchema = z.object({
   // BRF-4 (C17): the floor's outside face, its corners in order round it, either way round; a
   // last point on the first closes it. Joined with what the walls enclose for the slab, the roof
   // and the gross external area. Optional and never defaulted (version 1).
-  outline: z
-    .array(Vec2)
-    .min(3)
-    .max(BOUNDARY_MAX)
-    .superRefine((points, ctx) => {
-      const open = boundaryEdgeCount(points) === points.length ? points : points.slice(0, -1)
-      const problem = ringProblem(open.map(([x, y]) => ({ x, y })))
-      if (problem !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is not an outline: ${problem}` })
-    })
-    .optional(),
+  outline: outlineRing().optional(),
   // BRF-4 (C17): how many homes the floor holds, and how many parking spaces: the agent's
   // proposal, counted against the person's own limits. Optional and never defaulted (version 1).
   homes: z.number().int().min(0).max(PARTS_MAX).optional(),
@@ -2282,6 +2314,47 @@ export const GroundEdgeSchema = z.object({ edge: z.number().int().min(1), start:
 export const SpotLevelSchema = z.object({ at: Vec2, level: finite() })
 
 /**
+ * LVL-30 (C7): a breakline, a line along the ground with its level at each point (`[x, y, level]`,
+ * two or more): the top of a bank, its toe, a kerb, the edge of a lake bed. The ground bends along
+ * it and runs straight between its points. `label` is the person's word for it.
+ */
+export const BreaklineSchema = z.object({
+  points: z.array(z.tuple([finite(), finite(), finite()])).min(2).max(BOUNDARY_MAX),
+  label: text('name').optional(),
+})
+
+/**
+ * LVL-30 (C7): a level pad, an area of the ground cut or filled flat at one `level`: its corners
+ * `points` (three or more) in order round it. The ground inside it is at its level and falls or
+ * rises from its edge to the levels round it. `label` is the person's word for it.
+ */
+export const GroundPadSchema = z.object({
+  points: z.array(Vec2).min(3).max(BOUNDARY_MAX),
+  level: finite(),
+  label: text('name').optional(),
+})
+
+/** LVL-30: whether two pieces of line cross each other at a point inside both (touching at an end is not crossing). */
+function piecesCross(a: readonly [number, number], b: readonly [number, number], c: readonly [number, number], d: readonly [number, number]): boolean {
+  const side = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+  const [s1, s2, s3, s4] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)]
+  return s1 * s2 < 0 && s3 * s4 < 0
+}
+
+/** LVL-30: the pieces of the site's breaklines and pad edges, each with where it is stated. */
+function groundLinePieces(site: { breaklines?: readonly { points: readonly (readonly [number, number, number])[] }[] | undefined; pads?: readonly { points: readonly (readonly [number, number])[] }[] | undefined }): { a: readonly [number, number]; b: readonly [number, number]; path: (string | number)[]; name: string }[] {
+  const out: { a: readonly [number, number]; b: readonly [number, number]; path: (string | number)[]; name: string }[] = []
+  site.breaklines?.forEach((line, i) => {
+    for (let k = 1; k < line.points.length; k++) out.push({ a: [line.points[k - 1]![0], line.points[k - 1]![1]], b: [line.points[k]![0], line.points[k]![1]], path: ['breaklines', i, 'points'], name: `breakline ${i + 1}` })
+  })
+  site.pads?.forEach((pad, i) => {
+    const n = boundaryEdgeCount(pad.points)
+    for (let k = 0; k < n; k++) out.push({ a: pad.points[k]!, b: pad.points[(k + 1) % n]!, path: ['pads', i, 'points'], name: `pad ${i + 1}` })
+  })
+  return out
+}
+
+/**
  * BRF-3: how many edges a boundary has: one per point, the last running back to the first. A
  * last point written on the first again closes the shape and adds no edge.
  */
@@ -2320,6 +2393,13 @@ export function boundaryEdgeCount(points: readonly (readonly [number, number])[]
  * of them down a street), in the same datum. With them stated the ground passes through every
  * stated level, a surface of triangles, not one slope, and the sections and elevations draw it as
  * its true profile. They state the ground's shape, so a `fall` beside them is refused.
+ *
+ * LVL-30: `breaklines`, lines along the ground with a level at each point (the top of a bank, its
+ * toe, a kerb), and `pads`, areas of the ground flat at one level (a house pad, a terrace), in the
+ * same datum. With the spot levels they make one surface of triangles: every breakline and pad
+ * edge is an edge of the triangles, so the ground bends along them and lies flat on each pad, and
+ * the sections, the elevations, the 3D ground and the ground-floor rule all read it. Two of their
+ * lines that cross are refused (the ground cannot take two levels there), and so is a `fall`.
  *
  * BRF-3 (C13): `boundary`, `streets`, `setbacks` and `things`, the plot and what is on it.
  * A fault in one street, set-back or thing leaves that one out alone (`readParts.ts`).
@@ -2369,6 +2449,9 @@ export const SiteSchema = z
     groundEdges: z.array(GroundEdgeSchema).max(BOUNDARY_MAX).optional(),
     // VEW-86: the ground's level at points of the plan: a corner of the building, a line of them.
     spotLevels: z.array(SpotLevelSchema).min(1).max(BOUNDARY_MAX).optional(),
+    // LVL-30: breaklines and level pads, the ground's shape with the spot levels.
+    breaklines: z.array(BreaklineSchema).min(1).max(BOUNDARY_MAX).optional(),
+    pads: z.array(GroundPadSchema).min(1).max(BOUNDARY_MAX).optional(),
   })
   .superRefine((site, ctx) => {
     const say = (path: (string | number)[], message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message })
@@ -2417,6 +2500,24 @@ export const SiteSchema = z
       spots.add(key)
     })
     if (site.spotLevels !== undefined && site.fall !== undefined) say(['fall'], 'is stated with spot levels, which give the ground its shape: give one or the other')
+    // LVL-30: breaklines and pads give the ground its shape too; a pad has an area; no two lines cross.
+    else if ((site.breaklines !== undefined || site.pads !== undefined) && site.fall !== undefined) say(['fall'], 'is stated with breaklines or pads, which give the ground its shape: give one or the other')
+    site.pads?.forEach((pad, i) => {
+      const n = boundaryEdgeCount(pad.points)
+      let twice = 0
+      for (let k = 0; k < n; k++) twice += pad.points[k]![0] * pad.points[(k + 1) % n]![1] - pad.points[(k + 1) % n]![0] * pad.points[k]![1]
+      if (!(Math.abs(twice) > 0)) say(['pads', i, 'points'], 'has no area: give its corners in order round it')
+    })
+    const pieces = groundLinePieces(site)
+    let crossing = false
+    for (let i = 0; i < pieces.length && !crossing; i++) {
+      for (let j = i + 1; j < pieces.length && !crossing; j++) {
+        const [p, q] = [pieces[i]!, pieces[j]!]
+        if (!piecesCross(p.a, p.b, q.a, q.b)) continue
+        crossing = true
+        say(q.path, p.name === q.name ? 'crosses itself: the ground cannot take two levels where it crosses' : `crosses ${p.name}: the ground cannot take two levels where they cross; end both at the crossing, with one level there`)
+      }
+    }
     const ids = new Set<string>()
     site.things?.forEach((thing, i) => {
       if (ids.has(thing.id)) say(['things', i, 'id'], 'is the id of another of the site\'s things: give each its own')
@@ -2955,29 +3056,68 @@ function withFloorHeights(raw: unknown): unknown {
   const floorOfRaw = (w: Record<string, unknown>): string => (typeof w.floor === 'string' ? w.floor : DEFAULT_FLOOR_ID)
   // LVL-5: a wall through floors stands as a wall of the floor it rises through.
   const heightFloorOfRaw = (w: Record<string, unknown>): string => (typeof w.through === 'string' && seen.has(w.through) ? w.through : floorOfRaw(w))
-  const tops = new Map<string, number>()
+  // LVL-31: a roof over part of its floor gives its top only to the walls in its rectangle.
+  const tops = new Map<string, { readonly top: number; readonly within: RoofFrame | null }>()
+  const rawLine = (w: Record<string, unknown>): { start: [number, number]; end: [number, number] } | null => {
+    if (!isPair(w.start) || !isPair(w.end)) return null
+    // HND-11: a wall placed by its face frames the roof on its centre line, as it is read.
+    const [start, end] = isFace(w.face) ? centreFromFace(w.start, w.end, w.face, movingThickness(w), arcOf(w)) : [w.start, w.end]
+    return { start, end }
+  }
+  const rawWalls = (plan.walls as unknown[]).flatMap((wall) => (typeof wall !== 'object' || wall === null || Array.isArray(wall) ? [] : [wall as Record<string, unknown>]))
   for (const [id, roof] of roofs) {
-    const lines = (plan.walls as unknown[]).flatMap((wall) => {
-      if (typeof wall !== 'object' || wall === null || Array.isArray(wall)) return []
-      const w = wall as Record<string, unknown>
-      if (w.virtual === true || floorOfRaw(w) !== id || !isPair(w.start) || !isPair(w.end)) return []
-      // HND-11: a wall placed by its face frames the roof on its centre line, as it is read.
-      const [start, end] = isFace(w.face) ? centreFromFace(w.start, w.end, w.face, movingThickness(w), arcOf(w)) : [w.start, w.end]
-      return [{ start, end, outside: w.kind === 'exterior' }]
+    // LVL-31: over the part with nothing above, which needs the floors' outlines, no wall takes it.
+    if (roof.over === 'open') continue
+    const lines = rawWalls.flatMap((w) => {
+      if (w.virtual === true || floorOfRaw(w) !== id) return []
+      const line = rawLine(w)
+      return line === null ? [] : [{ ...line, outside: w.kind === 'exterior' }]
     })
     const outside = lines.filter((l) => l.outside)
-    const frame = roofFrame(outside.length > 0 ? outside : lines)
-    if (frame !== null) tops.set(id, roofTop(roof, frame))
+    const whole = roofFrame(outside.length > 0 ? outside : lines)
+    const over = roof.over === undefined ? null : overLines(plan, id, roof.over, rawWalls, rawLine)
+    const frame = over === null ? whole : roofFrame(over)
+    if (frame !== null) tops.set(id, { top: roofTop(roof, frame), within: over === null ? null : frame })
   }
   const walls = (plan.walls as unknown[]).map((wall) => {
     if (typeof wall !== 'object' || wall === null || Array.isArray(wall)) return wall
     const w = wall as Record<string, unknown>
     if (w.height !== undefined || w.virtual === true) return wall
     const floor = heightFloorOfRaw(w)
-    const height = tops.get(floor) ?? heights.get(floor)
+    const roofed = tops.get(floor)
+    const line = roofed?.within == null ? null : rawLine(w)
+    const under = roofed !== undefined && (roofed.within === null || (line !== null && inRoofFrame(roofed.within, line.start, tolerance('gap')) && inRoofFrame(roofed.within, line.end, tolerance('gap'))))
+    const height = under ? roofed.top : heights.get(floor)
     return height === undefined ? wall : { ...w, height, [HEIGHT_FROM_FLOOR]: true }
   })
   return { ...plan, walls }
+}
+
+/**
+ * LVL-31: the lines a roof's `over` frames it on, from the file as read: the walls the rooms it
+ * lists name in their boundaries, on its floor, or the outline's edges.
+ */
+function overLines(
+  plan: Record<string, unknown>,
+  floor: string,
+  over: Exclude<RoofOver, 'open'>,
+  walls: readonly Record<string, unknown>[],
+  lineOf: (w: Record<string, unknown>) => { start: [number, number]; end: [number, number] } | null,
+): { start: readonly [number, number]; end: readonly [number, number] }[] {
+  if (over.outline !== undefined) return over.outline.map((start, i) => ({ start, end: over.outline![(i + 1) % over.outline!.length]! }))
+  const listed = new Set(over.rooms ?? [])
+  const named = new Set<string>()
+  for (const room of Array.isArray(plan.rooms) ? (plan.rooms as unknown[]) : []) {
+    if (typeof room !== 'object' || room === null) continue
+    const r = room as Record<string, unknown>
+    if (typeof r.id !== 'string' || !listed.has(r.id) || (typeof r.floor === 'string' ? r.floor : DEFAULT_FLOOR_ID) !== floor || !Array.isArray(r.boundary)) continue
+    for (const wall of r.boundary) if (typeof wall === 'string') named.add(wall)
+  }
+  return walls.flatMap((w) => {
+    if (typeof w.id !== 'string' || !named.has(w.id)) return []
+    const line = lineOf(w)
+    return line === null ? [] : [line]
+  })
 }
 
 const isPair = (value: unknown): value is [number, number] =>
@@ -3178,6 +3318,7 @@ export type Rooflight = z.infer<typeof RooflightSchema>
 export type Dormer = z.infer<typeof DormerSchema>
 export type RoofPart = z.infer<typeof RoofPartSchema>
 export type RoofOverhang = z.infer<typeof RoofOverhangSchema>
+export type RoofOver = z.infer<typeof RoofOverSchema>
 export type RoofShape = (typeof ROOF_SHAPES)[number]
 export type LoweredZone = z.infer<typeof LoweredZoneSchema>
 export type OpeningAnchor = z.infer<typeof OpeningAnchorSchema>

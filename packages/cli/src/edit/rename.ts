@@ -3,7 +3,8 @@
  * rooms in Spanish for the guests". The answer says which of Grid's checks now look at the room
  * that did not before, and which no longer do, because the checks go by a room's stated use and
  * never by its name. ARE-60: it also says whether the room is heated or cooled, so in the living
- * area under air.
+ * area under air. CNT-63: a new use names the items standing in the room, and `items` keeps them
+ * or takes them out (`standing.ts`).
  *
  * Pure: a survey in, a patch out.
  */
@@ -15,6 +16,7 @@ import { quoted } from '../fs/projectFiles'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch, type RoomChange } from './edits'
 import { EditRefused } from './refused'
+import { withStanding, type StandingRequest } from './standing'
 
 /** A use, or `none` to leave the room's use unstated. */
 export type UseOrNone = RoomUse | 'none'
@@ -22,7 +24,7 @@ export type UseOrNone = RoomUse | 'none'
 /** CNT-15: a finish's name, or `none` to take it out. */
 export type FinishOrNone = string
 
-export function renameRoom(survey: Survey, roomId: string, request: { readonly name?: string; readonly use?: UseOrNone; readonly finishes?: Partial<Record<FinishSurface, FinishOrNone>>; readonly conditioned?: boolean }): Patch {
+export function renameRoom(survey: Survey, roomId: string, request: { readonly name?: string; readonly use?: UseOrNone; readonly finishes?: Partial<Record<FinishSurface, FinishOrNone>>; readonly conditioned?: boolean } & StandingRequest): Patch {
   const room = survey.plan.rooms.find((r) => r.id === roomId)!
   const name = quoted(room.name)
   const finishing = request.finishes !== undefined && Object.keys(request.finishes).length > 0
@@ -78,6 +80,8 @@ export function renameRoom(survey: Survey, roomId: string, request: { readonly n
     if (airAfter !== airBefore) said.push(english(said_(airAfter ? 'edit.conditioned.on' : 'edit.conditioned.off', { room: sayName(request.name ?? room.name) })))
   }
   if (said.length === 0) throw new EditRefused(`That is how ${name} is already: nothing to change.`)
+  // CNT-63: what stands in the room is the use's business, never a name's.
+  if (is === was && (request.items !== undefined || request.itemKinds !== undefined)) throw new EditRefused(english(said_('edit.standing.useOnly')))
   if (request.name === undefined && request.use === undefined) {
     const patch = emptyPatch(said)
     ;(patch.rooms as Map<string, RoomChange>).set(roomId, change)
@@ -102,5 +106,7 @@ export function renameRoom(survey: Survey, roomId: string, request: { readonly n
   if (kindBefore !== kindAfter) lines.push(kindAfter === 'home' ? 'Grid now reads the plan as a home, and asks about sizes far from a home\'s.' : 'Grid no longer reads the plan as a home: it asks about sizes far from any building\'s.')
   const patch = emptyPatch([...said, ...lines])
   ;(patch.rooms as Map<string, RoomChange>).set(roomId, change)
-  return { ...patch, extra: { checks: { now: now.map((r) => r.id), noLonger: noLonger.map((r) => r.id) } } }
+  const answered = { ...patch, extra: { checks: { now: now.map((r) => r.id), noLonger: noLonger.map((r) => r.id) } } }
+  // CNT-63: a room given another use names what stands in it, kept or taken out as asked.
+  return is === was ? answered : withStanding(survey, answered, [roomId], request)
 }

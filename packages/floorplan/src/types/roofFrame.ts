@@ -62,6 +62,14 @@ export function roofFrame(lines: readonly Line[]): RoofFrame | null {
   return { east, north, west, eastEdge, south, northEdge }
 }
 
+/** LVL-31: whether a point lies in the rectangle, give or take `slack` metres. */
+export function inRoofFrame(frame: RoofFrame, p: readonly [number, number] | { readonly x: number; readonly y: number }, slack = 0): boolean {
+  const [x, y] = 'x' in p ? [p.x, p.y] : p
+  const u = x * frame.east.x + y * frame.east.y
+  const v = x * frame.north.x + y * frame.north.y
+  return u >= frame.west - slack && u <= frame.eastEdge + slack && v >= frame.south - slack && v <= frame.northEdge + slack
+}
+
 /** Which way a gable's ridge runs: as stated, else along the rectangle's longer sides. */
 export function ridgeRunsOf(roof: Roof, frame: RoofFrame): 'east-west' | 'north-south' {
   if (roof.ridgeRuns !== undefined) return roof.ridgeRuns
