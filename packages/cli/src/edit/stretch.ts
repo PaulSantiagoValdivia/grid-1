@@ -21,7 +21,7 @@ import { dot, gridLineNames, planGrid, tolerance, wallAxis, wallLength, type Flo
 import { english, joined, name, num, said as sentence, type MessageKey, type Value } from '@ongrid/floorplan/messages'
 import { quoted } from '../fs/projectFiles'
 import type { Survey } from '../quantities/survey'
-import { listed, refuseCurved, type OpeningChange, type PartList, type Patch } from './edits'
+import { curveCarried, curvesCarriedSaid, listed, refuseCurved, type OpeningChange, type PartList, type Patch } from './edits'
 import { EditRefused } from './refused'
 import { r3, seatOpenings } from './seat'
 import { COMPASS8, nearestWord, type SideWord } from './sideNames'
@@ -106,9 +106,10 @@ export function stretchPlan(survey: Survey, request: StretchRequest): Patch {
   const v = { x: out.x * by, y: out.y * by }
   const move = (p: readonly [number, number]): [number, number] => [r3(p[0] + v.x), r3(p[1] + v.y)]
 
-  const changes = new Map<string, { start?: [number, number]; end?: [number, number] }>()
+  const changes = new Map<string, { start?: [number, number]; end?: [number, number]; arc?: { centre: [number, number]; sweep: number } }>()
   const moved: string[] = []
   const longer: string[] = []
+  const curves: string[] = []
   // CMD-50: a wall across the line must lie along the stretch, or its moved end turns it, and the
   // rooms it bounds lose their shape (a kite of a room turned on the drawing): refused, named.
   const turned: Value[] = []
@@ -127,6 +128,14 @@ export function stretchPlan(survey: Survey, request: StretchRequest): Patch {
     const s = beyond(w.start)
     const e = beyond(w.end)
     if (!s && !e) continue
+    // WRT-91: a curve with both ends beyond the line moves whole with everything joined to it;
+    // one with an end each side of it would have to bend, and is refused by name.
+    if (w.arc !== undefined && s && e) {
+      changes.set(w.id, curveCarried(w, v))
+      moved.push(w.id)
+      curves.push(w.id)
+      continue
+    }
     refuseCurved([w], 'stretch')
     const change = { ...(s ? { start: move(w.start) } : {}), ...(e ? { end: move(w.end) } : {}) }
     const ns = change.start ?? w.start
@@ -144,6 +153,7 @@ export function stretchPlan(survey: Survey, request: StretchRequest): Patch {
   const said = [
     `Stretched the plan ${Math.abs(by).toFixed(2)} m ${by >= 0 ? `to the ${sideWords}` : `back from the ${sideWords}`}, ${where}: ${moved.length} wall${moved.length === 1 ? '' : 's'} moved and ${longer.length} ${by >= 0 ? 'longer' : 'shorter'}${floors.size > 1 && request.floor === undefined ? `, on all ${floors.size} floors` : ''}.`,
   ]
+  said.push(...curvesCarriedSaid(curves))
   const stayed: string[] = []
   for (const [id, offset] of seated.offsets) {
     const o = plan.openings.find((x) => x.id === id)!

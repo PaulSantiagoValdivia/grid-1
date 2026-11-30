@@ -11,7 +11,8 @@ import { baseRefusal, baseTouched, phasedPatch } from '../edit/phases'
 import { planInMetres } from '@ongrid/floorplan/types/units'
 import { DOOR_KINDS, OPENING_KINDS, WINDOW_KINDS, WallKindSchema, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { changeType, TYPE_FIELDS, TYPE_OF, type TypeOf } from '../edit/types'
-import { ARC_SEGMENTS_RANGE, GLB_DOOR_MODES, GLB_WALL_MODES, limit, planFloors, phaseCounts, planInState, polygonsOnCircles, validatePlan, type FloorPlan, type PlanState } from '@ongrid/floorplan/geometry'
+import { ARC_SEGMENTS_RANGE, GLB_DOOR_MODES, GLB_WALL_MODES, limit, planFloors, phaseCounts, planHasPhases, planInState, polygonsOnCircles, validatePlan, type FloorPlan, type PlanState } from '@ongrid/floorplan/geometry'
+import { deepFreeze } from '@ongrid/floorplan/geometry/kept'
 import { keptDerived, LAYOUT_SHAPES, type LayoutShape } from '@ongrid/floorplan/rooms'
 import { doorsThatChangedRooms } from '@ongrid/floorplan/geometry/rules/doors'
 import { inspectPlan } from '@ongrid/rules'
@@ -106,7 +107,7 @@ const exportTool: GridTool = {
     + `csv and xlsx write the table what names (${TABLE_WHATS.join(', ')}), the same as grid_takeoff, grid_areas and grid_schedule give as CSV, into exports/ as <plan>-<what>.csv or .xlsx; pass out (exports/areas-rev-b.csv) to keep an earlier revision. The header is line 1 and the label the last row; with a decimal comma the fields are split by semicolons and numbers written with a comma, lengths in units; a csv starts with a byte-order mark; money is rounded to its currency. The answer holds the CSV text as csv. `
     + 'It writes the file into the exports folder beside the plan, replacing an earlier copy of the same export, and answers with the path it wrote and every part of the plan the file leaves out (the file says so too). It never changes the plan, and refuses a file that would hold nothing of it. '
     + 'A dxf, glb or obj with no floor holds the whole building: a glb or obj each floor at its elevation (in a glb, a node per floor named by its id under one root node), a dxf each floor side by side in model space and on a paper layout of its own named after the floor. floor all writes one file per floor, each named after its floor, listed as files. The answer says which floors a file holds as floors and which it does not as floorsLeftOut. '
-    + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
+    + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; what draws a part names its Grid id in XDATA under GRID, and its handle stays while it is made of the same ids; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
     + 'A glb has flat normals, UVs in metres and a material named for each kind of part (wall, floor, door, frame, glass, slab, roof, stair, column, item, ceiling) and for each wall, door and window type and room finish (walltype_<id>, doortype_<id>, windowtype_<id>, finish_<name>; glazed ones as glass), every finished wall face lined and every room ceiled, and is Y up; an obj is Z up, names the same materials and comes with grid.mtl beside it, answered as materials. Room floors stand a few millimetres above the slab. roofs false leaves the roofs out; arcSegments writes a whole circle of curved wall with that many pieces, for a lighter model. '
     + 'A glb is ready for a game engine or a renderer: every part\'s node carries gridId, gridKind, gridFloor, gridRooms and, when the plan states them, gridUse, gridFinish, gridType and gridProperties in its extras; each floor\'s parts are grouped by kind under it (walls_ground, doors_ground ...); a swinging door leaf stands on its hinge, turned open about its Y axis the way gridOpens says; doors and walls choose what a door and a straight wall are written as; and every saved view is a camera. '
     + 'A geojson or json holds every floor in one frame, the plan\'s x and y in metres, each part with its floor and elevation: each room\'s polygon, holes, centre (a point on its floor), centroid and net area; each door, window and opening\'s centre, along and across directions, hole, width, clear width, rooms on each side, sill, height, kind, hinge, swing, opensInto and sweeps (the floor its leaves sweep, as polygons); each wall\'s solid runs, centre line, thickness, height, kind and glazed; each item\'s footprint; and every part\'s facts. A door\'s state and a keep-out zone are facts the person keeps with grid_set_facts (door state: open, closed, automatic or held open; keep out: true), written as state, automatic and keepOut. A geojson is one FeatureCollection whose coordinates are plan metres, not longitude and latitude. For one part\'s geometry, use grid_find with fields polygon, centre, centroid or clear width. '
@@ -387,7 +388,7 @@ const sheetTool: GridTool = {
           ...(args['roomSizes'] === undefined ? {} : { roomSizes: args['roomSizes'] as boolean }),
           ...(args['split'] === true ? { split: true } : {}),
         }
-        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, sheetMaking(context, loaded))
+        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language']), args['date'] as string | undefined, sheetMaking(context, loaded))
         const written = { pdf: project.relative(done.written.pdf), svgs: done.written.svgs.map((file) => project.relative(file)), pngs: done.written.pngs.map((file) => project.relative(file)) }
         const files = [written.pdf, ...written.svgs.flatMap((svg, i) => [svg, written.pngs[i]!])].map(quoted)
         const several = files.length > 3
@@ -409,7 +410,7 @@ const sheetTool: GridTool = {
         : given !== undefined
           ? parseSheetWordsChecked(given, planFloors(loaded.plan).map((floor) => floor.id))
           : readSheetWords(project, file, loaded, undefined)
-      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, true, sheetMaking(context, loaded))
+      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language']), args['date'] as string | undefined, true, sheetMaking(context, loaded))
       const written = project.relative(done.written)
       const lines = [`Wrote ${quoted(written)} in the project folder: ${done.pages.length} pages.`]
       if (done.note) lines.push(done.note)
@@ -491,22 +492,48 @@ function renamesIn(plan: FloorPlan, patch: Patch): [string, string][] {
   return out
 }
 
+/** The parts new or demolished in a plan: the building work it holds. */
+function workIn(plan: FloorPlan): number {
+  const { new: made, demolished } = phaseCounts(plan)
+  return made.walls + made.openings + made.rooms + demolished.walls + demolished.openings + demolished.rooms
+}
+
+/**
+ * CMD-64: the guess a change made the first building work in a plan with phases, when its tool
+ * takes `correction` and none was passed: before the change no part was new or demolished, after
+ * it one is. A survey fixed after `grid_start_works` is told how to make the fix a correction.
+ */
+function firstWork(loaded: LoadedPlan, after: FloorPlan, args: Record<string, unknown>, how: ChangeWriting): string[] {
+  if (how.correctable !== true || args['correction'] === true || loaded.base !== undefined) return []
+  if (!planHasPhases(loaded.plan) || workIn(loaded.plan) > 0 || workIn(after) === 0) return []
+  return [say('en', 'edit.phases.firstWork', {})]
+}
+
 /**
  * Applies a patch to the plan file, or refuses it with nothing written. CMD-41: it holds the plan's
  * lock from reading the plan to writing it back, so no other change, in this process or another,
  * comes between; `grid edit` gets it here too, the server already holds it (`revisions.ts`).
  */
-export function writeChange(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } {
+/** CMD-64: how a change is written: `correctable` when its tool takes `correction`. */
+export interface ChangeWriting {
+  readonly correctable?: boolean
+}
+
+export function writeChange(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch, how: ChangeWriting = {}): { text: string; data: Record<string, unknown> } {
   const project = projectOf(context)
   try {
-    return withPlanLock(project, planFileOf(project, args['plan']), () => writeChangeHeld(context, args, make))
+    return withPlanLock(project, planFileOf(project, args['plan']), () => writeChangeHeld(context, args, make, how))
   } catch (error) {
     if (error instanceof PlanBusy) throw new ToolRefusal(error.message)
     throw error
   }
 }
 
-function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } {
+/** CMD-64: a change written by a tool that takes `correction` (WRT-73). */
+export const writeCorrectable = (context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch): { text: string; data: Record<string, unknown> } =>
+  writeChange(context, args, make, { correctable: true })
+
+function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, make: (survey: Survey, problemsOf: ProblemsOf, stated: FloorPlan) => Patch, how: ChangeWriting): { text: string; data: Record<string, unknown> } {
   const { project, file, loaded } = readPlan(context, args['plan'], { whole: true, leftOutKept: true })
   const out = (args['out'] as string | undefined) ?? file
   if (!out.toLowerCase().endsWith('.json')) throw new ToolRefusal('out must name a .json file.')
@@ -545,7 +572,9 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   patch = asWork(patch)
   // CNT-45: an item standing against a wall the change moves moves with it.
   patch = followWalls(loaded.plan, patch, planAfter)
-  const after = planAfter(patch)
+  // MSG-38: the plan after the change is the change's own new object, never the plan as read; frozen,
+  // its validation, index, floor slices and survey are worked out once for every part of the answer.
+  const after = deepFreeze(planAfter(patch))
   const fresh = newProblems(loaded.plan, after)
   if (fresh.length > 0) throw new ToolRefusal(`That change would break the drawing, so nothing was written: ${problemsText(fresh)}`)
   // MSG-29: the seen marks beside the plan, against the plan as it is, when the change replaces it.
@@ -595,7 +624,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   const throughKey = (question: HomeQuestion): string => `${question.home ?? ''}|${question.room ?? ''}|${question.through.join(',')}`
   const throughBefore = new Set(throughQuestions(before).map(throughKey))
   const homesCaused = throughQuestions(surveyPlan(after)).filter((question) => !throughBefore.has(throughKey(question))).map((question) => question.text)
-  const guessed = [...(patch.guessed ?? [])]
+  const guessed = [...(patch.guessed ?? []), ...firstWork(loaded, after, args, how)]
   const couldNotKeep = [...(patch.notKept ?? [])]
   // WRT-73: edits are worked out on the building after the work, so a correction does not reach what stands only before it.
   if (args['correction'] === true && patch.whole !== true && phaseCounts(loaded.plan).demolished.walls > 0) {
@@ -667,7 +696,7 @@ const changeOpeningTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => {
+    return writeCorrectable(context, args, (survey) => {
       const id = openingArg(survey.plan, args['opening'])
       if (args['room'] !== undefined) roomArg(survey.plan, args['room'])
       if (args['opens_into'] !== undefined && args['opens_into'] !== 'outside') roomArg(survey.plan, args['opens_into'], 'opens_into room')
@@ -720,7 +749,7 @@ const changeWallTool: GridTool = {
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
-    return writeChange(context, args, (survey) => changeWallThickness(survey, wallArg(survey.plan, args['wall']), args['thickness'] as number))
+    return writeCorrectable(context, args, (survey) => changeWallThickness(survey, wallArg(survey.plan, args['wall']), args['thickness'] as number))
   },
 }
 
@@ -794,7 +823,7 @@ const moveSideTool: GridTool = {
     if (args['by'] === undefined && args['to'] === undefined) throw new ToolRefusal('Pass by (metres to move it) or to (the inside size it should have).')
     if (args['by'] !== undefined && args['to'] !== undefined) throw new ToolRefusal('Pass by or to, not both.')
     if (args['by'] === 0) throw new ToolRefusal('by is 0: nothing would move.')
-    return writeChange(context, args, (survey, problemsOf) => {
+    return writeCorrectable(context, args, (survey, problemsOf) => {
       const id = roomArg(survey.plan, args['room'])
       const room = survey.byId.get(id)
       if (!room || room.polygon.length < 3) throw new EditRefused('That room has no outline Grid can measure; grid_check says why.')
@@ -838,10 +867,10 @@ const mirrorTool: GridTool = {
     if (how === undefined && turn === undefined) throw new ToolRefusal('Pass how (left-right or top-bottom) to mirror the plan, or turn (90, 180, 270 or -90 degrees) to turn it.')
     // WRT-73: a correction mirrors or turns the whole plan, what is to be demolished with the rest.
     const all = (survey: Survey, stated: FloorPlan): Survey => (args['correction'] === true ? { ...survey, plan: stated } : survey)
-    if (turn === undefined) return writeChange(context, args, (survey, _, stated) => mirrorPlan(all(survey, stated), how!, { keepNorth: args['keep_north'] === true }))
+    if (turn === undefined) return writeCorrectable(context, args, (survey, _, stated) => mirrorPlan(all(survey, stated), how!, { keepNorth: args['keep_north'] === true }))
     const degrees = ((turn % 360) + 360) % 360
     if (!(TURNS as readonly number[]).includes(degrees)) throw new ToolRefusal(`turn is ${turn}: Grid turns a plan by quarter turns only, 90, 180, 270 or -90 degrees.`)
-    return writeChange(context, args, (survey, _, stated) => turnPlanBy(all(survey, stated), degrees as Turn))
+    return writeCorrectable(context, args, (survey, _, stated) => turnPlanBy(all(survey, stated), degrees as Turn))
   },
 }
 

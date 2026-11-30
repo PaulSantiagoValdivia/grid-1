@@ -285,7 +285,9 @@ export function placeText(report: Pick<RulesReport, 'place' | 'withoutPlace' | '
       ? said('report.place.figures', { applied: joined(applied, 'join.and'), kinds: joined(kinds, 'join.and') })
       : place.country !== 'US'
         ? said('report.place.noFigures')
-        : building !== null
+        : report.notChecked.some((n) => n.reason === 'kind_not_said')
+          ? said('report.place.kindNotSaid')
+          : building !== null
           ? said('report.place.notForBuilding', { readFor: joined(readFor, 'join.and'), building })
           : said('report.place.nothingToLook')
   return t('report.place', { place: place.name, from, figures })

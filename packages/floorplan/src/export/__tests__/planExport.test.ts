@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FloorPlan } from '../../types/floorplan'
-import { DXF_LAYERS, buildFloorPlan, planForFloor, toDxf } from '../../geometry'
+import { DXF_LAYERS, buildFloorPlan, planForFloor, toDxfFloors } from '../../geometry'
 import { parseGlb, readMeshes, samplePlan } from '../../geometry/export/__tests__/glb-reader'
 import { EXPORT_FORMATS, exportFileName, exportPlan, isExportFormat } from '../planExport'
 
@@ -87,7 +87,8 @@ describe('exportPlan', () => {
     const ground = readMeshes(parseGlb(exportPlan(plan, 'glb', { ...ids, floorId: 'ground' }).data as Uint8Array))
     expect(ground.map((m) => m.name)).not.toContain('wall_up1')
     const firstDxf = text(exportPlan(plan, 'dxf', { ...ids, floorId: 'first' }).data)
-    expect(firstDxf).toBe(toDxf(buildFloorPlan(planForFloor(plan, 'first'))))
+    // CMD-62: the floor's id keys its handles, so the file of it alone is given it.
+    expect(firstDxf).toBe(toDxfFloors([{ id: 'first', name: 'first', drawing: buildFloorPlan(planForFloor(plan, 'first')) }]))
     expect(firstDxf).not.toBe(text(exportPlan(plan, 'dxf', { ...ids, floorId: 'ground' }).data))
   })
 

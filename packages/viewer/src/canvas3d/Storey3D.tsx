@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
-import { buildScene, partPhases, planForFloor, sceneInterior } from '@ongrid/floorplan/geometry'
+import { buildScene, partPhases, planForFloor, sceneInterior, typeMaterial, wallTypeOf } from '@ongrid/floorplan/geometry'
 import type { PlaybackClock } from '../preview/playback'
 import type { PlanBuild } from '../preview/useBuildFrame'
 import { useBuildStep } from '../preview/useBuildFrame'
@@ -18,7 +18,7 @@ import { Divider3D } from './Divider3D'
 import { RoomMarker3D } from './RoomMarker3D'
 import { Interior3D } from './Interior3D'
 import { PHASE_COLOURS } from '../picture/phaseColour'
-import { GLASS } from './finishTint'
+import { GLASS, finishTint } from './finishTint'
 import { buildWallGeometry, useWallGeometries } from './useWallGeometries'
 import { hoverColor, mutedColor, mutedGlow, toThree, wallExposureColor } from './convert'
 import type { PlanColors3D } from './usePlanColors'
@@ -111,6 +111,16 @@ export function Storey3D({
     floor: tone(colors.floor),
     note: colors.note
   }), [colors, tone])
+  // VEW-93: in a look that asks for it, each wall in the tone its type's material names.
+  const tints = useMemo(() => {
+    const out = new Map<string, string>()
+    if (colors.tones !== true) return out
+    for (const wall of plan.walls) {
+      const tint = finishTint(typeMaterial(wallTypeOf(plan, wall)))
+      if (tint !== null) out.set(wall.id, tone(tint))
+    }
+    return out
+  }, [plan, colors.tones, tone])
   const workColour = (id: string): string | undefined => phases.get(id) === 'new' ? tone(PHASE_COLOURS.new) : undefined
   const shadows = castShadow && look === 'solid'
   const glow = mutedGlow(look, colors.mutedWash)
@@ -169,7 +179,7 @@ export function Storey3D({
         const geometry = wallGeometries.get(wall.id)
         const work = workColour(wall.id)
         // CNT-60: a party wall is drawn as a cut.
-        const color = work ?? (wall.cut === true ? tone(CUT_WALL_COLOR) : wallExposureColor(wall.exposure, palette))
+        const color = work ?? (wall.cut === true ? tone(CUT_WALL_COLOR) : tints.get(wall.id) ?? wallExposureColor(wall.exposure, palette))
         // VEW-78: a wall of a glazed type is glass, see-through, as a window's glass is.
         if (geometry && wall.glazed === true) {
           return (
@@ -231,7 +241,7 @@ export function Storey3D({
         <Divider3D key={`divider:${divider.wallId}`} divider={divider} color={workColour(divider.wallId) ?? colors.gridSection} />
       ))}
       {interior !== null && <Interior3D interior={interior} ceilings={ceilings} ceilingColor={colors.wallInterior} tone={tone} phases={phases} glow={glow} />}
-      {scene.shell !== null && <Shell3D shell={scene.shell} roof={roof} color={palette.floor} castShadow={shadows} glow={glow} />}
+      {scene.shell !== null && <Shell3D shell={scene.shell} roof={roof} color={palette.floor} {...(colors.roof === undefined ? {} : { roofColor: tone(colors.roof) })} castShadow={shadows} glow={glow} />}
       {scene.slabs
         .filter((slab) => slab.roomId === highlightRoom)
         .map((slab) => (

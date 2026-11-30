@@ -656,7 +656,7 @@ export interface BuildingGlbOptions extends GlbOptions {
    * the ground (null for none) and the site's blocks (`siteScene`), in the floors' own datum. A
    * file of one floor carries none.
    */
-  readonly site?: { readonly ground: Pick<SceneGround, 'level' | 'tilt' | 'pieces'> | null; readonly blocks: readonly SiteBlock[] }
+  readonly site?: { readonly ground: Pick<SceneGround, 'level' | 'tilt' | 'pieces' | 'facets'> | null; readonly blocks: readonly SiteBlock[] }
   /** CMD-55: the plan's own materials (`planMaterials`), which the storeys' surfaces name. */
   readonly materials?: readonly PlanMaterial[]
 }
