@@ -447,6 +447,20 @@ the rest, room by room. `grid check` prints the count of rooms looked at by at l
 beside the count of lines, then each check with what it looked at and skipped; `grid_check`
 returns `coverage` and says the same counts in its text.
 
+## Units, and what each field is
+
+The data of every answer is in metres, square metres and degrees, whatever `units` the plan shows
+its text in (CMD-71). `units=ft-in` changes the words of an answer's text, never a number in its
+data: a length of 3 feet 3 inches reads `3.3` in the data (about) and "3'-3\"" in the text. Each
+tool's output schema, as `grid_help` gives it, opens by saying so, and describes every field,
+with its unit where it is a number: `{ "area": { "type": "number", "description": "An area. In
+square metres." } }`. A figure whose unit depends on the tool (a total, a value, a count of
+things or a length) says which in its words. The words are kept in one table,
+`packages/cli/src/mcp/outputFields.ts`, and a test fails when a tool answers with a field the
+table does not describe, or describes a number without saying how it is counted. The short tool
+list carries no output schema, so the words cost it nothing. This page is also the resource
+`grid://docs/result-contract`.
+
 ## Numbers and their state
 
 Every area Grid gives carries a state (MSG-2, lab AA-12, AC-9), one of:
