@@ -122,7 +122,8 @@ describe('grid_sheet when the sheet cannot be written (VEW-7)', () => {
   it('answers missing fonts with one line, as missing canvas, not a protocol error', async () => {
     const broken: GridTool = { ...tool, run: () => { throw new FontsMissing('The sheet fonts are missing from this install of Grid: reinstall it.') } }
     const reply = await serverTool(broken, context().context).call({ plan: 'plan.json', layout: 'check' })
-    expect(reply).toEqual({ text: 'The sheet fonts are missing from this install of Grid: reinstall it.', isError: true })
+    // MSG-40: with the refusal's record beside it.
+    expect(reply).toEqual({ text: 'The sheet fonts are missing from this install of Grid: reinstall it.', isError: true, data: { error: expect.objectContaining({ code: 'call/not-installed', message: 'The sheet fonts are missing from this install of Grid: reinstall it.', retryable: false }) } })
   })
 })
 
