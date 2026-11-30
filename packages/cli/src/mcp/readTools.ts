@@ -7,7 +7,7 @@
  * Every answer is short text in Grid's own words, with the same facts as data under the tool's
  * output schema. Names and ids that come from the plan file are quoted.
  */
-import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
+import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
 import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera, type CameraAsk, type CameraFit } from '../draw/cameraAsk'
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
@@ -103,7 +103,7 @@ import { GitUnread } from '../versions/git'
 import { MARKER_NAME, MarkerRefused } from '../versions/markers'
 import { namedVersion, VersionRefused } from '../versions/named'
 import { estimateCsv, priceEstimate, rateCard, RATE_UNITS, RATES_FILE, type PricedLine, type Pricing } from '../quantities/rates'
-import { columnRule, earthRule, parkingRule, planTakeoff, TAKEOFF_RULES, type BayCount, type ColumnRun, type EarthTakeoff, type RampFigures } from '../quantities/takeoff'
+import { columnRule, earthRule, parkingRule, planTakeoff, takeoffCounts, TAKEOFF_RULES, type BayCount, type ColumnRun, type EarthTakeoff, type RampFigures } from '../quantities/takeoff'
 import { FINISH_RULE, FINISH_SURFACES, FINISH_UNITS, WALL_TYPE_RULE, planFinishes, wallTypeRuns, type FinishSurface } from '../quantities/finishes'
 import {
   askPlan,
@@ -405,6 +405,12 @@ const compareTool: GridTool = {
   },
 }
 
+/** CMD-63: the line saying what grid_takeoff counts on the plan. None with a state asked: the take-off has none. */
+function takeoffPointer(plan: FloorPlan, floor: string | undefined, state: unknown, s: Speaker = ENGLISH_SPEAKER): string[] {
+  const key = state === undefined ? takeoffCounts(plan, floor) : null
+  return key === null ? [] : [s.say(key)]
+}
+
 // ---------------------------------------------------------------------------------------------
 // grid_areas
 
@@ -419,7 +425,7 @@ const areasTool: GridTool = {
   title: 'Floor areas',
   hint: 'read',
   description:
-    'Use this when the person asks how big the plan or a room is, for the total floor area, a gross internal or gross external area, square feet, circulation or net to gross, or an area table for a spreadsheet. '
+    'Use this when the person asks how big the plan or a room is, for the total floor area, a gross internal or gross external area, square feet, circulation or net to gross, or an area table for a spreadsheet (parking bays and columns: grid_takeoff). '
     + 'It lists every room with its inside size and net area, the totals by floor and by use, the area of each flat the plan lists (and of the rooms in no flat), and the gross areas, each with a sentence saying what it measures, what it does not take off and what the plan cannot say. '
     + 'The plan\'s own site.country is read as grid_check reads it; pass country to override it for the gross measure the reader there usually means (the inside face of the outer walls in the UK and most of Europe, the outside face for US homes), or gross to ask for one or both. '
     + 'It gives the living area under air (conditioned: the rooms heated or cooled, to the outside face of their walls, a garage out) and the total under roof (underRoof: the gross external area, garage in, plus roofed outdoor space) on every floor and in all; for a US plan they lead the answer. Mark a room heated or not with grid_rename_room conditioned. For a plan built in Spain it also gives the useful area and the built area without and with the shared parts, per flat; for a US plan, the area under air above the ground, a heated basement out (local). '
@@ -739,6 +745,7 @@ const areasTool: GridTool = {
     // Any rule beyond the measures' (ARE-14: free floor is one of them now, said with its figure).
     const measureRules: readonly string[] = [...Object.values(AREA_RULES), MEASURES.headroom.measures, MEASURES.freeFloor.measures, MEASURES.conditioned.measures, MEASURES.underRoof.measures]
     lines.push(...[...areas.rules.filter((rule) => !measureRules.includes(rule)), ...areas.notes].map((line) => s.text(line)))
+    lines.push(...takeoffPointer(survey.plan, floor, args['state'], s))
     return { text: lines.join('\n'), data }
   },
 }
@@ -1017,7 +1024,7 @@ const takeoffTool: GridTool = {
   title: 'Quantities for pricing',
   hint: 'read',
   description:
-    'Use this when a builder or the person asks for quantities to price work: metres of wall (outside walls, inner walls, partitions), plaster or paint area per room less openings, ceiling areas, skirting lengths, slab and roof areas, or these as a spreadsheet. '
+    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, slab and roof areas, or these as a spreadsheet. '
     + 'With for=estimate, or when the person asks what the plan will cost, how much flooring, paint or plasterboard it takes, or for a bill of quantities, it gives the figures a first estimate needs instead: floor finishes and wall faces by room use, ceilings, skirting, reveals, walls by kind and thickness, the outside face, doors and windows by size, the slab, upper floors and the roof (assumed: the plan holds none), and the gross internal area, each line with a key, its rule and an assumed mark. '
     + 'With for=change, for a refurbishment whose plan marks parts existing, demolished or new, it gives the work as three lists instead: demolish (walls by kind and thickness, doors and windows), make good (floor where walls stood, wall faces where they met, openings filled in, reveals of new openings in old walls) and new (walls, doors and windows, the new rooms\' floors), so taking a wall out is work to price, never a saving. '
     + say('en', 'tool.estimateChange.takeoffTool') + ' '
@@ -1026,6 +1033,7 @@ const takeoffTool: GridTool = {
     + 'It also gives each floor\'s slab and the roof over every part with nothing above, worked out from the outlines and marked assumed. '
     + 'On a plan that names wall types or room finishes (types and finishes in the plan), it also gives the walls of each named type (length and face, with its material) and each finish\'s quantity (floor, walls and ceiling by area, skirting by length), a zone\'s finish taking its part of its room, and each band (a splashback behind a kitchen run, tiles to a height) and wall face finished apart (grid_set_finishes) with its own area, taken off its room\'s walls finish; a room with no skirting has none. The estimate then prices them by type and by finish. '
     + 'On a plan with parking bays or ramps (bays and ramps in the plan), it also counts the bays on each floor, with their numbers, and gives each ramp\'s two levels in metres, its rise, its length and its slope in percent, as numbers. '
+    + say('en', 'tool.takeoffPointer.takeoffTool') + ' '
     + 'Do not use for floor areas alone (grid_areas) or a list of doors and windows (grid_schedule). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
@@ -1702,7 +1710,7 @@ const findTool: GridTool = {
   title: 'Find parts by their fields and facts',
   hint: 'read',
   description:
-    'Use this when the person asks which parts of the plan have, lack or match something: "which doors have no fire rating", "rooms of the Sales department", "windows lower than 900 mm", "walls rated EI 60 on the first floor". '
+    'Use this when the person asks which parts of the plan have, lack or match something (parking bays, and column totals: grid_takeoff): "which doors have no fire rating", "rooms of the Sales department", "windows lower than 900 mm", "walls rated EI 60 on the first floor". '
     + 'It returns the ids of the walls, doors, windows, openings, rooms, floors, fixtures, furniture or columns (kind=fixture, kind=furniture: "the beds in the plan", "every WC on the first floor"; kind=column, where room use = meeting: "the columns in the meeting rooms") that meet every condition, with only the fields you name, and a view argument to pass to grid_view so they are shown picked out. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
     + 'Call grid_fields first for the names. Do not use for how many or how much by group (grid_count), for areas (grid_areas) or for a door schedule (grid_schedule). Lengths are metres, areas square metres.',
   args: {
@@ -1753,6 +1761,7 @@ const findTool: GridTool = {
         ...shownLines,
         ...(listed.length > 30 ? [`  … and ${listed.length - 30} more in the data.`] : []),
         ...(found.length === 0 ? [] : [`To see them picked out, pass view to grid_view${floors.length > 1 ? `: they are on ${floors.length} floors, so draw each floor in turn` : ''}.`]),
+        ...takeoffPointer(survey.plan, floor, state),
         QUERY_RULE,
       ]
       return { text: lines.join('\n'), data: { count: found.length, ids, rows, fields: fields.map(fieldName), more: Math.max(0, found.length - limit), floors, view: state === undefined ? view : { ...view, state }, rule: QUERY_RULE } }
@@ -1765,7 +1774,7 @@ const countTool: GridTool = {
   title: 'Count and sum parts by group',
   hint: 'read',
   description:
-    'Use this when the person asks how many or how much, grouped by a field or a fact of their own: "area per department", "how many doors of each fire rating", "head count by floor", "total window width on each floor", "how many beds in each room" (kind=furniture, by item kind or room), "how many extinguishers on each floor" (kind=point, where item kind = extinguisher, by floor), "how many basins in each toilet" (kind=fixture, where item kind = basin, by room), "columns by room" (kind=column, by room). '
+    'Use this when the person asks how many or how much, grouped by a field or a fact of their own (parking bays, and column sizes: grid_takeoff): "area per department", "how many doors of each fire rating", "head count by floor", "total window width on each floor", "how many beds in each room" (kind=furniture, by item kind or room), "how many extinguishers on each floor" (kind=point, where item kind = extinguisher, by floor), "how many basins in each toilet" (kind=fixture, where item kind = basin, by room), "columns by room" (kind=column, by room). '
     + 'It groups the parts that meet every condition by the field named in by, and gives each group its count, the sum of each field named in sum, and its ids, with a view argument to pass to grid_view so each group is shown in its own colour. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
     + 'Rooms are counted as grid_areas counts them, so an area sum is its net: a zone with its room, a stair or lift drawn on floor after floor once, on the floor it rises from (stairs=per floor counts it on each floor), and no void or outdoor space; the answer lists each room left out, with why. '
     + 'Call grid_fields first for the names. Do not use for the list of parts itself (grid_find), for the plan\'s areas by use (grid_areas) or for a door schedule (grid_schedule). Areas are square metres, lengths metres.',
@@ -1853,7 +1862,7 @@ const countTool: GridTool = {
         : by === null ? undefined : fieldName(by)
       const { view, floors } = viewOf(ask, found.map((p) => p.id), colour === undefined ? { highlight: found.slice(0, 2000).map((p) => p.id) } : { colour })
       if (found.length > 0) lines.push(`To see ${by === null ? 'them picked out' : 'each group in its own colour'}, pass view to grid_view${floors.length > 1 ? `: they are on ${floors.length} floors, so draw each floor in turn` : ''}.`)
-      lines.push(QUERY_RULE)
+      lines.push(...takeoffPointer(survey.plan, floor, undefined), QUERY_RULE)
       return {
         text: lines.join('\n'),
         data: {
@@ -2923,7 +2932,7 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const profile = facade.extent === null ? undefined : facade.ground.profile
   const along = profile === undefined || facade.extent === null ? null : facadeGroundLine(facade, facade.extent.u0, facade.extent.u1).map(([, z]) => z)
   const ground = along !== null
-    ? `The ground follows the spot levels the site states along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
+    ? `The ground follows the levels the site states (its spot levels, breaklines and pads) along this face, from ${levelText(along[0]!, units)} at its left to ${levelText(along.at(-1)!, units)} at its right, lowest ${levelText(Math.min(...along), units)}, highest ${levelText(Math.max(...along), units)}.`
     : ends !== null
     ? `The ground falls along this face, from ${levelText(ends[0]!, units)} at its left to ${levelText(ends[1]!, units)} at its right, the slope the site states.`
     : facade.ground.stated ? `The ground line is at ${levelText(facade.ground.level, units)}, the level the site states.` : "The site states no ground level: the ground line is drawn at the ground floor's floor level. " + english(said('site.ground.how'))
@@ -3001,6 +3010,13 @@ function viewSizeOf(args: Record<string, unknown>, ext: string | null): PictureS
   return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }) }
 }
 
+/** VEW-93: what the presentation look drew, for the answer. */
+function presentationLine(plan: FloorPlan, camera: CameraRecord): string {
+  if (camera.standingIn.room !== null) return 'In the presentation look, seen from inside: its colours and the sky behind the glass; the shadow and the posts are for a view from outside.'
+  const posts = porchWalls(plan).size
+  return `In the presentation look: light walls or their type's material, a tinted roof, a sky, a soft shadow on the ground from the light${posts === 0 ? '' : `, and each roofed outdoor space on posts (${posts} of its own edges drawn as posts)`}. The site is drawn as it is stated: a plot, paving, a pool or a lake shows only when the plan holds it (grid_change_site).`
+}
+
 /** The width a view is drawn at when none is asked. */
 const DEFAULT_VIEW_WIDTH = 1200
 
@@ -3045,7 +3061,7 @@ const viewTool: GridTool = {
     room: { type: 'string', id: true, description: 'For eye: the room to stand in. For 3d: the room to point the camera at, the middle of its floor half way up its storey.', examples: ['kitchen', 'living'] },
     toward: { type: 'string', maxLength: 64, description: 'For eye: an opening or item id to look at, or a compass direction (north, north-east, east, south-east, south, south-west, west, north-west), by the north the plan states, or with north the top of the drawing when it states none. The room\'s first window when left out; standing in a doorway or a corner, the far corner of the room, diagonally across; in front of an item, the way it faces. Not with look_at. For section, and for plan with marks section: left or right, the side of the cut the section looks toward, walking from its from point to its to point; left when left out.', examples: ['back-door', 'north', 'left'] },
     eye_height: { type: 'number', length: true, description: 'For eye: metres above the room\'s own floor (its storey and its floor offset), 0.3 to 3; 1.6 standing when left out; about 1.2 seated. For 3d: metres from the floor of the room pointed at (or the floor cut away, or the ground floor) up to the camera: with a tilt the camera stands back until it is that high; level, or with a distance, the point it looks at moves to meet it.', examples: [1.6, 1.2], minimum: 0, maximum: 10000 },
-    look: { type: 'string', enum: LOOKS, description: 'For plan, facade and section: working (the default for a plan and a facade: clear labels and strong contrast, for checking the drawing), simple for a picture to show a person (rooms coloured by use, each room\'s width × depth and area in two units, the overall sizes only, the title and the floor\'s total, none of grid_check\'s notes), large for large print (big names, no dimensions), technical for black on white as on a sheet, with lines in millimetres at the scale and doors with no stated swing marked "?" (the default for a section, as for a drawing file). A picture is always on light paper, so dark, the app\'s screen theme, draws working; a facade and a section draw simple and large as working. light and mono are older names for working and technical.', examples: ['simple', 'working', 'technical'] },
+    look: { type: 'string', enum: [...LOOKS, 'presentation'], description: 'For 3d: presentation, a picture to show a person (a hero shot, a listing): light walls or their wall type\'s material, a tinted roof, a sky, a soft shadow, the site\'s plot, paving and water, and a roofed porch or carport on posts; 15° down unless tilt is asked. For plan, facade and section: working (the default for a plan and a facade: clear labels and strong contrast, for checking the drawing), simple for a picture to show a person (rooms coloured by use, each room\'s width × depth and area in two units, the overall sizes only, the title and the floor\'s total, none of grid_check\'s notes), large for large print (big names, no dimensions), technical for black on white as on a sheet, with lines in millimetres at the scale and doors with no stated swing marked "?" (the default for a section, as for a drawing file). A picture is always on light paper, so dark, the app\'s screen theme, draws working; a facade and a section draw simple and large as working. light and mono are older names for working and technical.', examples: ['simple', 'working', 'technical'] },
     dimensions: { type: 'boolean', description: 'For plan: false to leave the sizes off, for a clean drawing. For section: false to leave its dimension chains off. true when left out.', examples: [true, false] },
     tile: { type: 'number', description: 'For plan: on a floor far longer than it is wide, which the answer says is drawn in pieces, the piece to draw, from 1 at its left (or top) end; each overlaps the next and is drawn large enough to read. The whole floor when left out. Not with crop.', examples: [1, 2], minimum: 1, maximum: 1000 },
     crop: { type: 'string', maxLength: 600, description: 'For plan: frame just these parts: a room, door, window, wall, item or site thing id, a room\'s name, a flat by its id or name, or the rooms that meet a condition on a field or fact as grid_find writes one (household = Rose); several of these joined by commas are framed together. A zone is a room, by its id. With no floor named, the first floor that holds them all is drawn. The whole floor when left out. Not with crop_box or tile.', examples: ['kitchen', 'kitchen, lounge', 'flat-2', 'household = Rose'] },
@@ -3143,7 +3159,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const { drawn: read, measured } = viewLoadedFor(asRead, args['state'])
     // MSG-11: the drawing's own words in the language asked for, else the plan's own. MSG-22: the
     // floor the plan names in no list, named in it.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     const loaded = spokenPlan(read, language)
     const survey = surveyPlan(measured === read ? loaded.plan : spokenPlan(measured, language).plan)
     // VEW-74: floor=all is every floor, unless a floor of the plan has that id.
@@ -3153,7 +3169,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const allowed: Record<string, readonly string[]> = {
       plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site'],
       facade: ['side', 'look'],
-      '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun'],
+      '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun', 'look'],
       eye: ['room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'lens', 'tilt', 'perspective', 'sun'],
       section: ['cut', 'toward', 'look', 'dimensions'],
       site: ['look'],
@@ -3161,6 +3177,9 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
     if (kind === 'eye' && args['from'] !== undefined) throw new ToolRefusal('For kind=eye, at says where to stand (a door or opening of the room, an item, or a corner such as south-west) and stand_at a point; from is for kind=3d.')
     if (stray.length > 0) throw new ToolRefusal(`kind=${kind} takes ${allowed[kind]!.join(', ')}, not ${stray.join(', ')}.`)
+    // VEW-93: a 3d view's one look is presentation, and no other kind has it.
+    if (kind === '3d' && args['look'] !== undefined && args['look'] !== 'presentation') throw new ToolRefusal(`kind=3d takes look=presentation, or no look for the working model; ${args['look'] as string} is a look for plan, facade, section and site.`)
+    if (kind !== '3d' && args['look'] === 'presentation') throw new ToolRefusal(`look=presentation is for kind=3d; kind=${kind} takes working, simple, large or technical.`)
     // VEW-74: every floor side by side, for a plan only, with its look and sizes.
     if (allFloors && kind !== 'plan') throw new ToolRefusal(`floor=all draws every floor's plan side by side: it is for kind=plan. kind=${kind} takes one floor's id.`)
     const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
@@ -3306,6 +3325,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const lens = args['lens'] as number | undefined
       if (lens !== undefined && lensProblem(lens) !== null) throw new ToolRefusal(`lens ${lensProblem(lens)}.`)
       let viewName: string | null = null
+      const presentation = args['look'] === 'presentation'
       let start = args['camera'] as CameraAsk['start'] | undefined
       if (args['view'] !== undefined) {
         const saved = findView(plan.views, args['view'] as string)
@@ -3330,6 +3350,8 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
         ...(args['turn'] !== undefined ? { turn: args['turn'] as number } : {}),
         ...(args['tilt_by'] !== undefined ? { tiltBy: args['tilt_by'] as number } : {}),
         ...(args['fit'] !== undefined ? { fit: args['fit'] as CameraFit } : {}),
+        // VEW-93: a presentation still looks lower, so the sky shows, unless a tilt or a camera is given.
+        ...(presentation && start === undefined && args['tilt'] === undefined && args['tilt_by'] === undefined && args['from'] !== 'above' ? { tilt: limit('presentationTilt') } : {}),
         // VEW-87: framed for the shape asked.
         ...(size?.aspect !== undefined ? { aspect: size.aspect } : {}),
       }
@@ -3348,7 +3370,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const asked = args['roof'] as 'show' | 'hide' | undefined
       // CNT-58: lit from the sun at the moment asked.
       const sun = sunOfArg(plan, args['sun'])
-      const view = await cameraView(plan, camera, language, asked === undefined ? undefined : asked === 'show', sun === null ? undefined : sceneSunOf(sun), size)
+      const view = await cameraView(plan, camera, language, asked === undefined ? undefined : asked === 'show', sun === null ? undefined : sceneSunOf(sun), size, presentation ? 'presentation' : 'light')
       const stated = statedRoofWords(plan, camera.floors)
       const roof = !view.roof
         ? stated === ''
@@ -3363,6 +3385,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
           `${what}${camera.cut ? `, floor ${q(camera.cut)} cut away` : ''}. ${roof} Look at the picture before you describe it.`,
           ...cameraLines(plan, camera),
           ...(sun === null ? [] : [litLine(sun, plan)]),
+          ...(presentation ? [presentationLine(plan, camera)] : []),
           ...fitLines(framed),
           ...savedViewsLine(plan),
         ].join('\n'),
@@ -3442,7 +3465,7 @@ const describeTool: GridTool = {
   title: 'Read the plan in room terms',
   hint: 'read',
   description:
-    'Use this when the person asks what is in the plan, what the rooms are and how they connect, which side a door or window is on, or when you need to read the plan before changing it. '
+    'Use this when the person asks what is in the plan, what the rooms are and how they connect, which side a door or window is on, or when you need to read the plan before changing it (to total parking bays or columns, grid_takeoff). '
     + 'It gives the plan in rooms: each room with its inside size and area, the rooms next to it, and each door and window with the side it is on, its distance from the corners and the two rooms it joins. '
     + 'length=line is one line, rooms (the default) each room, walls also every wall. for=person never shows an id; for=agent is terse and gives the ids to edit with. '
     + 'length=walk is the long form, for "walk me through it" or "what do I see when I come in": the plan walked room by room from its way in, standing in the doorway of each room, with what is ahead, on the left, on the right and in the wall you stand in, and how far; floor walks one floor, and pictures=true adds a picture at eye height from each doorway, looking ahead (at most ' + String(WALK_PICTURES_MAX) + '). '
@@ -3468,7 +3491,7 @@ const describeTool: GridTool = {
     // ARE-75: before or after the work, the plan as it stands then.
     const read = loadedFor(asRead, args['state'])
     // MSG-11: the description in the language asked for, else the plan's own.
-    const language = await languageFor(askedLanguage(args['language'], 'language'), read.plan)
+    const language = await languageFor(askedLanguage(args['language']), read.plan)
     // MSG-22: the floor the plan names in no list, named in that language.
     const loaded = spokenPlan(read, language)
     const s = speakerFor(language, read.plan.display?.decimal ?? 'point')
@@ -3508,7 +3531,10 @@ const describeTool: GridTool = {
       const text = each.join('\n\n')
       return { text, data: { length, for: audience, as: null, text, state: 'both' } }
     }
-    const text = describePlan(loaded, length, audience, { language })
+    const described = describePlan(loaded, length, audience, { language })
+    // CMD-63: an agent's reading by room or by wall ends with what the take-off counts; a person's names no tool.
+    const pointer = audience === 'agent' && length !== 'line' ? takeoffPointer(read.plan, undefined, args['state'], s) : []
+    const text = pointer.length === 0 ? described : `${described.trimEnd()}\n${pointer.join('\n')}\n`
     return told({ text, data: { length, for: audience, as: null, text } })
   },
 }
@@ -3658,7 +3684,7 @@ const checkTool: GridTool = {
       // COD-8: the firm's own standards beside the plan, when it has a file of them.
       const firm = firmForCheck(project, file, loaded.plan)
       // MSG-11: the language asked for, else the plan's own, with its messages loaded.
-      const language = await languageFor(askedLanguage(args['language'], 'language'), loaded.plan)
+      const language = await languageFor(askedLanguage(args['language']), loaded.plan)
       const request = { ...(floor ? { floor } : {}), ...(args['country'] ? { country: args['country'] as string } : {}), ...(firm ? { firm } : {}), language }
       // CMD-51: kept with the plan version for the same request; in another language the words
       // Grid has none for are listened for as it is worked out, so it is worked out each time.

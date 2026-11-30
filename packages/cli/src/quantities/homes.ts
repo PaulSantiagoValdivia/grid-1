@@ -2,7 +2,8 @@
  * ARE-72: the measures for homes, asked about as questions after the check.
  *
  * A home is each flat the plan lists (`planFlats`), or, with none, the whole plan when it says it
- * is a home (`buildingKind`: a room used as a bedroom or a living room). Of each home Grid asks:
+ * is a home (`buildingKind`: a room used as a bedroom or a living room). While rooms ask what kind
+ * of building it is (ARE-85), no question about homes is asked of them. Of each home Grid asks:
  *
  * - whether it has a bathroom, a kitchen and a way in: a room used as one, or named so, and a
  *   door, an opening or an open edge from one of its rooms to the outside or to a room that is
@@ -18,7 +19,7 @@
  * Each is a question, never a rule: the figures are Grid's own and cite no document, and nothing
  * here says what a home must have. Pure: a survey in, records out. Nothing here reads a file.
  */
-import { buildingKind, limit, planFlats } from '@ongrid/floorplan/geometry'
+import { buildingKind, limit, planFlats, roomsNamedAsNoHome } from '@ongrid/floorplan/geometry'
 import { foldUseWord, ROOM_USES, USE_WORDS, type RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { roomUseOfLabel, say } from '@ongrid/floorplan/messages'
 import { planAreas } from './areas'
@@ -131,7 +132,9 @@ const indoor = (room: SurveyRoom | undefined): boolean => room !== undefined && 
 export function planHomes(survey: Survey): Home[] {
   const flats = planFlats(survey.plan)
   if (flats.length > 0) {
-    return flats.map((flat) => ({ id: flat.id, name: flat.name, rooms: flat.rooms.map((r) => r.id).filter((id) => indoor(survey.byId.get(id))) })).filter((home) => home.rooms.length > 0)
+    // ARE-85: a flat holding a room that asks what the building is waits for the answer.
+    const asking = new Set(roomsNamedAsNoHome(survey.plan).map((room) => room.id))
+    return flats.filter((flat) => !flat.rooms.some((r) => asking.has(r.id))).map((flat) => ({ id: flat.id, name: flat.name, rooms: flat.rooms.map((r) => r.id).filter((id) => indoor(survey.byId.get(id))) })).filter((home) => home.rooms.length > 0)
   }
   if (buildingKind(survey.plan) !== 'home') return []
   const rooms = survey.rooms.filter(indoor).map((r) => r.facts.id)

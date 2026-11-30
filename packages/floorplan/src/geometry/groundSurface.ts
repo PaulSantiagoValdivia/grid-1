@@ -23,6 +23,13 @@
  * elevations draw. `gradient` and `slope` stay the even slope that fits the levels best, for the
  * words; `offBy` is then how far apart two levels stated at one point are, halved.
  *
+ * LVL-30: breaklines (`site.breaklines`, a level at each point of a line) and level pads
+ * (`site.pads`, an area flat at one level) are part of the same ground: their points are levels
+ * stated, and their lines are edges of the triangles, so the ground runs straight along a
+ * breakline and bends at it, and lies flat on a pad, its edge the top or the foot of the bank
+ * round it. A level stated inside a pad is left out of the triangles; `offBy` and `worst` then
+ * say how far the pad is off it. `facets` gives the ground as planar pieces for the 3D views.
+ *
  * A plan that states none of them has no surface (null): its ground is LVL-4's one level.
  * Pure, and never throws.
  */
@@ -32,7 +39,8 @@ import { planBounds } from './floorplan'
 import { tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
 import { boundaryEdgeCount, type FallToward } from '../types/floorplan'
-import { spotGround, type GroundProfile } from './groundSpots'
+import { spotGround, type GroundFacet, type GroundProfile, type SpotPoint } from './groundSpots'
+import { pointInPolygon } from './innerPoint'
 
 /** CNT-49: where a stated level is: a side of the building, an edge of the plot, the fall's middle or the site's ground. */
 export type GroundSource =
@@ -41,6 +49,10 @@ export type GroundSource =
   | { readonly kind: 'ground' }
   /** VEW-86: a spot level, by its number in `site.spotLevels` (from 1). */
   | { readonly kind: 'spot'; readonly spot: number }
+  /** LVL-30: a point of a breakline, by the line's number in `site.breaklines` (from 1). */
+  | { readonly kind: 'breakline'; readonly line: number }
+  /** LVL-30: a corner of a level pad, by its number in `site.pads` (from 1). */
+  | { readonly kind: 'pad'; readonly pad: number }
 
 /** One stated level at a point of the plan. */
 export interface GroundControl {
@@ -75,6 +87,11 @@ export interface GroundSurface {
    * through spot levels; absent on one even slope, which is a straight line along any line.
    */
   readonly along?: (a: Vec2, b: Vec2) => GroundProfile
+  /**
+   * LVL-30: the ground as planar pieces covering the plan out to `reach` metres past every level
+   * stated, when it passes through spot levels, breaklines or pads; absent on one even slope.
+   */
+  readonly facets?: (reach: number) => GroundFacet[]
 }
 
 /** The way each compass point of the drawing lies, north up it (C4). */
@@ -95,9 +112,50 @@ export function statesSlope(plan: FloorPlan): boolean {
   return site !== undefined && (site.groundSides !== undefined || site.fall !== undefined || (site.groundEdges ?? []).length > 0 || statesSpots(plan))
 }
 
-/** VEW-86: whether the plan states spot levels, so its ground passes through them. */
+/** VEW-86: whether the plan states spot levels, so its ground passes through them. LVL-30: or breaklines or pads. */
 export function statesSpots(plan: FloorPlan): boolean {
-  return (plan.site?.spotLevels ?? []).length > 0
+  const site = plan.site
+  return (site?.spotLevels ?? []).length > 0 || (site?.breaklines ?? []).length > 0 || (site?.pads ?? []).length > 0
+}
+
+/** LVL-30: a pad's corners as points of the plan, the last left off when it repeats the first. */
+function padRing(pad: NonNullable<NonNullable<FloorPlan['site']>['pads']>[number]): Vec2[] {
+  return pad.points.slice(0, boundaryEdgeCount(pad.points)).map((p) => ({ x: p[0], y: p[1] }))
+}
+
+/** LVL-30: whether a point lies inside a pad, further than `noLength` from its edge. */
+function insidePad(p: Vec2, ring: readonly Vec2[]): boolean {
+  const near = tolerance('noLength')
+  for (let i = 0; i < ring.length; i++) {
+    const [a, b] = [ring[i]!, ring[(i + 1) % ring.length]!]
+    const d = { x: b.x - a.x, y: b.y - a.y }
+    const len2 = d.x * d.x + d.y * d.y
+    const t = len2 > 0 ? Math.max(0, Math.min(1, (d.x * (p.x - a.x) + d.y * (p.y - a.y)) / len2)) : 0
+    if (Math.hypot(a.x + d.x * t - p.x, a.y + d.y * t - p.y) <= near) return false
+  }
+  return pointInPolygon(p, ring)
+}
+
+/**
+ * LVL-30: the levels and lines the ground's triangles are made from: every stated level but those
+ * inside a pad (the pad is flat at its own level there), each breakline's points in order and each
+ * pad's edge round it at the pad's level.
+ */
+function groundShape(plan: FloorPlan, controls: readonly GroundControl[]): { points: SpotPoint[]; lines: SpotPoint[][] } {
+  const site = plan.site
+  const rings = (site?.pads ?? []).map(padRing)
+  const kept = (p: Vec2): boolean => !rings.some((ring) => insidePad(p, ring))
+  const points = controls.filter((c) => kept(c.at)).map((c) => ({ at: c.at, level: c.level }))
+  const lines: SpotPoint[][] = []
+  for (const line of site?.breaklines ?? []) {
+    const chain = line.points.map((p) => ({ at: { x: p[0], y: p[1] }, level: p[2] }))
+    if (chain.every((p) => kept(p.at))) lines.push(chain)
+  }
+  ;(site?.pads ?? []).forEach((pad, i) => {
+    const ring = rings[i]!
+    if (ring.length >= 3) lines.push([...ring, ring[0]!].map((at) => ({ at, level: pad.level })))
+  })
+  return { points, lines }
 }
 
 /** The building's walls' ends, or the corners of its extent, or the origin. */
@@ -158,6 +216,9 @@ export function groundControls(plan: FloorPlan): GroundControl[] {
     }
   }
   site.spotLevels?.forEach((spot, i) => out.push({ at: { x: spot.at[0], y: spot.at[1] }, level: spot.level, from: { kind: 'spot', spot: i + 1 } }))
+  // LVL-30: every point of a breakline, and every corner of a pad at its level.
+  site.breaklines?.forEach((line, i) => line.points.forEach((p) => out.push({ at: { x: p[0], y: p[1] }, level: p[2], from: { kind: 'breakline', line: i + 1 } })))
+  site.pads?.forEach((pad, i) => padRing(pad).forEach((at) => out.push({ at, level: pad.level, from: { kind: 'pad', pad: i + 1 } })))
   if (site.ground !== undefined && Number.isFinite(site.ground) && (out.length > 0 || site.fall !== undefined)) {
     out.push({ at: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }, level: site.ground, from: { kind: 'ground' } })
   }
@@ -230,8 +291,10 @@ export function groundSurface(plan: FloorPlan): GroundSurface | null {
     gradient = fitGradient(controls, mean, level)
     c = level - (gradient.x * mean.x + gradient.y * mean.y)
   }
-  // VEW-86: through every stated level once spot levels are stated.
-  const spots = statesSpots(plan) ? spotGround(controls) : null
+  // VEW-86: through every stated level once spot levels are stated. LVL-30: bending along every
+  // breakline and pad edge, flat on every pad.
+  const shape = statesSpots(plan) ? groundShape(plan, controls) : null
+  const spots = shape === null ? null : spotGround(shape.points, shape.lines)
   const at = spots === null ? (p: Vec2): number => c + gradient.x * p.x + gradient.y * p.y : spots.at
   let offBy = 0
   let worst: GroundControl | null = null
@@ -259,6 +322,6 @@ export function groundSurface(plan: FloorPlan): GroundSurface | null {
     controls,
     offBy,
     worst,
-    ...(spots === null ? {} : { along: spots.along })
+    ...(spots === null ? {} : { along: spots.along, facets: spots.facets })
   }
 }
