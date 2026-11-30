@@ -10,7 +10,7 @@ import { planToSvg } from '../planSvg'
  */
 const bay = (i: number, width: number, y = 5): PlanBay => {
   const x = i * width
-  return { id: `b${i}`, number: `P${i}`, outline: [{ x: x - width / 2, y: y - 2.5 }, { x: x + width / 2, y: y - 2.5 }, { x: x + width / 2, y: y + 2.5 }, { x: x - width / 2, y: y + 2.5 }], centre: { x, y } }
+  return { id: `b${i}`, number: `P${i}`, kind: null, outline: [{ x: x - width / 2, y: y - 2.5 }, { x: x + width / 2, y: y - 2.5 }, { x: x + width / 2, y: y + 2.5 }, { x: x - width / 2, y: y + 2.5 }], centre: { x, y } }
 }
 const row = (count: number, width: number, y = 5): PlanBay[] => Array.from({ length: count }, (_, i) => bay(i + 1, width, y))
 

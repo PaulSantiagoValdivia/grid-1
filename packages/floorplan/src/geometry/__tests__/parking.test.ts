@@ -183,3 +183,29 @@ describe('what is worth a look on bays and ramps', () => {
     expect(planBayCounts(plain)).toEqual([])
   })
 })
+
+describe('bays by kind (ARE-88)', () => {
+  const bay = (id: string, kind?: string) => ({ id, number: id, at: [Number(id) * 3, 15], width: 2.5, length: 5, floor: 'B1', ...(kind === undefined ? {} : { kind }) })
+
+  it('counts each floor\'s bays by the kind they state, standard when none', () => {
+    const plan = basementCarPark({ bays: [bay('1', 'ev'), bay('2', 'ev'), bay('3'), bay('4', 'accessible'), bay('5', 'parent-child')] })
+    expect(planBayCounts(plan)[0]!.kinds).toEqual([
+      { kind: 'standard', count: 1 },
+      { kind: 'ev', count: 2 },
+      { kind: 'accessible', count: 1 },
+      { kind: 'parent-child', count: 1 },
+    ])
+    expect(planBayCounts(plan)[0]!.count).toBe(5)
+  })
+
+  it('leaves the kinds out of a floor whose bays state none', () => {
+    expect(planBayCounts(basementCarPark())[0]).not.toHaveProperty('kinds')
+  })
+
+  it('reads the seven kinds and refuses another word', () => {
+    for (const kind of ['standard', 'ev', 'accessible', 'parent-child', 'motorcycle', 'compact', 'van']) {
+      expect(() => basementCarPark({ bays: [bay('1', kind)] })).not.toThrow()
+    }
+    expect(() => basementCarPark({ bays: [bay('1', 'hover')] })).toThrow()
+  })
+})

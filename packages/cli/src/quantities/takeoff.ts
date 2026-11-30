@@ -168,6 +168,8 @@ export interface BayCount {
   /** The numbers its bays state, each once, in number order. */
   readonly numbers: readonly string[]
   readonly unnumbered: number
+  /** ARE-88: the bays counted by the kind they state (standard when none); left out when no bay states one. */
+  readonly kinds?: readonly { readonly kind: string; readonly count: number }[]
 }
 
 /** CNT-19: a ramp's figures: the two levels it joins in metres, its rise, its length and its slope. */
@@ -581,7 +583,7 @@ export function parkingFigures(plan: FloorPlan, onFloor: (floor: string) => bool
   const names = new Map(planFloors(plan).map((floor) => [floor.id, floor.name ?? floor.id]))
   const bays = planBayCounts(plan)
     .filter((count) => onFloor(count.floor))
-    .map((count) => ({ floor: count.floor, floorName: names.get(count.floor) ?? count.floor, count: count.count, numbers: count.numbers, unnumbered: count.unnumbered }))
+    .map((count) => ({ floor: count.floor, floorName: names.get(count.floor) ?? count.floor, count: count.count, numbers: count.numbers, unnumbered: count.unnumbered, ...(count.kinds === undefined ? {} : { kinds: count.kinds }) }))
   const ramps = planRamps(plan)
     .ramps.filter((ramp) => onFloor(ramp.lower.floor) || onFloor(ramp.upper.floor))
     .map((ramp) => ({

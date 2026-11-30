@@ -9,6 +9,8 @@ import { planTakeoff } from '../takeoff'
 import { planFacts } from '../../describe/facts'
 import { describeText } from '../../describe/card'
 import { SHEET_COVERAGE } from '../../sheet/coverage'
+import { setFields } from '../../edit/set'
+import { parseFloorPlan } from '@ongrid/floorplan/types/floorplan'
 
 describe('parking bays and ramps in the quantities and the description', () => {
   it('counts the basement\'s 16 bays by number and returns the ramp\'s slope as a number (EL-11)', () => {
@@ -70,6 +72,42 @@ describe('the take-off\'s ramp lines', () => {
       expect(line).toBeDefined()
       expect(line).not.toMatch(/ m m\b/)
       expect(line).toContain('from "Basement car park" at -3.00 m to "Ground floor" at 0.00 m, 3.00 m up over 18.00 m')
+    } finally {
+      b.close()
+    }
+  })
+})
+
+describe('bays counted by kind (ARE-88)', () => {
+  it('sets a kind on bays by id, then counts, says and describes them by kind', () => {
+    const plan = basementCarPark()
+    const ids = plan.bays!.slice(0, 4).map((b) => b.id)
+    const patch = setFields(plan, { parts: ids, kind: 'bay', set: { kind: 'ev' } })
+    const changed = patch.parts!.get('bays')!
+    const set = parseFloorPlan({ ...JSON.parse(JSON.stringify(plan)), bays: plan.bays!.map((b) => ({ ...b, ...changed.get(b.id) })) })
+    expect(set.bays!.filter((b) => b.kind === 'ev')).toHaveLength(4)
+    const t = planTakeoff(surveyPlan(set))
+    expect(t.bays![0]!.kinds).toEqual([{ kind: 'standard', count: 12 }, { kind: 'ev', count: 4 }])
+    const facts = planFacts(set)
+    expect(describeText(facts, 'rooms', 'person')).toContain('  By kind: 12 standard and 4 EV.')
+    expect(describeText(facts, 'rooms', 'agent')).toContain('BAYS 16 numbers 1-16 kinds standard 12, ev 4')
+  })
+
+  it('refuses a kind that is not one of the seven', () => {
+    const plan = basementCarPark()
+    expect(() => setFields(plan, { parts: [plan.bays![0]!.id], kind: 'bay', set: { kind: 'hover' } })).toThrow()
+  })
+})
+
+describe('the take-off says bays by kind (ARE-88)', () => {
+  it('words each floor\'s count with its kinds', async () => {
+    const { bench } = await import('../../mcp/__tests__/replay/harness')
+    const plan = basementCarPark()
+    const kinded = { ...JSON.parse(JSON.stringify(plan)), bays: plan.bays!.map((b, i) => (i < 3 ? { ...b, kind: 'ev' } : b)) }
+    const b = bench({ 'car.json': parseFloorPlan(kinded) })
+    try {
+      const reply = await b.call('grid_takeoff', { plan: 'car.json' })
+      expect(reply.text).toContain('Parking bays: 16 on "Basement car park" (13 standard, 3 EV).')
     } finally {
       b.close()
     }

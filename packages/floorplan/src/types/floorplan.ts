@@ -2989,8 +2989,13 @@ export const StructuralGridSchema = z
  * CNT-19 (C29): a parking bay, a thing of its own: never a room or a wall. `at` is its middle,
  * `width` its size across and `length` its size along, in metres; unturned, its length runs along
  * the plan's y, and `turn` turns it about its middle in degrees, counter-clockwise. `number` is its
- * number as marked, as text. It stands on `floor` (C5: unstated, the ground floor).
+ * number as marked, as text. It stands on `floor` (C5: unstated, the ground floor). ARE-88:
+ * `kind` says what the bay is for (`BAY_KINDS_STATED`); a bay that states none counts as standard,
+ * and counts by kind come from it, never from the number.
  */
+export const BAY_KINDS_STATED = ['standard', 'ev', 'accessible', 'parent-child', 'motorcycle', 'compact', 'van'] as const
+export type BayKindStated = (typeof BAY_KINDS_STATED)[number]
+
 export const BaySchema = z.object({
   id: text('id').pipe(z.string().min(1)),
   number: text('id').pipe(z.string().refine((value) => value.trim().length > 0, { message: english(said('read.bay.blankNumber')) })).optional(),
@@ -2999,6 +3004,7 @@ export const BaySchema = z.object({
   length: finite().positive(),
   turn: finite().optional(),
   floor: text('id').pipe(z.string().min(1)).optional(),
+  kind: z.enum(BAY_KINDS_STATED).optional(),
 })
 
 /** CNT-19: the most points a ramp's middle line may have, as a stair's walking line. */

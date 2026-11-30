@@ -23,7 +23,7 @@
  * Pure: no DOM, no React.
  */
 import type { Dimension, Ghosts, OpeningSymbol, PlanAbove, PlanDrawing, PlanOpening, PlanRoom, PlanWall, ScheduleMark, SymbolPart, Vec2, WallDrawnKind } from '@ongrid/floorplan/geometry'
-import { boundsWithDimensions, guessedDoorKind, hatchLines, isPointKind, openingDetail, openingSymbol, roomDimensions, slopeText, traceWall, wallDrawnKind } from '@ongrid/floorplan/geometry'
+import { BAY_KIND_SYMBOLS, boundsWithDimensions, guessedDoorKind, hatchLines, isPointKind, openingDetail, openingSymbol, roomDimensions, slopeText, traceWall, wallDrawnKind } from '@ongrid/floorplan/geometry'
 import type { DoorHanding } from '../canvas2d/doorHanding'
 import { doorSymbolOf } from '../canvas2d/doorSymbol'
 import { openingAt, openingStrip, stripAcross } from '../canvas2d/strip'
@@ -1401,7 +1401,10 @@ function planSceneIn(input: SceneInput): SvgNode[] {
     // VEW-32: a number that fits its bay stays in it; a row of bays too small for theirs is one range.
     const own = bayNumbers.find((label) => label.bay === bay.id)
     if (own !== undefined) children.push(el('g', { transform: labelTransform(bay.centre, mpp) }, [el('text', { 'data-part': 'bay-number', dy: String(DIMENSION_DY), ...paint.bayNumber }, [own.text])]))
-    out.push(el('g', { 'data-part': 'bay', 'data-id': bay.id, 'data-number': bay.number ?? undefined, 'pointer-events': 'none', 'aria-hidden': 'true' }, children, `bay:${bay.id}`))
+    // ARE-88: a bay of a kind other than standard carries its kind's short mark under its number.
+    const mark = bay.kind === null ? '' : BAY_KIND_SYMBOLS[bay.kind]
+    if (mark !== '') children.push(el('g', { transform: labelTransform(bay.centre, mpp) }, [el('text', { 'data-part': 'bay-kind', dy: String(DIMENSION_DY + TEXT_PX.bayNumber + 1), ...paint.bayNumber }, [mark])]))
+    out.push(el('g', { 'data-part': 'bay', 'data-id': bay.id, 'data-number': bay.number ?? undefined, 'data-kind': bay.kind ?? undefined, 'pointer-events': 'none', 'aria-hidden': 'true' }, children, `bay:${bay.id}`))
   }
   bayNumbers
     .filter((label) => label.bay === null)
