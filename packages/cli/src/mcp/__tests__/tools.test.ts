@@ -75,6 +75,7 @@ const ORDER = [
   'grid_remove_building',
   'grid_place_building',
   'grid_move',
+  'grid_shape_outline',
   'grid_set_levels',
   'grid_link',
   'grid_add_item',
@@ -97,7 +98,7 @@ const ORDER = [
 ]
 
 const READ_ONLY = new Set(['grid_project', 'grid_help', 'grid_compare', 'grid_diff', 'grid_areas', 'grid_takeoff', 'grid_schedule', 'grid_fields', 'grid_find', 'grid_count', 'grid_measure', 'grid_describe', 'grid_check', 'grid_report_problem'])
-const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_respace_row', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_record_taped', 'grid_set_finishes', 'grid_mark_zone', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_set_levels', 'grid_link', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_lay_seats', 'grid_place_bays', 'grid_add_ramp', 'grid_place_modules', 'grid_set_site', 'grid_change_site', 'grid_set_datums', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
+const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_respace_row', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_record_taped', 'grid_set_finishes', 'grid_mark_zone', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_shape_outline', 'grid_set_levels', 'grid_link', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_lay_seats', 'grid_place_bays', 'grid_add_ramp', 'grid_place_modules', 'grid_set_site', 'grid_change_site', 'grid_set_datums', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
 
 interface Listed {
   name: string
@@ -322,7 +323,7 @@ describe('the tools on a two-bedroom flat', () => {
   beforeAll(async () => {
     // MSG-10: noted.json has one note to mark, a field Grid does not read.
     // WRT-8: plan.markers.json holds a start marker, the plan as it is.
-    b = bench({ 'undo.json': twoBedFlat(), 'plan.json': twoBedFlat(), 'flat.json': agentFlat(), 'house.json': twoFloorHouse(), 'noted.json': { ...twoBedFlat(), colour: 'red' }, 'plan.markers.json': { version: '1', markers: [{ name: 'start', at: '2026-11-22T10:00:00.000Z', text: JSON.stringify(twoBedFlat()) }] } })
+    b = bench({ 'undo.json': twoBedFlat(), 'plan.json': twoBedFlat(), 'flat.json': agentFlat(), 'house.json': twoFloorHouse(), 'massing.json': { version: '1', units: 'm', floors: [{ id: 'l0', name: 'Level 0', level: 0, outline: [[0, 0], [12, 0], [12, 8], [0, 8]] }, { id: 'l1', name: 'Level 1', level: 1, outline: [[0, 0], [12, 0], [12, 8], [0, 8]] }], walls: [], rooms: [], openings: [] }, 'noted.json': { ...twoBedFlat(), colour: 'red' }, 'plan.markers.json': { version: '1', markers: [{ name: 'start', at: '2026-11-22T10:00:00.000Z', text: JSON.stringify(twoBedFlat()) }] } })
     // CMD-44: one change in undo.json's log, for grid_undo to take back.
     expect((await b.call('grid_rename_room', { plan: 'undo.json', room: 'bed2', name: 'Study' })).isError).toBe(false)
   })
@@ -392,6 +393,7 @@ describe('the tools on a two-bedroom flat', () => {
     grid_remove_building: { plan: 'garaged.json', id: 'garage', out: 'ungaraged.json' },
     grid_place_building: { plan: 'built.json', from: 'house', id: 'house-2', move: '40,0', out: 'twin.json' },
     grid_move: { plan: 'built.json', ids: ['house'], dx: 5, dy: -2, out: 'moved.json' },
+    grid_shape_outline: { plan: 'massing.json', turn: 90, width: 10, dx: 3, out: 'shaped.json' },
     grid_set_levels: { plan: 'house.json', floorToFloor: 3.2, out: 'levels.json' },
     grid_link: { plan: 'house.json', action: 'floors', name: 'Both floors', floors: 'ground-first', out: 'linked.json' },
     grid_add_item: { name: 'wardrobe', id: 'robe', room: 'bed2', against: 'north', end: 'west', out: 'robe.json' },
