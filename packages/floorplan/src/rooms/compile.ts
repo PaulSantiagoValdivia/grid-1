@@ -1194,10 +1194,10 @@ class Compiler {
         }
         if (i >= this.lines.length) this.stop('rooms/syntax', at, `line ${at}: unit '${t[1]}' has no closing 'end' line.`)
         i++
-        // WRT-94: every storey of the unit holds a room of its own.
-        for (let k = 1; k <= floors; k++) {
+        // WRT-94: every storey above the lowest holds a room of its own (the lowest is held to it when placed).
+        for (let k = 2; k <= floors; k++) {
           const own = body.some((b) => b.storey === k && wordsOf(b.text, b.line)[0] === 'room')
-          if (!own && k > 1) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyEmpty', { line: at, unit: t[1]!, k })))
+          if (!own) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyEmpty', { line: at, unit: t[1]!, k })))
         }
         this.units.set(t[1]!, { openSides, params, body, floors })
       } else {
