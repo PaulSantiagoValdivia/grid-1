@@ -994,6 +994,12 @@ by the box it makes on the page.
   chain runs between the same two outer faces, so it adds up to the overall size. The overall
   width is always below the plan and the overall depth to its left; above and to the right
   there is one only where a chain is.
+- A side with a jog (VEW-94): the openings and walls chains are read from the walls on that
+  side's outermost face alone, one line, so their figures never mix the faces of two lines.
+  The walls of rooms set back from it get a second walls chain, outside the first and inside
+  the overall size, between the same two ends, so it adds up too (its dimensions' ids are
+  `wall-<side>-jog-<n>`); one that says no more than the first is left out. A point inside the two faces of a thick wall that meets the facade is
+  no figure of its own.
 - Walls that run another way (VEW-22): a facade at an angle, such as a chamfered corner or the
   side of a fan, gets its own chains and its own length, along itself. A plan of two wings or
   more at an angle (each at least three walls and a quarter of the outside length,
