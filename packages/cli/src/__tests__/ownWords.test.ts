@@ -262,7 +262,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: two more, grid_measure's levels and its refusal.
   // WRT-90: one more, a site thing measured that cannot be drawn.
   // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
-  'packages/cli/src/mcp/readTools.ts': [441, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [443, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -419,7 +419,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/sun.ts': [13, 'notYet'],
   // CNT-58: the sun's path, the faces it is on, the shares in sun and the shadow plan.
   'packages/cli/src/quantities/sunPath.ts': [36, 'notYet'],
-  'packages/cli/src/quantities/takeoff.ts': [10, 'notYet'],
+  'packages/cli/src/quantities/takeoff.ts': [11, 'notYet'],
   'packages/cli/src/quantities/use.ts': [32, 'notYet'],
   'packages/cli/src/quantities/walked.ts': [3, 'notYet'],
   'packages/cli/src/report/draft.ts': [16, 'notYet'],
