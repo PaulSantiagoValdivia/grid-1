@@ -164,6 +164,30 @@ export class LinkedParts {
   private readonly rooms: Map<string, Room>
   /** For a scoped floor type, the rooms of each floor that are copies of the first floor's. */
   private readonly scopedRooms = new Map<string, readonly string[]>()
+  /** The walls standing on each floor, and its rooms and items, as they are asked for. */
+  private readonly floorParts = new Map<string, { walls: Wall[]; rooms: Room[]; items: Item[] }>()
+  private byWall: Map<string, Opening[]> | null = null
+
+  private on(floor: string): { walls: Wall[]; rooms: Room[]; items: Item[] } {
+    let parts = this.floorParts.get(floor)
+    if (parts === undefined) {
+      parts = {
+        walls: this.plan.walls.filter((wall) => wallStandsOn(this.plan, wall, floor)),
+        rooms: this.plan.rooms.filter((room) => floorOf(room) === floor),
+        items: (this.plan.items ?? []).filter((item) => floorOf(item) === floor),
+      }
+      this.floorParts.set(floor, parts)
+    }
+    return parts
+  }
+
+  private openingsIn(wall: string): readonly Opening[] {
+    if (this.byWall === null) {
+      this.byWall = new Map()
+      for (const opening of this.plan.openings) this.byWall.set(opening.wall, [...(this.byWall.get(opening.wall) ?? []), opening])
+    }
+    return this.byWall.get(wall) ?? []
+  }
 
   constructor(plan: FloorPlan) {
     this.plan = plan
@@ -275,11 +299,12 @@ export class LinkedParts {
     return homes
   }
 
-  /** Every copy of a part on the other copies of every group it is in. */
-  copiesOf(list: LinkedList, id: string): PartCopy[] {
+  /** Every copy of a part on the other copies of every group it is in (but the groups `skip` names). */
+  copiesOf(list: LinkedList, id: string, skip: ReadonlySet<string> = new Set()): PartCopy[] {
     const out: PartCopy[] = []
     const seen = new Set<string>([id])
     for (const { group, copy } of this.homesOf(list, id)) {
+      if (skip.has(group.id)) continue
       for (const other of group.copies) {
         if (other === copy) continue
         const carry = carryBetween(copy, other)
@@ -299,16 +324,17 @@ export class LinkedParts {
   reach(list: LinkedList, id: string): PartCopy[] {
     const out: PartCopy[] = []
     const seen = new Set<string>([id])
-    const queue: Array<{ id: string; carry: Carry; reversed: boolean; loose: boolean }> = [{ id, carry: { point: (p) => [p[0], p[1]], flip: false }, reversed: false, loose: false }]
+    // A copy reached through a group has its other copies in that group already: only the others are asked.
+    const queue: Array<{ id: string; carry: Carry; reversed: boolean; loose: boolean; via: string | null }> = [{ id, carry: { point: (p) => [p[0], p[1]], flip: false }, reversed: false, loose: false, via: null }]
     while (queue.length > 0) {
       const from = queue.shift()!
-      for (const copy of this.copiesOf(list, from.id)) {
+      for (const copy of this.copiesOf(list, from.id, new Set(from.via === null ? [] : [from.via]))) {
         if (seen.has(copy.id)) continue
         seen.add(copy.id)
         const carry: Carry = { point: (p) => copy.point(from.carry.point(p)), flip: from.carry.flip !== copy.flip }
         const reached: PartCopy = { ...copy, ...carry, reversed: from.reversed !== copy.reversed, loose: from.loose || copy.loose }
         out.push(reached)
-        queue.push({ id: copy.id, carry, reversed: reached.reversed, loose: reached.loose })
+        queue.push({ id: copy.id, carry, reversed: reached.reversed, loose: reached.loose, via: copy.group })
       }
     }
     return out
@@ -397,8 +423,8 @@ export class LinkedParts {
     const start = carry.point(wall.start)
     const end = carry.point(wall.end)
     let best: { id: string; reversed: boolean; shared: number } | null = null
-    for (const other of this.plan.walls) {
-      if (other.id === wall.id || !wallStandsOn(this.plan, other, floor) || !roundish(other.thickness, wall.thickness, within)) continue
+    for (const other of this.on(floor).walls) {
+      if (other.id === wall.id || !roundish(other.thickness, wall.thickness, within)) continue
       if ((other.arc === undefined) !== (wall.arc === undefined)) continue
       if (near(other.start, start, within) && near(other.end, end, within)) return { id: other.id, reversed: false }
       if (near(other.start, end, within) && near(other.end, start, within)) return { id: other.id, reversed: true }
@@ -418,8 +444,8 @@ export class LinkedParts {
     if (polygon === null) return null
     const within = tolerance('linkedPlace')
     const carried = polygon.map((p) => carry.point(p))
-    for (const other of this.plan.rooms) {
-      if (other.id === room.id || floorOf(other) !== floor) continue
+    for (const other of this.on(floor).rooms) {
+      if (other.id === room.id) continue
       const shape = this.polygon(other)
       if (shape === null || shape.length !== carried.length) continue
       if (carried.every((p) => shape.some((q) => near(p, q, within)))) return other.id
@@ -434,7 +460,7 @@ export class LinkedParts {
     if (host === null) return null
     const within = tolerance('linkedPlace')
     const middle = carry.point(pair(wallPointAt(wall, opening.offset + opening.width / 2)))
-    for (const other of this.plan.openings) {
+    for (const other of this.openingsIn(host.id)) {
       if (other.wall !== host.id || other.id === opening.id || other.type !== opening.type || !roundish(other.width, opening.width, within)) continue
       const otherWall = this.walls.get(other.wall)!
       if (near(pair(wallPointAt(otherWall, other.offset + other.width / 2)), middle, within)) return { id: other.id, reversed: host.reversed }
@@ -445,8 +471,8 @@ export class LinkedParts {
   private itemCopy(item: Item, floor: string, carry: Carry): { id: string; reversed: boolean } | null {
     const within = tolerance('linkedPlace')
     const at = carry.point(item.at)
-    for (const other of this.plan.items ?? []) {
-      if (other.id === item.id || floorOf(other) !== floor || other.kind !== item.kind) continue
+    for (const other of this.on(floor).items) {
+      if (other.id === item.id || other.kind !== item.kind) continue
       if (near(other.at, at, within) && (carry.flip || roundish(other.turn ?? 0, item.turn ?? 0, within))) return { id: other.id, reversed: false }
     }
     return null
