@@ -1024,7 +1024,7 @@ const takeoffTool: GridTool = {
   title: 'Quantities for pricing',
   hint: 'read',
   description:
-    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, the free wall of a room (wall face with no door, window or opening, less a margin), slab and roof areas, or these as a spreadsheet. '
+    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, free wall (wall face clear of openings), slab and roof areas, or these as a spreadsheet. '
     + 'With for=estimate, or when the person asks what the plan will cost, how much flooring, paint or plasterboard it takes, or for a bill of quantities, it gives the figures a first estimate needs instead: floor finishes and wall faces by room use, ceilings, skirting, reveals, walls by kind and thickness, the outside face, doors and windows by size, the slab, upper floors and the roof (assumed: the plan holds none), and the gross internal area, each line with a key, its rule and an assumed mark. '
     + 'With for=change, for a refurbishment whose plan marks parts existing, demolished or new, it gives the work as three lists instead: demolish (walls by kind and thickness, doors and windows), make good (floor where walls stood, wall faces where they met, openings filled in, reveals of new openings in old walls) and new (walls, doors and windows, the new rooms\' floors), so taking a wall out is work to price, never a saving. '
     + say('en', 'tool.estimateChange.takeoffTool') + ' '
