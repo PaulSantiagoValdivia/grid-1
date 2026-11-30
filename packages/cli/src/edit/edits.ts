@@ -152,6 +152,27 @@ export function refuseCurved(walls: Iterable<{ readonly id: string; readonly arc
 }
 
 /**
+ * WRT-91: a curved wall carried whole by `v`, as a stretch or a moved side carries one that lies
+ * wholly on one side of it: its ends rounded as the edits round every end, its centre moved by
+ * the same distance and its sweep kept, so its shape, and the openings along it, stay as they were.
+ */
+export function curveCarried(wall: Wall, v: Vec2): { start: Pair; end: Pair; arc: { centre: Pair; sweep: number } } {
+  const arc = wall.arc!
+  const r6 = (value: number): number => Number(value.toFixed(6)) + 0
+  return {
+    start: [r3(wall.start[0] + v.x), r3(wall.start[1] + v.y)],
+    end: [r3(wall.end[0] + v.x), r3(wall.end[1] + v.y)],
+    arc: { centre: [r6(arc.centre[0] + v.x), r6(arc.centre[1] + v.y)], sweep: arc.sweep },
+  }
+}
+
+/** WRT-91: the answer's line for the curved walls an edit carried whole, or none. */
+export function curvesCarriedSaid(ids: readonly string[]): string[] {
+  if (ids.length === 0) return []
+  return [english(sentence(ids.length === 1 ? 'edit.curved.carried.one' : 'edit.curved.carried.many', { walls: joined(ids.map((id) => name(id)), 'join.comma', 'join.and') }))]
+}
+
+/**
  * WRT-24: the lists of parts a patch's `parts` may change; `site.things` is the site's things.
  * WRT-74: `floors`, whose facts a change sets.
  */
@@ -624,7 +645,11 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
   const name = quoted(room.facts.name)
   // WRT-59: the room's outline runs a side split into walls in one line as one edge, which names one
   // of them: the others are the room's walls in line with it that lie along the edge.
-  const named = [...new Set(edges.map((edge) => edge.wall!))]
+  // WRT-91: the side moves along its straight walls; a curved wall in it is carried whole below,
+  // and a side that is only a curve is refused by name.
+  const namedAll = [...new Set(edges.map((edge) => edge.wall!))]
+  const named = namedAll.filter((w) => w.arc === undefined)
+  if (named.length === 0) refuseCurved(namedAll, 'moveSide')
   const edgeAlong = (edge: (typeof edges)[number], dir: Vec2): [number, number] => [dot(edge.from, dir), dot(edge.to, dir)]
   const first = named[0]!
   const firstAxis = first.arc === undefined ? wallAxis(first) : null
@@ -653,7 +678,8 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
   if (walls.length > 1 && !walls.every((w) => (w.floor ?? 'ground') === floor && offBase(pt(w.start)) < reach && offBase(pt(w.end)) < reach)) {
     throw new EditRefused(`${upper(called)} of ${name} is made of ${walls.length} walls that are not in one line; move one wall at a time is not offered yet.`)
   }
-  const spans = walls.flatMap((w) => [alongBase(pt(w.start)), alongBase(pt(w.end))])
+  // WRT-91: the side's ends take in a curve in it, so a bay at a corner is within the side.
+  const spans = [...walls, ...namedAll.filter((w) => w.arc !== undefined)].flatMap((w) => [alongBase(pt(w.start)), alongBase(pt(w.end))])
   const lo = Math.min(...spans)
   const hi = Math.max(...spans)
   const oldStart = { x: baseStart.x + baseAxis.dir.x * lo, y: baseStart.y + baseAxis.dir.y * lo }
@@ -671,7 +697,7 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
     return off < reach && t > -along && t < axis.length + along
   }
   const shifted = (p: Vec2, by: Vec2): Pair => [r3(p.x + by.x), r3(p.y + by.y)]
-  const patchWalls = new Map<string, { start?: Pair; end?: Pair }>()
+  const patchWalls = new Map<string, { start?: Pair; end?: Pair; arc?: { centre: Pair; sweep: number } }>()
   // The side's walls first, as the answer names them; their ends are set once the followers are known.
   for (const w of walls) patchWalls.set(w.id, {})
   const followers: string[] = []
@@ -679,6 +705,8 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
   /** CMD-50: where each follower's end on the side lies, and how far beyond the side's own move it slid along the side. */
   const corners: { at: Vec2; extra: Vec2; wall: string; thickness: number }[] = []
   const inLine: Wall[] = []
+  /** WRT-91: the curved walls with both ends on the side, which move whole with it. */
+  const curves: Wall[] = []
   for (const other of plan.walls) {
     if (sideIds.has(other.id) || (other.floor ?? 'ground') !== floor) continue
     const s = pt(other.start)
@@ -688,6 +716,10 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
     const straight = other.arc === undefined
     if (straight && Math.abs(dot(sub(s, oldStart), axis.normal)) < reach && Math.abs(dot(sub(e, oldStart), axis.normal)) < reach) {
       inLine.push(other)
+      continue
+    }
+    if (!straight && onAxis(s, other) && onAxis(e, other)) {
+      curves.push(other)
       continue
     }
     const atStart = onAxis(s, other) && !onAxis(e, other)
@@ -728,6 +760,14 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
     const e = pt(w.end)
     patchWalls.set(w.id, { start: shifted(s, add(v, extraAt(s))), end: shifted(e, add(v, extraAt(e))) })
   }
+  // WRT-91: a curve on the side moves whole with it; one whose two ends would move further apart
+  // than a curve's ends may lie off it would bend, and is refused by name.
+  for (const curve of curves) {
+    const a = extraAt(pt(curve.start))
+    const b = extraAt(pt(curve.end))
+    if (Math.hypot(a.x - b.x, a.y - b.y) > tolerance('arcEnds')) refuseCurved([curve], 'moveSide')
+    patchWalls.set(curve.id, curveCarried(curve, add(v, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })))
+  }
   // An in-line wall that touches an end of the side stays put, so a wall that meets the side square
   // must carry that end; with none, moving would leave a step nothing closes.
   for (const other of inLine) {
@@ -753,6 +793,7 @@ export function moveRoomSide(survey: Survey, roomId: string, sideName: string, b
     `Moved ${walls.length === 1 ? `wall ${quoted(wall.id)}` : `walls ${listed(walls.map((w) => quoted(w.id)))}, in one line`}, ${called} of ${name}, ${metresOr(Math.abs(by), displayFor(undefined, undefined, survey.plan))} ${way}${followers.length > 0 ? `; walls that end on it followed: ${listed(followers.map((id) => quoted(id)))}` : ''}.`,
   ]
   if (slid.length > 0) said.push(say(slid.length === 1 ? 'edit.side.slid.one' : 'edit.side.slid.many', { walls: joined(slid.map((id) => nameValue(id)), 'join.comma', 'join.and') }))
+  said.push(...curvesCarriedSaid(curves.map((w) => w.id)))
   const others = survey.rooms.filter((r) => r.facts.id !== roomId && r.edges.some((edge) => edge.wall !== null && sideIds.has(edge.wall.id))).map((r) => quoted(r.facts.name))
   const guessed = [...seated.guessed]
   if (others.length > 0) guessed.unshift(`${others.length > 2 ? `${others[0]} and ${others.length - 1} other rooms` : others.join(' and ')} ${by >= 0 ? (others.length === 1 ? 'gives' : 'give') : others.length === 1 ? 'takes' : 'take'} the ${Math.abs(by).toFixed(2)} m: the wall is ${others.length === 1 ? 'its' : 'their'} side too.`)

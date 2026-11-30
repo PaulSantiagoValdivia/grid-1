@@ -17,6 +17,11 @@
  *   meets that side of the building) and the overall size. The plan's two main directions
  *   are the walls', not the page's, so a turned house is dimensioned along its walls. Every
  *   chain runs between the same two outermost points, so each adds up to the next.
+ * - VEW-94: a side's openings and walls chains are read from the walls on its outermost line
+ *   alone, one set of ordinates. The walls of rooms set back from it are a second walls chain,
+ *   `wall-<side>-jog-<n>`, outside the first, between the same two points, unless it says no
+ *   more than the first. A mark inside the
+ *   faces of a thick wall meeting the facade is no figure of its own.
  * - VEW-22: the main directions are those of the way that holds half the outside walls' length
  *   or more, else of the plan's one wing, else the page's, the overall size then from the box
  *   round the whole outline. Outside walls that run another way are dimensioned along
@@ -320,16 +325,8 @@ function groupDimensions(drawing: PlanDrawing, group: WallGroup, number: number,
   for (const side of sidesOf(group.dir, perp(group.dir))) {
     const facade = facadeWalls(drawing, side, pieces).filter((wall) => own.has(wall.id))
     if (facade.length === 0) continue
-    // The facade walls by how far out they stand; walls within a wall's thickness of each other stand on one line.
     const outermost = (wall: PlanWall): number => Math.max(...wall.slices.flat().map((p) => dot(p, side.out)))
-    const sorted = [...facade].sort((a, b) => outermost(b) - outermost(a))
-    const lines: PlanWall[][] = []
-    for (const wall of sorted) {
-      const line = lines[lines.length - 1]
-      if (line && outermost(line[0]!) - outermost(wall) <= Math.max(line[0]!.thickness, wall.thickness)) line.push(wall)
-      else lines.push([wall])
-    }
-    lines.forEach((line, k) => {
+    facadeLines(facade, side).forEach((line, k) => {
       const ats = line.flatMap((wall) => wall.slices.flat().map((p) => dot(p, side.along)))
       const lo: Mark = { at: Math.min(...ats), to: 'face' }
       const hi: Mark = { at: Math.max(...ats), to: 'face' }
@@ -403,22 +400,29 @@ function mainDimensions(drawing: PlanDrawing, axes: PlanAxes, overall: boolean, 
     const line = side.side === 'bottom' ? wMin.at : side.side === 'top' ? wMax.at : side.side === 'left' ? tMin.at : tMax.at
     const point = (at: number): Vec2 => (acrossU ? pointAt(at, line) : pointAt(line, at))
 
-    const strings: { kind: DimensionKind; marks: Mark[] }[] = []
+    const strings: { kind: DimensionKind; marks: Mark[]; jog?: true }[] = []
     if (chains) {
-      const facade = facadeWalls(drawing, side, pieces)
-      const openings = chainMarks(lo, hi, openingMarks(drawing, facade, side.along))
+      // VEW-94: the walls on the outermost line make the openings and walls chains, one set of
+      // ordinates; the walls of rooms set back from it make a second walls chain of their own.
+      const [outer = [], ...setBack] = facadeLines(facadeWalls(drawing, side, pieces), side)
+      const openings = chainMarks(lo, hi, openingMarks(drawing, outer, side.along))
       if (openings.length > 2) strings.push({ kind: 'opening', marks: openings })
-      const walls = chainMarks(lo, hi, wallMarks(drawing, facade, side.along))
+      const walls = chainMarks(lo, hi, wallMarks(drawing, outer, side.along))
       if (walls.length > 2) strings.push({ kind: 'wall', marks: walls })
+      const back = setBack.flat()
+      const jog = chainMarks(lo, hi, [...wallMarks(drawing, back, side.along), ...openingMarks(drawing, back, side.along)])
+      // A second chain that says no more than the first (two blocks side by side, as deep) is left out.
+      const same = jog.length === walls.length && jog.every((mark, i) => Math.abs(mark.at - walls[i]!.at) <= near)
+      if (jog.length > 2 && !same) strings.push({ kind: 'wall', marks: jog, jog: true })
     }
     if (overall && (side.always || strings.length > 0)) strings.push({ kind: 'overall', marks: [lo, hi] })
 
-    strings.forEach(({ kind, marks }, index) => {
+    strings.forEach(({ kind, marks, jog }, index) => {
       const offset = BASE_OFFSET + index * CHAIN_SPACING
       for (let i = 0; i + 1 < marks.length; i++) {
         const a = marks[i]!
         const b = marks[i + 1]!
-        const id = kind === 'overall' ? side.overallId : `${kind}-${side.side}-${i}`
+        const id = kind === 'overall' ? side.overallId : jog ? `${kind}-${side.side}-jog-${i}` : `${kind}-${side.side}-${i}`
         result.push(makeDimension(id, kind, point(a.at), point(b.at), side.out, offset, [a.to, b.to], side.side))
       }
     })
@@ -474,6 +478,22 @@ function facadeWalls(drawing: PlanDrawing, side: Side, pieces: ReadonlySet<strin
   })
 }
 
+/**
+ * The walls that face out on one side by how far out they stand, the outermost line first:
+ * walls within a wall's thickness of each other stand on one line (VEW-22, VEW-94).
+ */
+function facadeLines(facade: readonly PlanWall[], side: Side): PlanWall[][] {
+  const outermost = (wall: PlanWall): number => Math.max(...wall.slices.flat().map((p) => dot(p, side.out)))
+  const sorted = [...facade].sort((a, b) => outermost(b) - outermost(a))
+  const lines: PlanWall[][] = []
+  for (const wall of sorted) {
+    const line = lines[lines.length - 1]
+    if (line && outermost(line[0]!) - outermost(wall) <= Math.max(line[0]!.thickness, wall.thickness)) line.push(wall)
+    else lines.push([wall])
+  }
+  return lines
+}
+
 /** The edges of the doors and windows in the walls that face out on one side. */
 function openingMarks(drawing: PlanDrawing, facade: readonly PlanWall[], along: Vec2): Mark[] {
   const ids = new Set(facade.map((wall) => wall.id))
@@ -526,7 +546,10 @@ function wallMarks(drawing: PlanDrawing, facade: readonly PlanWall[], along: Vec
     else joined.push({ ...stretch })
   }
   for (const stretch of joined) marks.push({ at: stretch.lo, to: 'face' }, { at: stretch.hi, to: 'face' })
-  return marks
+  // VEW-94: a point inside the faces of a thick wall that meets the facade (a thin wall's centre
+  // line, or where the facade wall's own end is cut at a jog's corner) is no figure of its own:
+  // it would split that wall's thickness in two.
+  return marks.filter((mark) => !joined.some((s) => mark.at > s.lo + near && mark.at < s.hi - near))
 }
 
 /**

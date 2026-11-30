@@ -58,13 +58,17 @@ const byId = (dims: readonly Dimension[], id: string): Dimension => {
 /** 1 mm: the chains must add up to the overall size to within it (SHT-4). */
 const MM = 0.001
 
-/** Each side's chains, by kind, in the order they are drawn. */
+/**
+ * Each side's chains, by kind, in the order they are drawn. VEW-94: a side's second walls chain,
+ * the walls of rooms set back from its outermost face, is its own chain, `jog`.
+ */
 function chainsOf(dims: readonly Dimension[]): Map<DimensionSide, Map<string, Dimension[]>> {
   const out = new Map<DimensionSide, Map<string, Dimension[]>>()
   for (const dim of dims) {
     if (!dim.side) continue
     const side = out.get(dim.side) ?? new Map<string, Dimension[]>()
-    side.set(dim.kind, [...(side.get(dim.kind) ?? []), dim])
+    const key = dim.id.startsWith(`wall-${dim.side}-jog-`) ? 'jog' : dim.kind
+    side.set(key, [...(side.get(key) ?? []), dim])
     out.set(dim.side, side)
   }
   return out
@@ -183,6 +187,54 @@ describe('chains outside the plan (SHT-4)', () => {
 
   it('gives a plan with no walls none', () => {
     expect(outsideDimensions({ ...drawing, walls: [], openings: [] })).toEqual([])
+  })
+})
+
+describe('a side with a jog (VEW-94)', () => {
+  // An L: a room 4 × 3 and, east of it, a room 2 × 2 set back 1 from the south face. Outside
+  // walls 0.2 thick, the wall between them 0.1, which is marked at its centre line.
+  const wall = (id: string, start: Pt, end: Pt, thickness = 0.2, kind = 'exterior'): Record<string, unknown> => ({ id, start, end, thickness, height: 2.6, kind })
+  const jogged = buildFloorPlan(
+    parseFloorPlan({
+      version: '1',
+      units: 'm',
+      walls: [
+        wall('s1', [0, 0], [4, 0]),
+        wall('e1', [4, 0], [4, 1]),
+        wall('s2', [4, 1], [6, 1]),
+        wall('e2', [6, 1], [6, 3]),
+        wall('n', [6, 3], [0, 3]),
+        wall('w', [0, 3], [0, 0]),
+        wall('p', [4, 1], [4, 3], 0.1, 'interior')
+      ],
+      rooms: [
+        { id: 'living', name: 'Living', boundary: ['s1', 'e1', 'p', 'n', 'w'] },
+        { id: 'bath', name: 'Bath', boundary: ['s2', 'e2', 'n', 'p'] }
+      ],
+      openings: []
+    })
+  )
+  const dims = outsideDimensions(jogged)
+  const figures = (chain: readonly Dimension[] | undefined): number[] => (chain ?? []).map((d) => Number(d.value.toFixed(3)))
+
+  it('reads the walls chain from the outermost line alone, and the room set back in a second chain', () => {
+    const bottom = chainsOf(dims).get('bottom')!
+    expect(byId(dims, 'overall-width').value).toBeCloseTo(6.2, 6)
+    // Before: 0.2 3.8 0.1 0.05 0.05 1.8 0.2, the faces of the two lines mixed and the room behind lost.
+    expect(figures(bottom.get('wall'))).toEqual([0.2, 3.8, 0.2, 2])
+    // The room set back: its corner is one figure, the thin wall's centre line inside it dropped.
+    expect(figures(bottom.get('jog'))).toEqual([4, 0.2, 1.8, 0.2])
+    expect([...bottom.keys()]).toEqual(['wall', 'jog', 'overall'])
+    const offsets = [...bottom.values()].map((chain) => chain[0]!.offset)
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b))
+    expect(expectChainsAddUp(dims, 'jogged')).toBeGreaterThanOrEqual(3)
+  })
+
+  it('gives a side with no jog one walls chain', () => {
+    const top = chainsOf(dims).get('top')!
+    expect(top.has('jog')).toBe(false)
+    // The corner, the living room to the thin wall's centre line, the bath from it, the corner.
+    expect(figures(top.get('wall'))).toEqual([0.2, 3.9, 1.9, 0.2])
   })
 })
 

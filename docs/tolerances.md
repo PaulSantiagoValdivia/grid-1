@@ -75,7 +75,7 @@ is not asked whether it was typed in feet.
 | `roomsCurveArea` | tolerance | 0.001 ratio | The share of a curved room's true area the area measured from its walls may differ by before the rooms-first answer says so |
 | `bayCantAngle` | limit | 45 degree | The angle a canted bay window's two cheeks turn from the side of the room they stand out of, when its rooms text line states none (WRT-88) |
 | `bayWindowPier` | limit | 0.1 m | The wall a bay window line leaves at each end of each of its windows, on a facet or between windows along a curve, when it states no window width (WRT-88) |
-| `roomsFaceSkew` | tolerance | 0.02 m | Faces of rooms written rooms first that run the opposite way and whose distance apart changes by no more than this along the shorter face each other, as on an angled side written to the centimetre |
+| `roomsFaceSkew` | tolerance | 0.02 m | Faces of rooms written rooms first that run the opposite way and whose distance apart changes by no more than this along the shorter face each other, as on an angled side written to the centimetre; between such faces, or faces not square to the drawing, a gap this near a thickness the text states is a wall of that thickness (WRT-92) |
 | `roomsFaceTurn` | tolerance | 0.0872 sine | Faces of rooms written rooms first that run the opposite way within about 5 degrees of parallel, and no further apart than a wall at both ends of what they share, are one wall's two faces, drawn along their middle line (WRT-56) |
 | `roomsFaceStep` | tolerance | 0.002 m | Faces of rooms written rooms first further out of line than this are named as sizes that do not add up |
 | `scanFaceTurn` | tolerance | 0.0872 sine | Two scanned wall faces, or a scanned floor outline's edge and a face, within about 5 degrees of each other may be one wall's two faces, or the same face (HND-12) |
@@ -84,7 +84,7 @@ is not asked whether it was typed in feet.
 | `scanCornerGap` | tolerance | 0.15 m | In a scan with no floor outline, wall faces whose ends are this close meet at a corner of the room (HND-12) |
 | `scanOnFloor` | tolerance | 0.05 m | A scanned door or opening whose bottom is this close to the floor stands on it, with a sill of 0 (HND-12) |
 | `diffLength` | tolerance | 0.001 m | Lengths closer than this are unchanged between two versions of a plan |
-| `diffMovement` | tolerance | 0.01 m | A change held to a scope that moved less than this is rounding, not an edit |
+| `diffMovement` | tolerance | 0.01 m | A change held to a scope that moved less than this is rounding, not an edit; a side of the outside outline that moved less is not said to have moved |
 | `diffSameLine` | tolerance | 0.01 m | A removed and an added wall this close to one line may be the same wall |
 | `diffOpeningOffset` | tolerance | 0.05 m | A removed and an added opening this close may be the same |
 | `diffWallOverlap` | tolerance | 0.9 ratio | The share of its length a removed wall must share with an added one to be the same |
@@ -204,6 +204,7 @@ is not asked whether it was typed in feet.
 | `presentationTilt` | limit | 15 degree | How far down a presentation still looks when no tilt is asked, so the sky shows (VEW-93) |
 | `siteThingUnder` | tolerance | 0.05 m² | How much of the building's footprint one of the site's things must share before it is said to stand under the building, or a tree's canopy to reach over it (WRT-90) |
 | `siteThingPast` | tolerance | 0.1 m | How far one of the site's things must reach past the plot's boundary before it is said to (WRT-90) |
+| `groundSplitsMost` | limit | 2000 count | How many points the ground's triangles may add on the middles of the breaklines and pad edges they miss, so each is an edge of a triangle (LVL-30) |
 | `largest` | limit | 10000000 m | The largest coordinate or size Grid accepts (10,000 km); past it the part is refused |
 | `farFromOrigin` | limit | 500 m | A plan reaching further from the origin gets a warning: from `site.origin` where the plan states one, else from (0, 0) (HND-11) |
 | `cameraTilt` | limit | 89 degree | How far a camera may look down at, or up to, what it is pointed at, from level; straight down or up a picture has no up, so a camera turned further is refused (VEW-3) |

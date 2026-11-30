@@ -96,7 +96,6 @@ export function checkDrawingRequest(request: SheetRequest): DrawingRequest {
   if (request.roomSizes !== undefined && request.roomSizes !== 'on' && request.roomSizes !== 'off') {
     throw new UsageError('--room-sizes takes on or off.')
   }
-  sheetLanguage(request)
   exportTime(request.date)
   return {
     ...(request.scale === undefined ? {} : { scale: scaleOption(request.scale) }),
@@ -107,7 +106,7 @@ export function checkDrawingRequest(request: SheetRequest): DrawingRequest {
   }
 }
 
-/** The language a sheet request asks for (`--lang`), refused by name when Grid does not write it; undefined when none is asked. */
+/** The language a sheet request asks for (`--lang`), as `askedLanguage` reads it; undefined when none is asked. */
 export function sheetLanguage(request: SheetRequest): Language | undefined {
   return askedLanguage(request.lang)
 }
@@ -123,7 +122,6 @@ export function checkSheetRequest(request: SheetRequest): SheetLayout {
   if (request.out !== undefined && path.extname(request.out).toLowerCase() !== '.pdf') {
     throw new UsageError('--out must name a .pdf file.')
   }
-  sheetLanguage(request)
   exportTime(request.date)
   return layout as SheetLayout
 }

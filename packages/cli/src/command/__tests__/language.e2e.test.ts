@@ -101,14 +101,17 @@ describe('grid check --lang es (MSG-11)', () => {
   })
 
   // MSG-24: any language is taken, in the plan's own words for it, else in English.
-  it('writes a language Grid ships no words for in English, and refuses a word that is no language tag, by name', () => {
+  it('writes a language Grid lacks in English, and says so in one line naming it', () => {
     const french = grid(['check', 'plan.json', '--lang', 'fr'])
     expect(french.status).toBe(0)
     expect(french.out.split('\n')[0]).toBe(GENERAL_GUIDANCE_LABEL)
-    const run = grid(['check', 'plan.json', '--lang', 'Français'])
-    expect(run.status).not.toBe(0)
-    expect(run.out).toBe('')
-    expect(run.err).toContain('--lang')
-    expect(run.err).toContain('language tag')
+    expect(french.err.trim().split('\n')).toEqual([expect.stringContaining('"fr"')])
+    for (const args of [['check', 'plan.json'], ['describe', 'plan.json'], ['draw', 'plan.json'], ['sheet', 'plan.json', '--layout', 'check', '--out', 'sheet.pdf']]) {
+      const run = grid([...args, '--lang', 'Français'])
+      expect(run.status, run.err).toBe(0)
+      expect(run.err.split('\n').filter((line) => line.includes('"Français"'))).toEqual(['Grid knows no language by "Français", so this answer is in English: name a language by its tag, such as es, de or pt-BR.'])
+    }
+    expect(grid(['check', 'plan.json', '--lang', 'es']).err).toBe('')
+    expect(grid(['check', 'plan.json']).err).toBe('')
   })
 })

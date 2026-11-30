@@ -68,7 +68,8 @@ plan or a path was refused or a file could not be written, 2 when the command li
 refused, and 3 when the answer holds the condition `--fail-on` named. A refusal is one line on
 standard error. Findings in a report are not a refusal: `grid check` still exits 0, unless it is
 given `--fail-on problems` (a problem to act on) or `--fail-on notes` (a note not set aside as
-seen), when it exits 3 after printing the report.
+seen), when it exits 3 after printing the report. For a program that runs Grid, see
+[Using Grid from code](from-code.md).
 
 ## The reading tools as commands: `grid areas`, `grid find` and the others
 
@@ -323,6 +324,25 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
   "Baño" or "寝室" is stored as it is written and every reader shows it so. `$INSUNITS` is 6
   (metres) and `$MEASUREMENT` metric; the plan's own axes, 1:1, +Y up. A backslash, a caret and
   `%%` in a name are written so that a CAD program does not read them as codes.
+- **Grid's ids** (CMD-62). Everything in model space that draws a part says which, in extended
+  data (XDATA) under the application name `GRID`: `1001 GRID`, then a `1000` with the part's kind
+  (`wall`, `room`, `door`, `window`, `opening`, `item`, `column`, `grid`, `site`, `sketch`,
+  `note` or `floor`) and one `1000` for each id. It is on the entity itself: an insert (door,
+  window, room tag, fixture), an outline, a fill, a line, a text (a fact's among them).
+  Straight walls that touch are one outline and one fill, so an outline names every wall with a
+  face along it and a fill every wall of its outlines; a wall can be on several. An entity holds
+  16 KB of this at most: where the ids do not fit, a `1070` counts those not listed. Dimensions,
+  labels, the left-out note, the set-back lines, the plot's boundary, the sheet and what is inside
+  a block (one block serves many parts) carry none.
+- **Handles stay put** (CMD-62). A handle is worked out from the floor, the part, its id and the
+  entity's type, not from its place in the file, so after an edit a part whose entities are still
+  made of the same ids keeps their handles, and two exports can be compared or merged by handle.
+  An unchanged dimension keeps its handle and its block's name. A joined wall outline is keyed by
+  the walls it names: when an edit changes which walls make an outline (a new door cuts it, a wall
+  joins it), that outline and its fill get new handles, for the walls that did not change too. Two
+  things with the same key (two outlines naming the same walls) are told apart by their order. A
+  floor's id is part of the key, so renaming a floor's id changes its handles. The same plan still
+  gives the same bytes.
 - **Walls** are closed outlines, one per solid piece between openings, with their corners joined
   as the drawing joins them, on `GRID-WALLS-EXTERIOR` or `GRID-WALLS-INTERIOR`. Each wall is
   filled by a solid hatch on `GRID-WALLS-FILL`. A dividing line is one dashed line on
@@ -900,7 +920,9 @@ Grid writes its own words in, the label first. Left out, the plan's own `display
 English. Spanish writes figures with a decimal comma unless the plan's `display.decimal` says
 `point`. Room names stay as the plan writes them, and the codes in brackets stay as they are. The
 Spanish words are a draft translation, not reviewed yet; see [Languages](languages.md). A
-language Grid does not write is refused by name. `grid draw --section` and `--facade` take it too:
+language Grid lacks never fails the command: a tag with no words (`fr`) or a word that is no tag
+(`french`) gives the plan's own words, else English, and one line on standard error says so,
+naming the language. `grid draw --section` and `--facade` take it too:
 the section's title, level names, list of what Grid took and the line on standard error follow it,
 and the level marks keep their decimal point. `grid describe --length walk` walks the plan in the language, and
 `grid sheet` writes its figures in the plan's display units with the language's decimal mark
@@ -972,6 +994,12 @@ by the box it makes on the page.
   chain runs between the same two outer faces, so it adds up to the overall size. The overall
   width is always below the plan and the overall depth to its left; above and to the right
   there is one only where a chain is.
+- A side with a jog (VEW-94): the openings and walls chains are read from the walls on that
+  side's outermost face alone, one line, so their figures never mix the faces of two lines.
+  The walls of rooms set back from it get a second walls chain, outside the first and inside
+  the overall size, between the same two ends, so it adds up too (its dimensions' ids are
+  `wall-<side>-jog-<n>`); one that says no more than the first is left out. A point inside the two faces of a thick wall that meets the facade is
+  no figure of its own.
 - Walls that run another way (VEW-22): a facade at an angle, such as a chamfered corner or the
   side of a fan, gets its own chains and its own length, along itself. A plan of two wings or
   more at an angle (each at least three walls and a quarter of the outside length,
