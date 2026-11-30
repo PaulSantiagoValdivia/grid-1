@@ -217,6 +217,39 @@ without `replace`.
 grid edit fill --room hot-desks --name desk --pitch 1.6 --aisle 1.2 --back-to-back --dry-run
 ```
 
+## Seat rows along an edge
+
+`grid_lay_seats` (CNT-65) lays out a hall's, a lecture room's or a lounge's rows of seats in one
+call: "fill the stalls with seats facing the stage, two aisles". The rows follow an edge and face
+it, given as one of:
+
+- `front`, a side of the room: straight rows parallel to it;
+- `wall`, a wall's id: straight rows along a straight wall, rows curved round a curved wall's
+  centre (the room must lie outside the curve);
+- `centre`, a point `x,y`: rows curved round it, all round it when it lies inside the room;
+  `radius` is the first row's front from it.
+
+| Argument | What it sets | Left out |
+|---|---|---|
+| `seat_width`, `seat_depth` | A seat's width along its row and its depth | The library's `seat`, 0.50 × 0.60 m |
+| `row_spacing` | From one row's back to the next row's back | 0.90 m, Grid's own figure (`seatRowSpacing`) |
+| `aisles`, `aisle` | How many aisles cut across the rows, evenly spaced over the room, and their width | None; 1.20 m wide, Grid's own figure (`seatAisle`) |
+| `side_clear` | The floor kept clear between the seats and the walls | 1.20 m, Grid's own figure (`seatAisle`) |
+| `front_clear` | The first row's front from the edge | 2.00 m, Grid's own figure (`seatFrontClear`) |
+| `rows`, `count` | The most rows, and the most seats, from the front | As many as fit, at most 500 rows and 5,000 seats |
+
+Along each row the seats are set out block by block between the aisles, centred in each block,
+so the aisles line up row behind row (radial lines on curved rows). On a curved row the seats
+stand at the angle at which their front corners touch, so neighbours never stand in each other.
+A seat is left out where it would stand outside the room grown by `side_clear`, on the floor kept
+in front of a door, on a column or on an item already there, and the answer says how many each
+took. Every seat is a plain `seat` item, `<group>-<row>-<n>` (`<room>-seat` unless `group` names
+it), numbered from the front row and from the left as one sits facing the edge; laying the group
+out again replaces it. The answer gives the seats, the rows and the blocks, and the seats in the
+room, on its floor and in the plan once they are in, as `grid_measure what=seats` counts them.
+Rooms text writes a run of seats with a `row` line (`repeat`, `rows`); it has no line for seat
+rows along an edge yet.
+
 ## An office's own library
 
 An office keeps its own entries in a `library` folder beside the plan: every `.json` file in it,

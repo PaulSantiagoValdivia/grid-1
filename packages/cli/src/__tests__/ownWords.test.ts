@@ -147,6 +147,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/phases.ts': [8, 'notYet'],
   'packages/cli/src/edit/rename.ts': [9, 'notYet'],
   'packages/cli/src/edit/seat.ts': [5, 'notYet'],
+  // CNT-65: seat rows laid out along a room's edge, their receipts and refusals.
+  'packages/cli/src/edit/seatRows.ts': [29, 'notYet'],
   // CNT-41: the plot's and the site's things' receipts and refusals.
   // CNT-49: seven more, the ground on a slope set, said and refused.
   // VEW-88: eight more, the streets' names set, kept, dropped and refused.
@@ -359,7 +361,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.
   // CNT-61: eleven more, grid_furnish_rooms.
-  'packages/cli/src/mcp/itemTools.ts': [73, 'tools'],
+  // CNT-65: twenty-four more, grid_lay_seats.
+  'packages/cli/src/mcp/itemTools.ts': [97, 'tools'],
   // ARE-68: the lettable_uses, lettable_tenures and people arguments and the brief's people schema.
   'packages/cli/src/mcp/lettableArgs.ts': [7, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
@@ -548,7 +551,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-91: two more, what datumLevel decides.
   // LVL-35: three more, what stairGoingLeast decides.
   // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [495, 'developer'],
+  // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [501, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -828,7 +832,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and LVL-35 15: a curved stair's and a stair kind's receipts, summary and refusals (edit/stairs.ts 15),
     // and LVL-35 14: a curved stair's and a stair kind's receipts, summary and refusals (edit/stairs.ts 14),
     // within the ceiling (odd/tasks/LVL-35.md).
-    expect(left).toBeLessThanOrEqual(2837)
+    // and CNT-65 59: seat rows laid out along a room's edge (edit/seatRows.ts 29), grid_lay_seats
+    // (mcp/itemTools.ts 24) and what their figures decide (geometry/tolerances.ts 6) (odd/tasks/CNT-65.md).
+    expect(left).toBeLessThanOrEqual(2896)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {

@@ -225,7 +225,9 @@ describe('tools/list', () => {
     // of the row again, squeezing them to fit.
     // 75 since ARE-91: the site's named datums and floors set against them, which agents wrote into
     // a floor's or a room's name, so no check or drawing could read them.
-    expect((await listed()).length).toBeLessThanOrEqual(75)
+    // 76 since CNT-65: seat rows laid out along a room's edge, which agents placed one seat a call
+    // or wrote as thousands of items by hand.
+    expect((await listed()).length).toBeLessThanOrEqual(76)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
