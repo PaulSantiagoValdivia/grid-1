@@ -242,12 +242,16 @@ describe('LVL-1 checks on levels and heights', () => {
     )
   })
 
-  it('R-12 says a lone third-floor flat stands on the ground until it states its elevation', () => {
+  it('LVL-34 reads a lone upper floor as one floor of an existing building, with no gap note', () => {
     const raw = { floors: [{ id: 'third', name: '3F', level: 3 }], walls: [wall('a', 'third')] }
-    expect(issueOf(raw, 'plan/level-gap')?.message).toContain(
-      'no floor at levels 0, 1 and 2, but floor "third" is at level 3. A level only orders the floors, so it stands at 0.00 m, on the ground.'
-    )
+    expect(codesOf(raw)).not.toContain('plan/level-gap')
     expect(codesOf({ ...raw, floors: [{ ...raw.floors[0]!, elevation: 8.85 }] })).not.toContain('plan/level-gap')
+  })
+
+  it('R-12 still says a third floor beside a first floor stands on the ground until it states its elevation', () => {
+    const raw = { floors: [{ id: 'g', name: 'G', level: 0 }, { id: 'third', name: '3F', level: 3 }], walls: [wall('a', 'g'), wall('b', 'third')] }
+    expect(issueOf(raw, 'plan/level-gap')?.message).toContain('no floor at levels 1 and 2, but floor "third" is at level 3.')
+    expect(codesOf({ ...raw, floors: [raw.floors[0]!, { ...raw.floors[1]!, elevation: 8.85 }] })).not.toContain('plan/level-gap')
   })
 
   it('names a long run of missing levels as a range, and stays quick on a level typed as 1e9', () => {

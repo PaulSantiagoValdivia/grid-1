@@ -314,8 +314,8 @@ level, floor-to-floor and clear height, and the building's height with the datum
 from: the ground floor's floor level, the site's ground or a building's pad.
 
 The drawing's checks ask about levels that do not add up, as warnings: a missing level
-(`plan/level-gap`, a flat on level 3 drawn alone stands on the ground until it states its
-elevation), two floors at one level one over the other (`plan/same-level`), an empty top floor
+(`plan/level-gap`; a plan of one floor alone, on level 3 say, is one floor of an existing building
+and is not reported), two floors at one level one over the other (`plan/same-level`), an empty top floor
 that still counts as a storey (`floor/empty-top`), a wall taller than the height its floor states
 (`wall/above-storey`; not a wall that stands to the top of a room it bounds that states its height,
 LVL-26), a wall of one floor that rises past the level of a floor above it where a wall of that
