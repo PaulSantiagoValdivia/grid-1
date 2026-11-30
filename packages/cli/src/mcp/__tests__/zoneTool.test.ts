@@ -5,6 +5,12 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { validatePlan } from '@ongrid/floorplan/geometry'
+import { parseFloorPlan } from '@ongrid/floorplan/types/floorplan'
+import { inspectPlan } from '@ongrid/rules'
+import { USE_FILLS } from '@ongrid/viewer/src/picture/look'
+import { drawPlan } from '../../draw/drawPlan'
+import { sheetPages } from '../../sheet/pages'
 import { bench, type Bench, type Reply } from './replay/harness'
 
 const wall = (id: string, start: number[], end: number[]) => ({ id, start, end, thickness: 0.3, height: 3.5, kind: 'exterior' })
@@ -59,6 +65,22 @@ describe('grid_mark_zone (CMD-75)', () => {
     const byZone = await call('grid_count', { plan: 'lounge.json', kind: ['item'], by: 'item zone', sum: ['seats'] })
     const groups = (byZone.data as { groups: { value: unknown; sums: Record<string, number> }[] }).groups
     expect(Object.fromEntries(groups.map((g) => [String(g.value), g.sums['seats']]))).toMatchObject({ bar: 3, dining: 4 })
+  })
+
+  it('is drawn with its name, kept off the sheet\'s room rows, and makes no drawing problem', async () => {
+    const plan = parseFloorPlan(JSON.parse(readFileSync(join(b.folder, 'lounge.json'), 'utf8')))
+    const svg = await drawPlan(plan, { format: 'svg' })
+    for (const name of ['Lounge', 'Bar', 'Dining']) expect(svg).toContain(`>${name}<`)
+    // Coloured by use, the zones are filled as dining over the lounge's living.
+    const coloured = await drawPlan(plan, { format: 'svg', show: { colourBy: 'use' } })
+    expect(coloured).toContain(`fill="${USE_FILLS.dining}"`)
+    expect(coloured).toContain(`fill="${USE_FILLS.living}"`)
+    const sheet = sheetPages({ file: 'lounge.json', plan, ...validatePlan(plan) }, null, 'client', { name: 'lounge', date: new Date(0) })
+    const table = sheet.pages.map((page) => page.table).find((t) => t !== null && t !== undefined)!
+    expect(table.rows.map((row) => row.name)).toEqual(['Lounge'])
+    const lines = inspectPlan(plan).lines.map((l) => l.code)
+    const before = inspectPlan(parseFloorPlan(LOUNGE)).lines.map((l) => l.code)
+    expect(lines).toEqual(before)
   })
 
   it('takes a zone out with remove, and refuses a call that says nowhere', async () => {

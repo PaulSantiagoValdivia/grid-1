@@ -860,6 +860,11 @@ Merging two rooms of different uses (`grid_merge_rooms`, `grid edit merge`) asks
 room's use, or keeps both as zones with `zones`: the stretch of wall between them becomes a
 dividing line, each keeps its id, name and use, and a new room holds them.
 
+`grid_mark_zone` (CMD-75) marks a zone in a room without drawing a wall, by its corners or as a
+strip along one side of the room: it lists the room's walls where the zone runs along them and
+writes a dividing line of its own for every other side ([Zones inside one open
+room](tool-server.md#zones-inside-one-open-room)).
+
 `partOf` is optional and never defaulted, so a plan written before it reads with no key added
 (version 1). Rooms text has no word for it yet: a floor with zones is read back in Grid's own
 terms, so nothing is lost.

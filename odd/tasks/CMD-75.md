@@ -37,7 +37,9 @@
   other room edits refuse one. The figures in the answer come from the plan after the change,
   through `planAreas` and `seatingCounts`, the measures the reading tools use.
 - `packages/cli/src/mcp/zoneTool.ts`: `grid_mark_zone`, through `writeChange` as every change
-  is; `serveTools.ts` only registers it, and `toolGroups.ts` puts it in the write group.
+  is; `serveTools.ts` only registers it. It changes the plan, so it is in the edit group by its
+  hint; that list's ceiling in tokens goes from 23,600 to 24,000 for it, and the tool count from
+  72 to 73.
 - Words: the tool's help in `zoneTool.ts`; the edit's answer lines in `edit/zones.ts`, counted in
   `ownWords.test.ts` as the other edits' are. No new message code.
 - Not in this change: a zone line in rooms text (the rooms-text compiler is another change's),
@@ -45,15 +47,17 @@
 
 ## Done
 
-- `packages/cli/src/edit/__tests__/zones.test.ts`: a 30 × 19 m hall with chairs and tables gets
-  a bar zone by outline in its middle, a window zone by a share along its north side and a work
-  zone by depth from the west: each is a zone of the hall (`roomZones`), its area is the one
+- `packages/cli/src/edit/__tests__/markZone.test.ts`: a 30 × 19 m hall with chairs and tables gets
+  a bar zone by outline in its middle, a window zone by a share along its north side, a dining
+  zone by depth from the south and a work zone by an outline in a corner: each is a zone of the hall (`roomZones`), its area is the one
   asked for, `planAreas` keeps the hall's net and counts no zone in it, the seats in each zone
   match the chairs standing in it, and `validatePlan` finds nothing new. Refusals: an outline
   leaving the room, one overlapping another zone, a zone of a zone, a share of 1 or more; each
   writes nothing. Marking again by id replaces; `remove` restores the plan.
 - `packages/cli/src/mcp/__tests__/zoneTool.test.ts`: the tool marks a zone in a project's plan
-  and answers its area and seats; the sheet's room table still adds up to the net.
+  and answers its area and seats; `grid_areas`, `grid_measure what=seats` and `grid_count` read
+  it as a zone; the drawing names it and, coloured by use, fills it by its own; the sheet's room
+  table keeps one row per room; the check finds nothing new.
 - `npm run typecheck`, `npm run lint`, `npm run build`, the changed test folders,
   `ownWords.test.ts`, `tolerances.test.ts`, `contract.test.ts`, and `npm run scoreboard` (no
   count worse).
