@@ -56,7 +56,9 @@ import { faultText } from '../command/plan'
 import { refusePlanTarget } from '../command/planFile'
 import { SEEN_NEW_OUTPUT, seenBefore as seenMarksBefore, seenMadeNew, seenNewData, seenNewLines } from '../edit/seen'
 import { BRIEF_OUTPUT } from './briefTool'
-import { writeLayout } from '../brief/layout'
+import { writeLayout, writeOptions } from '../brief/layout'
+import { ARRANGEMENTS, type Arrangement } from '../brief/wings'
+import { VIA_SERVER } from './revisions'
 import { TAPED_OUTPUT, TAPED_ROWS_IN_AN_EDIT, tapedRows, tapedTable } from '../taped/table'
 import {
   asRefusal,
@@ -895,8 +897,13 @@ const LAYOUT_OUTPUT = {
     notKept: listSchema(objectSchema({ room: STRING, name: STRING, text: STRING, by: NUMBER })),
     notPlaced: listSchema(STRING),
     touch: objectSchema({ wished: NUMBER, held: NUMBER }),
+    // CMD-72: bars along corridors, floors, the rooms Grid added and the options written.
+    arrangement: NULLABLE_STRING,
+    floors: NUMBER,
+    addedRooms: listSchema(objectSchema({ id: STRING, name: STRING, kind: STRING })),
+    options: { type: ['array', 'null'], items: objectSchema({ file: STRING, arrangement: STRING, shape: STRING, outline: listSchema(NUMBER), floors: NUMBER, rooms: NUMBER, notKept: NUMBER, met: NUMBER, missed: NUMBER, missedLines: listSchema(STRING) }) },
   },
-  required: ['shape', 'rooms', 'outline', 'added', 'notKept', 'notPlaced', 'touch'],
+  required: ['shape', 'rooms', 'outline', 'added', 'notKept', 'notPlaced', 'touch', 'arrangement', 'floors', 'addedRooms', 'options'],
 }
 
 const ROOMS_EXAMPLE = [
@@ -926,6 +933,9 @@ function refuseWaysIn(args: Readonly<Record<string, unknown>>): void {
     throw new ToolRefusal(`Pass ${first} or ${second}, not both: ${why}.`)
   }
   for (const name of ['layers', 'units'] as const) if (args[name] !== undefined && args['from'] === undefined) throw new ToolRefusal(`${name} goes with from: it says how to read a DXF drawing.`)
+  // CMD-72: how a first layout stands goes with layout.
+  for (const name of ['arrangement', 'floors', 'options'] as const) if (args[name] !== undefined && args['layout'] === undefined) throw new ToolRefusal(`${name} goes with layout: it says how a first layout from the brief is laid out.`)
+  for (const name of ['floors', 'options'] as const) if (args[name] !== undefined && !Number.isInteger(args[name])) throw new ToolRefusal(`${name} is a whole number.`)
   // CMD-54: a dry run tries rooms text only; layout, scan and from write files beside the plan.
   const other = (['layout', 'scan', 'from'] as const).find((name) => args[name] !== undefined)
   if (args['dry_run'] === true && other !== undefined) throw new ToolRefusal(`dry_run goes with rooms or roomsFile, not ${other}: it tries rooms text and writes nothing.`)
@@ -942,6 +952,7 @@ const writeRoomsTool: GridTool = {
     + 'A size may say centre or outside (8 x 10 outside: to the outside faces); inside is the default. What rooms cannot say (a free-standing wall, a room with a hole) is written raw, as one line of Grid\'s own JSON: raw wall {...}. '
     + `${ROOM_NAMES_TRAVEL} `
     + 'In place of rooms, layout=tidy writes a first layout from the brief (grid_write_brief) in a rectangle, naming each size not kept and by how much; layout=sizes keeps every size. '
+    + 'A brief of more than 10 rooms (up to 200), or one given arrangement or floors, is laid out in bars of two rows along corridors: arrangement=rows (bars side by side, joined at one end), wings (meeting at a central hall) or court (rings round an open court); floors deals the rooms over that many floors on one frame. options=2 to 4 writes that many options, each its own arrangement, into <plan>-option-a.json and on, each with the brief and its met and missed lines, and leaves the plan as it is. '
     + 'A plain number is metres; a length may carry its unit in one word (360cm, 3600mm, 12ft, 12ft6in, 12\'6"). A display line (display ft-in, display mm, display m decimal comma) records how the person reads lengths: drawings, figures and sheets follow it, and the plan file stays in metres. Under a display that is not metres, say what a plain number is on that line (display ft-in numbers ft, display mm numbers mm), or write every length with its unit: a plain number is refused there. '
     + 'From a phone room scan: pass scan, the scan file in the project (Apple\'s room model, as JSON), in place of rooms. Grid pairs each wall\'s two faces into one wall as thick as the gap between them, takes a wall seen from one side as an outside wall of its usual thickness, places the doors and windows on their walls, keeps the scan beside the plan as <plan>.scan.json keyed by its ids, and lists everything it assumed to confirm with the person. A re-scan keeps the plan\'s ids for the parts it finds again. '
     + 'Rooms text writes far more than rectangles (the rooms argument holds its whole grammar, each topic with an example, and grid://guide/rooms serves it): floors with their level, elevation and height, a floor copied from another and a stair or shaft standing through floors; rooms drawn as a polygon at any angle and corners cut out; a curved wall written raw with its arc\'s centre and sweep in degrees; a raw room bounded by its own walls; outdoor rooms (garden, terrace, balcony); a room\'s own height and its floor set lower or higher; rooms open to each other; a floor\'s roof in one line (roof gable pitch 45 eaves 2.7) with its roof lights; columns and grids of columns; and a room type written once as a unit and placed many times by place and repeat, mirrored. Write a whole building, every floor, in one rooms text: a long one goes in a file in the project, passed as roomsFile. '
@@ -973,6 +984,10 @@ const writeRoomsTool: GridTool = {
     replace: { type: 'boolean', description: 'true to write over a plan that was not written from this text, scan or drawing, or was changed since. Refused with the difference when left out.', examples: [true] },
     // BRF-6: a first layout from the brief, in place of rooms text.
     layout: { type: 'string', enum: [...LAYOUT_SHAPES], description: 'In place of rooms: a first layout from the brief beside the plan. tidy: a rectangle; sizes: every size kept.', examples: ['tidy'] },
+    // CMD-72: bars along corridors for a big brief, floors and options.
+    arrangement: { type: 'string', enum: [...ARRANGEMENTS], description: 'With layout: bars along corridors, as rows, wings or a court. rows when a brief of more than 10 rooms names none.', examples: ['court'] },
+    floors: { type: 'number', minimum: 1, maximum: 50, description: 'With layout: the floors the rooms are dealt over, in the brief\'s order, each on the same frame. 1 when left out.', examples: [4] },
+    options: { type: 'number', minimum: 2, maximum: 4, description: 'With layout: write this many options into their own files beside the plan, each its own arrangement; the plan is not changed.', examples: [3] },
   },
   outputSchema: objectSchema({
     written: STRING,
@@ -1127,7 +1142,10 @@ const writeRoomsTool: GridTool = {
         }
       }
       const options = { replace: args['replace'] === true, brief: true, dryRun: args['dry_run'] === true }
-      const laid = shape === undefined ? null : writeLayout(project, file, shape, options)
+      const asked = { ...options, ...(args['arrangement'] === undefined ? {} : { arrangement: args['arrangement'] as Arrangement }), ...(args['floors'] === undefined ? {} : { floors: args['floors'] as number }) }
+      // CMD-72: options are written into their own files; the answer is the first option's, with every option listed.
+      const several = shape === undefined || args['options'] === undefined ? null : writeOptions(project, file, shape, args['options'] as number, { ...asked, made: { tool: 'grid_write_rooms', via: VIA_SERVER } })
+      const laid = several !== null ? { ...several.first, layout: { ...several.first.layout, options: several.options }, lines: several.lines } : shape === undefined ? null : writeLayout(project, file, shape, asked)
       const text = args['roomsFile'] === undefined ? (args['rooms'] as string) : readRoomsFile(project, args['roomsFile'] as string)
       // MSG-34: the person's language, recorded when the plan states none: the one the call asks, else the one the rooms are named in.
       const recorded = laid === null ? languageToRecord(project, file, context.language, text) : null
@@ -1150,7 +1168,7 @@ const writeRoomsTool: GridTool = {
           doors: [...done.doors],
           brief: done.brief,
           reminder: done.reminder,
-          layout: laid?.layout ?? null,
+          layout: laid === null ? null : { options: null, ...laid.layout },
           scan: null,
           drawing: null,
           taped: done.taped,

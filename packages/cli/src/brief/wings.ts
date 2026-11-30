@@ -108,17 +108,24 @@ export function rowDepth(rooms: readonly LayoutRoom[]): number {
   return candidates.reduce((best, d) => (keeps(d) > keeps(best) ? d : best))
 }
 
-/** A room's length along its row (and whether its size is kept) in a row of the given depth. */
-function along(room: LayoutRoom, depth: number): { w: number; kept: boolean } {
+/** A room's length along its row, whether its size is kept, and whether it was given only an area. */
+interface Width {
+  readonly w: number
+  readonly kept: boolean
+  readonly soft: boolean
+}
+
+/** A room's length along its row in a row of the given depth. */
+function along(room: LayoutRoom, depth: number): Width {
   if (room.inside === null) {
     const w = r4(Math.max(room.area! / depth, shortest(room.area!)))
-    return { w, kept: Math.abs(w * depth - room.area!) < tolerance('areaReported') }
+    return { w, kept: Math.abs(w * depth - room.area!) < tolerance('areaReported'), soft: true }
   }
   const [a, b] = [...room.inside].sort((x, y) => x - y) as [number, number]
   // The side as deep as the row runs across it; else the longer side runs along the row.
-  if (cm(b) === cm(depth)) return { w: r4(a), kept: true }
-  if (cm(a) === cm(depth)) return { w: r4(b), kept: true }
-  return { w: r4(b <= depth + eps() ? a : b), kept: false }
+  if (cm(b) === cm(depth)) return { w: r4(a), kept: true, soft: false }
+  if (cm(a) === cm(depth)) return { w: r4(b), kept: true, soft: false }
+  return { w: r4(b <= depth + eps() ? a : b), kept: false, soft: false }
 }
 
 type Dir = 'e' | 'w' | 'n' | 's'
@@ -251,9 +258,10 @@ interface Placed {
 
 /**
  * The rooms in the strips, each strip up to its share of the rooms' length, in order. Null when
- * they do not all fit. A strip's end left over takes a spare room, or its last room takes it up.
+ * they do not all fit. A strip's end left over takes a spare room, or its last room given only an
+ * area (else its last room) takes it up and the rooms after it move along.
  */
-function fill(frame: Frame, rooms: readonly number[], widths: ReadonlyArray<{ w: number; kept: boolean }>, ragged: boolean): Placed[] | null {
+function fill(frame: Frame, rooms: readonly number[], widths: readonly Width[], ragged: boolean): Placed[] | null {
   const t = WALLS.inside
   const need = rooms.reduce((sum, i) => sum + widths[i]!.w + t, 0)
   const room = frame.strips.reduce((sum, s) => sum + s.length + t, 0)
@@ -267,7 +275,7 @@ function fill(frame: Frame, rooms: readonly number[], widths: ReadonlyArray<{ w:
     offered += strip.length + t
     const target = offered * share
     let at = 0
-    const here: Placed[] = []
+    const here: Array<{ index: number | null; at: number; w: number; kept: boolean }> = []
     while (next < rooms.length) {
       const i = rooms[next]!
       const w = widths[i]!.w
@@ -275,8 +283,7 @@ function fill(frame: Frame, rooms: readonly number[], widths: ReadonlyArray<{ w:
       if (at + w > strip.length + eps()) break
       // Up to its share: a room goes in when more than half of it falls within the share.
       if (!last && used + w / 2 > target + eps()) break
-      const b = box(strip, at, w)
-      here.push({ index: i, strip: k, ...b, kept: widths[i]!.kept })
+      here.push({ index: i, at, w, kept: widths[i]!.kept })
       at += w + t
       used += w + t
       next++
@@ -284,23 +291,21 @@ function fill(frame: Frame, rooms: readonly number[], widths: ReadonlyArray<{ w:
     const left = here.length === 0 ? strip.length : r4(strip.length - (at - t))
     if (left > eps() && !(ragged && !strip.closes)) {
       if (here.length === 0 || left >= limit('layoutNarrowest') + t) {
-        const spare = here.length === 0 ? left : r4(left - t)
-        here.push({ index: null, strip: k, ...box(strip, here.length === 0 ? 0 : at, spare), kept: true })
+        here.push({ index: null, at: here.length === 0 ? 0 : at, w: here.length === 0 ? left : r4(left - t), kept: true })
       } else {
-        // The last room takes up the end: drawn again longer, from its own start.
-        const lastRoom = here.pop()!
-        const start = r4(at - t - (strip.dir === 'e' || strip.dir === 'w' ? lastRoom.w : lastRoom.d))
-        const longer = r4((strip.dir === 'e' || strip.dir === 'w' ? lastRoom.w : lastRoom.d) + left)
-        here.push({ ...lastRoom, ...box(strip, start, longer), kept: false })
+        const soft = here.map((p) => p.index !== null && widths[p.index]!.soft).lastIndexOf(true)
+        const longer = soft >= 0 ? soft : here.length - 1
+        here[longer] = { ...here[longer]!, w: r4(here[longer]!.w + left), kept: false }
+        for (let j = longer + 1; j < here.length; j++) here[j] = { ...here[j]!, at: r4(here[j]!.at + left) }
       }
     }
-    placed.push(...here)
+    placed.push(...here.map((p) => ({ index: p.index, strip: k, ...box(strip, p.at, p.w), kept: p.kept })))
   })
   return next === rooms.length ? placed : null
 }
 
 /** The smallest frame of the arrangement that holds the rooms, of each count tried the squarest. */
-function frameFor(request: WingsRequest, perFloor: readonly (readonly number[])[], widths: ReadonlyArray<{ w: number; kept: boolean }>, depth: number, corridor: number): { frame: Frame; floors: Placed[][] } {
+function frameFor(request: WingsRequest, perFloor: readonly (readonly number[])[], widths: readonly Width[], depth: number, corridor: number): { frame: Frame; floors: Placed[][] } {
   const t = WALLS.inside
   const ragged = request.shape === 'sizes'
   const most = perFloor.reduce((a, b) => (b.length > a.length ? b : a))
