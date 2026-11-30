@@ -41,6 +41,7 @@ import {
   type Issue,
   type TapedRow
 } from '@ongrid/floorplan/geometry'
+import { deepFreeze } from '@ongrid/floorplan/geometry/kept'
 import { DEFAULT_LANGUAGE, en, joined, name, num, said, say, sayValue, withSentence, type Language, type MessageKey, type SayOptions, type Value } from '@ongrid/floorplan/messages'
 import { DEFAULT_FLOOR_ID, FloorPlanSchema, quoted, textProblem } from '@ongrid/floorplan/types/floorplan'
 import { readPlanText, type TextMark, type TextRead } from '@ongrid/floorplan/types/jsonText'
@@ -609,6 +610,8 @@ function noticeCode(notice: NotChecked): string {
       return 'floor/not-checked-above-escape-storeys'
     case 'no_rooms':
       return 'plan/not-checked-no-rooms'
+    case 'kind_not_said':
+      return 'plan/not-checked-building-kind'
     case 'boundary_not_measured':
       return 'plan/not-checked-boundary'
     case 'not_for_building': {
@@ -1071,7 +1074,9 @@ export function inspectPlan(raw: unknown, options: InspectOptions = {}): GridRes
     if (read.plan === null) return record(read.lines, false, null)
     // MSG-22: the floor the plan names in no list is named in the record's language, the one
     // value that is Grid's own word (docs/result-contract.md).
-    return inspectRead({ ...read, plan: spokenIn(read.plan, options.language) }, options)
+    // MSG-38: the plan as read here is this check's own, frozen, so what is worked out from it is
+    // kept with it and by its content: the plan a change wrote, checked again, is not worked out again.
+    return inspectRead({ ...read, plan: deepFreeze(spokenIn(read.plan, options.language)) }, options)
   } catch (error) {
     return record([checkFailed('reading', error)], false, null)
   } finally {

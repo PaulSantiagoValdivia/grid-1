@@ -482,7 +482,8 @@ export const TOLERANCES = {
       'Two faces of rooms written rooms first that run the opposite way, and whose distance apart ' +
       'changes by no more than this along the shorter of them, face each other: a wall, a dividing ' +
       'line or an open side lies between them. Corners written to the centimetre on an angled side ' +
-      'leave a few millimetres (CNT-36).',
+      'leave a few millimetres (CNT-36). Between such faces, or faces not square to the drawing, a ' +
+      'gap this near a thickness the text states is a wall of that thickness (WRT-92).',
     basis: own
   },
   roomsFaceTurn: {
@@ -1623,6 +1624,13 @@ export const TOLERANCES = {
     value: 8,
     unit: 'count',
     decides: 'How many even steps of level a water body\'s volume is summed over in each stretch of its sides (Simpson\'s rule), between the levels where its sides change.',
+    basis: own
+  },
+  groundSplitsMost: {
+    kind: 'limit',
+    value: 2000,
+    unit: 'count',
+    decides: 'How many points the ground\'s triangles may add, on the middles of the breaklines and pad edges they miss, to make every one of them an edge of a triangle; past it a piece still missed is crossed by the triangles as it lies (LVL-30).',
     basis: own
   },
 

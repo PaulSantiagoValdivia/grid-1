@@ -136,8 +136,45 @@ export function viewFloor(plan: FloorPlan, requested?: string | null): string {
   return resolveFloor(plan, requested)
 }
 
+/**
+ * MSG-38: a frozen list's parts by their floor, in the list's order, worked out once per list, so
+ * cutting every floor of a tall plan walks each list once rather than once per floor. A list that
+ * is not frozen may still change, and is walked afresh.
+ */
+const byFloor = new WeakMap<readonly object[], ReadonlyMap<string, readonly unknown[]>>()
+
+function onFloor<T extends { readonly floor?: string }>(list: readonly T[], floorId: string): T[] {
+  if (!Object.isFrozen(list)) return list.filter((part) => floorOf(part) === floorId)
+  let grouped = byFloor.get(list) as ReadonlyMap<string, readonly T[]> | undefined
+  if (grouped === undefined) {
+    const groups = new Map<string, T[]>()
+    for (const part of list) {
+      const floor = floorOf(part)
+      const group = groups.get(floor)
+      if (group === undefined) groups.set(floor, [part])
+      else group.push(part)
+    }
+    grouped = groups
+    byFloor.set(list, groups)
+  }
+  return [...(grouped.get(floorId) ?? [])]
+}
+
+/** MSG-38: each frozen wall list's ids that name more than one wall, worked out once. */
+const collidedOf = new WeakMap<readonly Wall[], ReadonlySet<string>>()
+
 /** Wall ids that name more than one wall, so they resolve to no single storey. */
 function collidingWallIds(plan: FloorPlan): ReadonlySet<string> {
+  if (!Object.isFrozen(plan.walls)) return collidingIds(plan)
+  let found = collidedOf.get(plan.walls)
+  if (found === undefined) {
+    found = collidingIds(plan)
+    collidedOf.set(plan.walls, found)
+  }
+  return found
+}
+
+function collidingIds(plan: FloorPlan): ReadonlySet<string> {
   const seen = new Set<string>()
   const collided = new Set<string>()
   for (const wall of plan.walls) {
@@ -172,10 +209,12 @@ function floorSlice(plan: FloorPlan, floorId: string): FloorPlan {
   // there, with the part of each of its openings that lies in it (`throughFloorParts`).
   if (hasWallsThrough(plan)) {
     const parts = throughFloorParts(plan, floorId)
-    return cutFloor(plan, floorId, parts.walls, parts.openings)
+    const slice = cutFloor(plan, floorId, parts.walls, parts.openings)
+    // MSG-38: its pieces of walls through floors lead back to the whole walls by their identity.
+    withPieces.add(slice)
+    return slice
   }
-  const walls = plan.walls.filter((wall) => floorOf(wall) === floorId)
-  return cutFloor(plan, floorId, walls, plan.openings)
+  return cutFloor(plan, floorId, onFloor(plan.walls, floorId), plan.openings)
 }
 
 /**
@@ -188,7 +227,9 @@ export function storeySlice(plan: FloorPlan, floorId: string): FloorPlan {
   const walls = storeyWalls(plan, floorId)
   const plain = new Set(walls.filter((wall) => wall.through === undefined).map((wall) => wall.id))
   const sharedIds = new Set(plan.walls.filter((wall) => wall.through !== undefined).map((wall) => wall.id))
-  return cutFloor(plan, floorId, walls, plan.openings.filter((o) => plain.has(o.wall) && !sharedIds.has(o.wall)))
+  const slice = cutFloor(plan, floorId, walls, plan.openings.filter((o) => plain.has(o.wall) && !sharedIds.has(o.wall)))
+  withPieces.add(slice)
+  return slice
 }
 
 /**
@@ -196,7 +237,7 @@ export function storeySlice(plan: FloorPlan, floorId: string): FloorPlan {
  * without cutting the rest when no wall rises through floors.
  */
 export function wallsOnFloor(plan: FloorPlan, floorId: string): Wall[] {
-  if (!hasWallsThrough(plan)) return plan.walls.filter((wall) => floorOf(wall) === floorId)
+  if (!hasWallsThrough(plan)) return onFloor(plan.walls, floorId)
   return throughFloorParts(plan, floorId).walls
 }
 
@@ -214,16 +255,16 @@ function cutFloor(plan: FloorPlan, floorId: string, walls: readonly Wall[], cand
   const slice: FloorPlan = {
     ...whole,
     walls: [...walls],
-    rooms: plan.rooms.filter((room) => floorOf(room) === floorId),
+    rooms: onFloor(plan.rooms, floorId),
     openings: candidates.filter(
       (opening) => wallIds.has(opening.wall) && !collided.has(opening.wall)
     ),
     // CNT-12: an item by its own floor. A plan with no items keeps no key.
-    ...(plan.items !== undefined && { items: plan.items.filter((item) => floorOf(item) === floorId) }),
+    ...(plan.items !== undefined && { items: onFloor(plan.items, floorId) }),
     // CNT-16: a column on each floor it stands on, as a column of that floor (`sliceColumns`).
     ...(plan.columns !== undefined && { columns: sliceColumns(plan, floorId) }),
     // CNT-19: a parking bay by its own floor. A ramp, as a stair, is kept whole on every slice.
-    ...(plan.bays !== undefined && { bays: plan.bays.filter((bay) => floorOf(bay) === floorId) }),
+    ...(plan.bays !== undefined && { bays: onFloor(plan.bays, floorId) }),
     // SHT-7: a sketch item by its own floor; a note by its room's, or its own when at a point.
     // VEW-55: a key belongs to no floor, so every floor's drawing carries it.
     ...(plan.sketch !== undefined && { sketch: plan.sketch.filter((item) => floorOf(item) === floorId) }),
@@ -235,6 +276,7 @@ function cutFloor(plan: FloorPlan, floorId: string, walls: readonly Wall[], cand
   }
   // A slice of a slice still leads back to the plan the first was cut from.
   slices.set(slice, { whole: slices.get(plan)?.whole ?? plan, floor: floorId })
+  if (withPieces.has(plan)) withPieces.add(slice)
   return slice
 }
 
@@ -244,13 +286,45 @@ function cutFloor(plan: FloorPlan, floorId: string, walls: readonly Wall[], cand
  */
 const slices = new WeakMap<FloorPlan, { readonly whole: FloorPlan; readonly floor: string }>()
 
+/** MSG-38: the slices holding pieces of walls through floors (`throughFloorParts`). */
+const withPieces = new WeakSet<FloorPlan>()
+
+/** MSG-38: how many times a slice's whole plan has been read, and the slices it was read for. */
+let wholeReads = 0
+const wholeRead = new WeakSet<FloorPlan>()
+
 /**
  * The whole plan a floor's slice was cut from, and the slice's floor; a plan that is no slice is
  * its own whole, with no floor. A stair (LVL-3) joins two floors, so a slice reads it from here.
+ *
+ * MSG-38: each read of a slice's `whole` is counted (`wholeReadCount`), so what is worked out from
+ * a slice is known to read that floor alone or not (`keptByContent`).
  */
 export function wholePlan(plan: FloorPlan): { readonly whole: FloorPlan; readonly floor: string | null } {
   const found = slices.get(plan)
-  return found === undefined ? { whole: plan, floor: null } : found
+  if (found === undefined) return { whole: plan, floor: null }
+  return {
+    get whole() {
+      wholeReads++
+      wholeRead.add(plan)
+      return found.whole
+    },
+    floor: found.floor
+  }
+}
+
+/** MSG-38: how many times any slice's whole plan has been read so far. */
+export function wholeReadCount(): number {
+  return wholeReads
+}
+
+/**
+ * MSG-38: whether what is worked out from this slice may read more than its own parts: its whole
+ * plan has been read for it, or it holds pieces of walls through floors, which lead back to their
+ * whole walls. A plan that is no slice reads only itself.
+ */
+export function sliceReachesOut(plan: FloorPlan): boolean {
+  return wholeRead.has(plan) || withPieces.has(plan)
 }
 
 /**

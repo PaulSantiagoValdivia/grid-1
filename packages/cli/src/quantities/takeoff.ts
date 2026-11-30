@@ -560,6 +560,16 @@ export function parkingFigures(plan: FloorPlan, onFloor: (floor: string) => bool
 /** CNT-16: how the columns are taken off, in Grid's words. */
 export const columnRule = (): string => english(said('takeoff.rule.columns'))
 
+/** CMD-63: the message's key for what the take-off counts of parking bays and columns on a floor, or on all; null for neither. */
+export function takeoffCounts(plan: FloorPlan, floor?: string): 'tool.takeoffPointer.both' | 'tool.takeoffPointer.bays' | 'tool.takeoffPointer.columns' | null {
+  const onFloor = (id: string): boolean => floor === undefined || id === floor
+  const bays = parkingFigures(plan, onFloor).bays.length > 0
+  const columns = columnRuns(plan, onFloor).length > 0
+  if (bays && columns) return 'tool.takeoffPointer.both'
+  if (bays) return 'tool.takeoffPointer.bays'
+  return columns ? 'tool.takeoffPointer.columns' : null
+}
+
 /** CNT-16: the plan's columns on the floors asked for, by shape and size, each counted on its own floor. */
 function columnRuns(plan: FloorPlan, onFloor: (floor: string) => boolean): ColumnRun[] {
   const runs = new Map<string, { shape: 'square' | 'round'; width: number; depth: number | null; count: number; length: number; volume: number }>()

@@ -178,6 +178,29 @@ describe('grid_set roof overhang and roofPart (LVL-29)', () => {
   })
 })
 
+describe('grid_set roofOver (LVL-31)', () => {
+  it('stands a roof over the part of a floor named, keeps it when the roof words change, and takes it off', async () => {
+    const over = await b.call('grid_set', { plan: 'office.json', out: 'over.json', parts: ['first'], roof: 'mono-pitch pitch 10 eaves 2.6 high north', roofOver: 'rooms f-store' })
+    expect(over.isError, over.text).toBe(false)
+    expect(onDisk('over.json').floors!.find((f) => f.id === 'first')!.roof).toEqual({ shape: 'mono-pitch', eaves: 2.6, pitch: 10, highSide: 'north', over: { rooms: ['f-store'] } })
+    const words = await b.call('grid_set', { plan: 'over.json', out: 'over.json', parts: ['first'], roof: 'mono-pitch pitch 12 eaves 2.6 high north' })
+    expect(words.isError, words.text).toBe(false)
+    expect(onDisk('over.json').floors!.find((f) => f.id === 'first')!.roof!.over).toEqual({ rooms: ['f-store'] })
+    const outline = await b.call('grid_set', { plan: 'over.json', out: 'over.json', parts: ['first'], roofOver: 'outline 8,0 12,0 12,8 8,8' })
+    expect(outline.isError, outline.text).toBe(false)
+    expect(onDisk('over.json').floors!.find((f) => f.id === 'first')!.roof!.over).toEqual({ outline: [[8, 0], [12, 0], [12, 8], [8, 8]] })
+    const whole = await b.call('grid_set', { plan: 'over.json', out: 'over.json', parts: ['first'], roofOver: 'whole' })
+    expect(whole.isError, whole.text).toBe(false)
+    expect(onDisk('over.json').floors!.find((f) => f.id === 'first')!.roof).toEqual({ shape: 'mono-pitch', eaves: 2.6, pitch: 12, highSide: 'north' })
+  })
+
+  it('refuses it on a floor with no roof, on two floors, and in words it does not take', async () => {
+    expect(await refusedRoof({ parts: ['first'], roofOver: 'open' })).toMatch(/roofOver: floor first has no roof/)
+    expect(await refusedRoof({ parts: ['first', 'ground'], roof: 'flat eaves 3', roofOver: 'open' })).toMatch(/roofOver: name one floor in parts/)
+    expect(await refusedRoof({ parts: ['first'], roof: 'flat eaves 3', roofOver: 'outline 0,0 1,1' })).toMatch(/roofOver: give open, rooms/)
+  })
+})
+
 async function refusedRoof(args: Record<string, unknown>): Promise<string> {
   const reply = await b.call('grid_set', { plan: 'office.json', out: 'refused.json', ...args })
   expect(reply.isError, reply.text).toBe(true)

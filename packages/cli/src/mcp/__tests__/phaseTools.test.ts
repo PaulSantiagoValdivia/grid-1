@@ -263,6 +263,43 @@ describe('a correction that adds or reshapes', () => {
   })
 })
 
+describe('a survey fix made without correction (CMD-64)', () => {
+  const guessed = (reply: { data?: unknown }): string[] => ((reply.data as { guessed?: string[] } | undefined)?.guessed ?? [])
+  const firstWork = /first building work in the plan.*grid_undo takes it back.*with correction/
+
+  it('says the first work could have been a correction, and how to make it one', async () => {
+    b.write('sv.json', PLAN)
+    await ok('grid_start_works', { plan: 'sv.json' })
+    const moved = await ok('grid_change_opening', { plan: 'sv.json', opening: 'd-mid', from: 'start', distance: 1 })
+    expect(moved.text).toMatch(new RegExp(`Guessed: .*${firstWork.source}`))
+    expect(guessed(moved).some((line) => firstWork.test(line))).toBe(true)
+    expect(onDisk('sv.json').openings.map((o) => o.id)).toContain('d-mid-before')
+    // Taken back and made again as a correction: the door stays existing, with no old self.
+    await ok('grid_undo', { plan: 'sv.json' })
+    const fixed = await ok('grid_change_opening', { plan: 'sv.json', opening: 'd-mid', from: 'start', distance: 1, correction: true })
+    expect(guessed(fixed).some((line) => firstWork.test(line))).toBe(false)
+    const file = onDisk('sv.json')
+    expect(file.openings.map((o) => o.id)).toEqual(['front', 'd-mid'])
+    expect(phases(file.openings)).toEqual({ front: 'existing', 'd-mid': 'existing' })
+  })
+
+  it('is said once work stands no more, nor by a tool that takes no correction', async () => {
+    b.write('sw.json', PLAN)
+    await ok('grid_start_works', { plan: 'sw.json' })
+    const marked = await ok('grid_set_phase', { plan: 'sw.json', phase: 'demolished', parts: ['front'] })
+    expect(guessed(marked).some((line) => firstWork.test(line))).toBe(false)
+    const later = await ok('grid_change_opening', { plan: 'sw.json', opening: 'd-mid', width: 0.9 })
+    expect(later.text).toContain('is new work')
+    expect(guessed(later).some((line) => firstWork.test(line))).toBe(false)
+  })
+
+  it('is not said on a plan with no phases', async () => {
+    b.write('sn.json', PLAN)
+    const plain = await ok('grid_change_opening', { plan: 'sn.json', opening: 'd-mid', width: 0.9 })
+    expect(guessed(plain).some((line) => firstWork.test(line))).toBe(false)
+  })
+})
+
 describe('grid edit', () => {
   it('runs phase and start-works from the command line', async () => {
     b.write('e.json', PLAN)

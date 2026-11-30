@@ -177,6 +177,12 @@ export interface FloorRoof {
    * `facets`, marked `part`, at its own height, in no area. Left out when there are none.
    */
   readonly parts?: number
+  /**
+   * LVL-31: beside a roof over part of the floor (`roof.over`), the rest of the floor with nothing
+   * above it, which takes Grid's flat roof with its underside at `bottom`: in `pieces`, `area` and
+   * `facets` too. Left out when there is none.
+   */
+  readonly flat?: { readonly pieces: MultiPolygon; readonly bottom: number }
 }
 
 export interface FloorEnvelope {
@@ -400,15 +406,26 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
         const along = band.length === 0 ? [] : cutOutline('intersection', pieces, [union(band)])
         if (along !== null && along.length > 0) parapet = { height, pieces: along }
       }
+      // LVL-31: a roof over part of the floor is laid over that part; the rest with nothing above
+      // takes the flat roof Grid lays, at the floor's clear height. Over the part with nothing above
+      // (`open`), that is all of `pieces`. A sliver the two
+      // outlines leave between them, under `areaReported`, is no roof of its own.
+      const part = shape?.cover == null || shape.roof.over === 'open' ? null : shape.cover
+      const covered = part === null ? pieces : (cutOutline('intersection', pieces, [part]) ?? pieces)
+      const rest = part === null ? [] : (cutOutline('difference', pieces, [part]) ?? []).filter((polygon) => multiArea([polygon]) > tolerance('areaReported'))
       // LVL-29: the roof past its walls, cut back where a floor above stands, and its parts.
       const sides = shape === null ? null : overhangSides(shape.roof)
       const higherOutlines = higher.map((f) => outlineOf(f.id)).flatMap((o) => (outlineKnown(o) && o.pieces.length > 0 ? [o.pieces] : []))
-      const grownOut = shape === null || sides === null ? null : grownByOverhang(pieces, shape.frame, sides)
-      const grown = grownOut === null ? pieces : higherOutlines.length === 0 ? grownOut : (cutOutline('difference', grownOut, higherOutlines) ?? pieces)
-      const overhangArea = grownOut === null ? 0 : Math.max(0, multiArea(grown) - multiArea(pieces))
-      const { facets: roofFacetList, rooflights } = roofPieces(shape, grown, clear, shape === null ? raisedRooms(sliceOf(floor.id), clear) : [])
-      const partFacets = shape === null ? [] : roofPartFacets(shape, own.pieces)
-      const facets = [...roofFacetList, ...partFacets]
+      const grownOut = shape === null || sides === null ? null : grownByOverhang(covered, shape.frame, sides)
+      // LVL-31: and never over the flat roof beside it.
+      const cutBack = rest.length === 0 ? higherOutlines : [...higherOutlines, rest]
+      const grownCovered = grownOut === null ? covered : cutBack.length === 0 ? grownOut : (cutOutline('difference', grownOut, cutBack) ?? covered)
+      const grown = rest.length === 0 ? grownCovered : (cutOutline('union', grownCovered, [rest]) ?? pieces)
+      const overhangArea = grownOut === null ? 0 : Math.max(0, multiArea(grownCovered) - multiArea(covered))
+      const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, shape === null ? raisedRooms(sliceOf(floor.id), clear) : [])
+      const restFacets = rest.length === 0 ? [] : roofPieces(null, rest, clear, raisedRooms(sliceOf(floor.id), clear)).facets
+      const partFacets = shape === null ? [] : roofPartFacets(shape, shape.cover === null ? own.pieces : (cutOutline('intersection', own.pieces, [shape.cover]) ?? own.pieces))
+      const facets = [...roofFacetList, ...restFacets, ...partFacets]
       roof = {
         pieces: grown,
         area: multiArea(grown),
@@ -419,10 +436,11 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
         shape: shape === null ? null : shape.roof.shape,
         pitch: shape === null ? 0 : shape.pitch,
         facets,
-        slopeArea: roofFacetList.reduce((total, f) => total + f.slopeArea, 0),
+        slopeArea: [...roofFacetList, ...restFacets].reduce((total, f) => total + f.slopeArea, 0),
         rooflights,
         ...(grownOut === null ? {} : { overhangArea }),
-        ...(partFacets.length === 0 ? {} : { parts: partFacets.length })
+        ...(partFacets.length === 0 ? {} : { parts: partFacets.length }),
+        ...(rest.length === 0 ? {} : { flat: { pieces: rest, bottom: storey.floorLevel + clear } })
       }
     }
     // ARE-77: the slab over the part the ground covers is kept, for the take-off's buried slabs.

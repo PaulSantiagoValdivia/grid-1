@@ -41,6 +41,11 @@ export const DOC_PAGES: Readonly<Record<string, DocPage>> = {
     description: 'The grid_ tools, what each answers, the size of an answer, camera and views, the preview, protocol versions and the resources.',
     load: () => import('../../../../docs/tool-server.md'),
   },
+  'from-code': {
+    title: 'Using Grid from code',
+    description: 'Before writing a program that uses Grid: the tool server from Python or Node, JSON from the commands, exit codes, failures, many calls quickly and the licence.',
+    load: () => import('../../../../docs/from-code.md'),
+  },
   'plan-file': {
     title: 'The plan file',
     description: 'What a plan file may hold: floors, stairs, ramps, site, facts, finishes, phases, zones and the rest, and what each drawing check\'s code means.',
