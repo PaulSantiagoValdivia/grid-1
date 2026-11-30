@@ -188,7 +188,6 @@ export function checkDrawRequest(request: DrawRequest): { scale: number; look: L
     if (request.threeD && given !== undefined) throw new UsageError(`${flag} is for a floor plan, not the 3D model: leave ${flag} or --3d out.`)
   }
   drawShowOf(request)
-  askedLanguage(request.lang)
   const { section } = sectionAsked(request)
   if (request.frame !== undefined && ((request.frame !== 'building' && request.frame !== 'floor') || request.threeD || request.facade !== undefined || section !== null)) {
     throw new UsageError(say('en', 'view.frame.refusal'))

@@ -65,12 +65,36 @@ describe('grid_set_site', () => {
     expect((site('banked.json')['spotLevels'] as { level: number }[]).filter((s) => s.level === -2.5)).toHaveLength(1)
     expect(site('banked.json')['spotLevels']).toHaveLength(8)
     const section = await ok('grid_view', { plan: 'banked.json', kind: 'section', cut: { from: [4, -3], to: [4, 13] } })
-    expect(section.text).toMatch(/ground from −2\.\d+ to ±0\.000 along the line, lowest −2\.\d+, highest ±0\.000, through the spot levels the site states/)
-    expect(section.text).toContain('through the spot levels the site states')
+    expect(section.text).toMatch(/ground from −2\.\d+ to ±0\.000 along the line, lowest −2\.\d+, highest ±0\.000, through the levels the site states \(its spot levels, breaklines and pads\)/)
+    expect(section.text).toContain('through the levels the site states (its spot levels, breaklines and pads)')
     const facade = await ok('grid_view', { plan: 'banked.json', kind: 'facade', side: 'east' })
-    expect(facade.text).toContain('The ground follows the spot levels the site states along this face')
+    expect(facade.text).toContain('The ground follows the levels the site states (its spot levels, breaklines and pads) along this face')
     expect((await b.call('grid_set_site', { plan: 'banked.json', slope: 10, toward: 'south' })).isError).toBe(true)
     expect((await b.call('grid_set_site', { plan: 'house.json', spot_levels: ['1,2'] })).text).toContain('spot_levels takes each level written "x,y level"')
+  })
+
+  it('sets breaklines and level pads, which the ground, the section and the ground floor follow (LVL-30)', async () => {
+    const reply = await ok('grid_set_site', {
+      plan: 'house.json',
+      spot_levels: ['-10,-10 -3', '20,-10 -3', '20,20 1', '-10,20 1'],
+      breaklines: ['-10,14 1 20,14 1'],
+      pads: ['-0.15 -1,-1 10,-1 10,11 -1,11'],
+      out: 'padded.json',
+    })
+    expect(site('padded.json')['breaklines']).toEqual([{ points: [[-10, 14, 1], [20, 14, 1]] }])
+    expect(site('padded.json')['pads']).toEqual([{ points: [[-1, -1], [10, -1], [10, 11], [-1, 11]], level: -0.15 }])
+    expect(reply.text).toContain('The ground bends along one breakline: -10,14 1.00 m to 20,14 1.00 m.')
+    expect(reply.text).toContain('The ground is flat on one pad: -0.15 m over -1,-1 10,-1 10,11 -1,11.')
+    expect(reply.text).toContain('So the ground under the building runs from -0.15 m to -0.15 m, through every level stated')
+    const section = await ok('grid_view', { plan: 'padded.json', kind: 'section', cut: { from: [4, -8], to: [4, 18] } })
+    expect(section.text).toContain('through the levels the site states (its spot levels, breaklines and pads)')
+    const removed = await ok('grid_set_site', { plan: 'padded.json', pads: [], remove: ['breaklines'] })
+    expect(removed.text).toContain('No level pad now.')
+    expect(site('padded.json')['pads']).toBeUndefined()
+    expect(site('padded.json')['breaklines']).toBeUndefined()
+    expect((await b.call('grid_set_site', { plan: 'house.json', breaklines: ['0,0 1'] })).text).toContain('breaklines takes each line written "x,y level x,y level ..."')
+    expect((await b.call('grid_set_site', { plan: 'house.json', pads: ['0 0,0 1,0'] })).text).toContain('pads takes each pad written "level x,y x,y x,y ..."')
+    expect((await b.call('grid_set_site', { plan: 'house.json', breaklines: ['0,-5 0 10,-5 0', '5,-10 0 5,0 0'] })).text).toContain('crosses breakline 1')
   })
 
   it('writes the plot, its street, set-backs and north, and answers with the plot as measured', async () => {

@@ -13,9 +13,17 @@ export interface PlanColors3D {
   mutedWash: number
   /** A room a plan note points at. */
   note: string
+  /** VEW-93: the roof's own colour; the floor's when left out, as the app draws it. */
+  roof?: string
+  /** VEW-93: the ground's colour where the site states no plot; the background's when left out. */
+  ground?: string
+  /** VEW-93: the plot's colour; Grid's own (`PLOT_COLOR`) when left out. */
+  plot?: string
+  /** VEW-93: each wall in the tone of its type's material (`finishTint`), where the material names one. */
+  tones?: boolean
 }
 
-const TOKENS: Record<Exclude<keyof PlanColors3D, 'mutedWash'>, string> = {
+const TOKENS: Record<Exclude<keyof PlanColors3D, 'mutedWash' | 'roof' | 'ground' | 'plot' | 'tones'>, string> = {
   background: '--plan-background-3d',
   grid: '--plan-grid',
   gridSection: '--plan-grid-section',

@@ -45,6 +45,7 @@ export function Shell3D({
   shell,
   roof,
   color,
+  roofColor = color,
   castShadow = false,
   glow = 0
 }: {
@@ -52,6 +53,8 @@ export function Shell3D({
   /** Whether the roof and its parapet are drawn: only when the whole building is shown. */
   roof: boolean
   color: string
+  /** VEW-93: the roof and its parapet in a colour of their own; the slab's when left out. */
+  roofColor?: string
   castShadow?: boolean
   glow?: number
 }): JSX.Element {
@@ -72,7 +75,7 @@ export function Shell3D({
       ))}
       {top.map((geometry, i) => (
         <mesh key={`roof:${i}`} geometry={geometry} receiveShadow castShadow={castShadow}>
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} roughness={1} />
+          <meshStandardMaterial color={roofColor} emissive={roofColor} emissiveIntensity={glow} roughness={1} />
         </mesh>
       ))}
     </group>

@@ -41,6 +41,7 @@ import { ROOM_NAMES_TRAVEL } from './protocol'
 import { comparePlans } from '../quantities/compare'
 import { displayFor } from '../quantities/units'
 import { surveyPlan, type Survey } from '../quantities/survey'
+import { throughQuestions, type HomeQuestion } from '../quantities/homes'
 import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG } from './readTools'
 import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, type TableFormat } from './tableExport'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
@@ -105,7 +106,7 @@ const exportTool: GridTool = {
     + `csv and xlsx write the table what names (${TABLE_WHATS.join(', ')}), the same as grid_takeoff, grid_areas and grid_schedule give as CSV, into exports/ as <plan>-<what>.csv or .xlsx; pass out (exports/areas-rev-b.csv) to keep an earlier revision. The header is line 1 and the label the last row; with a decimal comma the fields are split by semicolons and numbers written with a comma, lengths in units; a csv starts with a byte-order mark; money is rounded to its currency. The answer holds the CSV text as csv. `
     + 'It writes the file into the exports folder beside the plan, replacing an earlier copy of the same export, and answers with the path it wrote and every part of the plan the file leaves out (the file says so too). It never changes the plan, and refuses a file that would hold nothing of it. '
     + 'A dxf, glb or obj with no floor holds the whole building: a glb or obj each floor at its elevation (in a glb, a node per floor named by its id under one root node), a dxf each floor side by side in model space and on a paper layout of its own named after the floor. floor all writes one file per floor, each named after its floor, listed as files. The answer says which floors a file holds as floors and which it does not as floorsLeftOut. '
-    + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
+    + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; what draws a part names its Grid id in XDATA under GRID, and its handle stays while it is made of the same ids; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
     + 'A glb has flat normals, UVs in metres and a material named for each kind of part (wall, floor, door, frame, glass, slab, roof, stair, column, item, ceiling) and for each wall, door and window type and room finish (walltype_<id>, doortype_<id>, windowtype_<id>, finish_<name>; glazed ones as glass), every finished wall face lined and every room ceiled, and is Y up; an obj is Z up, names the same materials and comes with grid.mtl beside it, answered as materials. Room floors stand a few millimetres above the slab. roofs false leaves the roofs out; arcSegments writes a whole circle of curved wall with that many pieces, for a lighter model. '
     + 'A glb is ready for a game engine or a renderer: every part\'s node carries gridId, gridKind, gridFloor, gridRooms and, when the plan states them, gridUse, gridFinish, gridType and gridProperties in its extras; each floor\'s parts are grouped by kind under it (walls_ground, doors_ground ...); a swinging door leaf stands on its hinge, turned open about its Y axis the way gridOpens says; doors and walls choose what a door and a straight wall are written as; and every saved view is a camera. '
     + 'A geojson or json holds every floor in one frame, the plan\'s x and y in metres, each part with its floor and elevation: each room\'s polygon, holes, centre (a point on its floor), centroid and net area; each door, window and opening\'s centre, along and across directions, hole, width, clear width, rooms on each side, sill, height, kind, hinge, swing, opensInto and sweeps (the floor its leaves sweep, as polygons); each wall\'s solid runs, centre line, thickness, height, kind and glazed; each item\'s footprint; and every part\'s facts. A door\'s state and a keep-out zone are facts the person keeps with grid_set_facts (door state: open, closed, automatic or held open; keep out: true), written as state, automatic and keepOut. A geojson is one FeatureCollection whose coordinates are plan metres, not longitude and latitude. For one part\'s geometry, use grid_find with fields polygon, centre, centroid or clear width. '
@@ -386,7 +387,7 @@ const sheetTool: GridTool = {
           ...(args['roomSizes'] === undefined ? {} : { roomSizes: args['roomSizes'] as boolean }),
           ...(args['split'] === true ? { split: true } : {}),
         }
-        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, sheetMaking(context, loaded))
+        const done = await drawingIntoProject(project, file, asked, words, askedLanguage(args['language']), args['date'] as string | undefined, sheetMaking(context, loaded))
         const written = { pdf: project.relative(done.written.pdf), svgs: done.written.svgs.map((file) => project.relative(file)), pngs: done.written.pngs.map((file) => project.relative(file)) }
         const files = [written.pdf, ...written.svgs.flatMap((svg, i) => [svg, written.pngs[i]!])].map(quoted)
         const several = files.length > 3
@@ -408,7 +409,7 @@ const sheetTool: GridTool = {
         : given !== undefined
           ? parseSheetWordsChecked(given, planFloors(loaded.plan).map((floor) => floor.id))
           : readSheetWords(project, file, loaded, undefined)
-      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language'], 'language'), args['date'] as string | undefined, true, sheetMaking(context, loaded))
+      const done = await sheetIntoProject(project, file, layout, words, askedLanguage(args['language']), args['date'] as string | undefined, true, sheetMaking(context, loaded))
       const written = project.relative(done.written)
       const lines = [`Wrote ${quoted(written)} in the project folder: ${done.pages.length} pages.`]
       if (done.note) lines.push(done.note)
@@ -452,7 +453,7 @@ export const CORRECTION_ARG = {
   examples: [true],
 }
 
-export const EDIT_OUTPUT = objectSchema({
+const EDIT_FIELDS = {
   written: STRING,
   changed: listSchema(STRING),
   verdict: STRING,
@@ -474,7 +475,11 @@ export const EDIT_OUTPUT = objectSchema({
   leftOut: listSchema(STRING),
   // MSG-29: each note set aside as seen that the change made new again; empty when none did.
   seenNew: SEEN_NEW_OUTPUT,
-})
+  // ARE-84: each room or home the change left reached only through a bedroom, a bathroom or a toilet, in words.
+  homesCaused: listSchema(STRING),
+}
+// ARE-84: homesCaused is the one field an answer may leave out.
+export const EDIT_OUTPUT = objectSchema(EDIT_FIELDS, Object.keys(EDIT_FIELDS).filter((key) => key !== 'homesCaused'))
 
 /** WRT-59: the rooms a change renames, as [old name, new name]. */
 function renamesIn(plan: FloorPlan, patch: Patch): [string, string][] {
@@ -586,6 +591,10 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   // WRT-59: the notes this change caused lead the answer, the plot boundary's first.
   const newNotes = newLines(seenBefore, seenAfter)
   const caused = causedText(newNotes)
+  // ARE-84: a room or a home the change left reached only through a bedroom or a bathroom, as a split can.
+  const throughKey = (question: HomeQuestion): string => `${question.home ?? ''}|${question.room ?? ''}|${question.through.join(',')}`
+  const throughBefore = new Set(throughQuestions(before).map(throughKey))
+  const homesCaused = throughQuestions(surveyPlan(after)).filter((question) => !throughBefore.has(throughKey(question))).map((question) => question.text)
   const guessed = [...(patch.guessed ?? [])]
   const couldNotKeep = [...(patch.notKept ?? [])]
   // WRT-73: edits are worked out on the building after the work, so a correction does not reach what stands only before it.
@@ -606,6 +615,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   const namesSaid = nameNotes(next as Record<string, unknown>, raw, occupancyFileOf(written)).map((note) => english(note))
   const text = [
     ...(caused === null ? [] : [caused]),
+    ...homesCaused.map((question) => say('en', 'edit.homes.through', { question })),
     ...patch.said,
     ...usesSaid,
     ...(unread.length === 0 ? [] : [`Left out of the reading, and kept in the file as written: ${listed(unread, 3)}. grid check names each.`]),
@@ -621,7 +631,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
     ...tapedTable(taped, { max: TAPED_ROWS_IN_AN_EDIT }),
     `Wrote ${quoted(written)}.`,
   ].join('\n')
-  return { text, data: { written, changed: [...patch.said], verdict, drawingProblems, toLookAt, doors, guessed, couldNotKeep, caused: newNotes.map((line) => ({ code: line.code, message: line.message })), leftOut: unread, brief: brief.data, taped, seenNew: seenNewData(seenNew), ...(patch.extra ?? {}) } }
+  return { text, data: { written, changed: [...patch.said], verdict, drawingProblems, toLookAt, doors, guessed, couldNotKeep, caused: newNotes.map((line) => ({ code: line.code, message: line.message })), leftOut: unread, homesCaused, brief: brief.data, taped, seenNew: seenNewData(seenNew), ...(patch.extra ?? {}) } }
 }
 
 const changeOpeningTool: GridTool = {

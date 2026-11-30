@@ -106,6 +106,15 @@ the same facts as data; a view also returns its picture. A length argument is me
 
 In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)).
 
+A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
+`use`) names the fixtures and furniture standing in each room it makes, counted by kind
+("In \"Meeting 8\": 8 × desk, kept where they stand"), and a split names any its new wall runs
+through (CNT-63). `items` says what becomes of them in the same call: `keep` (the default),
+`remove`, or on a split `move`, which sets each item in the new wall's way on the side its middle
+is on, clear of the wall. `item_kinds` limits the choice to some kinds (`desk`), and the others are
+kept. The answer's `standing` lists, per room, the ids standing in it and those `kept`, `removed`
+and `moved`.
+
 Every change answers with what it changed, what it guessed and what it could not keep, and
 names the plan by its path in the project, so its size does not grow with the building. When a
 brief is kept beside the plan, it answers with each of its lines met or missed too, and a size
@@ -375,6 +384,11 @@ the same in every language. See [Languages](languages.md#the-language-setting).
   `grid_compare` and the walk too.
 - Every other tool's own sentences are English yet. Its answer in another language closes with
   one line in that language saying so, for the agent to retell it in the person's language.
+- A language Grid lacks is never an error (MSG-39). A tag Grid ships no words for (`de`) is
+  answered in the plan's words for it, else in English, and the answer closes with one line that
+  names it. A word that is no language tag (`german`) is answered in English, and the one line
+  quotes it and asks for a tag. `grid_set_plan` and `grid_words` write the language into the plan,
+  which holds only tags, so they refuse such a word by name.
 - An answer writes every figure with one decimal mark: the display's, which is the language's
   own (a comma in Spanish) unless the display states one. A CSV cell always takes a point, and its
   lengths are in the display's length unit, named in the column's head (`across ft`).
@@ -604,6 +618,32 @@ name the person gives; `grid_view view=<name>` and `grid draw --view <name>` cal
 same record. A name already saved is refused unless `replace` is true. The app's 3D view opens
 at a record handed to it (`Canvas3D`'s `camera`), and the stills are taken with the same
 settings (`recordCamera`), so the person and the agent see the same picture.
+
+### A picture to show a person: look=presentation
+
+Read this when the person wants a 3D picture to show someone else: a hero shot for a listing or a
+brochure, a sales picture of a house. `grid_view kind=3d look=presentation` (VEW-93) draws the same
+model through the same camera in a look of its own:
+
+- the walls light, or in the tone their wall type's material names ("Brick", "White render", set
+  with `grid_change_type`), as finishes are tinted;
+- the roof in a tint of its own; a sky behind the building in place of the page; the plot as a lawn
+  and no ground grid;
+- a soft shadow on the ground, cast by the core from the still's light (the sun at a moment with
+  `sun`, else Grid's own light) by what casts the sun's shadows, laid several times with the light
+  turned `shadowSpread` each way, so its edge fades;
+- the site as it is stated (`grid_change_site`): the plot, paving (open over a pool inside it, in
+  every 3D view), pools and ponds or lakes. Nothing is added that the plan does not hold;
+- a roofed outdoor space (a porch, a lanai, a carport) on square posts (`porchPostSize`): its own
+  edges are drawn as posts at their ends and no farther apart than `porchPostSpacing`, and a
+  straight outside wall it shares with the house (one wall down the side of both) is opened over the
+  porch's stretch. A wall of the building carries the roof where it stands; a railing stays. The
+  plan is not changed: only the picture stands it on posts.
+
+With no `tilt`, `tilt_by`, `camera` or `view`, it looks `presentationTilt` (15°) down, so the sky
+shows; framing is `fit` as always, to the building. The answer says what the look drew and how many
+edges stand on posts. `look` is refused for `kind=3d` with any other value, and `presentation` for
+any other kind. A camera standing in a room keeps only the colours and the sky through the glass.
 
 ### Standing in a room: kind=eye
 
@@ -879,10 +919,20 @@ that floor, as `grid diff --floor` does; the data says it in `floor` and the cha
 out in `otherFloors`, and a floor the plan does not have is refused (CMD-32). A plan that is the earlier one mirrored or turned a
 quarter or half round is said to be so first, in `turn` and in the line after "Compared with"
 (`The plan is mirrored left to right (east and west swap), and every room keeps its size.`), and
-compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed, it
-returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
+compared from there, so a flipped flat is not every wall moved. Unless `picture: false`, and when something changed or
+the plan is mirrored or turned, it returns one picture of a floor: removed in red, added in green, what changed in amber (a wall or
 opening at its new place with its old place outlined, a room with its old and new area), the
-rest pale. A plan written rooms first in both versions is compared by its
+rest pale. CMD-61: the picture can be sent on as it is. Under the drawing it has a title (the
+plan's name, the floor, the version compared with and when: `Flat 4, Harbour Row, Ground floor:
+compared with marker start of 2026-11-26 10:00 UTC`), the mirror or turn said in amber, a scale
+bar, and `North not stated` when the plan states no north (the north arrow is drawn when it
+does), then the key, then the changes and the issues listed by the numbers the answer gives
+them. Each change's number is drawn in a dark disc at the parts it is about, each issue's as `!1`
+in a red box. A room only renamed is captioned from its old name to its new one (`Bedroom 2 to
+Study: 7.20 m²`), a room whose size did not change says it once (`Hall: 5.33 m², size kept`), a
+room added is labelled (`Bathroom: added, 4.80 m²`) and a room that moved as it was gets an arrow
+from where it stood with the distance. The answer's change lines are in English; their arrow is
+written `to` on the picture. A plan written rooms first in both versions is compared by its
 rooms and openings: widening the living room of the two-bedroom flat by 30 cm reads as two
 lines, the living room's new size and the four rooms beside it moved 0.30 m as they were, and the
 kitchen door stayed where it was. The doors and windows that moved with their wall or room are

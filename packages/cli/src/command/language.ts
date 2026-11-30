@@ -7,18 +7,25 @@
 import { DEFAULT_LANGUAGE, LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
 import { spokenIn } from '@ongrid/floorplan/geometry'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
-import { UsageError, type OptionSpecs } from './options'
+import type { OptionSpecs } from './options'
 
 export const LANG_OPTION: OptionSpecs = {
   '--lang': { takesValue: true, help: `The language Grid writes in, as a language tag (${LANGUAGES.join(', ')}, de, pt-BR): in the plan's own words for it, else in Grid's own (${LANGUAGES.join(' and ')}), else in English. The plan's own display.language when left out, else en.` }
 }
 
-/** The language a word asks for, refused by name when it is no language tag. `argument` names where it was given. */
-export function askedLanguage(value: unknown, argument = '--lang'): Language | undefined {
+/**
+ * The language a word asks for; undefined when none is given. MSG-39: a word that is no language
+ * tag asks for a language Grid lacks, so it is answered in English, never refused;
+ * `unknownLanguage` gives the word, for the line that says so.
+ */
+export function askedLanguage(value: unknown): Language | undefined {
   if (value === undefined) return undefined
-  const language = readLanguage(value)
-  if (language === null) throw new UsageError(`${argument} takes a language tag, such as ${LANGUAGES.join(', ')}, de or pt-BR: ${JSON.stringify(String(value).slice(0, 32))} is none.`)
-  return language
+  return readLanguage(value) ?? DEFAULT_LANGUAGE
+}
+
+/** MSG-39: the word asked as a language that is no language tag, or null. */
+export function unknownLanguage(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' && readLanguage(value) === null ? value : null
 }
 
 /**

@@ -9,6 +9,7 @@
  */
 
 import { figureText, type WordingPart } from '@ongrid/floorplan/geometry'
+import { BUILDING_TYPES } from '@ongrid/floorplan/types/floorplan'
 import { english, name, num, said, sayParts, type Said, type Value } from '@ongrid/floorplan/messages'
 
 /** What a skipped figure check is called in its notice. */
@@ -41,6 +42,11 @@ export const saids = {
   aboveEscapeStoreys: (floor: string, count: number): Said => said('check.aboveEscapeStoreys', { floor: name(floor), count }),
   /** MSG-2 (lab CH-1): a plan with walls and no rooms. */
   noRooms: (): Said => said('check.noRooms'),
+  /** ARE-85: asks what the building is. `rooms`: the rooms so named, by name, in plan order; the first two are said. */
+  kindNotSaid: (rooms: readonly string[]): Said =>
+    rooms.length === 1
+      ? said('check.kindNotSaid.one', { room: name(rooms[0]!), kinds: BUILDING_TYPES.join(', ') })
+      : said('check.kindNotSaid', { count: rooms.length, room: name(rooms[0]!), other: name(rooms[1]!), kinds: BUILDING_TYPES.join(', ') }),
   /** CNT-5 (lab EL-2): the plan says it is a kind of building the check's figures were not read for. */
   notForBuilding: (what: FigureSubject, readFor: Value, building: Value): Said =>
     said('check.notForBuilding', { what: said(`check.subject.${SUBJECT_KEY[what]}`), readFor, building }),
@@ -60,6 +66,7 @@ export const wordings = {
   noPlace: (): WordingPart[] => parts(saids.noPlace()),
   aboveEscapeStoreys: (floor: string, count: number): WordingPart[] => parts(saids.aboveEscapeStoreys(floor, count)),
   noRooms: (): WordingPart[] => parts(saids.noRooms()),
+  kindNotSaid: (rooms: readonly string[]): WordingPart[] => parts(saids.kindNotSaid(rooms)),
   notForBuilding: (what: FigureSubject, readFor: Value, building: Value): WordingPart[] => parts(saids.notForBuilding(what, readFor, building)),
   floorNotForBuilding: (floor: string, what: FigureSubject, readFor: Value, building: Value): WordingPart[] => parts(saids.floorNotForBuilding(floor, what, readFor, building))
 }
@@ -76,6 +83,7 @@ export const messages = {
   noPlace: (): string => english(saids.noPlace()),
   aboveEscapeStoreys: (floor: string, count: number): string => english(saids.aboveEscapeStoreys(floor, count)),
   noRooms: (): string => english(saids.noRooms()),
+  kindNotSaid: (rooms: readonly string[]): string => english(saids.kindNotSaid(rooms)),
   notForBuilding: (what: FigureSubject, readFor: Value, building: Value): string => english(saids.notForBuilding(what, readFor, building)),
   floorNotForBuilding: (floor: string, what: FigureSubject, readFor: Value, building: Value): string => english(saids.floorNotForBuilding(floor, what, readFor, building))
 }

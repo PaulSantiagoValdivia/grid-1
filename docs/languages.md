@@ -51,7 +51,8 @@ with one line in the language saying so ([the tool server](tool-server.md#the-la
 An answer writes every figure with one decimal mark (`speaker.ts`): a sentence made elsewhere in
 English is said in the language when it is a key's whole wording (a rule), else with the answer's
 decimal mark in its figures. Any BCP-47 language is taken (`de`, `fr`, `pt-BR`, `zh`); a word that is no language tag is
-refused by name. Spanish is loaded only when it is asked for (`loadLanguage`). English is the
+answered in English with a line that quotes it
+([the tool server](tool-server.md#the-language-of-an-answer)). Spanish is loaded only when it is asked for (`loadLanguage`). English is the
 default. A language with a decimal comma (Spanish) writes one unless the display's `decimal`
 says otherwise. Lengths stay as the display states them, on the sheet too (in Spanish, a sheet in
 feet and inches reads `8'-6" de alto` and its square metres `62,4 m²`); the check's figures stay in
