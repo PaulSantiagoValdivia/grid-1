@@ -127,7 +127,7 @@ describe('grid_words (MSG-24)', () => {
     expect(reply.isError, reply.text).toBe(false)
     expect(reply.text).toContain(english({ key: 'label' }))
     const hints = reply.text.split('\n').filter((line) => line.includes('grid_words'))
-    expect(hints).toEqual(['Grid has no words in "fr" for this plan, so its own words here are in English: grid_words with language "fr" and an output lists them to translate, and writes yours into the plan.'])
+    expect(hints).toEqual(['Grid has no words in "fr" for this plan, so its own words here are in English (Grid has words in en, es, zh (a draft, in part)): grid_words with language "fr" and an output lists them to translate, and writes yours into the plan.'])
     // English and Spanish need no words.
     for (const language of ['en', 'es']) expect((await b.call('grid_check', { plan: 'bare.json', language })).text).not.toContain('grid_words')
   })

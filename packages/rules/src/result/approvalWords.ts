@@ -11,7 +11,7 @@
  *
  * MSG-11: the Spanish words of the same kind are here too (cumple, aprobado, conforme, homologado,
  * certificado, válido, autorizado, reglamentario and their kin), so a Spanish line is held to the
- * same rule.
+ * same rule. MSG-43: and the Chinese words of the same kind.
  */
 
 /** Each forbidden word or phrase, as a pattern over lower-case text. */
@@ -30,7 +30,9 @@ const FORBIDDEN: readonly RegExp[] = [
   /(?<!\p{L})(?:válid[oa]s?|validad[oa]s?|validez)(?!\p{L})/u,
   /(?<!\p{L})autoriz(?:a|ado|ada|ados|adas|ación)(?!\p{L})/u,
   /(?<!\p{L})(?:reglamentari[oa]s?|normativ[oa] vigente)(?!\p{L})/u,
-  /(?<!\p{L})supera(?:n|do|da)? (?:la|las|el|los) (?:comprobaci|revisi|inspecci)/u
+  /(?<!\p{L})supera(?:n|do|da)? (?:la|las|el|los) (?:comprobaci|revisi|inspecci)/u,
+  // MSG-43: the same in Simplified Chinese (pass, approve, compliant, certified, valid, authorised).
+  /通过了?(?:检查|审查|审核|验收|校验)|批准|核准|合格|合规|符合(?:规范|规定|法规|标准|要求)|认证|获准|有效性|授权/u
 ]
 
 /** A name in double quotes, as Grid writes one (JSON escapes inside it). */

@@ -10,7 +10,7 @@
  * lists of the data keep their first items, each named in `left_out`. Its first line after the
  * label says so, and how to get the rest: `page` for the text's pieces, `whole` for all of it.
  */
-import { DEFAULT_LANGUAGE, LANGUAGES, say, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, FILE_LANGUAGES, LANGUAGES, say, type Language } from '@ongrid/floorplan/messages'
 import type { ArgSpec, GridTool } from './toolkit'
 
 /** A `page` the answer has not, refused as a tool refusal by the server (it imports nothing of the toolkit at run time). */
@@ -250,7 +250,7 @@ function splitLabel(text: string): { label: string | null; body: string[] } {
   const lines = text.split('\n')
   const first = lines[0] ?? ''
   // A first line that holds it (a comment in rooms text, a CSV cell) is the label line too.
-  const isLabel = LANGUAGES.some((language) => first.includes(say(language, 'label')))
+  const isLabel = FILE_LANGUAGES.some((language) => first.includes(say(language, 'label')))
   return isLabel ? { label: first, body: lines.slice(1) } : { label: null, body: lines }
 }
 

@@ -8,7 +8,8 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { en } from '../en'
 import { es, STATUS } from '../es'
-import { LANGUAGE_DECIMAL, LANGUAGE_STATUS, LANGUAGES, readLanguage } from '../languages'
+import { zh, STATUS as ZH_STATUS } from '../zh'
+import { DRAFT_LANGUAGES, DRAFT_STATUS, FILE_LANGUAGES, languagesGridHas, LANGUAGE_DECIMAL, LANGUAGE_STATUS, LANGUAGES, readLanguage } from '../languages'
 import { joined, name, num, placeholders, registerMessages, said, say, sayParts, valuesData } from '../say'
 import { foldLabel, roomUseOfLabel, USE_LABELS } from '../uses'
 import { FloorPlanSchema, ROOM_USES, readUse } from '../../types/floorplan'
@@ -141,5 +142,40 @@ describe('the language in a plan\'s display (MSG-11)', () => {
     // MSG-24: any language is read; a word that is no language tag is not.
     expect(FloorPlanSchema.parse({ ...base, display: { language: 'fr' } }).display).toEqual({ language: 'fr' })
     expect(FloorPlanSchema.parse({ ...base, display: { language: 'Français' } }).display).toBeUndefined()
+  })
+})
+
+describe('the draft Simplified Chinese file (MSG-43)', () => {
+  it('is a partial table: its keys are English keys, with the same placeholders, none empty', () => {
+    const keys = Object.keys(zh) as (keyof typeof en)[]
+    expect(keys.length).toBeGreaterThan(30)
+    expect(keys.length).toBeLessThan(Object.keys(en).length)
+    for (const key of keys) {
+      expect(en[key], key).toBeDefined()
+      expect(zh[key], key).not.toBe('')
+      expect(placeholders(zh[key]!).sort(), key).toEqual(placeholders(en[key]).sort())
+    }
+  })
+
+  it('is marked a draft no person has reviewed, in the file and in the docs', () => {
+    expect(DRAFT_LANGUAGES).toEqual(['zh'])
+    expect(DRAFT_STATUS.zh).toBe('draft translation, not reviewed')
+    expect(ZH_STATUS).toBe(DRAFT_STATUS.zh)
+    expect(LANGUAGES).not.toContain('zh')
+    expect(FILE_LANGUAGES).toContain('zh')
+    expect(readFileSync(resolve(__dirname, '../zh.ts'), 'utf8')).toContain('Status: draft translation, not reviewed.')
+    expect(readFileSync(resolve(__dirname, '../../../../../docs/languages.md'), 'utf8')).toMatch(/\| Simplified Chinese \| `zh\.ts` \| draft translation, not reviewed, in part \|/)
+  })
+
+  it('says its own words in Chinese and any other key in English, without changing English', () => {
+    registerMessages('zh', zh)
+    expect(say('zh', 'sheet.block.scale')).toBe('比例')
+    expect(say('zh', 'drawing.faults.some', { count: 2 })).toBe('本层需要查看之处（2 处），编号与检查一致：')
+    expect(say('zh', 'check.noExit', { floor: name('F1') })).toBe(say('en', 'check.noExit', { floor: name('F1') }))
+    expect(say('en', 'sheet.block.scale')).toBe('Scale')
+  })
+
+  it('names the languages Grid has words for', () => {
+    expect(languagesGridHas()).toBe('en, es, zh (a draft, in part)')
   })
 })

@@ -4,7 +4,7 @@ Read this when you add or change a sentence Grid writes, or add a language.
 
 Grid writes its own words, in reports, notes, errors, drawings and files, in the person's
 language (MSG-11). Every sentence is a key in a message file, with its numbers and names as
-values. Grid ships the files for English and Spanish; for any other language the agent writes
+values. Grid ships the files for English and Spanish, and a draft in part for Simplified Chinese; for any other language the agent writes
 Grid's words into the plan itself (MSG-24, [below](#words-the-plan-keeps-for-a-language)), so
 nobody writes a translation file per language. Agents get the same codes and values, and retell them in the person's
 language. Room names are never translated: they are the person's own words.
@@ -13,6 +13,10 @@ language. Room names are never translated: they are the person's own words.
 
 - `packages/floorplan/src/messages/en.ts`: English, the source. Every key is written here first.
 - `packages/floorplan/src/messages/es.ts`: Spanish. **Status: draft translation, not reviewed.**
+- `packages/floorplan/src/messages/zh.ts`: Simplified Chinese, MSG-43. **Status: draft translation, not
+  reviewed, and in part**: the label, the list words, the drawing's key and the sheet's title block.
+  A key it lacks is said in English. Listed in `DRAFT_LANGUAGES`, apart from `LANGUAGES`, the
+  languages with every key.
 - `packages/floorplan/src/messages/uses.ts`: the one fixed list of room uses (`ROOM_USES`), with
   its label in each language.
 
@@ -155,6 +159,7 @@ recorded as a language's reviewer.
 |---|---|---|
 | English | `en.ts` | source |
 | Spanish | `es.ts` | draft translation, not reviewed |
+| Simplified Chinese | `zh.ts` | draft translation, not reviewed, in part |
 
 ## Spanish terms
 
