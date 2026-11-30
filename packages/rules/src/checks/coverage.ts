@@ -31,6 +31,7 @@ export interface FloorScope {
 /** The order skips are listed in: what could not be looked at first, then what the check is not about. */
 const SKIP_ORDER: readonly SkipReason[] = [
   'no_place',
+  'kind_not_said',
   'not_for_building',
   'no_figures_for_place',
   'no_rooms',

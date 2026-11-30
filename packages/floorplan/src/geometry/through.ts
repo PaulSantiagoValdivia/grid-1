@@ -32,8 +32,19 @@ import type { Issue } from './validate'
 
 /** Whether any wall of the plan rises through floors: one that states `through` another floor. */
 export function hasWallsThrough(plan: Pick<FloorPlan, 'walls'>): boolean {
-  return plan.walls.some((wall) => wall.through !== undefined && wall.through !== floorOf(wall))
+  // MSG-38: asked for every floor of every plan read, so a frozen wall list is walked once.
+  if (!Object.isFrozen(plan.walls)) return anyThrough(plan.walls)
+  let found = throughLists.get(plan.walls)
+  if (found === undefined) {
+    found = anyThrough(plan.walls)
+    throughLists.set(plan.walls, found)
+  }
+  return found
 }
+
+const throughLists = new WeakMap<readonly Wall[], boolean>()
+
+const anyThrough = (walls: readonly Wall[]): boolean => walls.some((wall) => wall.through !== undefined && wall.through !== floorOf(wall))
 
 const levelOf = (floor: Floor): number => (Number.isFinite(floor.level) ? floor.level : 0)
 

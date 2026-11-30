@@ -384,6 +384,11 @@ the same in every language. See [Languages](languages.md#the-language-setting).
   `grid_compare` and the walk too.
 - Every other tool's own sentences are English yet. Its answer in another language closes with
   one line in that language saying so, for the agent to retell it in the person's language.
+- A language Grid lacks is never an error (MSG-39). A tag Grid ships no words for (`de`) is
+  answered in the plan's words for it, else in English, and the answer closes with one line that
+  names it. A word that is no language tag (`german`) is answered in English, and the one line
+  quotes it and asks for a tag. `grid_set_plan` and `grid_words` write the language into the plan,
+  which holds only tags, so they refuse such a word by name.
 - An answer writes every figure with one decimal mark: the display's, which is the language's
   own (a comma in Spanish) unless the display states one. A CSV cell always takes a point, and its
   lengths are in the display's length unit, named in the column's head (`across ft`).
@@ -613,6 +618,32 @@ name the person gives; `grid_view view=<name>` and `grid draw --view <name>` cal
 same record. A name already saved is refused unless `replace` is true. The app's 3D view opens
 at a record handed to it (`Canvas3D`'s `camera`), and the stills are taken with the same
 settings (`recordCamera`), so the person and the agent see the same picture.
+
+### A picture to show a person: look=presentation
+
+Read this when the person wants a 3D picture to show someone else: a hero shot for a listing or a
+brochure, a sales picture of a house. `grid_view kind=3d look=presentation` (VEW-93) draws the same
+model through the same camera in a look of its own:
+
+- the walls light, or in the tone their wall type's material names ("Brick", "White render", set
+  with `grid_change_type`), as finishes are tinted;
+- the roof in a tint of its own; a sky behind the building in place of the page; the plot as a lawn
+  and no ground grid;
+- a soft shadow on the ground, cast by the core from the still's light (the sun at a moment with
+  `sun`, else Grid's own light) by what casts the sun's shadows, laid several times with the light
+  turned `shadowSpread` each way, so its edge fades;
+- the site as it is stated (`grid_change_site`): the plot, paving (open over a pool inside it, in
+  every 3D view), pools and ponds or lakes. Nothing is added that the plan does not hold;
+- a roofed outdoor space (a porch, a lanai, a carport) on square posts (`porchPostSize`): its own
+  edges are drawn as posts at their ends and no farther apart than `porchPostSpacing`, and a
+  straight outside wall it shares with the house (one wall down the side of both) is opened over the
+  porch's stretch. A wall of the building carries the roof where it stands; a railing stays. The
+  plan is not changed: only the picture stands it on posts.
+
+With no `tilt`, `tilt_by`, `camera` or `view`, it looks `presentationTilt` (15°) down, so the sky
+shows; framing is `fit` as always, to the building. The answer says what the look drew and how many
+edges stand on posts. `look` is refused for `kind=3d` with any other value, and `presentation` for
+any other kind. A camera standing in a room keeps only the colours and the sky through the glass.
 
 ### Standing in a room: kind=eye
 
@@ -1383,7 +1414,7 @@ copy of the repository reads it where it reads Grid's tools (CMD-7, CMD-40):
 | `grid://guide` | The [guide for agents](agent-guide.md), as markdown |
 | `grid://guide/rooms` | The whole rooms grammar, by topic, each with an example ([rooms-first.md](rooms-first.md#the-whole-grammar)) |
 | `grid://schema/plan` | The plan file's structure as a draft-07 JSON Schema with its format version, the same file the build writes beside the command (`plan.schema.json`) |
-| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
+| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `from-code`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
 
 The guide and the schema are made from the code when they are read, so they say what this Grid
 reads; the pages are the ones the package ships in its `docs/` folder. A host that lists
@@ -1401,6 +1432,7 @@ The tool server answers clients of both eras of the protocol: an older client th
 handshake, names its version in each request's `_meta` and starts with `server/discover`. A
 version it does not speak is refused with the ones it does. It keeps no state between calls:
 the plan file is the only state.
+[Using Grid from code](from-code.md) has a Python and a Node program that talk to the server.
 
 ## Starting the server faster
 
@@ -1435,6 +1467,18 @@ modification time, so a change by Grid or by anything else is read afresh and no
 an earlier version. A plan kept is frozen, so no call can change what another is given. The last
 `PLAN_VERSIONS_KEPT` (4) versions are kept, the least recently used dropped first, and a plan that
 is refused is not kept.
+
+A change re-checks only what it touched (MSG-38,
+`packages/floorplan/src/geometry/sameContent.ts`). The plan after the change is worked out once
+and frozen, so the new problems, the counts to look at, the area verdict and the brief all read
+one check of it. A plan's validation and its area figures are kept by the plan's content as well
+as with the plan object, and so is each floor's check: a floor whose own parts the change left as
+they were is given the check it had before, and the plan the last change wrote, read again for
+the next one, is not checked again. A floor's check is kept this way only when it read that floor
+alone: one that read another floor (a stair between two, a flat over two, a wall through floors)
+is worked out again. Nothing kept changes an answer, and nothing is kept while the tolerance table
+is changed for a call. A rename on a plan of 49 floors and over a thousand rooms no longer checks
+every floor again.
 
 The plan's validation is worked out when an answer first needs it, so a call refused for its
 arguments is refused at once, before any geometry: a floor the plan does not have, and a measure

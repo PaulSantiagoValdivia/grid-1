@@ -27,7 +27,7 @@ import { indexPlan, roomWallIds, type PlanIndex } from './plan'
 import { planInState } from './phases'
 import { floorOf } from './floors'
 import { roomCeiling } from './envelope'
-import { floorRoofShape } from './roofs'
+import { floorRoofShape, roofOverRoom } from './roofs'
 import { roomFloorOffset } from './steps'
 import { roomFinishes, wallGlazed } from './partTypes'
 import { tolerance } from './tolerances'
@@ -243,7 +243,7 @@ export function sceneInterior(stated: FloorPlan, scene: Pick<Scene3D, 'slabs' | 
     if (covered) {
       let pieces: ReturnType<typeof roomCeiling> = null
       try {
-        pieces = roomCeiling({ ...room, ceiling: room.ceiling ?? {} }, index, storeyHeight, roofOf(floorOf(room)))
+        pieces = roomCeiling({ ...room, ceiling: room.ceiling ?? {} }, index, storeyHeight, roofOf(floorOf(room)) === null ? null : roofOverRoom(plan, room, index))
       } catch {
         // A ceiling that cannot be cut is left out, as the IFC leaves it.
       }

@@ -144,6 +144,12 @@ export type NotCheckedReason =
    * otherwise about one floor, whose rooms it names.
    */
   | 'not_for_building'
+  /**
+   * ARE-85: rooms written as a home's are named as no home's room is, and the plan states no kind
+   * of building, so the figure checks did not run on the floors that state none. About the whole
+   * plan; its rooms are the ones so named.
+   */
+  | 'kind_not_said'
 
 export interface NotChecked extends Omit<PlanNotChecked, 'reason' | 'held'> {
   readonly reason: NotCheckedReason
@@ -190,6 +196,8 @@ export type SkipReason =
   /** LVL-4: the plan states no ground level for the site, so no door or window is set against it. */
   | 'no_ground_level'
   /** CNT-5: the plan says the building, or its floor, is a kind the check's figures were not read for. */
+  /** ARE-85: the plan asks what kind of building it is, so no figure was applied on this floor. */
+  | 'kind_not_said'
   | 'not_for_building'
   /** BRF-3: the building's outline could not be worked out, so no distance to the plot's boundary was measured. */
   | 'no_building_outline'

@@ -7,7 +7,7 @@
  * network.
  */
 
-import { checkPlanSanity, escapeWaitsFor, floorBuilding, floorStatesBuilding, groundLevel, planDamage, planFloors, planForFloor, planInState, statedGround, type FloorPlan } from '@ongrid/floorplan/geometry'
+import { checkPlanSanity, escapeWaitsFor, floorBuilding, floorStatesBuilding, groundLevel, planDamage, planFloors, planForFloor, planInState, roomsNamedAsNoHome, statedGround, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { drawable } from '@ongrid/floorplan/geometry/rules/check'
 import { roomWallIds } from '@ongrid/floorplan/geometry/plan'
 import { BUILDING_TYPE_TEXT, type BuildingType } from '@ongrid/floorplan/types/floorplan'
@@ -125,6 +125,10 @@ export function checkLocalRules(stated: FloorPlan, options: CheckOptions = {}): 
   const heldEscapes = new Map<string, { finding: RuleFinding; waitsFor: string[] }[]>()
   // CNT-5: the floors, by rule, that the plan says are a kind of building the rule does not read.
   const notFor: Record<FigureRuleId, { floor: string; rooms: string[]; building: BuildingType }[]> = { 'habitable-room-area': [], 'escape-opening': [] }
+  // ARE-85: while a room asks what the building is, no figure is applied on any floor that states
+  // no kind: the figures were read for homes, and the plan may not be one.
+  const asking = roomsNamedAsNoHome(plan)
+  const held = (floorId: string): boolean => asking.length > 0 && floorBuilding(plan, floorId) === undefined
   for (const floor of floors) {
     const floorName = floor.name || floor.id
     const { storey, leftOut } = read.get(floor.id)!
@@ -133,7 +137,8 @@ export function checkLocalRules(stated: FloorPlan, options: CheckOptions = {}): 
     // CNT-5: a figure check runs on a floor only where the plan says it is a kind of building
     // the check's figures were read for, or does not say. Elsewhere every room is skipped.
     const building = floorBuilding(plan, floor.id)
-    const reads = (rule: FigureRuleId): boolean => ruleReadsBuilding(rule, building)
+    const reads = (rule: FigureRuleId): boolean => !held(floor.id) && ruleReadsBuilding(rule, building)
+    if (held(floor.id)) for (const rule of FIGURE_RULES) scopes[rule.id].push([floor.id, allSkipped(storey, 'kind_not_said')])
     for (const rule of FIGURE_RULES) {
       if (reads(rule.id) || building === undefined) continue
       scopes[rule.id].push([floor.id, allSkipped(storey, 'not_for_building', building)])
@@ -188,6 +193,15 @@ export function checkLocalRules(stated: FloorPlan, options: CheckOptions = {}): 
   }
   // The plan checks' notices about the whole plan (BRF-3: no distance to the boundary measured).
   notChecked.push(...base.notChecked.filter((notice) => notice.floor === ''))
+  if (asking.length > 0) {
+    notChecked.push({
+      reason: 'kind_not_said',
+      floor: '',
+      rooms: asking.map((room) => room.id),
+      openings: [],
+      message: messages.kindNotSaid(asking.map((room) => room.name))
+    })
+  }
   // A plan of walls alone: no check that looks at rooms ran, and the report says so (CH-1).
   if (plan.rooms.length === 0) {
     notChecked.push({ reason: 'no_rooms', floor: '', rooms: [], openings: [], message: messages.noRooms() })
@@ -229,7 +243,7 @@ export function checkLocalRules(stated: FloorPlan, options: CheckOptions = {}): 
   // at its top instead (`withoutPlace`, COD-3), and the coverage gives why.
   for (const rule of FIGURE_RULES) {
     if (ran[rule.id] || place === null) continue
-    if (notFor[rule.id].length === floors.length) continue
+    if (notFor[rule.id].length + floors.filter((floor) => held(floor.id)).length === floors.length) continue
     notChecked.push({
       reason: 'no_figures_for_place',
       ruleId: rule.id,
@@ -259,8 +273,8 @@ export function checkLocalRules(stated: FloorPlan, options: CheckOptions = {}): 
     })
   ]
   // MSG-5: a part whose finding was held back was not looked at, and says why.
-  const held = notChecked.flatMap((notice) => (notice.held ?? []).map((h) => h.finding))
-  coverage.splice(0, coverage.length, ...heldCoverage(coverage, held))
+  const heldBack = notChecked.flatMap((notice) => (notice.held ?? []).map((h) => h.finding))
+  coverage.splice(0, coverage.length, ...heldCoverage(coverage, heldBack))
   const looked = new Set([
     ...coverage.filter((c) => c.lookedAtCount > 0).map((c) => c.ruleId),
     ...base.rules.filter((rule) => !Object.hasOwn(LOOKS_AT, rule.id)).map((rule) => rule.id)

@@ -26,30 +26,48 @@ export function groundGeometry(ground: BuildingGround): THREE.BufferGeometry {
     const open = ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1] ? ring.slice(0, -1) : ring
     return open.map(([x, y]) => new THREE.Vector2(x, y))
   }
-  const shapes = ground.pieces
-    .filter((polygon) => polygon.length > 0 && polygon[0]!.length >= 3)
-    .map(([outer, ...holes]) => {
-      const shape = new THREE.Shape(points(outer!))
-      for (const hole of holes) shape.holes.push(new THREE.Path(points(hole)))
-      return shape
-    })
-  const geometry = new THREE.ShapeGeometry(shapes)
-  // CNT-49: on a slope, each point of the sheet lifted to the ground there, before it is turned.
-  const tilt = ground.tilt
-  if (tilt !== undefined) {
-    const position = geometry.getAttribute('position')
-    for (let i = 0; i < position.count; i++) position.setZ(i, tilt.at + tilt.x * position.getX(i) + tilt.y * position.getY(i))
-    position.needsUpdate = true
+  const sheet = (pieces: BuildingGround['pieces'], tilt: BuildingGround['tilt']): THREE.BufferGeometry => {
+    const shapes = pieces
+      .filter((polygon) => polygon.length > 0 && polygon[0]!.length >= 3)
+      .map(([outer, ...holes]) => {
+        const shape = new THREE.Shape(points(outer!))
+        for (const hole of holes) shape.holes.push(new THREE.Path(points(hole)))
+        return shape
+      })
+    const made = new THREE.ShapeGeometry(shapes)
+    // CNT-49: on a slope, each point of the sheet lifted to the ground there, before it is turned.
+    if (tilt !== undefined) {
+      const position = made.getAttribute('position')
+      for (let i = 0; i < position.count; i++) position.setZ(i, tilt.at + tilt.x * position.getX(i) + tilt.y * position.getY(i))
+      position.needsUpdate = true
+    }
+    return made
   }
+  // LVL-30: through spot levels, breaklines or pads, each planar piece lifted by its own tilt, as one geometry.
+  const geometry = ground.facets === undefined ? sheet(ground.pieces, ground.tilt) : joined(ground.facets.map((f) => sheet(f.pieces, f.tilt)))
   geometry.applyMatrix4(MODEL_TO_THREE)
   geometry.translate(0, ground.y + GROUND_FILL.y, 0)
   return geometry
 }
 
+/** LVL-30: sheets made one geometry of their points (each unindexed), the parts disposed. */
+function joined(parts: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = parts.map((part) => (part.index === null ? part : part.toNonIndexed()))
+  const values: number[] = []
+  for (const part of flat) {
+    const array = part.getAttribute('position').array as ArrayLike<number>
+    for (let i = 0; i < array.length; i++) values.push(array[i]!)
+  }
+  for (const part of new Set([...parts, ...flat])) part.dispose()
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.Float32BufferAttribute(values, 3))
+  return out
+}
+
 /** Nothing is picked on the ground: a click or hover goes to the storey behind it. */
 const NO_RAYCAST = (): void => {}
 
-export function Ground3D({ ground, color }: { ground: BuildingGround; color: string }): JSX.Element {
+export function Ground3D({ ground, color, plotColor = PLOT_COLOR }: { ground: BuildingGround; color: string; plotColor?: string }): JSX.Element {
   const geometry = useMemo(() => groundGeometry(ground), [ground])
   useEffect(() => () => geometry.dispose(), [geometry])
   // Drawn before every other see-through part and writing no depth, so the grid's lines over it
@@ -57,7 +75,7 @@ export function Ground3D({ ground, color }: { ground: BuildingGround; color: str
   return (
     <mesh geometry={geometry} renderOrder={-1} raycast={NO_RAYCAST}>
       <meshBasicMaterial
-        color={ground.plot === true ? PLOT_COLOR : color}
+        color={ground.plot === true ? plotColor : color}
         transparent
         opacity={GROUND_FILL.opacity}
         depthWrite={false}

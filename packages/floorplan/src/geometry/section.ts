@@ -57,7 +57,7 @@
  */
 
 import { planInState } from './phases'
-import { floorRoofShape, headroomBands, planeAt, risesToRoof, roomHeadroom, topAt, undersideAlong, wallTopProfile, type RoofPlane, type RoofShapeOverFloor, type WallTopPoint } from './roofs'
+import { floorRoofShape, headroomBands, roofOverRoom, planeAt, risesToRoof, roomHeadroom, topAt, undersideAlong, wallTopProfile, type RoofPlane, type RoofShapeOverFloor, type WallTopPoint } from './roofs'
 import { wallTypeOf } from './partTypes'
 import type { MultiPolygon, Polygon } from 'polygon-clipping'
 import { heightByDefault } from '../types/floorplan'
@@ -821,7 +821,9 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
       const under = own || room.void === true ? null : underVoid(floor.id, from, to)
       // LVL-20: under a sloped roof the floor states, a room that states no height is as high as the
       // roof leaves it at its highest, the figure `grid_measure` gives, and its headroom is given along the line.
-      const sloped = roofOver !== null && (roofOver.planes.length > 0 || roofOver.dormers.length > 0) && room.void !== true && outdoorRoofed(room) !== false ? roofOver : null
+      // LVL-31: under a roof over part of the floor, only a room in what it covers.
+      const over = roofOver === null ? null : roofOverRoom(plan, room, index)
+      const sloped = over !== null && (over.planes.length > 0 || over.dormers.length > 0) && room.void !== true && outdoorRoofed(room) !== false ? over : null
       const headroom = sloped === null || under !== null ? null : roomHeadroom(plan, room, index)
       const bands = sloped === null || headroom === null ? [] : headroomOnLine(sloped, stretches, offset, own ? room.height! : headroom.highest)
       for (const t of under?.through ?? []) risenVoids.add(`${t.floor}\u0000${t.room}`)
@@ -993,13 +995,17 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     const slopes = stated !== null && (stated.planes.length > 0 || stated.dormers.length > 0) ? stated : null
     if (roof !== null && slopes !== null) {
       const level = elevations.floors.get(floor.id)?.floorLevel ?? 0
-      const rings = inside(frame, ringsOf(roof.pieces)).flatMap(([x0, x1]) => slopedCut(slopes, x0, x1, level, roof.thickness))
+      // LVL-31: beside a roof over part of the floor, the rest is cut as the flat roof it is.
+      const sloping = roof.flat === undefined ? roof.pieces : (cutOutline('difference', roof.pieces, [roof.flat.pieces]) ?? roof.pieces)
+      const flatRings = roof.flat === undefined ? [] : inside(frame, ringsOf(roof.flat.pieces)).map(([x0, x1]) => rect(snap, x0, x1, roof.flat!.bottom, roof.flat!.bottom + roof.thickness))
+      const rings = [...inside(frame, ringsOf(sloping)).flatMap(([x0, x1]) => slopedCut(slopes, x0, x1, level, roof.thickness)), ...flatRings]
       if (rings.length > 0) {
         parts.push({ kind: 'roof', id: floor.id, floor: floor.id, rings })
         roofRings.push({ floor, rings, thickness: roof.thickness, shape: roof.shape })
         roofs.push({ floor: floor.id, level: snap(Math.max(...rings.flat().map((p) => p.y))), shape: slopes.roof.shape, pitch: slopes.pitch, eaves: snap(level + slopes.roof.eaves), ridge: snap(level + slopes.top), ...spanOf(rings.flat()) })
       }
-      for (const piece of piecesAsRings(roof.pieces)) for (const ring of [piece.outline, ...piece.holes]) slopedFaces(floor.id, ring, slopes, level, roof.thickness)
+      for (const piece of piecesAsRings(sloping)) for (const ring of [piece.outline, ...piece.holes]) slopedFaces(floor.id, ring, slopes, level, roof.thickness)
+      if (roof.flat !== undefined) for (const piece of piecesAsRings(roof.flat.pieces)) for (const ring of [piece.outline, ...piece.holes]) ringFaces('roof', floor.id, floor.id, ring, roof.flat.bottom, roof.flat.bottom + roof.thickness)
     } else if (roof !== null) {
       const roofTop = roof.bottom + roof.thickness
       const rings = inside(frame, ringsOf(roof.pieces)).map(([x0, x1]) => rect(snap, x0, x1, roof.bottom, roofTop))

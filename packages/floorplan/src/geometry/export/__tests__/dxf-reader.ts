@@ -261,6 +261,16 @@ export function dxfProblems(dxf: string, version = 'AC1027'): string[] {
     }
   }
 
+  // CMD-62: extended data ends its object, and is under an application the file declares.
+  const apps = namesIn(doc, 'APPID')
+  for (const o of all) {
+    const from = o.pairs.findIndex((p) => p.code >= 1000)
+    if (from === -1) continue
+    if (o.pairs.slice(from).some((p) => p.code < 1000)) say(`${o.type} ${o.handle} goes on after its extended data`)
+    if (o.pairs[from]!.code !== 1001 || !apps.has(o.pairs[from]!.value.toUpperCase())) say(`${o.type} ${o.handle} holds extended data under no declared application`)
+    for (const p of o.pairs.slice(from)) if (p.code === 1000 && new TextEncoder().encode(p.value).length > 255) say(`${o.type} ${o.handle} holds an extended text longer than 255 bytes`)
+  }
+
   // Each block: its record, its owner, its end; what it draws owned by its record.
   for (const b of doc.blocks) {
     const record = records.get(b.name.toUpperCase())
@@ -353,6 +363,14 @@ export function worldShapes(dxf: string): Shape[] {
     for (const o of block?.entities ?? []) shape(o, place, turn, e.layer, block!.name)
   }
   return out
+}
+
+/** CMD-62: the part an object's extended data under `GRID` names, or null. */
+export function gridPartOf(o: DxfObject): { kind: string; ids: string[] } | null {
+  const from = o.pairs.findIndex((p) => p.code === 1001 && p.value === 'GRID')
+  if (from === -1) return null
+  const [kind = '', ...ids] = o.pairs.slice(from + 1).filter((p) => p.code === 1000).map((p) => p.value)
+  return { kind, ids }
 }
 
 /** The model space's entities of one type, with their pairs. */
