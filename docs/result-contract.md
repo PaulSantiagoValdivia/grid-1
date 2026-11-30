@@ -688,6 +688,42 @@ the file:
   bad parameters to the protocol itself (-32602), and a protocol version Grid does not speak
   (-32022). `packages/cli/src/mcp/__tests__/contract.test.ts` holds the server to this.
 
+### The error record
+
+Every refusal also comes as a record, so a program reads why without parsing the sentence
+(MSG-40): on the tool server as `structuredContent.error` beside the one line of text, and from
+a `grid` command run with `--json` as `{ "error": ... }` on standard output, beside its line on
+standard error and its exit code. `tools/list` gives no output schema, so the record is never
+held to a tool's answer schema.
+
+| Field | What it holds |
+|---|---|
+| `code` | Always there, `<thing>/<what>`. Match on it, never on `message`. A refusal with a code of its own keeps it (rooms text's `rooms/syntax`, a drawing's `drawing/not-read`, a scan's `scan/…`); any other gets the code of its kind, below. A code you do not know is a refusal all the same. |
+| `message` | The refusal's text, word for word: the same as the text block or the line after `grid: `. |
+| `line` | The line, from 1, of the rooms text or file the call gave that the refusal is about; `null` when it is about none. |
+| `ids` | The parts of the plan the message names by id, in its order, each once: the part asked about, or the nearest ones it offers. A room may be named by its name where the message names it so. |
+| `fix` | What to do: the message's own instruction when it gives one, else its code's, below. |
+| `retryable` | `true` only when the same call, sent again unchanged, may succeed: a plan another change held (`call/busy`). Every other refusal needs a different call, a changed plan or something installed. |
+
+These codes are refusals', not a result line's, so they are not in the code table above.
+
+| Refusal code | When | Fix when the message gives none |
+|---|---|---|
+| `call/arguments` | The call's arguments: not an object, one the tool does not take, a required one left out, a value it cannot read | Change the argument the message names to what the tool's input schema takes |
+| `call/usage` | A `grid` command line the command does not take (exit code 2) | Run the command with `--help` for its options |
+| `call/refused` | The tool or command refused the request as asked, for a reason of its own | Change the call as the message says |
+| `call/not-in-plan` | A floor, room, opening, wall or other part named that the plan does not have | Name a part the plan has: the message lists the nearest |
+| `call/no-plan` | No plan file named, and no `plan.json` in the project | Write a plan first, or name the plan file |
+| `call/plan-not-read` | The plan file is not there, or cannot be read as a plan | Run `grid_check` on it: it says what the format refuses, and where |
+| `call/path` | A path outside the project folder | Name a file inside the project folder |
+| `call/revision` | `based_on` names a revision the plan is no longer at | Read the plan again, and make the change on it with its new revision |
+| `call/busy` | Another change held the plan too long; `retryable` | Send the same call again in a moment |
+| `call/page` | A `page` the answer does not have | Ask for a page it has, or `whole=true` |
+| `call/not-installed` | A part Grid draws or writes PDFs with is not installed | Install Grid again with its optional parts |
+| `call/write-failed` | A file could not be written: its folder is missing, or it is a folder | Name a file Grid can write |
+| `call/internal` | Something went wrong inside Grid | Tell Grid's makers with `grid_report_problem` |
+| `edit/refused` | A change that can't be made as asked; nothing was written | Change the request as the message says |
+
 ## Receipts
 
 What a tool that writes or changes something returns when it has done it. Each also returns

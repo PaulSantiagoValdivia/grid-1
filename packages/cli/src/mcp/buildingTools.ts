@@ -126,7 +126,7 @@ export const writeBuildingTool: GridTool = {
     try {
       text = args['roomsFile'] === undefined ? (args['rooms'] as string) : readRoomsFile(projectOf(context), args['roomsFile'] as string)
     } catch (error) {
-      if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
       throw error
     }
     return writeChange(context, args, (survey) => writeBuildingText(survey, { building: args['building'] as string, text, ...(args['replace'] === true ? { replace: true } : {}) }))

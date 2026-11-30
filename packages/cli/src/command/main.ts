@@ -67,6 +67,7 @@ import { writeLayout } from '../brief/layout'
 import { LAYOUT_SHAPES, type LayoutShape } from '@ongrid/floorplan/rooms'
 import { writeScanIntoProject } from './scan'
 import { writeDrawingIntoProject } from '../drawing/fromDrawing'
+import { REFUSAL_DATA_NAME, refusalRecord, type RefusalCodeName } from '../refusal/record'
 
 export const EXIT_OK = 0
 export const EXIT_REFUSED = 1
@@ -756,9 +757,26 @@ async function tableCommand(io: CommandIo, projectOption: string | undefined, pl
     io.stdout(`Wrote ${project.shown(done.written)}\n`)
     return EXIT_OK
   } catch (error) {
-    if (error instanceof ToolRefusal) throw new ReadCommandRefused(error.message.replace(/(^|Pass |\. )(floor|units|decimal|out|what|state)\b/g, '$1--$2').replace(/\s+/g, ' ').trim())
+    if (error instanceof ToolRefusal) throw new ReadCommandRefused(error.message.replace(/(^|Pass |\. )(floor|units|decimal|out|what|state)\b/g, '$1--$2').replace(/\s+/g, ' ').trim(), { cause: error })
     throw error
   }
+}
+
+/**
+ * MSG-40: whether a refused command line still asked for JSON: `--json` given once, as a switch
+ * the command takes, and not where a value was wanted.
+ */
+function readsJson(argv: readonly string[], error: UsageError): boolean {
+  if (error.message.includes('"--json"') || error.message.startsWith('--json ')) return false
+  const [first] = argv
+  const before = argv[argv.indexOf('--json') - 1]
+  const options = first !== undefined && isCommand(first) ? (COMMANDS[first].options as OptionSpecs) : {}
+  return !(before !== undefined && options[before as `--${string}`]?.takesValue === true)
+}
+
+/** MSG-40: a refusal's record, as `--json` prints it on standard output. */
+function refusalJson(error: Error, otherwise: RefusalCodeName): string {
+  return `${JSON.stringify({ [REFUSAL_DATA_NAME]: refusalRecord(error, error.message, otherwise) }, null, 2)}\n`
 }
 
 /**
@@ -805,17 +823,23 @@ export async function runGrid(argv: readonly string[], io: CommandIo): Promise<n
     }
     return await (Object.hasOwn(COMMANDS[first].options, '--lang') ? runSayingItsLanguage(first, rest, io) : runCommand(first, rest, io))
   } catch (error) {
+    // MSG-40: with --json, the refusal as a record on standard output too, for a program to read.
+    const json = argv.filter((word) => word === '--json').length === 1
     if (error instanceof UsageError) {
       io.stderr(`grid: ${error.message}\n`)
+      if (json && readsJson(argv, error)) io.stdout(refusalJson(error, 'call/usage'))
       return EXIT_USAGE
     }
     if (error instanceof PlanRefused || error instanceof DxfProfileRefused || error instanceof RoomsRefused || error instanceof EditCommandRefused || error instanceof ReadCommandRefused || error instanceof PathRefused || error instanceof TextNotDecoded || error instanceof WriteFailed || error instanceof ExportWriteFailed || error instanceof InitRefused || error instanceof OccupancyRefused || error instanceof SeenRefused || error instanceof MarkerRefused || error instanceof GitUnread || error instanceof CanvasMissing || error instanceof FontsMissing) {
       io.stderr(`grid: ${error.message}\n`)
+      if (json) io.stdout(refusalJson(error, error instanceof WriteFailed ? 'call/write-failed' : 'call/refused'))
       return EXIT_REFUSED
     }
     // Anything else is Grid's own fault. Still one line first, then the detail for a bug report.
-    io.stderr(`grid: something went wrong inside Grid: ${oneLine(String((error as Error)?.message ?? error))}\n`)
+    const inside = `something went wrong inside Grid: ${oneLine(String((error as Error)?.message ?? error))}`
+    io.stderr(`grid: ${inside}\n`)
     if (error instanceof Error && error.stack) io.stderr(`${error.stack}\n`)
+    if (json) io.stdout(`${JSON.stringify({ [REFUSAL_DATA_NAME]: { ...refusalRecord(error, inside, 'call/internal'), code: 'call/internal', retryable: false } }, null, 2)}\n`)
     return EXIT_REFUSED
   }
 }

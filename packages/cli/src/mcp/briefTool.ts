@@ -372,7 +372,7 @@ export const writeBriefTool: GridTool = {
       const text = [...head, ...(plan === null ? ['The plan is not written yet, so every line is open until the rooms are drawn.'] : []), ...briefText(lines, brief === null ? null : briefFile, { quotes: true })]
       return { text: text.join('\n'), data: { written, file: briefFile, planDrawn: plan !== null, problem, refused, lines, replaced } }
     } catch (error) {
-      if (error instanceof BriefRefused || error instanceof PathRefused) throw new ToolRefusal(error.message)
+      if (error instanceof BriefRefused || error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
       throw asRefusal(error)
     }
   },

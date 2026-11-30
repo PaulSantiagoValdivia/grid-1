@@ -489,7 +489,7 @@ const fillTool: GridTool = {
     try {
       patch = make(surveyPlan(loaded.plan))
     } catch (error) {
-      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`)
+      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
       throw error
     }
     const text = [...patch.said, ...(patch.guessed ?? []).map((line) => `Guessed: ${line}`), 'Dry run: nothing was written. Call again without dry_run to place them.'].join('\n')

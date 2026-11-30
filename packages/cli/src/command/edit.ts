@@ -176,7 +176,7 @@ export async function runEdit(args: readonly string[], cwd: string, stdout: (tex
     // CMD-44: the change logged beside the plan, with the plan it replaced kept.
     answer = await recorded(project, planFileOf(project, checked['plan']), { tool: tool.name, via: 'grid edit' }, () => tool.run(checked, { project }))
   } catch (error) {
-    if (error instanceof ToolRefusal) throw new EditCommandRefused(asOptions(error.message, tool).replace(/\s+/g, ' ').trim())
+    if (error instanceof ToolRefusal) throw new EditCommandRefused(asOptions(error.message, tool).replace(/\s+/g, ' ').trim(), { cause: error })
     throw error
   }
   stdout(parsed.values.has('--json') ? `${JSON.stringify({ label: GENERAL_GUIDANCE_LABEL, ...answer.data }, null, 2)}\n` : `${answer.text}\n`)

@@ -148,7 +148,7 @@ function writeWords(project: Project, file: string, language: Language, words: R
     if (!isRecord(read)) throw new Error('not an object')
     raw = read
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw new ToolRefusal(`${file} could not be read again to write the words; nothing was written.`)
   }
   const display: Record<string, unknown> = isRecord(raw['display']) ? { ...raw['display'] } : {}
@@ -166,7 +166,7 @@ function writeWords(project: Project, file: string, language: Language, words: R
   try {
     return { written: project.relative(project.writeFile(file, `${JSON.stringify(next, null, 2)}\n`)), total: Object.keys(mine).length }
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw new ToolRefusal(`Can't write ${JSON.stringify(file)}: ${String((error as Error).message).replace(/\s+/g, ' ')}`)
   }
 }

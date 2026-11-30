@@ -55,7 +55,7 @@ function previewOf(context: ToolContext, plan: unknown): { project: ReturnType<t
     const file = project.relative(project.resolve(named))
     return { project, file, plan: loaded.plan, read: readPreview(project, file) }
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
 }
@@ -64,7 +64,7 @@ function writeOf(project: ReturnType<typeof readPlan>['project'], file: string, 
   try {
     return writePreview(project, file, read, change)
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') throw new ToolRefusal('The preview record beside the plan could not be written: permission denied.')
     throw error

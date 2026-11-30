@@ -48,7 +48,7 @@ const START_FIT_OUT_TOOL: GridTool = {
         refusePlanTarget(project, file)
       } catch (error) {
         // Its words say nothing was written already.
-        if (error instanceof PlanRefused) throw new ToolRefusal(error.message)
+        if (error instanceof PlanRefused) throw new ToolRefusal(error.message, { cause: error })
         throw error
       }
       if (args['replace'] !== true && project.exists(file)) {
@@ -61,8 +61,8 @@ const START_FIT_OUT_TOOL: GridTool = {
       const toLookAt = inspectPlan(made.file, { base: base.plan }).count
       return { text: [...made.said, `Wrote ${JSON.stringify(written)}.`].join('\n'), data: { written, base: named, rooms: [...made.rooms], changed: [...made.said], toLookAt } }
     } catch (error) {
-      if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(`${error.message} Nothing was written.`)
-      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`)
+      if (error instanceof PathRefused || error instanceof PlanRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
+      if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
       throw error
     }
   },

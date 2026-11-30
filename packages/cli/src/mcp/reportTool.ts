@@ -45,7 +45,7 @@ function readForDraft(project: ReturnType<typeof projectOf>, file: string): Plan
   try {
     text = project.readText(file, PLAN_FILE_MAX_BYTES).text
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     if (error instanceof TextNotDecoded) return { raw: null, record: inspectPlan(null), refusal: oneLine(error.message) }
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') throw new ToolRefusal(`There is no file ${file}.`)

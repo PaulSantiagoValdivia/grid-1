@@ -90,7 +90,7 @@ export const placeTraceTool: GridTool = {
       try {
         projectOf(context).resolve(path, 'project')
       } catch (error) {
-        if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+        if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
         throw error
       }
       if (!hasPictureEnding(path)) throw new ToolRefusal(`image ${JSON.stringify(path)} does not end in .png, .jpg, .jpeg or .pdf: name a picture or a PDF inside the project folder.`)

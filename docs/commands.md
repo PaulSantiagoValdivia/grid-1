@@ -66,7 +66,9 @@ Every command also takes `--project <folder>` (see below). An unknown, repeated 
 meaningless option is refused by name. The command exits 0 when it did its work, 1 when the
 plan or a path was refused or a file could not be written, 2 when the command line was
 refused, and 3 when the answer holds the condition `--fail-on` named. A refusal is one line on
-standard error. Findings in a report are not a refusal: `grid check` still exits 0, unless it is
+standard error. With `--json`, a refusal also prints its record on standard output,
+`{ "error": { code, message, line, ids, fix, retryable } }`, so a program reads why without
+parsing the line ([Refusals](result-contract.md#refusals), MSG-40). Findings in a report are not a refusal: `grid check` still exits 0, unless it is
 given `--fail-on problems` (a problem to act on) or `--fail-on notes` (a note not set aside as
 seen), when it exits 3 after printing the report. For a program that runs Grid, see
 [Using Grid from code](from-code.md).

@@ -74,9 +74,9 @@ export const COPY_PLAN_TOOL: GridTool = {
         return { text: lines.join('\n'), data: { written, from, name: name ?? null, rooms, floors, brief } }
       })
     } catch (error) {
-      if (error instanceof PlanBusy) throw new ToolRefusal(error.message)
+      if (error instanceof PlanBusy) throw new ToolRefusal(error.message, { cause: error })
       // refusePlanTarget's words say nothing was written, some of them already.
-      if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(/nothing (was|is) written/i.test(error.message) ? error.message : `${error.message} Nothing was written.`)
+      if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(/nothing (was|is) written/i.test(error.message) ? error.message : `${error.message} Nothing was written.`, { cause: error })
       throw error
     }
   },

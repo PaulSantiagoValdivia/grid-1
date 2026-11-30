@@ -39,10 +39,13 @@ describe('a refusal is a result marked as an error', () => {
         // A tool that needs more than a plan is refused for what it lacks; that is a refusal too.
         const reply = await send(callOf(tool.name, args(tool.name)))
         expect(reply['error'], tool.name).toBeUndefined()
-        const result = reply['result'] as { isError?: boolean; content: { type: string; text: string }[] }
+        const result = reply['result'] as { isError?: boolean; content: { type: string; text: string }[]; structuredContent?: { error?: Record<string, unknown> } }
         expect(result.isError, `${tool.name}: ${what}`).toBe(true)
         expect(result.content[0]!.type).toBe('text')
         expect(result.content[0]!.text.length).toBeGreaterThan(0)
+        // MSG-40: the same refusal as a record, its code always there.
+        const record = result.structuredContent?.error
+        expect(record, `${tool.name}: ${what}`).toMatchObject({ code: expect.stringMatching(/^[a-z]+\/[a-z0-9-]+$/), message: result.content[0]!.text, line: null, ids: expect.any(Array), fix: expect.any(String), retryable: false })
       }
     })
   }

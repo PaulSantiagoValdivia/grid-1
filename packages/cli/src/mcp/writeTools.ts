@@ -248,7 +248,7 @@ const exportTool: GridTool = {
         },
       }
     } catch (error) {
-      if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof ExportWriteFailed || error instanceof DxfProfileRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof ExportWriteFailed || error instanceof DxfProfileRefused) throw new ToolRefusal(error.message, { cause: error })
       if (error instanceof UsageError) throw new ToolRefusal(asArguments(error.message))
       throw error
     }
@@ -289,7 +289,7 @@ async function tableAnswer(context: ToolContext, args: Record<string, unknown>, 
       },
     }
   } catch (error) {
-    if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof ExportWriteFailed) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof ExportWriteFailed) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
 }
@@ -425,7 +425,7 @@ const sheetTool: GridTool = {
       if (error instanceof SheetWordsRefused) throw new ToolRefusal(`The sheet words: ${error.message}.`)
       if (error instanceof ExportWriteFailed) throw new ToolRefusal(error.message)
       // SHT-20: a drawing's refusal offers the command's --split, the tool's split true.
-      if (layout === 'drawing' && error instanceof PlanRefused) throw new ToolRefusal(error.message.replace('--split prints', 'split true prints'))
+      if (layout === 'drawing' && error instanceof PlanRefused) throw new ToolRefusal(error.message.replace('--split prints', 'split true prints'), { cause: error })
       throw asRefusal(error)
     }
   },
@@ -525,7 +525,7 @@ export function writeChange(context: ToolContext, args: Record<string, unknown>,
   try {
     return withPlanLock(project, planFileOf(project, args['plan']), () => writeChangeHeld(context, args, make, how))
   } catch (error) {
-    if (error instanceof PlanBusy) throw new ToolRefusal(error.message)
+    if (error instanceof PlanBusy) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
 }
@@ -542,7 +542,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   try {
     refusePlanTarget(project, out)
   } catch (error) {
-    if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PlanRefused || error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
   const before = surveyPlan(loaded.plan)
@@ -555,7 +555,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   try {
     patch = make(before, problemsOf, loaded.plan)
   } catch (error) {
-    if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`)
+    if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
     throw error
   }
   // WRT-59: one rule for a plan the reader leaves parts of out: the change goes on and the answer says
@@ -585,7 +585,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
     // WRT-7: a file in another unit is written back in metres, the only unit Grid writes.
     raw = planInMetres(JSON.parse(project.readText(file).text) as Record<string, unknown>).raw
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw new ToolRefusal(`${file} could not be read again to write the change; nothing was written.`)
   }
   let written: string
@@ -595,7 +595,7 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
     next = keepRoomNumbers(loaded.plan, keptDerived(loaded.plan.rooms, applyPatch(raw, patch)))
     written = project.relative(project.writeFile(out, `${JSON.stringify(next, null, 2)}\n`))
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw new ToolRefusal(`Can't write ${quoted(out)}: ${String((error as Error).message).replace(/\s+/g, ' ')}`)
   }
   // MSG-37: the verdict in the plan's display units, as the edit's own lines are.
@@ -1160,7 +1160,7 @@ const writeRoomsTool: GridTool = {
         },
       }
     } catch (error) {
-      if (error instanceof RoomsRefused) throw new ToolRefusal(error.problems.length > 1 ? `The rooms text was not written, and the plan is as it was. ${error.problems.length} problems:\n${error.problems.map((p) => `  ${p}`).join('\n')}` : error.message.replace(/--replace/g, 'replace=true').replace(/grid describe --as rooms/g, 'grid_describe as=rooms'))
+      if (error instanceof RoomsRefused) throw new ToolRefusal(error.problems.length > 1 ? `The rooms text was not written, and the plan is as it was. ${error.problems.length} problems:\n${error.problems.map((p) => `  ${p}`).join('\n')}` : error.message.replace(/--replace/g, 'replace=true').replace(/grid describe --as rooms/g, 'grid_describe as=rooms'), { cause: error })
       throw asRefusal(error)
     }
   },

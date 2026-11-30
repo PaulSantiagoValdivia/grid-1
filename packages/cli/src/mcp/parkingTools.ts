@@ -53,7 +53,7 @@ function outFirst(context: ToolContext, args: Record<string, unknown>): void {
   try {
     projectOf(context).resolve(out)
   } catch (error) {
-    if (error instanceof PathRefused) throw new ToolRefusal(error.message)
+    if (error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
 }

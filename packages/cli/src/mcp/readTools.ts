@@ -1120,7 +1120,7 @@ const takeoffTool: GridTool = {
             try {
               work = planForChange(loadPlan(project, plans[0]).plan, work)
             } catch (error) {
-              if (error instanceof EditRefused) throw new ToolRefusal(error.message)
+              if (error instanceof EditRefused) throw new ToolRefusal(error.message, { cause: error })
               throw asRefusal(error)
             }
           }
@@ -3143,7 +3143,7 @@ const viewTool: GridTool = {
     try {
       done = writePicture(project, file, out, body, { kind: data['kind'] as string, floor: (data['floor'] as string | null) ?? null, pxPerMetre: px, bounds, pixelToMetres, ...(panels === undefined ? {} : { panels }), ...made }, version)
     } catch (error) {
-      if (error instanceof PictureOutRefused || error instanceof PathRefused) throw new ToolRefusal(error.message)
+      if (error instanceof PictureOutRefused || error instanceof PathRefused) throw new ToolRefusal(error.message, { cause: error })
       throw asRefusal(error)
     }
     const where = bounds === null ? '' : ` It covers x ${bounds.minX.toFixed(2)} to ${bounds.maxX.toFixed(2)} and y ${bounds.minY.toFixed(2)} to ${bounds.maxY.toFixed(2)} m of the plan.`
@@ -3455,7 +3455,7 @@ function describeBuilding(loaded: LoadedPlan, id: string, language: DescribeOpti
     const alone = buildingReading(loaded.stated ?? loaded.plan, id).plan
     return describeRooms({ ...loaded, plan: alone, stated: alone }, { language })
   } catch (error) {
-    if (error instanceof EditRefused) throw new ToolRefusal(error.message)
+    if (error instanceof EditRefused) throw new ToolRefusal(error.message, { cause: error })
     throw error
   }
 }
