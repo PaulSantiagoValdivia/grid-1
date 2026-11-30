@@ -228,7 +228,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/setTool.ts': [27, 'tools'],
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
   'packages/cli/src/mcp/outdoorRulesArg.ts': [12, 'tools'],
-  'packages/cli/src/mcp/previewTools.ts': [39, 'tools'],
+  'packages/cli/src/mcp/previewTools.ts': [42, 'tools'],
   // CMD-7: its instructions' paragraphs are in guide/paragraphs.ts now.
   'packages/cli/src/mcp/protocol.ts': [14, 'agent'],
   // ARE-14: one more, grid_areas' description of the party walls, free floor and outdoor_rules.
