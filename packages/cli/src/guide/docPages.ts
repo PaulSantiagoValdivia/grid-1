@@ -43,7 +43,7 @@ export const DOC_PAGES: Readonly<Record<string, DocPage>> = {
   },
   'from-code': {
     title: 'Using Grid from code',
-    description: 'Before writing a program that uses Grid: the tool server from Python or Node, JSON from the commands, exit codes, failures, many calls quickly and the licence.',
+    description: 'Before writing a program that uses Grid: importing it in Node, the tool server from Python or Node, JSON from the commands, exit codes, failures, many calls quickly and the licence.',
     load: () => import('../../../../docs/from-code.md'),
   },
   'plan-file': {

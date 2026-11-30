@@ -5,7 +5,7 @@
  * one that reads a field the plan does not have is refused. Run after `npm run build`.
  */
 import { spawnSync } from 'child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -81,5 +81,22 @@ if (written.ok) {
     expect(bad.status).not.toBe(0)
     expect(bad.out).toMatch(/thicknes/)
     expect(bad.out).toMatch(/'with'/)
+  }, 120_000)
+
+  it('runs the page on using Grid from code as written, and the page lists every function', () => {
+    const page = readFileSync(resolve(cli, '../../docs/from-code.md'), 'utf8')
+    const blocks = [...page.matchAll(/```ts\n(.*?)```/gs)].map((match) => match[1]!)
+    expect(blocks).toHaveLength(1)
+    const checked = typeCheck(blocks[0]!)
+    expect(checked.out).toBe('')
+    expect(checked.status).toBe(0)
+    // The example holds no type of its own, so it runs as JavaScript too.
+    writeFileSync(join(folder, 'example.mjs'), blocks[0]!)
+    const run = spawnSync(process.execPath, ['example.mjs'], { cwd: folder, encoding: 'utf8', timeout: 60_000 })
+    expect(run.stderr).toBe('')
+    expect(run.status).toBe(0)
+    const start = page.indexOf('\n## Importing Grid in Node\n')
+    const section = page.slice(start, page.indexOf('\n## ', start + 4))
+    for (const name of ['addOpening', 'addRoom', 'changeOpening', 'checkPlan', 'compileRooms', 'mergeRooms', 'moveParts', 'moveRoomSide', 'planAreas', 'planJsonSchema', 'planToSvg', 'readPlan', 'renameRoom', 'setFields', 'splitRoom']) expect(section).toContain(`\`${name}`)
   }, 120_000)
 })
