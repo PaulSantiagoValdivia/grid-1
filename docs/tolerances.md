@@ -99,6 +99,9 @@ is not asked whether it was typed in feet.
 | `layoutRowOrders` | limit | 6 count | The most rooms in one row of a first layout whose every order is tried for the rooms the brief wants to touch (BRF-6) |
 | `layoutNarrowest` | limit | 1.2 m | Grid's own size, not a code figure. No side of a room a first layout draws from its area alone is narrower than this, or than the room's own square when it is smaller (WRT-61) |
 | `layoutLongest` | limit | 2 ratio | A room a first layout draws from its area alone, keeping its area, is at most this many times as long as it is wide (WRT-61) |
+| `layoutWingRooms` | limit | 200 count | The most rooms a first layout places in bars along corridors (rows, wings or a court), past the rooms every way of sharing between two rows is tried for (CMD-72) |
+| `layoutYard` | limit | 12 m | Grid's own size, not a code figure. The open yard a first layout leaves between two bars of rooms side by side, and the smallest side of the court a ring of rooms stands round (CMD-72) |
+| `layoutOptions` | limit | 4 count | The most options of one brief a first layout writes at once, and the most an options sheet prints side by side (CMD-72) |
 | `alikeLines` | limit | 3 count | The fewest notes, warnings, refusals or diff lines alike in every word but the numbers in their ids that are said as one line listing the parts or floors (MSG-36); fewer stay one line each |
 | `alikeRunsShown` | limit | 12 count | The most runs of ids (`"door-101" to "door-114"`) a line said once for many lists; the rest are counted, and every id stays in the data (MSG-36) |
 | `diffPlace` | tolerance | 0.05 m | Two walls whose ends are this close, or two openings whose middles are, stand in the same place when two versions are compared by what stands where (WRT-8) |

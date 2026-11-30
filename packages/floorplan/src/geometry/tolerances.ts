@@ -695,6 +695,34 @@ export const TOLERANCES = {
       'times as long as it is wide (WRT-61).',
     basis: own
   },
+  // CMD-72: a first layout of a big brief, in bars of rooms along corridors.
+  layoutWingRooms: {
+    kind: 'limit',
+    value: 200,
+    unit: 'count',
+    decides:
+      'The most rooms a first layout places in bars along corridors (rows, wings or a court), past ' +
+      'the rooms every way of sharing between two rows is tried for.',
+    basis: own
+  },
+  layoutYard: {
+    kind: 'limit',
+    value: 12,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The open yard a first layout leaves between two bars of ' +
+      'rooms side by side, and the smallest side of the court a ring of rooms stands round.',
+    basis: own
+  },
+  layoutOptions: {
+    kind: 'limit',
+    value: 4,
+    unit: 'count',
+    decides:
+      'The most options of one brief a first layout writes at once, and the most an options sheet ' +
+      'prints side by side.',
+    basis: own
+  },
 
   // ── A repeated note said once (MSG-36) ────────────────────────────────────────────────────
   alikeLines: {
