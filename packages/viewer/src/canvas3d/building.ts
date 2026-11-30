@@ -4,7 +4,8 @@ import {
   brokenOnFloor,
   buildScene,
   floorElevations,
-  planBounds,
+  framedBounds,
+  massingBlock,
   planFloors,
   limit,
   tolerance,
@@ -257,7 +258,8 @@ export function buildingFrame(
   roofAsked?: boolean
 ): BuildingFrame {
   const layout = buildingLayout(plan, focus, elevations, roofAsked)
-  const { min, max, width, height: depth } = planBounds(plan)
+  // ARE-92: the floors' outlines too, so massing with no walls is framed, and a wide outline whole.
+  const { min, max, width, height: depth } = framedBounds(plan)
   const cx = (min.x + max.x) / 2
   const cz = -(min.y + max.y) / 2
 
@@ -341,8 +343,10 @@ export function createSceneMemo(): (slice: FloorPlan) => Scene3D {
     const shell = sceneShell(slice)
     // CNT-42: and the items, so a moved chair is raised where it now stands.
     // VEW-78: and the types, which say which walls and doors are glass.
-    const key = JSON.stringify([slice.walls, slice.rooms, slice.openings, stairs, shell, slice.items ?? [], slice.types ?? null])
-    if (last?.key !== key) last = { key, scene: buildScene(slice, { shell }) }
+    // ARE-92: and the massing block, which a floor's outline and height make.
+    const massing = massingBlock(slice)
+    const key = JSON.stringify([slice.walls, slice.rooms, slice.openings, stairs, shell, slice.items ?? [], slice.types ?? null, massing])
+    if (last?.key !== key) last = { key, scene: buildScene(slice, { shell, massing }) }
     return last.scene
   }
 }

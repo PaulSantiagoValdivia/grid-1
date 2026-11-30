@@ -520,3 +520,39 @@ describe('the ground (VEW-66)', () => {
     expect(buildingGround(dig, buildingLayout(dig, 'ground')).pieces.length).toBeGreaterThan(0)
   })
 })
+
+describe('massing (ARE-92)', () => {
+  const outline: Array<[number, number]> = [
+    [20, 10],
+    [62, 10],
+    [62, 40],
+    [20, 40]
+  ]
+  const storeys = (n: number): FloorPlan => ({
+    version: '1',
+    units: 'm',
+    floors: Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: `Level ${i}`, level: i, height: 3, outline })),
+    walls: [],
+    rooms: [],
+    openings: []
+  })
+
+  it('frames a plan of massing alone on its outlines, which have no walls', () => {
+    const plan = storeys(6)
+    const frame = buildingFrame(plan, floorElevations(plan), null)
+    expect(frame.target[0]).toBeCloseTo(41, 9)
+    expect(frame.target[2]).toBeCloseTo(-25, 9)
+    expect(frame.box.min[0]).toBe(20)
+    expect(frame.box.max[0]).toBe(62)
+    expect(frame.span).toBeGreaterThanOrEqual(42)
+  })
+
+  it('draws each storey of the block as a solid as high as the storey', () => {
+    const plan = storeys(3)
+    const memo = createSceneMemo()
+    const scene = memo(planForFloor(plan, 'l1'))
+    expect(scene.massing?.bottom).toBe(0)
+    expect(scene.massing?.top).toBe(3)
+    expect(scene.walls).toEqual([])
+  })
+})
