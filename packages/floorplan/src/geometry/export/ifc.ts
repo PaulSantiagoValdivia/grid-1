@@ -60,7 +60,7 @@ import {
 import type { MultiPolygon } from 'polygon-clipping'
 import { planEnvelope, roomCeiling, type FloorRoof } from '../envelope'
 import { isOutdoor, outdoorKind, outdoorRoofed } from '../outdoor'
-import { faceUnderTop, floorRoofShape, planeAt, volumeUnder, wallPeak, wallTopProfile, type RoofPlane } from '../roofs'
+import { faceUnderTop, floorRoofShape, planeAt, roofOverRoom, volumeUnder, wallPeak, wallTopProfile, type RoofPlane } from '../roofs'
 import { multiArea, piecesAsRings, ringOf } from '../polygons'
 import { tolerance } from '../tolerances'
 import { tryRoomShape } from '../room'
@@ -1580,7 +1580,8 @@ function writeSpace(c: Context, storey: Storey, room: Room): number | null {
   const offset = roomFloorOffset(room)
   // LVL-6: under a roof the floor states, the space rises to the roof's top and the roof's planes
   // are taken off it, so it holds the volume under the slope.
-  const roof = floorRoofShape(storey.model.index.plan, storey.model.floor.id)
+  // LVL-31: a room outside what a roof over part of the floor covers keeps the storey's height.
+  const roof = roofOverRoom(storey.model.index.plan, room, storey.model.index)
   const reach = roof === null ? storey.height : roof.top
   // A room raised to the ceiling or past it (asked about by the checks) keeps the storey's height.
   const height = reach - offset > 0 ? reach - offset : reach
@@ -2141,7 +2142,7 @@ function writeSlabs(building: Context, plan: FloorPlan, storeys: readonly Storey
     for (const room of index.plan.rooms) {
       if (broken.has(room.id) || room.ceiling === undefined || c.phaseOf.get(room.id) === 'demolished') continue
       try {
-        const pieces = roomCeiling(room, index, storey.height, floorRoofShape(index.plan, floor.id)) ?? []
+        const pieces = roomCeiling(room, index, storey.height, roofOverRoom(index.plan, room, index)) ?? []
         const coverings: number[] = []
         const offset = roomFloorOffset(room)
         for (const piece of pieces) {

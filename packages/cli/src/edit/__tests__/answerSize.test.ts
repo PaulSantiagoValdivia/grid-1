@@ -36,7 +36,10 @@ describe('the size of an edit\'s answer', () => {
         expect(JSON.stringify(reply)).not.toContain(b.folder)
         expect(reply.text.split('\n').at(-1)).toMatch(/^Wrote "(flat|block)-after\.json"\.$/)
       }
-      const [small, large] = [flat.text.length, block.text.length].sort((x, y) => x - y) as [number, number]
+      // CMD-66: what a change did to the outside outline is said only where it moved (on the flat,
+      // not inside the block), and does not grow with the building, so the sizes are held without it.
+      const size = (text: string): number => text.replace(/ The outside outline moved: .*$/m, '').length
+      const [small, large] = [size(flat.text), size(block.text)].sort((x, y) => x - y) as [number, number]
       expect((large - small) / large, `${flat.text}\n---\n${block.text}`).toBeLessThanOrEqual(0.1)
     }, 120_000)
   }

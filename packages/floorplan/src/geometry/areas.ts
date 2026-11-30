@@ -51,6 +51,8 @@ import { roomColumnArea, roomColumns } from './columns'
 import { english, name, num, said, type Said } from '../messages/say'
 import { partyWallArea, type PartyWallArea, type PartyWallRoom } from './partyWalls'
 import { landscapeWalls } from './landscape'
+import { keptFor } from './kept'
+import { keptByContent } from './sameContent'
 
 /**
  * The three measures, the floor by headroom band (LVL-6), outdoor space (CNT-7), a flat's area
@@ -1043,6 +1045,18 @@ const total = (measure: Measure, floors: readonly FloorAreaFigures[], pick: (f: 
  * null with the reason.
  */
 export function planAreaFigures(stated: FloorPlan, given: AreaOptions = {}): PlanAreaFigures {
+  // MSG-38: the figures every floor of a frozen plan gives for a plain asking (rooms listed apart
+  // and the country at most) are kept with it, and by its content, so a change works out its
+  // plan's figures once and the next change reads the plan before it from what was kept.
+  const plain = Object.keys(given).every((key) => (key === 'outside' || key === 'country') && (given as Record<string, unknown>)[key] !== undefined)
+  if (plain) {
+    const key = `areas ${JSON.stringify([given.country ?? null, [...(given.outside ?? [])].sort()])}`
+    return keptFor(stated, key, () => keptByContent(stated, key, () => areaFigures(stated, given)))
+  }
+  return areaFigures(stated, given)
+}
+
+function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
   // CNT-10: the areas of the building as it will be after the work.
   const plan = planInState(stated, 'after')
   const options = plan === stated ? given : { ...given, index: undefined, broken: undefined }

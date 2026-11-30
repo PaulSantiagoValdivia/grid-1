@@ -13,6 +13,10 @@
  * over `level`, `at + x * x + y * y`, and a floor goes down into the ground when its slab's underside
  * lies below the highest ground under its walls.
  *
+ * LVL-30: when the ground passes through spot levels, breaklines or pads it is no one plane:
+ * `facets` are the pieces cut to the ground's planar pieces (`GroundSurface.facets`), each with its
+ * own tilt, so the sheet folds along every breakline and lies flat on every pad.
+ *
  * CNT-60: with a plot stated (`site.boundary`), the ground is the plot, not the square, and it is cut
  * away over every pool too, so the pool's water (`siteScene`) is seen down in the hole. Pure, and
  * never throws.
@@ -25,6 +29,7 @@ import { planEnvelope } from './envelope'
 import { planBounds } from './floorplan'
 import type { FloorPlan } from './plan'
 import { groundLevel } from './ground'
+import type { GroundSurface } from './groundSurface'
 import { cutOutline } from './polygons'
 import { tolerance } from './tolerances'
 import { poolOutlines } from './siteScene'
@@ -46,6 +51,17 @@ export interface SceneGround {
   readonly pieces: MultiPolygon
   /** CNT-60: the ground is the plot the site states, not the square round the building. */
   readonly plot?: true
+  /**
+   * LVL-30: the pieces cut to the ground's planar pieces, each with its own tilt over `level`, when
+   * the ground passes through spot levels, breaklines or pads; they cover `pieces` between them.
+   */
+  readonly facets?: readonly GroundFacetPieces[]
+}
+
+/** LVL-30: some of the ground's pieces lying on one plane: its rise over the ground's level at a point, `at + x * px + y * py`. */
+export interface GroundFacetPieces {
+  readonly pieces: MultiPolygon
+  readonly tilt: { readonly at: number; readonly x: number; readonly y: number }
 }
 
 /**
@@ -57,10 +73,12 @@ export function sceneGround(plan: FloorPlan, reach: number, elevations: Building
   let stated = false
   let tilt: SceneGround['tilt']
   let highUnder: (floor: string) => number = () => level
+  let surface: GroundSurface | null = null
   try {
     const ground = groundLevel(plan, elevations)
     level = ground.level
     stated = ground.stated
+    surface = ground.surface
     if (ground.surface !== null) {
       tilt = { at: ground.surface.c - level, x: ground.surface.gradient.x, y: ground.surface.gradient.y }
       highUnder = (floor) => ground.under.get(floor)?.high ?? level
@@ -90,7 +108,42 @@ export function sceneGround(plan: FloorPlan, reach: number, elevations: Building
   // CNT-60: the pools are holes in the ground.
   for (const pool of poolOutlines(plan)) outlines.push([[[...pool.map((p): [number, number] => [p.x, p.y]), [pool[0]!.x, pool[0]!.y]]]])
   const pieces = outlines.length === 0 ? [square] : (cutOutline('difference', [square], outlines) ?? [square])
-  return { level, stated, ...(tilt === undefined ? {} : { tilt }), into, pieces, ...(plot === null ? {} : { plot: true as const }) }
+  const facets = surface?.facets === undefined ? null : facetPieces(pieces, surface, level)
+  return { level, stated, ...(tilt === undefined ? {} : { tilt }), into, pieces, ...(plot === null ? {} : { plot: true as const }), ...(facets === null ? {} : { facets }) }
+}
+
+/** LVL-30: the pieces cut to each of the ground's planar pieces, those it misses left out; null when they cannot be cut. */
+function facetPieces(pieces: MultiPolygon, surface: GroundSurface, level: number): GroundFacetPieces[] | null {
+  try {
+    const xs: number[] = []
+    const ys: number[] = []
+    for (const [x, y] of pieces.flat(2)) {
+      xs.push(x)
+      ys.push(y)
+    }
+    for (const c of surface.controls) {
+      xs.push(c.at.x)
+      ys.push(c.at.y)
+    }
+    if (xs.length === 0) return []
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    // Far enough past every level stated to reach every piece.
+    const reach = 2 * Math.hypot(x1 - x0, y1 - y0) + 1
+    const out: GroundFacetPieces[] = []
+    for (const facet of surface.facets!(reach)) {
+      const fx = facet.outline.map((p) => p.x)
+      const fy = facet.outline.map((p) => p.y)
+      if (Math.max(...fx) < x0 || Math.min(...fx) > x1 || Math.max(...fy) < y0 || Math.min(...fy) > y1) continue
+      const ring: [number, number][] = facet.outline.map((p) => [p.x, p.y])
+      const cut = cutOutline('intersection', pieces, [[[...ring, ring[0]!]]])
+      if (cut === null) return null
+      if (cut.length === 0) continue
+      out.push({ pieces: cut, tilt: { at: facet.plane.c - level, x: facet.plane.gx, y: facet.plane.gy } })
+    }
+    return out
+  } catch {
+    return null
+  }
 }
 
 /** CNT-60: the plot's boundary as a closed ring, counter-clockwise; null when the site states none. */

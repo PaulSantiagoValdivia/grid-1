@@ -162,7 +162,7 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
   },
   {
     topic: 'roofs',
-    says: 'roof <flat|gable|hip|mono-pitch> [pitch <degrees> | ridge <m>] eaves <m> [ridge runs east-west|north-south] [high <north|east|south|west>] under a floor\'s line is the roof over that floor, which its walls and rooms are cut to and the sections, elevations, 3D model and headroom read: its eaves and ridge are metres above the floor\'s level to the roof\'s underside, a sloped roof gives its pitch or its ridge (one of the two), a gable\'s ridge runs along the longer sides unless ridge runs says, and a mono-pitch roof rises to the side high names. roof none takes a roof copied from another floor off. rooflight <id> over <room>, <width> x <length> puts a roof light over the middle of a room written above it (rooflight <id> at x,y, ... at a point): its width along the eaves, its length up the slope, on one slope. raw floor {...} still sets a floor\'s parapet, outline, homes, parking and dormers in Grid\'s own JSON. grid_set roof writes the same roof on a floor already drawn. overhang <m> on the roof line runs the roof that far past the walls all round, overhang north <m> south <m> ... side by side; a pitched roof\'s planes carry on over it, and it stops where a floor above stands. canopy <id> <north|east|south|west> depth <m> height <m> [width <m>] [at x,y] under the roof line is a level canopy out from the walls on that side, at its height above the floor\'s level; brise-soleil <id> <side> depth <m> height <m> [width <m>] [at x,y] [blades <n>] a row of sun-shading blades: each runs the whole side unless width (round at) says, and is drawn in 3D, the plan (dashed), elevations and sections. A canopy belongs to the roof of the floor it stands out from: a floor under another one states its flat roof (roof flat eaves <its height>) to hold one. Never fake an overhang with a floor or a roofed terrace. grid_set roofPart adds one on a floor already drawn.',
+    says: 'roof <flat|gable|hip|mono-pitch> [pitch <degrees> | ridge <m>] eaves <m> [ridge runs east-west|north-south] [high <north|east|south|west>] under a floor\'s line is the roof over that floor, which its walls and rooms are cut to and the sections, elevations, 3D model and headroom read: its eaves and ridge are metres above the floor\'s level to the roof\'s underside, a sloped roof gives its pitch or its ridge (one of the two), a gable\'s ridge runs along the longer sides unless ridge runs says, and a mono-pitch roof rises to the side high names. roof none takes a roof copied from another floor off. rooflight <id> over <room>, <width> x <length> puts a roof light over the middle of a room written above it (rooflight <id> at x,y, ... at a point): its width along the eaves, its length up the slope, on one slope. raw floor {...} still sets a floor\'s parapet, outline, homes, parking and dormers in Grid\'s own JSON. grid_set roof writes the same roof on a floor already drawn. overhang <m> on the roof line runs the roof that far past the walls all round, overhang north <m> south <m> ... side by side; a pitched roof\'s planes carry on over it, and it stops where a floor above stands. canopy <id> <north|east|south|west> depth <m> height <m> [width <m>] [at x,y] under the roof line is a level canopy out from the walls on that side, at its height above the floor\'s level; brise-soleil <id> <side> depth <m> height <m> [width <m>] [at x,y] [blades <n>] a row of sun-shading blades: each runs the whole side unless width (round at) says, and is drawn in 3D, the plan (dashed), elevations and sections. A canopy belongs to the roof of the floor it stands out from: a floor under another one states its flat roof (roof flat eaves <its height>) to hold one. Never fake an overhang with a floor or a roofed terrace. grid_set roofPart adds one on a floor already drawn. grid_set roofOver stands the roof over part of its floor (open, rooms <id> ..., outline x,y ...), so an extension\'s roof does not span the house.',
     example: [
       'walls outside 0.3 inside 0.1',
       'floor ground "Ground floor" level 0 height 2.6',
@@ -217,6 +217,26 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
       'repeat cell 4 east as 101 at 0,0',
       'room corridor "Corridor" corridor * x 1.5 north of 101 until 104',
       'repeat cell 4 east as 105 north of corridor mirror north-south',
+    ],
+  },
+  {
+    topic: 'turned wings',
+    says: 'A wing not square to the drawing is a unit written square and turned: place <unit> as <label> <where> turn <deg> [clockwise] [about x,y] turns it once placed (degrees counter-clockwise; about left out, the point at names, else the south-west corner of its rooms), and turn on a repeat turns the row as one. repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] puts n units round a circle (about left out, 0,0), each one\'s south side on it facing the centre, the first at from (east 0, counter-clockwise; 90 unless written), the next every degrees on (left out, as far as the units\' widths and the gap, twice the outside wall unless written, take). The unit\'s own lines name its sides as it is written; other lines name them by the way they face now (se, nw ...). Never work out turned corners in a script.',
+    example: [
+      'walls outside 0.35 inside 0.2 height 3',
+      'unit wing',
+      '  room c1 "Class 1" office 7.5 x 8 at 0,0',
+      '  room c2 "Class 2" office 7.5 x 8 east of c1',
+      '  room k "Corridor" corridor * x 2.4 north of c1 until c2',
+      '  door d1 between c1 and k, centred, 0.9 wide',
+      '  window w1 in c1 south, centred, 2 wide',
+      'end',
+      'place wing as a at 0,0 turn 30',
+      'unit hut',
+      '  room r "Hut {n}" bedroom 3 x 4 at 0,0',
+      '  door d in r south, centred, 0.9 wide',
+      'end',
+      'repeat hut 5 along arc radius 20 as h1 about 0,40 from 300',
     ],
   },
   {

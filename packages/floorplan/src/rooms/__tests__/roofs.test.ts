@@ -108,4 +108,16 @@ describe('reading a roof back', () => {
     expect(back.text).toContain('raw floor {"roof":')
     expect(back.text).not.toMatch(/^roof /m)
   })
+
+  it('keeps a roof over part of its floor in raw floor, whichever part it names (LVL-31)', () => {
+    for (const over of ['open', { rooms: ['house'] }, { outline: [[0, 0], [8, 0], [8, 6], [0, 6]] }]) {
+      const roof = { shape: 'mono-pitch', eaves: 2.4, pitch: 10, highSide: 'north', over }
+      const first = plan([...HOUSE, `raw floor ${JSON.stringify({ roof })}`].join('\n'))
+      expect(first.floors![0]!.roof!.over).toEqual(over)
+      const back = readRoomsText(first)
+      expect(back.text).toContain('raw floor {"roof":')
+      expect(back.text).not.toMatch(/^roof /m)
+      expect(plan(back.text).floors![0]!.roof).toEqual(first.floors![0]!.roof)
+    }
+  })
 })

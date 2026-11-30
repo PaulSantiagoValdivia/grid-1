@@ -104,7 +104,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_annotate` | Places notes, tags, symbols, the key, routes drawn as arrows and sketch items on the drawing, by floor, in a room or at a point: one from its own arguments (`kind`, `text`, `at`, `room`, `points`, `category`, ...) or many as rooms text lines (`lines`), and takes them out by id (`remove`); answers with each entry placed, its id, what it is, where and on which floor, and what each floor carries. Drawn and exported only ([plan-file.md](plan-file.md#writing-on-the-drawing-and-the-sketch-layer)) |
 | `grid_save_view` | Saves a camera record `grid_view` returned under a name, with the plan, in its `views`, as Grid's setting and as BCF's camera; with `replace` over a view of that name, with `remove` takes one out ([below](#a-camera-you-can-set-and-saved-views)) |
 
-In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)).
+In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan`, `grid_fill_room` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)). The first change on one of them that makes building work in a plan with none yet, made without `correction` (a surveyed door moved just after `grid_start_works`), says in `guessed` that it was taken as the work, and that `grid_undo` and the same change with `correction` make it a fix of the survey.
 
 A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
 `use`) names the fixtures and furniture standing in each room it makes, counted by kind
@@ -123,6 +123,17 @@ written with no brief beside it gets one line saying so ([brief.md](brief.md)). 
 keeps lengths taped on site, every change, and `grid_check`, answers with the table of each one
 taped against drawn, and `taped` in its data (HND-11,
 [lengths taped on site](plan-file.md#lengths-taped-on-site)).
+
+When a change moves the outside outline of the building, the verdict ends with it, brief or no
+brief (CMD-66): `The outside outline moved: out 1.30 m to the north. Overall to the outer wall faces, east to
+west × north to south: 20.30 m × 15.30 m → 20.30 m × 16.60 m.` North is the top of the drawing. Floor added or taken away inside the
+same overall size is said as that, with its area; a plan of several floors names the floors, and
+floors added or removed that change the size round them all are said once. A mirror or a turn says
+only a change of overall size. Outdoor space and a garden wall are no part of the outline, and a
+change that leaves it where it was says nothing of it. `grid_write_rooms` (its dry run too),
+`grid write`, `grid edit`, a scan written again, `grid_undo`, `grid_restore` and the change log say
+the same; `grid_tidy` and `grid tidy` give it under `outside`. Text written again that draws the
+building from another origin is first laid on the plan before by the rooms that kept their size.
 
 A tool that names no plan reads the project's `plan.json` in a folder `grid init` made. A floor
 or room the plan does not have is refused with the ones it has, a room, wall, door or window
@@ -321,6 +332,8 @@ parts that carried none to take out; its data's `parts` lists each part changed 
 set, taken out and its number. Rooms text writes them on a room's line too
 ([rooms-first.md](rooms-first.md)).
 
+Parking bays are not among these kinds, and columns by shape and size, with their metres and volume, are `grid_takeoff`'s to give. On a plan that draws parking bays or columns, `grid_find`, `grid_count`, `grid_areas` and `grid_describe` (`for=agent`, by room or by wall) end their text with a line that says so.
+
 ## The label, and retelling a report
 
 Every answer's text starts with "General guidance, not your local rules", and its data carries
@@ -384,6 +397,11 @@ the same in every language. See [Languages](languages.md#the-language-setting).
   `grid_compare` and the walk too.
 - Every other tool's own sentences are English yet. Its answer in another language closes with
   one line in that language saying so, for the agent to retell it in the person's language.
+- A language Grid lacks is never an error (MSG-39). A tag Grid ships no words for (`de`) is
+  answered in the plan's words for it, else in English, and the answer closes with one line that
+  names it. A word that is no language tag (`german`) is answered in English, and the one line
+  quotes it and asks for a tag. `grid_set_plan` and `grid_words` write the language into the plan,
+  which holds only tags, so they refuse such a word by name.
 - An answer writes every figure with one decimal mark: the display's, which is the language's
   own (a comma in Spanish) unless the display states one. A CSV cell always takes a point, and its
   lengths are in the display's length unit, named in the column's head (`across ft`).
@@ -1409,7 +1427,7 @@ copy of the repository reads it where it reads Grid's tools (CMD-7, CMD-40):
 | `grid://guide` | The [guide for agents](agent-guide.md), as markdown |
 | `grid://guide/rooms` | The whole rooms grammar, by topic, each with an example ([rooms-first.md](rooms-first.md#the-whole-grammar)) |
 | `grid://schema/plan` | The plan file's structure as a draft-07 JSON Schema with its format version, the same file the build writes beside the command (`plan.schema.json`) |
-| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
+| `grid://docs/<page>` | Each page of the documentation, as markdown: `recipes`, `rooms-first`, `commands`, `tool-server`, `from-code`, `plan-file`, `conventions`, `brief`, `firm-standards`, `library`, `areas`, `tolerances`, `result-contract` and `languages` |
 
 The guide and the schema are made from the code when they are read, so they say what this Grid
 reads; the pages are the ones the package ships in its `docs/` folder. A host that lists
@@ -1427,6 +1445,7 @@ The tool server answers clients of both eras of the protocol: an older client th
 handshake, names its version in each request's `_meta` and starts with `server/discover`. A
 version it does not speak is refused with the ones it does. It keeps no state between calls:
 the plan file is the only state.
+[Using Grid from code](from-code.md) has a Python and a Node program that talk to the server.
 
 ## Starting the server faster
 
@@ -1461,6 +1480,18 @@ modification time, so a change by Grid or by anything else is read afresh and no
 an earlier version. A plan kept is frozen, so no call can change what another is given. The last
 `PLAN_VERSIONS_KEPT` (4) versions are kept, the least recently used dropped first, and a plan that
 is refused is not kept.
+
+A change re-checks only what it touched (MSG-38,
+`packages/floorplan/src/geometry/sameContent.ts`). The plan after the change is worked out once
+and frozen, so the new problems, the counts to look at, the area verdict and the brief all read
+one check of it. A plan's validation and its area figures are kept by the plan's content as well
+as with the plan object, and so is each floor's check: a floor whose own parts the change left as
+they were is given the check it had before, and the plan the last change wrote, read again for
+the next one, is not checked again. A floor's check is kept this way only when it read that floor
+alone: one that read another floor (a stair between two, a flat over two, a wall through floors)
+is worked out again. Nothing kept changes an answer, and nothing is kept while the tolerance table
+is changed for a call. A rename on a plan of 49 floors and over a thousand rooms no longer checks
+every floor again.
 
 The plan's validation is worked out when an answer first needs it, so a call refused for its
 arguments is refused at once, before any geometry: a floor the plan does not have, and a measure

@@ -55,6 +55,8 @@ export const tidyTool: GridTool = {
     applied: listSchema(FAULT),
     skipped: listSchema(objectSchema({ id: STRING, why: STRING })),
     left: listSchema(FAULT),
+    // CMD-66: what the fixes did to the outside outline.
+    outside: listSchema(STRING),
     written: NULLABLE_STRING,
   }),
   run(args, context) {
@@ -80,7 +82,7 @@ export const tidyTool: GridTool = {
           ...list.faults.map(line),
           ...(fixable.length > 0 ? ['', `Make a fix with apply ["${fixable[0]!.id}"], several by their ids, or every fix offered with all=true.`] : []),
         ]
-        return { text: `${text.join('\n')}\n`, data: { label: list.label, faults: list.faults, applied: [], skipped: [], left: list.faults, written: null } }
+        return { text: `${text.join('\n')}\n`, data: { label: list.label, faults: list.faults, applied: [], skipped: [], left: list.faults, outside: [], written: null } }
       }
       const done = tidyFile(project, file, all ? 'all' : [...new Set(ids!.map((id) => id.trim()).filter((id) => id !== ''))])
       const written = done.text === null ? null : project.relative(project.writeFile(out ?? file, done.text))
@@ -90,11 +92,12 @@ export const tidyTool: GridTool = {
         `Applied (${done.applied.length}):`,
         ...done.applied.map((f) => `- ${quoted(f.id)}: ${f.fix ?? f.message}`),
         ...(done.skipped.length > 0 ? ['', `Skipped (${done.skipped.length}):`, ...done.skipped.map((s) => `- ${quoted(s.id)}: ${s.why}`)] : []),
+        ...(done.outside.length > 0 ? ['', ...done.outside] : []),
         '',
         `Wall faults left: ${done.left.length === 0 ? 'none' : done.left.length}.`,
         written === null ? 'No fix was made, so nothing was written.' : `Wrote ${written}`,
       ]
-      return { text: `${text.join('\n')}\n`, data: { label: GENERAL_GUIDANCE_LABEL, faults: [], applied: done.applied, skipped: done.skipped, left: done.left, written } }
+      return { text: `${text.join('\n')}\n`, data: { label: GENERAL_GUIDANCE_LABEL, faults: [], applied: done.applied, skipped: done.skipped, left: done.left, outside: done.outside, written } }
     } catch (error) {
       if (error instanceof PathRefused) throw new ToolRefusal(error.message)
       throw asRefusal(error)

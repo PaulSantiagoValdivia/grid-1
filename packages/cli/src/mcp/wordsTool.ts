@@ -256,18 +256,3 @@ export const wordsTool: GridTool = {
     }
   },
 }
-
-/**
- * MSG-24: the one line a tool's answer adds when some of Grid's words it printed in a language
- * had no word there and were said in English. Null when none was.
- */
-export function wordsHint(keys: ReadonlyMap<Language, ReadonlySet<MessageKey>>, hasWord: (language: Language, key: MessageKey) => boolean): string | null {
-  for (const [language, said] of keys) {
-    const missing = [...said].filter((key) => !hasWord(language, key)).length
-    if (missing === 0) continue
-    return missing === said.size
-      ? `Grid has no words in ${JSON.stringify(language)} for this plan, so its own words here are in English: grid_words with language ${JSON.stringify(language)} and an output lists them to translate, and writes yours into the plan.`
-      : `${missing} of the ${said.size} words of Grid's here have no word in ${JSON.stringify(language)} and are in English: grid_words with language ${JSON.stringify(language)} and an output lists them.`
-  }
-  return null
-}

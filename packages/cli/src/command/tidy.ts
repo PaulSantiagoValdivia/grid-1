@@ -12,6 +12,7 @@ import { planHasPhases, planInState, tidyPlan, wallFaults, type EditablePlan, ty
 import { parseFloorPlan } from '@ongrid/floorplan/types/floorplan'
 import { GENERAL_GUIDANCE_LABEL } from '@ongrid/rules'
 import type { Project } from '../fs/projectFiles'
+import { outsideLines } from '../quantities/outside'
 import { PROJECT_OPTION, UsageError, type OptionSpecs } from './options'
 import type { LoadedPlan } from './plan'
 import { UNSAFE_TEXT } from './planText'
@@ -74,6 +75,8 @@ export interface TidyApplied {
   readonly skipped: readonly { readonly id: string; readonly why: string }[]
   /** The faults the tidied plan still has. */
   readonly left: readonly TidyFault[]
+  /** CMD-66: what the fixes did to the outside outline, a sentence each; empty when it stayed. */
+  readonly outside: readonly string[]
   /** The plan file written, as the project shows it, or null when no fix was made. */
   readonly written: string | null
 }
@@ -105,7 +108,7 @@ export function tidyFile(
   project: Project,
   planFile: string,
   ids: readonly string[] | 'all',
-): { readonly text: string | null; readonly applied: readonly TidyFault[]; readonly skipped: TidyApplied['skipped']; readonly left: readonly TidyFault[] } {
+): { readonly text: string | null; readonly applied: readonly TidyFault[]; readonly skipped: TidyApplied['skipped']; readonly left: readonly TidyFault[]; readonly outside: readonly string[] } {
   // The lists the schema defaults to empty are given here only when the file leaves them out.
   const raw = { walls: [], rooms: [], openings: [], ...(JSON.parse(project.readText(planFile).text) as object) } as RawPlan
   // CNT-10: a fix joins, cuts or takes out walls of the file, which knows nothing of the states a
@@ -122,6 +125,7 @@ export function tidyFile(
     applied: result.applied.map(shown),
     skipped: result.skipped,
     left,
+    outside: result.applied.length > 0 ? outsideLines(parseFloorPlan(raw), parseFloorPlan(tidied)) : [],
   }
 }
 
@@ -153,6 +157,7 @@ export function tidyAppliedText(result: TidyApplied): string {
   const lines: string[] = [result.label]
   lines.push(...section('Applied', result.applied.map((f) => `${q(f.id)}: ${f.fix ?? f.message}`)))
   if (result.skipped.length > 0) lines.push(...section('Skipped', result.skipped.map((s) => `${q(s.id)}: ${s.why}`)))
+  if (result.outside.length > 0) lines.push('', ...result.outside)
   lines.push('', `Wall faults left: ${result.left.length === 0 ? 'none' : result.left.length}.`)
   lines.push(result.written === null ? 'No fix was made, so nothing was written.' : `Wrote ${result.written}`)
   return `${lines.join('\n')}\n`
