@@ -49,6 +49,7 @@ export const TAKEOFF_RULES = {
   walls: 'Wall length is the length of each solid wall along its centre line, each wall counted once; gross is with openings, net takes off the width of every opening in it.',
   floor: 'Floor and ceiling area is the room between its wall faces (the net area); a void, open to the floor below, has none, nor skirting, and its edge with no wall is given as a guard length. A ceiling is the floor below it, at the room\'s height, its lowered zones at theirs.',
   skirting: 'Skirting is the room\'s inside perimeter less the width of every door and doorless opening on it.',
+  freeWall: 'Free wall is the length of the room\'s solid wall faces that holds no door, window or opening, less the margin asked for at each opening and each corner of a stretch (none when no margin is given). Dividing lines are not wall.',
   plaster: 'Wall face is each inside side of the room times the height of the wall it is on, less every door, window and opening in it (width times height). Dividing lines are not plastered.',
   envelope: 'Slab and roof area is on plan, from each floor\'s outline to the outside face of its walls: a slab is the outline less its openings over stairs, lifts and voids; a roof is the outline less the floors on the level above, so every part with nothing above it is roofed.',
 } as const
@@ -70,6 +71,8 @@ export interface RoomTakeoff {
   readonly ceiling: number
   readonly perimeter: number
   readonly skirting: number
+  /** ARE-86: the length of its solid wall faces free of doors, windows and openings, less the margin asked for at each of their ends. */
+  readonly freeWall: number
   readonly wallFace: number
   /** CNT-34: the part of the wall face above the lowest the roof leaves the walls' tops: the gable part, inside `wallFace`. */
   readonly gable: number
@@ -255,11 +258,51 @@ export function wallFaceOver(plan: FloorPlan, wall: Wall, length: number): { rea
   return { face: (whole.face / axis) * length, gable: (whole.gable / axis) * length }
 }
 
+/**
+ * ARE-86: the length of a room's wall faces free of every door, window and opening, less `margin`
+ * metres at each end of each free stretch (an opening or a corner). Openings that overlap count once.
+ */
+export function freeWallLength(room: SurveyRoom, margin = 0): number {
+  const keep = Math.max(0, margin)
+  let free = 0
+  for (const edge of room.edges) {
+    if (edge.wall === null || edge.wall.virtual === true) continue
+    const wall = edge.wall
+    const cuts: [number, number][] = []
+    let from = 0
+    let to = edge.length
+    if (wall.arc === undefined) {
+      const axis = wallAxis(wall)
+      const along = (p: { x: number; y: number }): number => (p.x - axis.start.x) * axis.dir.x + (p.y - axis.start.y) * axis.dir.y
+      from = Math.min(along(edge.from), along(edge.to))
+      to = Math.max(along(edge.from), along(edge.to))
+      for (const o of room.openings) if (o.wall === wall.id) cuts.push([o.offset, o.offset + o.width])
+    } else {
+      // A curved wall has no straight axis: its openings are taken as stretches at its start, by width.
+      let at = 0
+      for (const o of room.openings) if (o.wall === wall.id) { cuts.push([at, at + o.width]); at += o.width }
+    }
+    cuts.sort((a, b) => a[0] - b[0])
+    let cursor = from
+    const stretch = (a: number, b: number): void => { free += Math.max(0, b - a - 2 * keep) }
+    for (const [a, b] of cuts) {
+      const start = Math.max(a, from)
+      const end = Math.min(b, to)
+      if (end <= cursor) continue
+      if (start > cursor) stretch(cursor, start)
+      cursor = Math.max(cursor, end)
+    }
+    if (to > cursor) stretch(cursor, to)
+  }
+  return free
+}
+
 /** One room's take-off; `ceiling` gives its stated ceiling height and lowered zones (none stated when left out). */
 export function roomTakeoff(
   room: SurveyRoom,
   ceiling: (room: SurveyRoom) => Pick<RoomTakeoff, 'lowered'> & { readonly stated: number | null } = () => ({ stated: null, lowered: [] }),
-  plan?: FloorPlan
+  plan?: FloorPlan,
+  margin = 0
 ): RoomTakeoff {
   const perimeter = room.edges.reduce((sum, edge) => sum + edge.length, 0)
   let face = 0
@@ -307,6 +350,7 @@ export function roomTakeoff(
     ceiling: area,
     perimeter,
     skirting: isVoid ? 0 : Math.max(0, perimeter - passages),
+    freeWall: freeWallLength(room, margin),
     wallFace: Math.max(0, face - openingsOff),
     gable,
     openingsOff,
@@ -437,7 +481,7 @@ function ceilings(survey: Survey): (room: SurveyRoom) => Pick<RoomTakeoff, 'lowe
   }
 }
 
-export function planTakeoff(survey: Survey, floors?: readonly string[], rooms?: readonly string[]): Takeoff {
+export function planTakeoff(survey: Survey, floors?: readonly string[], rooms?: readonly string[], margin = 0): Takeoff {
   const onFloor = (floor: string): boolean => floors === undefined || floors.includes(floor)
   const wallFloor = new Map(survey.facts.floors.flatMap((f) => f.walls.map((w) => [w.id, f.id] as const)))
   // ARE-55: a fit-out takes off its own walls: the base's (read as existing) are the shell, not the work.
@@ -462,7 +506,7 @@ export function planTakeoff(survey: Survey, floors?: readonly string[], rooms?: 
   const list = survey.rooms
     .filter((room) => onFloor(room.facts.floor) && (rooms === undefined ? room.facts.zoneOf === undefined : rooms.includes(room.facts.id)))
     .map((room) => {
-      const t = roomTakeoff(room, ceilingOf, survey.plan)
+      const t = roomTakeoff(room, ceilingOf, survey.plan, margin)
       // CNT-51: skirting where the room, or a zone of it, states none is measured as none.
       const skirting = room.facts.zoneOf === undefined ? skirtingParts(survey, room, t.skirting).reduce((sum, part) => sum + part.quantity, 0) : survey.plan.rooms.find((r) => r.id === room.facts.id)?.finishes?.skirting === false ? 0 : t.skirting
       const withSkirting = skirting === t.skirting ? t : { ...t, skirting }

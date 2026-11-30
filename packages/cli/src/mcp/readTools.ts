@@ -1024,7 +1024,7 @@ const takeoffTool: GridTool = {
   title: 'Quantities for pricing',
   hint: 'read',
   description:
-    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, slab and roof areas, or these as a spreadsheet. '
+    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, the free wall of a room (wall face with no door, window or opening, less a margin), slab and roof areas, or these as a spreadsheet. '
     + 'With for=estimate, or when the person asks what the plan will cost, how much flooring, paint or plasterboard it takes, or for a bill of quantities, it gives the figures a first estimate needs instead: floor finishes and wall faces by room use, ceilings, skirting, reveals, walls by kind and thickness, the outside face, doors and windows by size, the slab, upper floors and the roof (assumed: the plan holds none), and the gross internal area, each line with a key, its rule and an assumed mark. '
     + 'With for=change, for a refurbishment whose plan marks parts existing, demolished or new, it gives the work as three lists instead: demolish (walls by kind and thickness, doors and windows), make good (floor where walls stood, wall faces where they met, openings filled in, reveals of new openings in old walls) and new (walls, doors and windows, the new rooms\' floors), so taking a wall out is work to price, never a saving. '
     + say('en', 'tool.estimateChange.takeoffTool') + ' '
@@ -1041,6 +1041,7 @@ const takeoffTool: GridTool = {
     since: { type: 'string', maxLength: PATH_MAX, description: say('en', 'tool.estimateChange.sinceArg'), examples: ['start', 'options/earlier.json'] },
     plans: { type: 'array', items: { maxLength: PATH_MAX }, minItems: 2, maxItems: 2, description: say('en', 'tool.estimateChange.plansArg'), examples: [['earlier.json', 'plan.json']] },
     rooms: { type: 'array', description: 'Only these rooms, by id. Every room when left out. Not with for=estimate.', examples: [['kitchen', 'bath']], items: { id: true }, minItems: 1, maxItems: 200 },
+    margin: { type: 'number', length: true, minimum: 0, maximum: 5, description: 'Metres to keep clear at each opening and each corner when measuring a room\'s free wall (its wall faces with no door, window or opening). 0 when left out. Only in the take-off by room.', examples: [0.3] },
     for: { type: 'string', enum: ['estimate', 'change'], description: 'estimate for the bill of quantities of a first estimate; change for a plan with existing, demolished and new parts, its work as three lists (demolish, make good, new). Each priced from the person\'s rates or as a rate card. The take-off by room when left out.', examples: ['estimate', 'change'] },
     rates: {
       type: 'string',
@@ -1066,7 +1067,7 @@ const takeoffTool: GridTool = {
     // CNT-51: each band and wall face finished apart, on a plan that states any.
     bands: listSchema(objectSchema({ room: STRING, roomName: STRING, finish: STRING, wall: NULLABLE_STRING, behind: NULLABLE_STRING, from: NUMBER, to: NUMBER, length: NUMBER, area: NUMBER })),
     faces: listSchema(objectSchema({ room: STRING, roomName: STRING, wall: STRING, finish: STRING, area: NUMBER })),
-    rooms: listSchema(withOptional(objectSchema({ id: STRING, name: STRING, floor: STRING, floorArea: NUMBER, ceiling: NUMBER, perimeter: NUMBER, skirting: NUMBER, wallFace: NUMBER, openingsOff: NUMBER, height: NULLABLE_NUMBER, ceilingHeight: NULLABLE_NUMBER, lowered: listSchema(objectSchema({ name: STRING, height: NUMBER, area: NUMBER })), void: BOOLEAN, guard: NUMBER }), ['void', 'guard'])),
+    rooms: listSchema(withOptional(objectSchema({ id: STRING, name: STRING, floor: STRING, floorArea: NUMBER, ceiling: NUMBER, perimeter: NUMBER, skirting: NUMBER, freeWall: NUMBER, wallFace: NUMBER, openingsOff: NUMBER, height: NULLABLE_NUMBER, ceilingHeight: NULLABLE_NUMBER, lowered: listSchema(objectSchema({ name: STRING, height: NUMBER, area: NUMBER })), void: BOOLEAN, guard: NUMBER }), ['void', 'guard'])),
     totals: withOptional(objectSchema({ floorArea: NUMBER, ceiling: NUMBER, skirting: NUMBER, wallFace: NUMBER, guard: NUMBER }), ['guard']),
     envelope: objectSchema({
       floors: listSchema(objectSchema({
@@ -1136,13 +1137,14 @@ const takeoffTool: GridTool = {
       }
       return answer(planEstimate(survey, floor === undefined ? {} : { floors: [floor] }))
     }
+    if (args['margin'] !== undefined && args['for'] !== undefined) throw new ToolRefusal('margin goes with the take-off by room: for=estimate and for=change hold no free wall.')
     if (args['rates'] !== undefined) throw new ToolRefusal('rates goes with for=estimate or for=change: the take-off by room holds no cost.')
     const { survey, floor } = load(context, args['plan'], args['floor'])
     const rooms = args['rooms'] as string[] | undefined
     for (const id of rooms ?? []) roomArg(survey.plan, id, 'rooms item')
     // MSG-34: the decimal mark of the call's language, else the plan's, on every figure.
     const units = displayFor(args['units'], args['decimal'], survey.plan, toolLanguage(context, survey.plan))
-    const t = planTakeoff(survey, floor === undefined ? undefined : [floor], rooms)
+    const t = planTakeoff(survey, floor === undefined ? undefined : [floor], rooms, args['margin'] as number | undefined)
     // CNT-15 (C24): the named wall types' walls and the finishes, on a plan that names any.
     const wallTypes = planHasTypes(survey.plan) ? wallTypeRuns(survey, floor === undefined ? undefined : [floor]) : []
     const finished = rooms === undefined && planHasFinishes(survey.plan) ? planFinishes(survey, floor === undefined ? undefined : [floor]) : null
@@ -1209,7 +1211,7 @@ const takeoffTool: GridTool = {
       ...(t.columns === undefined ? [] : [columnsLine(t.columns, units)]),
       ...(t.bays === undefined && t.ramps === undefined ? [] : parkingLines(t.bays ?? [], t.ramps ?? [], units, new Map(planFloors(survey.plan).map((f) => [f.id, f.name ?? f.id])))),
       'By room: floor and ceiling, skirting, wall face to plaster.',
-      ...t.rooms.map((r) => `  ${q(r.name)}: floor ${areaText(r.floorArea, units)}, ceiling ${areaText(r.ceiling, units)}, skirting ${lengthText(r.skirting, units)}, wall face ${areaText(r.wallFace, units)} (${areaText(r.openingsOff, units)} of openings off, walls ${r.height === null ? 'none' : lengthText(r.height, units)} high)${r.earthFace === undefined ? '' : english(said('takeoff.room.earthFace', { face: num(areaText(r.earthFace, units)) }))}${r.void === true ? `; a void: no floor, ceiling or skirting, guard ${lengthText(r.guard ?? 0, units)} along its open edge` : ''}`),
+      ...t.rooms.map((r) => `  ${q(r.name)}: floor ${areaText(r.floorArea, units)}, ceiling ${areaText(r.ceiling, units)}, skirting ${lengthText(r.skirting, units)}, free wall ${lengthText(r.freeWall, units)}, wall face ${areaText(r.wallFace, units)} (${areaText(r.openingsOff, units)} of openings off, walls ${r.height === null ? 'none' : lengthText(r.height, units)} high)${r.earthFace === undefined ? '' : english(said('takeoff.room.earthFace', { face: num(areaText(r.earthFace, units)) }))}${r.void === true ? `; a void: no floor, ceiling or skirting, guard ${lengthText(r.guard ?? 0, units)} along its open edge` : ''}`),
       `Totals: floor ${areaText(t.totals.floorArea, units)}, ceiling ${areaText(t.totals.ceiling, units)}, skirting ${lengthText(t.totals.skirting, units)}, wall face ${areaText(t.totals.wallFace, units)}${t.totals.guard === undefined ? '' : `, guard ${lengthText(t.totals.guard, units)} round voids`}.`,
       'Slabs and roof, worked out from the outlines (assumed: the plan states no slab or roof):',
       ...envelopeLines,
