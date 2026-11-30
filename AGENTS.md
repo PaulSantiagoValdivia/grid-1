@@ -248,6 +248,10 @@ Notes for agents and people changing this repository.
   `src/mcp/protocol.ts` answers both eras of the protocol: `initialize` for older clients, and
   for 2026-07-28 clients the version in each request's `_meta` and `server/discover`; a version
   it does not speak is refused with the ones it does. It keeps no state between lines.
+  `grid mcp --http` (CMD-68, `src/mcp/http.ts`, on Node's own `http`) serves the same `handleLine`
+  over streamable HTTP: a session per `initialize`, a project per session below `--projects`
+  (checked by the resolver), 127.0.0.1 unless `--open-to-network`, Host and Origin checked, and
+  each file an export or sheet wrote linked at a random `/files/<token>` (`writtenFiles`).
 - `grid sheet` (VEW-7, `src/sheet/`) writes an A3 PDF of the plan: `pages.ts` decides what
   is on each page from existing code (`planAreas`, `floorElevations`, `planFacts`, `checkPlan`),
   `pdf.ts` lays it out, and the pictures come from `drawPlan` and `drawStill`. The sheet never

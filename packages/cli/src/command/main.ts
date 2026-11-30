@@ -31,6 +31,7 @@ import { askedLanguage, languageFor, spokenPlan, unknownLanguage } from './langu
 import { closingLine, unknownLanguageLine } from '../mcp/closingLine'
 import { inLanguage } from './words'
 import { startToolServer } from '../mcp/serve'
+import { HTTP_ENDPOINT, HTTP_HOST, HTTP_PORT, HttpRefused, startHttpToolServer } from '../mcp/http'
 import { PREVIEW_PORT, startLocalPreview } from '../preview/localServer'
 import { projectResources, projectTools } from '../mcp/serveTools'
 import { readToolGroups, TOOL_GROUPS } from '../mcp/toolGroups'
@@ -92,6 +93,12 @@ const HELP_FLAG: OptionSpecs = { '--help': { takesValue: false, help: 'Show this
 const SERVE_OPTIONS: OptionSpecs = {
   ...PROJECT_OPTION,
   '--tools': { takesValue: true, help: `The tool groups to list, split at commas: ${TOOL_GROUPS.join(', ')}. grid_project and grid_help are always listed. Every tool when left out.` },
+  // CMD-68: the same server over MCP's streamable HTTP transport.
+  '--http': { takesValue: false, help: `Serves MCP's streamable HTTP at http://${HTTP_HOST}:<port>${HTTP_ENDPOINT} in place of standard input and output.` },
+  '--port': { takesValue: true, help: `With --http: the port, from 1 to 65535, or 0 for any free one. ${HTTP_PORT} when left out.` },
+  '--host': { takesValue: true, help: `With --http: the address to listen on. ${HTTP_HOST}, this computer only, when left out.` },
+  '--open-to-network': { takesValue: false, help: 'With --http and --host: lets other computers reach the server, with no sign-in and no encryption.' },
+  '--projects': { takesValue: true, help: 'With --http: the folder whose folders are the projects; each session names its own as ?project=<folder>.' },
 }
 
 /** VEW-4: the local preview page's options. */
@@ -187,12 +194,12 @@ const COMMANDS = {
     options: PREVIEW_OPTIONS,
   },
   serve: {
-    usage: 'grid serve [--project <folder>] [--tools <groups>]',
+    usage: 'grid serve [--project <folder>] [--tools <groups>] [--http [--port <n>] [--host <address>] [--projects <folder>]]',
     summary: "Starts Grid's tool server on standard input and output, for an agent's host to talk to.",
     options: SERVE_OPTIONS,
   },
   mcp: {
-    usage: 'grid mcp [--project <folder>] [--tools <groups>]',
+    usage: 'grid mcp [--project <folder>] [--tools <groups>] [--http [--port <n>] [--host <address>] [--projects <folder>]]',
     summary: 'The same as serve, under the name agents start it by: npx -y ongrid mcp.',
     options: SERVE_OPTIONS,
   },
@@ -365,8 +372,36 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
       project = error
     }
     // CMD-52: the tool groups named, or every tool.
-    const groups = textOf(parsed, '--tools')
-    startToolServer(projectTools(project, groups === undefined ? undefined : readToolGroups(groups)), projectResources())
+    const groupsText = textOf(parsed, '--tools')
+    const groups = groupsText === undefined ? undefined : readToolGroups(groupsText)
+    // CMD-68: the HTTP options mean nothing over standard input and output.
+    const http = parsed.values.has('--http')
+    const httpOnly = ['--port', '--host', '--open-to-network', '--projects'].find((option) => parsed.values.has(option))
+    if (!http) {
+      if (httpOnly !== undefined) throw new UsageError(`${httpOnly} goes with --http.`)
+      startToolServer(projectTools(project, groups), projectResources())
+      return EXIT_OK
+    }
+    const projectsOption = textOf(parsed, '--projects')
+    if (projectsOption !== undefined && projectOption !== undefined) throw new UsageError('--projects names the folder of many projects, --project the one project: give one or the other.')
+    if (parsed.values.has('--open-to-network') && !parsed.values.has('--host')) throw new UsageError('--open-to-network goes with --host, the address other computers reach the server at.')
+    const portText = textOf(parsed, '--port')
+    if (portText !== undefined && (!/^\d{1,5}$/.test(portText) || Number(portText) > 65535)) throw new UsageError('--port takes a whole number from 1 to 65535, or 0 for any free port.')
+    let started
+    try {
+      started = await startHttpToolServer({
+        ...(projectsOption === undefined ? { project } : { projects: openProject(projectsOption, io.cwd, 'project') }),
+        ...(groups === undefined ? {} : { groups }),
+        ...(textOf(parsed, '--host') === undefined ? {} : { host: textOf(parsed, '--host')! }),
+        ...(portText === undefined ? {} : { port: Number(portText) }),
+        openToNetwork: parsed.values.has('--open-to-network'),
+      })
+    } catch (error) {
+      if (error instanceof HttpRefused) throw new UsageError(error.message)
+      if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') throw new UsageError(`Port ${portText ?? HTTP_PORT} is in use: name another with --port, or 0 for any free one.`)
+      throw error
+    }
+    io.stdout(`Grid's tool server: ${started.url}${projectsOption === undefined ? '' : '?project=<folder>'}\nCtrl+C stops it.\n`)
     return EXIT_OK
   }
 

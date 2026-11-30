@@ -67,7 +67,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
   // CMD-54: one more, the refusal of --dry-run beside --layout, --scan or --from.
   // CMD-60: one more, grid copy's summary.
-  'packages/cli/src/command/main.ts': [68, 'command'],
+  // CMD-68: ten more, the help of --http, --port, --host, --open-to-network and --projects and their refusals.
+  'packages/cli/src/command/main.ts': [78, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
   // CMD-30: one more, the refusal of an invisible character.
@@ -377,6 +378,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // SHT-27: one more, grid_sheet's layout access.
   'packages/cli/src/mcp/writeTools.ts': [184, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
+  // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
+  'packages/cli/src/mcp/http.ts': [21, 'agent'],
   'packages/cli/src/preview/localServer.ts': [6, 'agent'],
   'packages/cli/src/preview/record.ts': [4, 'command'],
   'packages/cli/src/quantities/access.ts': [49, 'notYet'],

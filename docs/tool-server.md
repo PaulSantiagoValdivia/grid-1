@@ -16,6 +16,7 @@ and `grid mcp` start the same server; the lines that install it in an agent are 
 - [Reporting a problem](#reporting-a-problem)
 - [The guide and the plan's schema, as resources](#the-guide-and-the-plans-schema-as-resources)
 - [Protocol versions](#protocol-versions)
+- [Serving over HTTP](#serving-over-http)
 
 ## The tools
 
@@ -1474,8 +1475,62 @@ The tool server answers clients of both eras of the protocol: an older client th
 `initialize` (2024-11-05, 2025-03-26 and 2025-06-18), and a 2026-07-28 client that sends no
 handshake, names its version in each request's `_meta` and starts with `server/discover`. A
 version it does not speak is refused with the ones it does. It keeps no state between calls:
-the plan file is the only state.
+the plan file is the only state. Over HTTP ([below](#serving-over-http)) a session keeps its
+project and the links to the files it wrote, and nothing else.
 [Using Grid from code](from-code.md) has a Python and a Node program that talk to the server.
+
+## Serving over HTTP
+
+`grid mcp --http` (or `grid serve --http`) serves the same tools, resources and protocol eras
+over MCP's streamable HTTP transport instead of standard input and output (CMD-68), so one
+process can serve an app's many people, or a client that does not start Grid itself. Without
+`--http` the server is the stdio one, unchanged.
+
+```bash
+grid mcp --http                          # http://127.0.0.1:4179/mcp, the folder it runs in
+grid mcp --http --port 0                 # any free port; the address is printed
+grid mcp --http --projects /srv/plans    # a project per session: ?project=<folder>
+```
+
+- One endpoint, `/mcp`. A POST carries one JSON-RPC message (`application/json`, at most 1 MiB,
+  the stdio line limit; a longer body is refused unread with 413) and is answered with
+  `application/json`. A notification gets 202 and no body. GET is refused (405): the server
+  sends nothing unasked, and progress notes are not sent over HTTP.
+- `initialize` starts a session: the answer's `Mcp-Session-Id` header names it, and the client
+  sends it back on every later request. A session id the server does not have (ended, or
+  dropped after the 64 sessions it holds) gets 404, so the client starts again. DELETE with the
+  header ends a session. A request with no session id, as a 2026-07-28 client sends, is served
+  on its own.
+- The project. Started with `--project` (or in a folder), every session and call has that one.
+  Started with `--projects <folder>`, each session names its project in the endpoint's address,
+  `http://127.0.0.1:4179/mcp?project=alice`, and keeps it; a call with no session names its own
+  the same way. The project is a folder that already exists below the projects folder; the name
+  is checked as every path Grid takes is, so `..`, an absolute path, a symbolic link out, a web
+  address and the projects folder itself are refused, and every path a tool is then given stays
+  inside that project. The app makes each person's folder; Grid never makes one from a name.
+- Written files come back as links. Over HTTP, each file `grid_export` or `grid_sheet` wrote is
+  also a `resource_link` block at the end of the answer: `name` its path in the project, its
+  `mimeType`, and a `uri` on this server, `/files/<token>`, that a client fetches with a plain
+  GET. The token is random and made when the call wrote the file; it serves that one file of that
+  project and nothing else, and goes when its session ends. `resources/read` on the same uri, in
+  that session, gives the file as `blob` (base64). Over stdio answers carry no links.
+- Calls run one at a time across the server, in the order they come, so no session sees another's
+  plan while it is worked out.
+
+### Who can reach it
+
+- It listens on `127.0.0.1`, this computer only, unless `--host` names another address. A
+  loopback address (`127.0.0.1`, `::1`, `localhost`) needs nothing more. Any other address needs
+  `--open-to-network` beside it, and then **anyone who can reach that address and port can use
+  every tool on every project the server has**, read every plan, change it and fetch the files
+  linked: there is no sign-in and no encryption. Put the server behind your app or a proxy that
+  checks who is calling, on a network you trust. `0.0.0.0` and `::` (every address at once) are
+  refused: name the one address.
+- Every request's `Host` header must be the address and port the server listens on (for a
+  loopback address, any of the three names), else 421: a web page whose name was pointed at this
+  computer (DNS rebinding) is refused. An `Origin` header, which browsers send, must be `http://`
+  that same address, else 403. Other clients send none.
+- Nothing is published and no other service is called: the server answers only what it is sent.
 
 ## Starting the server faster
 

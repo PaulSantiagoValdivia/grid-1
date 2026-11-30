@@ -13,7 +13,7 @@
 import { CanvasMissing } from '../draw/canvas'
 import type { PathRefused, Project } from '../fs/projectFiles'
 import { FontsMissing } from '../sheet/fonts'
-import type { ServerResource, ServerTool, ToolAnswer } from './protocol'
+import type { ResourceLink, ServerResource, ServerTool, ToolAnswer } from './protocol'
 import { PREVIEW_RESOURCE_MIME, PREVIEW_RESOURCE_URI } from '@ongrid/viewer/src/page/names'
 import { READ_TOOLS } from './readTools'
 import { reportProblemTool } from './reportTool'
@@ -210,17 +210,28 @@ function commonDescriptions(): ReadonlySet<string> {
   return common
 }
 
-export function serverTool(tool: GridTool, context: ToolContext): ServerTool {
+/**
+ * CMD-68: the links to the files a call wrote, given the tool's name and its answer's data.
+ * Only the HTTP server hands one in (`http.ts`); over stdio answers carry no links.
+ */
+export type LinkFiles = (tool: string, data: Record<string, unknown> | undefined) => readonly ResourceLink[]
+
+export function serverTool(tool: GridTool, context: ToolContext, linkFiles?: LinkFiles): ServerTool {
   // CMD-52: the list gives each tool short; grid_help gives it whole (toolDefinition).
   const definition = listedDefinition(tool, commonDescriptions())
   return {
     definition,
-    call: (raw, request) => answer(tool, raw, {
-      ...context,
-      ...(request?.protocolVersion === undefined ? {} : { protocolVersion: request.protocolVersion }),
-      // SHT-25: how far a long call has got, when the client asked.
-      ...(request?.progress === undefined ? {} : { progress: request.progress }),
-    }),
+    call: async (raw, request) => {
+      const made = await answer(tool, raw, {
+        ...context,
+        ...(request?.protocolVersion === undefined ? {} : { protocolVersion: request.protocolVersion }),
+        // SHT-25: how far a long call has got, when the client asked.
+        ...(request?.progress === undefined ? {} : { progress: request.progress }),
+      })
+      if (linkFiles === undefined || made.isError === true) return made
+      const links = linkFiles(tool.name, made.data)
+      return links.length === 0 ? made : { ...made, links }
+    },
   }
 }
 
@@ -229,10 +240,10 @@ export function serverTool(tool: GridTool, context: ToolContext): ServerTool {
  * a file answers with that reason. CMD-52: with groups, the tools of those groups only
  * (`grid mcp --tools`), grid_project and grid_help always.
  */
-export function projectTools(project: Project | PathRefused, groups?: readonly ToolGroup[]): ServerTool[] {
+export function projectTools(project: Project | PathRefused, groups?: readonly ToolGroup[], linkFiles?: LinkFiles): ServerTool[] {
   const listed = GRID_TOOLS.filter((tool) => inGroups(tool, groups))
   const context: ToolContext = { project, tools: { all: GRID_TOOLS, listed: new Set(listed.map((tool) => tool.name)), groups: groups === undefined ? null : [...groups] } }
-  return listed.map((tool) => serverTool(tool, context))
+  return listed.map((tool) => serverTool(tool, context, linkFiles))
 }
 
 /**
