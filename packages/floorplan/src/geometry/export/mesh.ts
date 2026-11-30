@@ -246,23 +246,28 @@ export function siteMesh(blocks: readonly SiteBlock[]): Mesh | null {
 
 /**
  * CNT-60: the ground as a surface facing up, at its level, lifted on a slope to the ground at each
- * point (`SceneGround.tilt`), open over its holes. Null when it has no piece.
+ * point (`SceneGround.tilt`), open over its holes. LVL-30: each of `facets` by its own tilt, when
+ * the ground has them. Null when it has no piece.
  */
-export function groundMesh(ground: Pick<SceneGround, 'level' | 'tilt' | 'pieces'>): Mesh | null {
+export function groundMesh(ground: Pick<SceneGround, 'level' | 'tilt' | 'pieces' | 'facets'>): Mesh | null {
   const points: Vec3[] = []
   const faces: Face[] = []
   const ring = (r: readonly (readonly [number, number])[]): Vec2[] => {
     const open = r.length > 1 && r[0]![0] === r.at(-1)![0] && r[0]![1] === r.at(-1)![1] ? r.slice(0, -1) : r
     return open.map(([x, y]) => ({ x, y }))
   }
-  const tilt = ground.tilt
-  const z = (p: Vec2): number => ground.level + (tilt === undefined ? 0 : tilt.at + tilt.x * p.x + tilt.y * p.y)
-  for (const [outer, ...holes] of ground.pieces) {
-    if (outer === undefined) continue
-    const { vertices, triangles } = triangulate(ring(outer), holes.map(ring))
-    const base = points.length
-    for (const v of vertices) points.push({ x: v.x, y: v.y, z: z(v) })
-    for (const [a, b, c] of triangles) faces.push([base + a, base + b, base + c])
+  // LVL-30: through spot levels, breaklines or pads, each planar piece lifted by its own tilt.
+  const sheets = ground.facets ?? [{ pieces: ground.pieces, tilt: ground.tilt }]
+  for (const sheet of sheets) {
+    const tilt = sheet.tilt
+    const z = (p: Vec2): number => ground.level + (tilt === undefined ? 0 : tilt.at + tilt.x * p.x + tilt.y * p.y)
+    for (const [outer, ...holes] of sheet.pieces) {
+      if (outer === undefined) continue
+      const { vertices, triangles } = triangulate(ring(outer), holes.map(ring))
+      const base = points.length
+      for (const v of vertices) points.push({ x: v.x, y: v.y, z: z(v) })
+      for (const [a, b, c] of triangles) faces.push([base + a, base + b, base + c])
+    }
   }
   return faces.length === 0 ? null : storable({ points, faces })
 }

@@ -237,6 +237,25 @@ function transforms(a: Box, b: Box): Array<{ likeness: Exclude<Likeness, null>; 
 
 const NEAR_M = 0.05
 
+/**
+ * MSG-38: the first part of a list with an id, as `find` gives it, from the list's parts by id,
+ * worked out once per list: a tall plan's openings are paired one by one.
+ */
+const firstById = new WeakMap<readonly { readonly id: string }[], ReadonlyMap<string, { readonly id: string }>>()
+
+function byId<T extends { readonly id: string }>(list: readonly T[], id: string): T | undefined {
+  let found = firstById.get(list) as ReadonlyMap<string, T> | undefined
+  if (found === undefined || !Object.isFrozen(list)) {
+    const map = new Map<string, T>()
+    for (const part of list) if (!map.has(part.id)) map.set(part.id, part)
+    found = map
+    if (Object.isFrozen(list)) firstById.set(list, map)
+    else return map.get(id)
+  }
+  return found.get(id)
+}
+
+
 function close(p: Vec2, q: Vec2, tolerance = NEAR_M): boolean {
   return Math.abs(p.x - q.x) <= tolerance && Math.abs(p.y - q.y) <= tolerance
 }
@@ -307,8 +326,8 @@ function resizedWords(list: readonly WallSizeChange[], display: Display): string
 
 /** Where an opening's middle is, on its wall's axis. */
 function openingAt(plan: FloorPlan, id: string): Vec2 | null {
-  const o = plan.openings.find((x) => x.id === id)
-  const wall = o && plan.walls.find((w) => w.id === o.wall)
+  const o = byId(plan.openings, id)
+  const wall = o && byId(plan.walls, o.wall)
   if (!o || !wall) return null
   const along = o.offset + o.width / 2
   if (wall.arc !== undefined) return curveFault(wall) === null ? wallPointAt(wall, along) : null
@@ -326,7 +345,7 @@ interface OpeningPair { a: string; b: string }
 
 /** The floor an opening is on: its wall's (C5). */
 function openingFloor(plan: FloorPlan, wallId: string): string {
-  return plan.walls.find((w) => w.id === wallId)?.floor ?? 'ground'
+  return byId(plan.walls, wallId)?.floor ?? 'ground'
 }
 
 /**
@@ -394,8 +413,8 @@ function openingMove(a: FloorPlan, b: FloorPlan, oa: Opening, ob: Opening, map: 
   const at = map(from)
   const distance = Math.hypot(to.x - at.x, to.y - at.y)
   if (distance <= samePlaceM + Math.abs(oa.width - ob.width) / 2) return null
-  const wa = a.walls.find((w) => w.id === oa.wall)
-  const wb = b.walls.find((w) => w.id === ob.wall)
+  const wa = byId(a.walls, oa.wall)
+  const wb = byId(b.walls, ob.wall)
   let how: MovedHow = 'plain'
   if (wa !== undefined && wb !== undefined) {
     if (samePlace(wa, wb, map)) how = 'along'
@@ -456,13 +475,13 @@ function namesOf(survey: Survey, sides: readonly [string, string]): [string, str
 
 function openingDelta(survey: Survey, id: string): OpeningDelta {
   const facts = survey.facts.openings.get(id)
-  const o = survey.plan.openings.find((x) => x.id === id)!
+  const o = byId(survey.plan.openings, id)!
   return { id, type: o.type, width: o.width, height: o.height, between: facts ? namesOf(survey, sideNames(facts)) : ['?', '?'] }
 }
 
 /** The room a door opens into, by name, or null when the plan does not say. */
 function opensInto(survey: Survey, id: string): string | null {
-  const o = survey.plan.openings.find((x) => x.id === id)
+  const o = byId(survey.plan.openings, id)
   const facts = survey.facts.openings.get(id)
   if (!o || o.type !== 'door' || o.swing === undefined || !facts) return null
   const [left, right] = namesOf(survey, sideNames(facts))
@@ -470,8 +489,8 @@ function opensInto(survey: Survey, id: string): string | null {
 }
 
 function sameDirection(a: FloorPlan, b: FloorPlan, wallA: string, wallB: string, map: Transform): boolean {
-  const wa = a.walls.find((w) => w.id === wallA)
-  const wb = b.walls.find((w) => w.id === wallB)
+  const wa = byId(a.walls, wallA)
+  const wb = byId(b.walls, wallB)
   if (!wa || !wb) return true
   const da = dirOf(wa, map)
   const db = dirOf(wb, (p) => p)
@@ -640,8 +659,8 @@ export function comparePlans(a: Survey, b: Survey, labels: readonly [string, str
     if (o.onlyA.length > 0 || o.onlyB.length > 0) continue
     // The same building has every opening the same size, and every door hung the same way.
     const alike = o.pairs.every(({ a: ia, b: ib }) => {
-      const oa = a.plan.openings.find((x) => x.id === ia)!
-      const ob = b.plan.openings.find((x) => x.id === ib)!
+      const oa = byId(a.plan.openings, ia)!
+      const ob = byId(b.plan.openings, ib)!
       const sized = Math.abs(oa.width - ob.width) < joint && Math.abs(oa.height - ob.height) < joint && Math.abs(oa.sill - ob.sill) < joint
       const plain = t.likeness === 'same' || t.likeness === 'moved'
       return sized && (!plain || (oa.swing === ob.swing && oa.hinge === ob.hinge) || !sameDirection(a.plan, b.plan, oa.wall, ob.wall, t.map))
@@ -705,8 +724,8 @@ export function comparePlans(a: Survey, b: Survey, labels: readonly [string, str
   let swingChanged: { id: string; detail: string } | undefined
   if (likeness === null) {
     for (const pair of paired.pairs) {
-      const oa = a.plan.openings.find((o) => o.id === pair.a)!
-      const ob = b.plan.openings.find((o) => o.id === pair.b)!
+      const oa = byId(a.plan.openings, pair.a)!
+      const ob = byId(b.plan.openings, pair.b)!
       const changes: string[] = []
       // WRT-29: a door turned into a window under its id, as the diff says it.
       if (oa.type !== ob.type) changes.push(english(said(`compare.opening.was.${oa.type}` as const)))
@@ -714,8 +733,8 @@ export function comparePlans(a: Survey, b: Survey, labels: readonly [string, str
       if (Math.abs(oa.height - ob.height) > joint) changes.push(`height ${oa.height.toFixed(2)} → ${ob.height.toFixed(2)} m`)
       if (Math.abs(oa.sill - ob.sill) > joint) changes.push(`sill ${oa.sill.toFixed(2)} → ${ob.sill.toFixed(2)} m`)
       // The walls may run the other way in the other plan: then left and right, start and end swap.
-      const wa = a.plan.walls.find((w) => w.id === oa.wall)
-      const wb = b.plan.walls.find((w) => w.id === ob.wall)
+      const wa = byId(a.plan.walls, oa.wall)
+      const wb = byId(b.plan.walls, ob.wall)
       const flipped = wa !== undefined && wb !== undefined && dirOf(wa, map).x * dirOf(wb, (p) => p).x + dirOf(wa, map).y * dirOf(wb, (p) => p).y < 0
       const swingA = oa.swing === undefined ? undefined : flipped ? (oa.swing === 'left' ? 'right' : 'left') : oa.swing
       const hingeA = oa.hinge === undefined ? undefined : flipped ? (oa.hinge === 'start' ? 'end' : 'start') : oa.hinge

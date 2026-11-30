@@ -324,6 +324,25 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
   "Baño" or "寝室" is stored as it is written and every reader shows it so. `$INSUNITS` is 6
   (metres) and `$MEASUREMENT` metric; the plan's own axes, 1:1, +Y up. A backslash, a caret and
   `%%` in a name are written so that a CAD program does not read them as codes.
+- **Grid's ids** (CMD-62). Everything in model space that draws a part says which, in extended
+  data (XDATA) under the application name `GRID`: `1001 GRID`, then a `1000` with the part's kind
+  (`wall`, `room`, `door`, `window`, `opening`, `item`, `column`, `grid`, `site`, `sketch`,
+  `note` or `floor`) and one `1000` for each id. It is on the entity itself: an insert (door,
+  window, room tag, fixture), an outline, a fill, a line, a text (a fact's among them).
+  Straight walls that touch are one outline and one fill, so an outline names every wall with a
+  face along it and a fill every wall of its outlines; a wall can be on several. An entity holds
+  16 KB of this at most: where the ids do not fit, a `1070` counts those not listed. Dimensions,
+  labels, the left-out note, the set-back lines, the plot's boundary, the sheet and what is inside
+  a block (one block serves many parts) carry none.
+- **Handles stay put** (CMD-62). A handle is worked out from the floor, the part, its id and the
+  entity's type, not from its place in the file, so after an edit a part whose entities are still
+  made of the same ids keeps their handles, and two exports can be compared or merged by handle.
+  An unchanged dimension keeps its handle and its block's name. A joined wall outline is keyed by
+  the walls it names: when an edit changes which walls make an outline (a new door cuts it, a wall
+  joins it), that outline and its fill get new handles, for the walls that did not change too. Two
+  things with the same key (two outlines naming the same walls) are told apart by their order. A
+  floor's id is part of the key, so renaming a floor's id changes its handles. The same plan still
+  gives the same bytes.
 - **Walls** are closed outlines, one per solid piece between openings, with their corners joined
   as the drawing joins them, on `GRID-WALLS-EXTERIOR` or `GRID-WALLS-INTERIOR`. Each wall is
   filled by a solid hatch on `GRID-WALLS-FILL`. A dividing line is one dashed line on
@@ -901,7 +920,9 @@ Grid writes its own words in, the label first. Left out, the plan's own `display
 English. Spanish writes figures with a decimal comma unless the plan's `display.decimal` says
 `point`. Room names stay as the plan writes them, and the codes in brackets stay as they are. The
 Spanish words are a draft translation, not reviewed yet; see [Languages](languages.md). A
-language Grid does not write is refused by name. `grid draw --section` and `--facade` take it too:
+language Grid lacks never fails the command: a tag with no words (`fr`) or a word that is no tag
+(`french`) gives the plan's own words, else English, and one line on standard error says so,
+naming the language. `grid draw --section` and `--facade` take it too:
 the section's title, level names, list of what Grid took and the line on standard error follow it,
 and the level marks keep their decimal point. `grid describe --length walk` walks the plan in the language, and
 `grid sheet` writes its figures in the plan's display units with the language's decimal mark

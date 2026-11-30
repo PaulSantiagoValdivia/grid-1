@@ -29,6 +29,10 @@
  * top is the roof's underside over its line (`wallTopProfile`), so a gable end is closed and a
  * mono-pitch extension's walls meet their roof.
  *
+ * LVL-31: a roof that states `over` stands over that part of its floor alone (`roofCover.ts`): its
+ * rectangle is that part's, and it cuts only a wall whose ends lie in the rectangle and whose middle
+ * lies in what it covers, and a room the greater part of whose floor does (`roofOverRoom`).
+ *
  * Pure, and never throws on a plan the schema read.
  */
 
@@ -43,7 +47,8 @@ import { cutOutline, inPieces, multiArea, ringOf, union } from './polygons'
 import { limit, tolerance } from './tolerances'
 import { wallAxis } from './wall'
 import type { Vec2 } from './vec2'
-import { roofFrame, roofSlope, roofTop, ridgeRunsOf, type RoofFrame } from '../types/roofFrame'
+import { inRoofFrame, roofFrame, roofSlope, roofTop, ridgeRunsOf, type RoofFrame } from '../types/roofFrame'
+import { inCover, roofCover } from './roofCover'
 import type { MultiPolygon } from 'polygon-clipping'
 import { said, type Said } from '../messages/say'
 
@@ -72,6 +77,11 @@ export interface RoofShapeOverFloor {
   readonly pitch: number
   /** LVL-20: the dormers that have a place on it, in the roof's order; one that has none is left out (the check names it). */
   readonly dormers: readonly DormerPlace[]
+  /**
+   * LVL-31: what the roof covers on plan, when it states `over` (`roofCover.ts`); null when it
+   * stands over the whole floor. Only the walls and rooms under it are cut to it.
+   */
+  readonly cover: MultiPolygon | null
 }
 
 /** Every plane that bounds the underside: the sloped ones, then the top as a level plane. */
@@ -112,7 +122,10 @@ export function floorRoofShape(plan: FloorPlan, floor: string): RoofShapeOverFlo
 function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
   const roof = (plan.floors ?? []).find((f) => f.id === floor)?.roof
   if (roof === undefined) return null
-  const frame = roofFrame(roofWalls(plan, floor))
+  // LVL-31: a roof over part of its floor stands on that part's rectangle, and covers it alone.
+  const over = roof.over === undefined ? null : roofCover(plan, floor, roof.over)
+  if (over !== null && over.pieces.length === 0) return null
+  const frame = roofFrame(over === null ? roofWalls(plan, floor) : over.lines)
   if (frame === null) return null
   const { east, north } = frame
   const at = (u: number, v: number): Vec2 => ({ x: u * east.x + v * north.x, y: u * east.y + v * north.y })
@@ -142,7 +155,8 @@ function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
     top: roofTop(roof, frame),
     slope: planes.length === 0 ? 0 : slope,
     pitch: planes.length === 0 ? 0 : (Math.atan(slope) * 180) / Math.PI,
-    dormers: []
+    dormers: [],
+    cover: over === null ? null : over.pieces
   }
   const dormers = (roof.dormers ?? []).flatMap((dormer) => {
     const place = dormerPlace(bare, dormer)
@@ -245,13 +259,24 @@ export interface WallTopPoint {
 
 const profiles = new WeakMap<Wall, { readonly shape: RoofShapeOverFloor; readonly profile: readonly WallTopPoint[] | null }>()
 
-/** Whether a point lies in the roof's rectangle, give or take `gap`. */
+/** Whether a point lies in the roof's rectangle, give or take `gap`, and in what it covers (LVL-31). */
 function underRoof(shape: RoofShapeOverFloor, p: Vec2): boolean {
-  const { frame } = shape
-  const u = p.x * frame.east.x + p.y * frame.east.y
-  const v = p.x * frame.north.x + p.y * frame.north.y
-  const slack = tolerance('gap')
-  return u >= frame.west - slack && u <= frame.eastEdge + slack && v >= frame.south - slack && v <= frame.northEdge + slack
+  return inRoofFrame(shape.frame, p, tolerance('gap')) && (shape.cover === null || inCover(shape.cover, p))
+}
+
+/**
+ * LVL-31: the roof over a room: the floor's roof, when the greater part of the room's floor lies in
+ * what it covers (all of it, on a roof over the whole floor); else null, and the room keeps its
+ * storey's height, as under the floor above.
+ */
+export function roofOverRoom(plan: FloorPlan, room: Room, index?: PlanIndex): RoofShapeOverFloor | null {
+  const shape = floorRoofShape(plan, floorOf(room))
+  if (shape === null || shape.cover === null) return shape
+  const outline = tryRoomShape(room, index ?? indexPlan(planForFloor(plan, floorOf(room))))
+  if (outline === null || outline.polygon.length < 3) return null
+  const pieces: MultiPolygon = [[ringOf(outline.polygon), ...outline.holes.map(ringOf)]]
+  const under = cutOutline('intersection', pieces, [shape.cover])
+  return under !== null && multiArea(under) > multiArea(pieces) / 2 ? shape : null
 }
 
 /**
@@ -327,7 +352,10 @@ function profileOf(shape: RoofShapeOverFloor, wall: Wall, height: number): reado
   } catch {
     return null
   }
-  if (!underRoof(shape, axis.start) || !underRoof(shape, axis.end)) return slopingTop(wall)
+  // LVL-31: its ends in the roof's rectangle, and its middle in what the roof covers.
+  const slack = tolerance('gap')
+  const middle = { x: (axis.start.x + axis.end.x) / 2, y: (axis.start.y + axis.end.y) / 2 }
+  if (!inRoofFrame(shape.frame, axis.start, slack) || !inRoofFrame(shape.frame, axis.end, slack) || (shape.cover !== null && !inCover(shape.cover, middle))) return slopingTop(wall)
   const length = axis.length
   // WRT-89: a sloping top of its own is one more bound, rising or falling along the wall.
   const own = hasSlopingTop(wall) && length > 0 ? (wall.heightEnd! - wall.height) / length : 0
@@ -714,7 +742,7 @@ export function roomHeadroom(plan: FloorPlan, which: string | Room, index?: Plan
   const shape = tryRoomShape(room, own)
   if (shape === null || shape.polygon.length < 3) return null
   const pieces: MultiPolygon = [[ringOf(shape.polygon), ...shape.holes.map(ringOf)]]
-  const roof = floorRoofShape(plan, floor)
+  const roof = roofOverRoom(plan, room, own)
   const offset = roomFloorOffset(room)
   const stated = room.height !== undefined && Number.isFinite(room.height) && room.height > 0 ? room.height : null
   const storey = floorElevations(plan).floors.get(floor)?.clearHeight ?? DEFAULT_STOREY_HEIGHT

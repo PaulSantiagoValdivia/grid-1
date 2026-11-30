@@ -51,11 +51,49 @@ describe('the language every tool takes', () => {
       expect(Object.hasOwn(properties, 'language'), tool.name).toBe(true)
     }
   })
+})
 
-  it('refuses a word that is no language tag, by name', async () => {
-    const reply = await b.call('grid_areas', { plan: 'casa.json', language: 'not a tag!' })
+describe('a language Grid lacks', () => {
+  const CALLS: readonly (readonly [string, Record<string, unknown>])[] = [
+    ['grid_check', { plan: 'house.json' }],
+    ['grid_view', { plan: 'house.json', kind: 'plan' }],
+    ['grid_describe', { plan: 'house.json' }],
+    ['grid_sheet', { plan: 'house.json', layout: 'client' }],
+    ['grid_areas', { plan: 'casa.json' }],
+    ['grid_measure', { plan: 'casa.json', what: 'room', room: 'salon' }],
+    ['grid_project', {}],
+  ]
+  const closing = (text: string): string[] => text.split('\n').filter((line) => /so this answer is in English|has no words in|are in English|in English yet|aún escribe/.test(line))
+
+  it.each(CALLS)('%s answers a word that is no tag in English, with one line naming it', async (tool, args) => {
+    for (const language of ['german', 'Deutsch']) {
+      const reply = await ok(tool, { ...args, language })
+      expect(closing(reply.text), reply.text).toEqual([`Grid knows no language by "${language}", so this answer is in English: name a language by its tag, such as es, de or pt-BR.`])
+      expect(reply.text).not.toContain('Superficie')
+    }
+  })
+
+  it.each(CALLS)('%s answers a tag Grid ships no words for in English, with one line naming it', async (tool, args) => {
+    const reply = await ok(tool, { ...args, language: 'de-AT' })
+    const lines = closing(reply.text)
+    expect(lines, reply.text).toHaveLength(1)
+    expect(lines[0]).toContain('"de"')
+  })
+
+  it('records no language on a plan written with a word that is no tag', async () => {
+    const reply = await ok('grid_write_rooms', { plan: 'named.json', rooms: CASA.join('\n'), language: 'german' })
+    expect(reply.data!['language']).toBeNull()
+    expect((file('named.json')['display'] as { language?: string } | undefined)?.language).toBeUndefined()
+  })
+
+  it.each([
+    ['grid_set_plan', { plan: 'house.json' }],
+    ['grid_words', { plan: 'house.json', output: 'check' }],
+  ] as const)('%s, which writes the language into the plan, refuses a word that is no tag, by name', async (tool, args) => {
+    const reply = await b.call(tool, { ...args, language: 'german' })
     expect(reply.isError).toBe(true)
     expect(reply.text).toContain('language takes a language tag')
+    expect(reply.text).toContain('"german"')
   })
 })
 
@@ -142,6 +180,18 @@ describe('the CSV tables in the plan\'s units', () => {
     expect(rooms[0]).toContain('height ft')
     const metres = (await ok('grid_areas', { plan: 'house.json', format: 'csv' })).text.split('\n')
     expect(metres[0]).toContain('across m,up m,net m2')
+  })
+})
+
+describe('the closing line on an answer that is rooms text or a CSV table (MSG-39)', () => {
+  it('is a comment in rooms text, which reads back, and a row of one cell in a CSV table', async () => {
+    for (const language of ['german', 'de']) {
+      const rooms = (await ok('grid_describe', { plan: 'house.json', as: 'rooms', language })).text
+      expect(rooms.split('\n').at(-1)).toMatch(/^# /)
+      await ok('grid_write_rooms', { plan: `back-${language}.json`, rooms })
+      const csv = (await ok('grid_areas', { plan: 'house.json', format: 'csv', language })).text.split('\n')
+      expect(csv.at(-1)).toMatch(/^"[^"]*(""[^"]*)*"$/)
+    }
   })
 })
 

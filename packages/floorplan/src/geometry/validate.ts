@@ -21,6 +21,7 @@ import type { FloorPlan, Opening, PlanIndex, Wall } from './plan'
 import { indexPlan, openingsOf, roomWallIds } from './plan'
 import { keptFor } from './kept'
 import { floorOf, isFloorSlice, planFloors } from './floors'
+import { keptByContent } from './sameContent'
 import { statedOpening, throughIssues, wallRise, wallStandsOn } from './through'
 import { stackingIssues } from './stacking'
 import { sameSpaceIssues } from './sameSpace'
@@ -56,6 +57,7 @@ import { DOOR_KINDS, WINDOW_KINDS } from '../types/floorplan'
 import { expandPatterns } from './patterns'
 import type { PlanState } from './phases'
 import { idsInPhase, phaseClashes, planHasPhases, planInState } from './phases'
+import { roofCover } from './roofCover'
 import { dormerPlace, floorRoofShape, risesToRoof, roofOverWall, rooflightPlace, topBetween, wallPeak, wallTopProfile } from './roofs'
 import { roomZones } from './zones'
 import { plotBoundary, ringFault } from './plot'
@@ -1270,9 +1272,17 @@ function validateRoofs(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<st
     if (seen.has(floor.id)) continue
     seen.add(floor.id)
     if (floor.roof === undefined || !plan.walls.some((wall) => floorOf(wall) === floor.id)) continue
+    const floorName = name(floor.name || floor.id)
+    // LVL-31: a roof over part of its floor: each room it names that is not on the floor, and a
+    // roof that covers none of it.
+    const over = floor.roof.over === undefined ? null : roofCover(plan, floor.id, floor.roof.over)
+    const misplaced = (problem: Said): void => {
+      issues.push(issue('floor', floor.id, 'floor/roof-over-misplaced', said('issue.floor/roof-over-misplaced', { floor: floorName, problem }), 'warning'))
+    }
+    for (const room of over?.left ?? []) misplaced(said('issue.floor/roof-over-misplaced.room', { room: name(room) }))
+    if (over !== null && over.pieces.length === 0) misplaced(said('issue.floor/roof-over-misplaced.nothing'))
     const shape = floorRoofShape(plan, floor.id)
     if (shape === null) continue
-    const floorName = name(floor.name || floor.id)
     for (const rooflight of floor.roof.rooflights ?? []) {
       const place = rooflightPlace(shape, rooflight)
       if (!('problem' in place)) continue
@@ -1361,13 +1371,23 @@ export function validatePlan(
   options: ValidateOptions = {}
 ): ValidationResult {
   // CMD-51: a frozen plan's validation is kept with it, for its own index and plain options.
-  if (Object.isFrozen(plan) && index === indexPlan(plan) && Object.keys(options).every((key) => key === 'spaces')) {
-    const kept = keptFor(plan, `validate ${options.spaces !== false}`, () => validated(plan, index, options))
+  // MSG-38: what the reader left out is a plain option too, named in the key by its content.
+  if (Object.isFrozen(plan) && index === indexPlan(plan) && Object.keys(options).every((key) => KEPT_OPTIONS.has(key))) {
+    // MSG-38: and by the plan's content, so a floor a change left as it was, or the plan the last
+    // change wrote read again, is not checked again.
+    const walls = [...(options.leftOutWalls ?? [])]
+    const parts = options.leftOutParts ?? []
+    const leftOut = walls.length === 0 && parts.length === 0 ? '' : ` ${JSON.stringify([walls, parts])}`
+    const key = `validate ${options.spaces !== false}${leftOut}`
+    const kept = keptFor(plan, key, () => keptByContent(plan, key, () => validated(plan, index, options)))
     // A set is not frozen: each caller is given its own.
     return { issues: kept.issues, broken: new Set(kept.broken) }
   }
   return validated(plan, index, options)
 }
+
+/** The options a frozen plan's validation is kept for (`validatePlan`). */
+const KEPT_OPTIONS: ReadonlySet<string> = new Set(['spaces', 'leftOutWalls', 'leftOutParts'])
 
 function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions): ValidationResult {
   if (options.tolerances !== undefined && Object.keys(options.tolerances).length > 0) {

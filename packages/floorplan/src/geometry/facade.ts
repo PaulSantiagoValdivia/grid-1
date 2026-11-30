@@ -997,12 +997,17 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
       // LVL-6: a sloped roof, plane by plane: each edge as a band that follows the slope, and each
       // plane that comes down toward the side as a surface, its top face.
       // VEW-12: each band and each plane's edge says which edge of the roof it is.
-      const { thickness, pieces: roofPieces } = env.roof
+      const { thickness, flat } = env.roof
+      // LVL-31: beside a roof over part of the floor, the rest is Grid's flat roof, drawn as one.
+      const roofPieces = flat === undefined ? env.roof.pieces : (cutOutline('difference', env.roof.pieces, [flat.pieces]) ?? env.roof.pieces)
       const outline = env.outline
       const shape = floorRoofShape(plan, floor.id)
       // LVL-29: a roof that states its overhang has it in its pieces already.
       const expanded = shape !== null && shape.planes.length > 0 && overhangSides(shape.roof) === null ? roofOverhang(roofPieces, outline) : roofPieces
       const projected = shape !== null && expanded !== roofPieces ? roofFacetsOver(shape, expanded, env.roof.rooflights) : []
+      if (flat !== undefined && projected.length > 0) {
+        for (const edge of edgesFacing(flat.pieces, direction)) add({ kind: 'roof', floor: floor.id, wall: null, points: band(edge.a, edge.b, flat.bottom, flat.bottom, thickness), openings: [] })
+      }
       const perimeter = projected.length > 0 ? expanded : roofPieces
       for (const facet of projected.length > 0 ? projected : env.roof.facets.filter((f) => f.part === undefined)) {
         const at = (p: Vec2): number => storey.floorLevel + planeAt(facet.plane, p)

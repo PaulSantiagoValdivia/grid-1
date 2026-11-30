@@ -29,7 +29,7 @@ import {
   type TapedRow
 } from '@ongrid/floorplan/geometry'
 import { en, isSaid, joined, labelOfUse, name, num, say, sayValue, said, valuesData, type Language, type MessageKey, type Said, type SayOptions, type Value, type Values } from '@ongrid/floorplan/messages'
-import { ROOM_USES, type RoomUse } from '@ongrid/floorplan/types/floorplan'
+import { BUILDING_TYPES, ROOM_USES, type RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { RULE_READ_FOR } from '../checks/catalogue'
 import { buildingKindsSaid, buildingTypeSaid, findingReadFor, type BuildingKind } from '../checks/figures'
 import { saids as figureSaids } from '../checks/messages'
@@ -622,6 +622,8 @@ export const CODES = {
   'floor/dormer-misplaced': {},
   // LVL-29: a canopy or a brise-soleil with no outside wall on its side.
   'floor/roof-part-misplaced': {},
+  // LVL-31: a roof over part of its floor that names a room not on it, or covers none of it.
+  'floor/roof-over-misplaced': {},
   'floor/size-question': {},
   'floor/spaces-unknown': {},
   'floor/overlaps-unknown': {},
@@ -852,6 +854,10 @@ export const CODES = {
   },
   'floor/not-checked-escapes-for-building': {
     values: (s): Values => ({ wording: figureSaids.floorNotForBuilding(s.floorName, 'Escape openings', buildingKindsSaid(ruleReadFor(s)), buildingTypeSaid(s.notice?.building)), ...buildingValues(s) })
+  },
+  // ARE-85: what the building is, asked when rooms written as a home's are named as no home's room is.
+  'plan/not-checked-building-kind': {
+    values: (s): Values => ({ wording: figureSaids.kindNotSaid(s.names), rooms: joined(s.names.map(name), 'join.comma'), count: s.names.length, kinds: BUILDING_TYPES.join(', ') })
   },
   // MSG-2: what a check skipped, said where it used to pass in silence.
   'floor/not-checked-above-escape-storeys': {

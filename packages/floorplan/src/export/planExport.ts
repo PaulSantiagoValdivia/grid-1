@@ -29,6 +29,7 @@ import { planMaterials, storeySurfaces, type PlanMaterial } from '../geometry/ex
 import { DEFAULT_STOREY_HEIGHT } from '../geometry/elevations'
 import { viewCameras, type GlbDoorMode, type GlbWallMode } from '../geometry/export/glbNodes'
 import type { Vec2 } from '../geometry/vec2'
+import type { SceneGround } from '../geometry/groundPlane'
 import { planOrientation } from '../geometry/orientation'
 import { planPlace, type PlanSun } from '../geometry/sunShade'
 import type { Scene3D } from '../geometry/scene3d'
@@ -239,15 +240,19 @@ function glbSite(plan: FloorPlan, at: readonly [number, number]): BuildingGlbOpt
   const [dx, dy] = at
   if (dx === 0 && dy === 0) return { ground, blocks }
   const shift = (p: Vec2): Vec2 => ({ x: p.x - dx, y: p.y - dy })
+  const movedTilt = (tilt: NonNullable<SceneGround['tilt']>): NonNullable<SceneGround['tilt']> => ({ ...tilt, at: tilt.at + tilt.x * dx + tilt.y * dy })
+  const movedPieces = (pieces: SceneGround['pieces']): SceneGround['pieces'] => pieces.map((polygon) => polygon.map((ring) => ring.map(([x, y]): [number, number] => [x - dx, y - dy])))
   const moved = ground === null
     ? null
     : {
         level: ground.level,
         // The slope's rise at a point is read where the point was.
-        ...(ground.tilt === undefined ? {} : { tilt: { ...ground.tilt, at: ground.tilt.at + ground.tilt.x * dx + ground.tilt.y * dy } }),
-        pieces: ground.pieces.map((polygon) => polygon.map((ring) => ring.map(([x, y]): [number, number] => [x - dx, y - dy])))
+        ...(ground.tilt === undefined ? {} : { tilt: movedTilt(ground.tilt) }),
+        pieces: movedPieces(ground.pieces),
+        // LVL-30: each planar piece of the ground moved the same way.
+        ...(ground.facets === undefined ? {} : { facets: ground.facets.map((f) => ({ pieces: movedPieces(f.pieces), tilt: movedTilt(f.tilt) })) })
       }
-  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift) })) }
+  return { ground: moved, blocks: blocks.map((block) => ({ ...block, outline: block.outline.map(shift), ...(block.holes === undefined ? {} : { holes: block.holes.map((hole) => hole.map(shift)) }) })) }
 }
 
 /** CNT-58: the GLB's north and sun options, each only when there is one. */

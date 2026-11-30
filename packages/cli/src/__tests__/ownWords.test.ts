@@ -60,7 +60,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: four more, the help of --what, --csv, --units and --decimal.
   'packages/cli/src/command/export.ts': [39, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
-  'packages/cli/src/command/language.ts': [2, 'command'],
+  // MSG-39: one fewer, a word that is no language tag is answered, not refused.
+  'packages/cli/src/command/language.ts': [1, 'command'],
   // CMD-43: three more, the --from refusals.
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
@@ -140,7 +141,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-49: seven more, the ground on a slope set, said and refused.
   // VEW-88: eight more, the streets' names set, kept, dropped and refused.
   // VEW-91: fourteen more, a pond or lake added, moved, resized and removed, and its refusals.
-  'packages/cli/src/edit/site.ts': [66, 'notYet'],
+  // LVL-30: five more, the breaklines' and pads' receipts and a level inside a pad not met.
+  'packages/cli/src/edit/site.ts': [71, 'notYet'],
   // VEW-67: the trace image's receipts and refusals.
   'packages/cli/src/edit/trace.ts': [21, 'notYet'],
   // CNT-46: the bays' and the ramp's receipts and refusals.
@@ -201,7 +203,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-44: 23 more, grid_fill_room's help.
   // CMD-50: one more, grid_stretch's help on a building turned on the drawing.
   // CNT-61: six more, grid_place_item's list of entries and its refusals.
-  'packages/cli/src/mcp/editTools.ts': [144, 'tools'],
+  // CNT-63: five more, items and item_kinds on the merge, split and rename and their help.
+  'packages/cli/src/mcp/editTools.ts': [149, 'tools'],
   // WRT-74: grid_set_facts, its help and its argument checks.
   'packages/cli/src/mcp/factsTool.ts': [13, 'tools'],
   // CNT-51: grid_set_finishes, its help and its argument checks.
@@ -213,7 +216,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-42: grid_set, its help and its argument checks.
   // WRT-79: two more, the roof argument and its refusal.
   // LVL-29: six more, the roofPart argument, its refusals and the overhang in the roof argument.
-  'packages/cli/src/mcp/setTool.ts': [21, 'tools'],
+  // LVL-31: six more, roofOver's description and its refusals.
+  'packages/cli/src/mcp/setTool.ts': [27, 'tools'],
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
   'packages/cli/src/mcp/outdoorRulesArg.ts': [12, 'tools'],
   'packages/cli/src/mcp/previewTools.ts': [39, 'tools'],
@@ -251,7 +255,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-81: six more, a route from a point or a farthest point: floor, start and their refusals.
   // VEW-91: two more, grid_measure's levels and its refusal.
   // WRT-90: one more, a site thing measured that cannot be drawn.
-  'packages/cli/src/mcp/readTools.ts': [436, 'tools'],
+  // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
+  'packages/cli/src/mcp/readTools.ts': [441, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -276,7 +281,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/seenTool.ts': [16, 'tools'],
   // CMD-38: two more, the rooms grammar resource's title and description.
   // MSG-34: one more, the refusal of a language that is no language tag.
-  'packages/cli/src/mcp/serveTools.ts': [4, 'tools'],
+  // MSG-39: one fewer, that refusal is gone.
+  'packages/cli/src/mcp/serveTools.ts': [3, 'tools'],
   // CMD-38: the whole rooms grammar, by topic, for the agent.
   // WRT-74: one more, the example of a room line with its number and facts.
   // CNT-41: four more, the site's lines.
@@ -297,7 +303,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-88: two more, street_names's help and its refusal.
   // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
   // WRT-90: two more, the rest of the ground's kinds and what measures them.
-  'packages/cli/src/mcp/siteTools.ts': [71, 'tools'],
+  // LVL-30: five more, the breaklines and pads arguments, their refusals and the tool's words on them.
+  'packages/cli/src/mcp/siteTools.ts': [76, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -326,7 +333,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: a table written as a file: its refusals of floor all, out, state and an unknown tool.
   'packages/cli/src/mcp/tableExport.ts': [5, 'tools'],
   // MSG-24: grid_words, its description, arguments, answers, refusals and the hint other answers add.
-  'packages/cli/src/mcp/wordsTool.ts': [31, 'tools'],
+  // MSG-39: two fewer, the hint other answers add moved to mcp/closingLine.ts.
+  'packages/cli/src/mcp/wordsTool.ts': [29, 'tools'],
+  // MSG-39: the two wordings of that hint, moved from wordsTool.ts.
+  'packages/cli/src/mcp/closingLine.ts': [2, 'tools'],
   // MSG-33: one more, the head of a refusal that lists every fault of a call.
   // CNT-61: two more, an entry of a list argument refused.
   'packages/cli/src/mcp/toolkit.ts': [31, 'agent'],
@@ -478,7 +488,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-88: two more, what a bay window's figures decide when its line states none.
   // VEW-91: three more, the descriptions of a water body's drawn depth and its steps.
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [462, 'developer'],
+  // VEW-93: four more, the presentation look's posts, shadow and tilt.
+  // LVL-30: one more, what groundSplitsMost decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [467, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -528,7 +540,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-29: one more, the most parts one roof lists, as the dormers' is worded.
   // VEW-91: four more, a water body's schema refusals.
   // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
-  'packages/floorplan/src/types/floorplan.ts': [75, 'notYet'],
+  // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
+  // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
+  'packages/floorplan/src/types/floorplan.ts': [80, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -732,6 +746,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/WRT-89.md).
     // and WRT-90 2: the site things' schema refusals (types/floorplan.ts 3, less the site answer's things line 1),
     // within the ceiling (odd/tasks/WRT-90.md).
+    // and LVL-30 15: breaklines and pads set and said (edit/site.ts 5, mcp/siteTools.ts 5), the schema's
+    // refusals (types/floorplan.ts 4) and what groundSplitsMost decides (geometry/tolerances.ts 1),
+    // within the ceiling (odd/tasks/LVL-30.md).
     // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
     expect(left).toBeLessThanOrEqual(2806)
   })
