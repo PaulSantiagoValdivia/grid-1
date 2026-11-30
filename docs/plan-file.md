@@ -13,7 +13,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`
 - [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
 - [Slabs, roofs, ceilings and the ground](#slabs-roofs-ceilings-and-the-ground): `opening/below-ground`
-- [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `wall/under-roof`, `opening/missing-wall`
+- [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `wall/under-roof`, `opening/missing-wall`
 - [A floor outline before the walls](#a-floor-outline-before-the-walls): `floor/past-outline`; massing, storeys, homes and parking spaces
 - [Floor no room claims](#floor-no-room-claims): `floor/unclaimed`, `room/space-mismatch`, `room/not-enclosed`, `floor/spaces-unknown`
 - [Rooms that overlap, and rooms inside rooms](#rooms-that-overlap-and-rooms-inside-rooms): `room/overlap`, `room/inside-no-host`, `room/overlap-unknown`, `floor/overlaps-unknown`
@@ -621,6 +621,7 @@ flat on the floor's walls, as above.
 | `roof.ridgeRuns` | A gable's only: `east-west` or `north-south`, along the drawing's sides. Unstated, along the longer sides |
 | `roof.highSide` | A mono-pitch roof's, and needed there: the side it rises to, `north`, `east`, `south` or `west` |
 | `roof.rooflights` | Windows in the slope: each an `id`, `at` (its middle on the plan), `width` along the slope's eaves and `length` up the slope, both measured on the slope |
+| `roof.over` | The part of the floor the roof stands over (LVL-31): `"open"`, the part with no floor of a higher level over it; `{ "rooms": ["kitchen"] }`, those rooms of the floor and their walls; or `{ "outline": [[0, 8], [6, 8], [6, 12], [0, 12]] }`, that outline. Unstated, the whole floor |
 | `roof.dormers` | Dormers standing out of a slope (LVL-20): each an `id`, `shape` (`box` or `gable`), `at` (the middle of its front on the plan), `width` (its front's), `height` (above the floor's level: a box dormer's flat ceiling, the top of a gable dormer's sides) and, optionally, `depth` (on plan, up the slope from its front; unstated, until it meets the roof) and `pitch` (a gable dormer's own; unstated, the roof's). Sections draw them and the headroom counts the floor under them; the 3D model, elevations, exports and take-off do not show them yet (`floor/dormers-not-drawn`) |
 
 Where the roof stands: its eaves run round the smallest rectangle that holds the lines of the
@@ -629,6 +630,20 @@ them, so a plan drawn off the drawing's axes gets a roof square to its walls. A 
 rise from the two sides along its ridge, a hip's four from all four sides at one pitch, a
 mono-pitch roof's one from the side opposite its high side. Over an L or a T the planes cover the
 whole rectangle: there are no valleys yet.
+
+A roof over part of the floor (`over`, LVL-31) stands on that part's rectangle instead: the floor's
+outside walls whose middle lies in the open part (its own edges when none does), the walls its
+rooms name, or the outline's edges. So a mono-pitch roof over a single-storey extension at the back
+of a two-storey house rises across the extension, not the house, and nothing of it shows under the
+first floor. Only the walls (both ends in its rectangle, the middle in what it covers) and the rooms
+(the greater part of their floor) under it are cut to it; the rest of the floor keeps its heights,
+and where it too has nothing above, Grid lays its flat roof there at the floor's clear height,
+beside the stated one. A wall with no height takes the roof's top only inside its rectangle; under
+`open`, which is worked out from the floors' outlines, every such wall takes its floor's height, and
+a wall stated `exterior` still rises to the roof. A room `over` names that is not on the floor is
+left out, and a roof that covers none of its floor is not laid (`floor/roof-over-misplaced`).
+`grid_set` takes it as `roofOver`: `open`, `rooms kitchen utility`, `outline 0,8 6,8 6,12 0,12`, or
+`whole`. Rooms text has no words for it yet: its read-back keeps such a roof on a `raw floor` line.
 
 What it cuts:
 

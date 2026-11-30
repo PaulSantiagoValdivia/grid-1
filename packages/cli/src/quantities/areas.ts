@@ -13,7 +13,7 @@
  * are in no figure.
  */
 import { planPlace } from '@ongrid/rules'
-import { MEASURES, PHASE_WORDS, floorOf, floorRoofShape, headroomBands, planMarks, roomHeadroom, wallSureness, type GrossMeasure, type HeadroomBand, type MeasureRule, type ReaderMeasure, type RoomLeftOut } from '@ongrid/floorplan/geometry'
+import { MEASURES, PHASE_WORDS, floorOf, floorRoofShape, headroomBands, roofOverRoom, planMarks, roomHeadroom, wallSureness, type GrossMeasure, type HeadroomBand, type MeasureRule, type ReaderMeasure, type RoomLeftOut } from '@ongrid/floorplan/geometry'
 import { english, joined, name, num, said } from '@ongrid/floorplan/messages'
 import { FLAT_AREA_RULE, planAreaFigures, type ApartAreaFigure, type FlatAreaFigure, type OutdoorAreaFigure, type OutdoorWeight, type PlanAreaFigures } from '@ongrid/floorplan/geometry/areas'
 import type { PartyWallArea } from '@ongrid/floorplan/geometry/partyWalls'
@@ -359,7 +359,8 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
   const headroomOf = (floor: string, id: string, net: number | null): Pick<RoomArea, 'headroom'> => {
     if (net === null || floorRoofShape(survey.plan, floor) === null) return {}
     const room = survey.plan.rooms.find((r) => r.id === id && floorOf(r) === floor)
-    const found = room === undefined ? null : roomHeadroom(survey.plan, room)
+    // LVL-31: a room outside what a roof over part of its floor covers has no band of its own.
+    const found = room === undefined || roofOverRoom(survey.plan, room) === null ? null : roomHeadroom(survey.plan, room)
     return found === null ? {} : { headroom: { bands: found.bands, lowest: found.lowest, highest: found.highest } }
   }
   const doubts = roomDoubts(survey.plan, figures.floors.map((f) => f.floor))

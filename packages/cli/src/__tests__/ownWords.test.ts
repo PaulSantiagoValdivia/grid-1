@@ -215,7 +215,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-42: grid_set, its help and its argument checks.
   // WRT-79: two more, the roof argument and its refusal.
   // LVL-29: six more, the roofPart argument, its refusals and the overhang in the roof argument.
-  'packages/cli/src/mcp/setTool.ts': [21, 'tools'],
+  // LVL-31: six more, roofOver's description and its refusals.
+  'packages/cli/src/mcp/setTool.ts': [27, 'tools'],
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
   'packages/cli/src/mcp/outdoorRulesArg.ts': [12, 'tools'],
   'packages/cli/src/mcp/previewTools.ts': [39, 'tools'],
@@ -539,7 +540,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: four more, a water body's schema refusals.
   // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
   // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
-  'packages/floorplan/src/types/floorplan.ts': [79, 'notYet'],
+  // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
+  'packages/floorplan/src/types/floorplan.ts': [80, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],

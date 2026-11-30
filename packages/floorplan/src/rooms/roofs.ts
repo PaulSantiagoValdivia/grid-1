@@ -319,9 +319,12 @@ export function rooflightOfWords(t: readonly string[], at: number, plain: PlainN
 /** Whether an id is written back as a word, as the stair and item lines check theirs. */
 const readable = (id: string): boolean => /^[A-Za-z0-9._-]+$/.test(id) && plainId(id) === id
 
-/** Whether the read-back writes this roof as roof and rooflight lines: no dormers, readable ids. */
+/**
+ * Whether the read-back writes this roof as roof and rooflight lines: no dormers, readable ids.
+ * LVL-31: and no `over`, which the roof line has no words for, so the floor keeps it in raw floor.
+ */
 export function roofHasLines(roof: Roof): boolean {
-  if ((roof.dormers ?? []).length > 0) return false
+  if ((roof.dormers ?? []).length > 0 || roof.over !== undefined) return false
   const ids = (roof.rooflights ?? []).map((r) => r.id)
   const parts = (roof.parts ?? []).map((p) => p.id)
   return [...ids, ...parts].every(readable) && new Set(ids).size === ids.length && new Set(parts).size === parts.length
