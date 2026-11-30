@@ -147,6 +147,7 @@ is not asked whether it was typed in feet.
 | `stairStepLength` | limit | 0.63 m | A stair that states no number of risers gets the number that brings twice the riser plus the going nearest this |
 | `stairSnap` | tolerance | 0.05 m | A flight or landing drawn in a section within this of a wall or a slab it faces is drawn touching it, so the cut is one outline with no sliver of white between them (VEW-57) |
 | `stairWaist` | limit | 0.15 m | How thick a flight of stairs is drawn in a section, under the roots of its steps and square to its slope, and a landing, at least one riser: the plan states no waist (VEW-11) |
+| `stairGoingLeast` | limit | 0.15 m | Grid's own size, not a code figure: a stair whose treads are shallower on its walking line is questioned (`stair/going-short`, LVL-35) |
 | `planCutHeight` | limit | 1.2 m | How high above a floor its plan is cut: a stair rising from the floor is drawn solid up to this height, with a break line there, and dashed above (SHT-11) |
 | `plinthLeast` | tolerance | 0.005 m | A floor on the ground whose slab stands higher than this above the site's stated ground is carried down to the ground on a plinth in its sections and facades (VEW-16); lower, it stands at the ground |
 | `buriedSlabAboveGround` | tolerance | 0.3 m | A flat roof over a floor whose floor stands below the ground, with its top no higher than this above the ground, is a buried slab with the soil over it in the take-off, not a roof (ARE-77) |

@@ -299,6 +299,12 @@ export const en = {
     'Stair {stair} starts on {floor} in no room, so it joins nothing there and the way-out check does not go up or down it. Draw the room it starts from, or move the end of its walking line into one.',
   'issue.stair/end-in-no-room.arrives':
     'Stair {stair} arrives on {floor} in no room, so it joins nothing there and the way-out check does not go up or down it. Draw the room it arrives in, or move the end of its walking line into one.',
+  'issue.stair/arc-ends-apart':
+    'Stair {stair} turns {sweep}° round {centre} from its foot, which takes its walking line to {meant}, but its head is at {end}, {apart} m off; it is left out. Move its head there, or give the sweep that reaches it.',
+  'issue.stair/arc-too-tight':
+    'Stair {stair} curves round {centre} with its walking line {radius} m from the centre, less than half its width ({width} m), so its inner edge would cross the centre; it is left out. Give a larger radius or a narrower stair.',
+  'issue.stair/going-short':
+    'Stair {stair} has treads {going} m deep on its walking line, shorter than the {least} m Grid draws a stair with at least; is it a ladder or an escalator? Give it more length, fewer risers, or say what it is.',
 
   // ── Fixtures (items.ts, use.ts) ─────────────────────────────────────────────────────────────
   'issue.part.Item.toilet': 'Toilet {id}',
@@ -900,6 +906,8 @@ export const en = {
   'read.unit.ft': 'feet',
   'read.unit.in': 'inches',
   'read.arc.sweep': 'A sweep is the angle the wall turns through round its centre, in degrees: more than 0 and at most 360 either way',
+  'read.stair.arcSweep': 'A stair\'s sweep is the angle its walking line turns through round its centre, in degrees: more than 0 and at most {most} either way',
+  'read.stair.arcRun': 'A curved stair\'s run has two points, its foot and its head, joined by its arc',
   'thing.plan': 'The plan',
   'thing.floor': 'Floor {id}',
   'thing.wall': 'Wall {id}',
@@ -1309,6 +1317,15 @@ export const en = {
   'line.stair/duplicate-id.says': '{label} shares its id with another stair',
   'line.stair/duplicate-id.needed': 'an id of its own for each stair',
   'line.stair/duplicate-id.fix': 'Give the second stair another id; until then it is left out.',
+  'line.stair/arc-ends-apart.says': '{label} does not end where its curve takes it',
+  'line.stair/arc-ends-apart.needed': 'a head on the circle where the sweep takes the foot round the centre',
+  'line.stair/arc-ends-apart.fix': 'Move its head to where the curve reaches, or give the sweep that reaches it.',
+  'line.stair/arc-too-tight.says': '{label} curves tighter than half its width',
+  'line.stair/arc-too-tight.needed': 'a walking line at least half the stair\'s width from the centre',
+  'line.stair/arc-too-tight.fix': 'Give a larger radius or a narrower stair.',
+  'line.stair/going-short.says': '{label} has treads shorter than Grid draws a stair with',
+  'line.stair/going-short.needed': 'treads at least as deep as Grid\'s own least going on the walking line',
+  'line.stair/going-short.fix': 'Lengthen the walking line or state fewer risers; a ladder or an escalator is not a stair.',
   'line.item/too-large.says': '{label} has a number Grid does not accept',
   'line.item/too-large.needed': 'finite numbers within the size Grid accepts',
   'line.item/too-large.fix': 'Give its place, size and height in metres, and its turn in degrees.',

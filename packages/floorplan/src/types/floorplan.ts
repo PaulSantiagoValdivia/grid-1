@@ -1810,6 +1810,22 @@ export function withRunFromEnds(raw: unknown): unknown {
   return { ...rest, run: [start, end] }
 }
 
+/** LVL-35: the most a curved stair may turn, either way, in degrees: three whole turns. */
+export const STAIR_SWEEP_MAX = 1080
+
+/**
+ * LVL-35: what makes a stair curved or spiral. Its walking line is the arc round `centre` from
+ * the stair's first point, turning `sweep` degrees (counter-clockwise positive, as a curved wall's
+ * C21), to its second; its radius is the distance from the centre to the first point. A sweep
+ * may pass a whole turn: a spiral that turns more than once between its two floors.
+ */
+export const StairArcSchema = z.object({
+  centre: Vec2,
+  sweep: finite().refine((value) => value !== 0 && Math.abs(value) <= STAIR_SWEEP_MAX, {
+    message: english(said('read.stair.arcSweep', { most: STAIR_SWEEP_MAX })),
+  }),
+})
+
 export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   id: text('id'),
   name: text('name').optional(),
@@ -1835,6 +1851,14 @@ export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   // How many risers, when the design has chosen. Unstated, Grid works it out from the rise and
   // the walking line's length. Optional and never defaulted.
   risers: z.number().int().positive().optional(),
+  // LVL-35: a curved or spiral stair: its walking line runs from `run`'s first point round
+  // `arc.centre` by `arc.sweep` to its second, one curved flight with no landing. Its `run` has
+  // two points. Optional and never defaulted (version 1).
+  arc: StairArcSchema.optional(),
+}).superRefine((stair, ctx) => {
+  if (stair.arc !== undefined && stair.run.length !== 2) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['run'], message: english(said('read.stair.arcRun')) })
+  }
 }))
 
 /**

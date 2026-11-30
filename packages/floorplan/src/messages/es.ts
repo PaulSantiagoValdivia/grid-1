@@ -312,6 +312,12 @@ export const es: Messages = {
     'La escalera {stair} sale de {floor} fuera de toda estancia, así que allí no une nada y la comprobación de salidas no sube ni baja por ella. Dibuje la estancia de la que sale, o lleve el extremo de su línea de huella dentro de una.',
   'issue.stair/end-in-no-room.arrives':
     'La escalera {stair} llega a {floor} fuera de toda estancia, así que allí no une nada y la comprobación de salidas no sube ni baja por ella. Dibuje la estancia a la que llega, o lleve el extremo de su línea de huella dentro de una.',
+  'issue.stair/arc-ends-apart':
+    'La escalera {stair} gira {sweep}° en torno a {centre} desde su arranque, lo que lleva su línea de huella a {meant}, pero su llegada está en {end}, a {apart} m; se excluye. Lleve su llegada allí, o dé el giro que la alcanza.',
+  'issue.stair/arc-too-tight':
+    'La escalera {stair} gira en torno a {centre} con su línea de huella a {radius} m del centro, menos de la mitad de su anchura ({width} m), así que su borde interior cruzaría el centro; se excluye. Dé un radio mayor o una escalera más estrecha.',
+  'issue.stair/going-short':
+    'La escalera {stair} tiene huellas de {going} m en su línea de huella, menos de los {least} m con que Grid dibuja una escalera como mínimo; ¿es una escala o una escalera mecánica? Dele más longitud, menos contrahuellas, o diga qué es.',
 
   // ── Fixtures (items.ts, use.ts) ─────────────────────────────────────────────────────────────
   'issue.part.Item.toilet': 'El inodoro {id}',
@@ -909,6 +915,8 @@ export const es: Messages = {
   'read.unit.ft': 'pies',
   'read.unit.in': 'pulgadas',
   'read.arc.sweep': 'El ángulo de giro es lo que el muro gira en torno a su centro, en grados: más de 0 y como mucho 360 en cualquier sentido',
+  'read.stair.arcSweep': 'El giro de una escalera es el ángulo que su línea de huella gira en torno a su centro, en grados: más de 0 y como mucho {most} en cualquier sentido',
+  'read.stair.arcRun': 'El run de una escalera curva tiene dos puntos, su arranque y su llegada, unidos por su arco',
   'thing.plan': 'El plano',
   'thing.floor': 'Planta {id}',
   'thing.wall': 'Muro {id}',
@@ -1318,6 +1326,15 @@ export const es: Messages = {
   'line.stair/duplicate-id.says': '{label} comparte su id con otra escalera',
   'line.stair/duplicate-id.needed': 'un id propio para cada escalera',
   'line.stair/duplicate-id.fix': 'Dé otro id a la segunda escalera; hasta entonces queda excluida.',
+  'line.stair/arc-ends-apart.says': '{label} no termina donde la lleva su curva',
+  'line.stair/arc-ends-apart.needed': 'una llegada en el círculo adonde el giro lleva el arranque en torno al centro',
+  'line.stair/arc-ends-apart.fix': 'Lleve su llegada adonde alcanza la curva, o dé el giro que la alcanza.',
+  'line.stair/arc-too-tight.says': '{label} gira más cerrada que la mitad de su anchura',
+  'line.stair/arc-too-tight.needed': 'una línea de huella al menos a media anchura de la escalera del centro',
+  'line.stair/arc-too-tight.fix': 'Dé un radio mayor o una escalera más estrecha.',
+  'line.stair/going-short.says': '{label} tiene huellas más cortas de las que Grid dibuja en una escalera',
+  'line.stair/going-short.needed': 'huellas al menos tan profundas como la huella mínima propia de Grid en la línea de huella',
+  'line.stair/going-short.fix': 'Alargue la línea de huella o indique menos contrahuellas; una escala o una escalera mecánica no es una escalera.',
   'line.item/too-large.says': '{label} tiene un número que Grid no acepta',
   'line.item/too-large.needed': 'números finitos dentro del tamaño que Grid acepta',
   'line.item/too-large.fix': 'Indique su posición, su tamaño y su altura en metros, y su giro en grados.',

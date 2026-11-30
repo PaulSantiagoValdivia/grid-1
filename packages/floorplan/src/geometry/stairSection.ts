@@ -10,11 +10,33 @@
  *
  * Heights are in metres from the ground floor's floor level, as the section's are. The waist is
  * Grid's own drawing figure (`stairWaist`): the plan states none.
+ *
+ * LVL-35: a curved flight is read as its treads (`flightPieces`), each a straight flight of one
+ * tread between two of its riser lines, so a cut through a spiral finds each tread where it lies.
  */
 
 import type { StairFlight, StairLayout } from './stairs'
 import { limit, tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
+import { distance, lerp } from './vec2'
+
+/**
+ * LVL-35: a flight as the section reads it: a straight flight as it is, a curved one as its
+ * treads, each a straight flight of one tread from one riser line to the next, rising from the
+ * tread below it.
+ */
+export function flightPieces(flight: StairFlight): StairFlight[] {
+  if (flight.curve === undefined) return [flight]
+  const pieces: StairFlight[] = []
+  for (let k = 0; k + 1 < flight.riserLines.length; k++) {
+    const [a, b] = flight.riserLines[k]!
+    const [c, d] = flight.riserLines[k + 1]!
+    const from = lerp(a, b, 0.5)
+    const to = lerp(c, d, 0.5)
+    pieces.push({ outline: [b, d, c, a], from, to, risers: 1, risersBelow: flight.risersBelow + k, going: distance(from, to), riserLines: [[a, b], [c, d]] })
+  }
+  return pieces
+}
 
 /** A flight's profile along it: `s` in metres from its foot, along its walking line. */
 export interface FlightProfile {

@@ -11,7 +11,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Floor levels and heights](#floor-levels-and-heights): `plan/level-gap`, `plan/same-level`, `floor/empty-top`, `wall/above-storey`, `floor/wall-heights-differ`, `floor/height-past-next`, `floor/size-question`, `wall/same-space`, `wall/unknown-floor`, `room/unknown-floor`
 - [A step inside a floor](#a-step-inside-a-floor): `room/offset-question`
 - [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`
-- [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
+- [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `stair/arc-ends-apart`, `stair/arc-too-tight`, `stair/going-short`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
 - [Slabs, roofs, ceilings and the ground](#slabs-roofs-ceilings-and-the-ground): `opening/below-ground`
 - [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `floor/roof-not-drawn`, `wall/under-roof`, `opening/missing-wall`
 - [A floor outline before the walls](#a-floor-outline-before-the-walls): `floor/past-outline`; massing, storeys, homes and parking spaces
@@ -460,7 +460,21 @@ says what is meant and Grid works out the rest. Rooms text writes it in a line o
 | `width` | The width of the flight, in metres |
 | `run` | The walking line, down the middle of the flight: from the stair's edge on `from` to its edge on `to`. Each point between is a turn, with a square landing as wide as the flight. A straight stair may give its two ends as `start` and `end` instead |
 | `risers` | Optional: how many risers, when the design has chosen. Unstated, Grid takes the number that brings twice the riser plus the going nearest 0.63 m |
+| `arc` | Optional (LVL-35): a curved or spiral stair. `centre` is the middle of its circle and `sweep` the angle its walking line turns through round it from `run`'s first point to its second, in degrees, counter-clockwise positive, never 0 and at most 1080 (three whole turns) either way. Its `run` has two points, one place twice for a whole turn; the radius of its walking line is the distance from the centre to the first |
 | `name` | Optional |
+
+A curved stair is one flight round its centre, with no landing: its riser lines run square to the
+walking line, towards the centre, its going is measured on the walking line, and its outline is the
+part of a ring as wide as the stair (the whole ring for a turn or more). The plan draws its treads
+along their arcs, with the break line across the tread the plan's cut falls on; a section cuts each
+tread where it lies; 3D builds each tread as a wedge, and the IFC file names it a curved or a
+spiral stair. One whose head is not where the sweep takes its foot (`stair/arc-ends-apart`, which
+names where that is) or whose walking line is less than half its width from the centre
+(`stair/arc-too-tight`) is left out.
+
+```json
+{ "id": "sp", "from": "ground", "to": "first", "width": 0.9, "run": [[3.2, 2], [3.2, 2]], "arc": { "centre": [2, 2], "sweep": 360 } }
+```
 
 From the two floors' levels (and the floor offset of the rooms the stair starts and ends in),
 Grid works out the rise, the number of risers and their height, the going and the pitch, and
@@ -474,7 +488,10 @@ crosses it there, and the rest is dashed; on the floor it arrives on it is drawn
 slabs) draw a block per tread. The stair adds no floor of its own: its area is counted once, in
 the rooms it stands in. Rooms used as a stair on floor after floor, one over the other, are
 counted once too, on the floor the stair rises from ([areas.md](areas.md)). Nothing here judges a
-riser, a going or a width.
+riser, a going or a width against a code. A going on the walking line shallower than Grid's own
+least drawn going, 0.15 m (`stairGoingLeast`, Grid's own size, not a code figure), is worth a look
+(`stair/going-short`, a warning): treads that short are a ladder or an escalator drawn as a stair,
+or a walking line drawn too short for its rise.
 
 The way-out check follows routes up and down the stair, so an upper floor or a basement is
 checked through it down to a door. Rooms used as a stair on neighbouring floors that lie one over

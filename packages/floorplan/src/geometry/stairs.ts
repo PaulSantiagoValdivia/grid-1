@@ -19,6 +19,12 @@
  * minus its flights of treads. Nothing here judges a riser or a going: that is for a check that
  * applies a figure from a building code, in `packages/rules`.
  *
+ * LVL-35: a stair with `arc` is curved, or spiral when it turns a whole turn or more: one flight
+ * round its centre, its walking line the arc from its foot to its head, its risers radial lines
+ * across it and its outline the sector of a ring as wide as the stair. Its going is measured on
+ * the walking line. Every stair whose going is shallower than Grid's own `stairGoingLeast` is
+ * questioned (`stair/going-short`): treads that short are a ladder or an escalator drawn as a stair.
+ *
  * Pure, total and never throws: a stair that cannot be laid out is left out and its problem said.
  */
 
@@ -32,6 +38,7 @@ import type { Vec2 } from './vec2'
 import { add, area, distance, fromTuple, normalize, perp, scale, sub } from './vec2'
 import { limit, tolerance } from './tolerances'
 import { metresText } from './rounding'
+import { pointSaid } from './issueWords'
 import type { Said } from '../messages/say'
 import { english, joined, name as idName, num, said } from '../messages/say'
 
@@ -52,6 +59,32 @@ export interface StairFlight {
   readonly going: number
   /** Every riser's line, from the bottom: the first at `from`, the last at `to`. */
   readonly riserLines: readonly RiserLine[]
+  /**
+   * LVL-35: a curved flight's circle: its walking line runs round `centre` at `radius` from the
+   * angle `start` (radians, from the plan's x axis, counter-clockwise) through `sweep` (radians,
+   * signed, counter-clockwise positive) up the stair. `outline`'s sides are traced along it.
+   * Absent on a straight flight.
+   */
+  readonly curve?: StairCurve
+}
+
+/** LVL-35: the circle a curved flight's walking line runs round, up the stair. */
+export interface StairCurve {
+  readonly centre: Vec2
+  readonly radius: number
+  readonly start: number
+  readonly sweep: number
+}
+
+/** LVL-35: the point at `angle` round a curve's centre, `radius` from it. */
+export function onStairCurve(curve: StairCurve, angle: number, radius: number = curve.radius): Vec2 {
+  return { x: curve.centre.x + radius * Math.cos(angle), y: curve.centre.y + radius * Math.sin(angle) }
+}
+
+/** LVL-35: the angles a curve's edge is traced at from `from` to `to`, both included, no step wider than `arcStep`. */
+export function stairCurveAngles(from: number, to: number): number[] {
+  const steps = Math.max(1, Math.ceil(Math.abs(to - from) / tolerance('arcStep')))
+  return Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps)
 }
 
 export interface StairLanding {
@@ -108,6 +141,9 @@ export type StairProblemCode =
   | 'stair/too-few-risers'
   | 'stair/end-in-no-room'
   | 'stair/duplicate-id'
+  | 'stair/arc-ends-apart'
+  | 'stair/arc-too-tight'
+  | 'stair/going-short'
 
 /** Why a stair is left out, or what is worth a look on one that is laid out. */
 export interface StairProblem {
@@ -356,6 +392,142 @@ function layOut(
   }
 }
 
+/** A point for a sentence. */
+const pointAt = (p: Vec2): Said => pointSaid(metresText(p.x, 3), metresText(p.y, 3))
+
+/**
+ * LVL-35: the walking line of a curved stair as stated, from `run`'s first point round its
+ * centre, traced at every `arcStep` at most; null when its end is off the arc or it curves
+ * tighter than half its width, with the problem said.
+ */
+function curvedLine(stair: Stair & { readonly arc: NonNullable<Stair['arc']> }, problems: StairProblem[]): Vec2[] | null {
+  const centre = fromTuple(stair.arc.centre)
+  const foot = fromTuple(stair.run[0]!)
+  const head = fromTuple(stair.run[stair.run.length - 1]!)
+  const radius = distance(centre, foot)
+  const id = idName(stair.id)
+  if (radius - stair.width / 2 < tolerance('lineInside')) {
+    problems.push(
+      problem(stair.id, 'stair/arc-too-tight', 'error', said('issue.stair/arc-too-tight', { stair: id, centre: pointAt(centre), radius: num(metresText(radius)), width: num(metresText(stair.width)) }))
+    )
+    return null
+  }
+  const start = Math.atan2(foot.y - centre.y, foot.x - centre.x)
+  const sweep = (stair.arc.sweep * Math.PI) / 180
+  const curve: StairCurve = { centre, radius, start, sweep }
+  const meant = onStairCurve(curve, start + sweep)
+  const apart = distance(meant, head)
+  if (apart > tolerance('arcEnds')) {
+    problems.push(
+      problem(
+        stair.id,
+        'stair/arc-ends-apart',
+        'error',
+        said('issue.stair/arc-ends-apart', { stair: id, sweep: num(String(stair.arc.sweep)), centre: pointAt(centre), meant: pointAt(meant), end: pointAt(head), apart: num(metresText(apart)) })
+      )
+    )
+    return null
+  }
+  return stairCurveAngles(start, start + sweep).map((angle) => onStairCurve(curve, angle))
+}
+
+/**
+ * LVL-35: lays out a curved stair as one flight round its centre, from its lower end up: radial
+ * riser lines from its left edge to its right looking up, the going on the walking line, and an
+ * outline that is the sector of a ring as wide as the stair (a whole ring, closed at its foot,
+ * when it turns a whole turn or more).
+ */
+function layOutCurved(
+  stair: Stair & { readonly arc: NonNullable<Stair['arc']> },
+  name: string,
+  ends: { readonly from: StairEnd; readonly to: StairEnd },
+  stated: readonly Vec2[],
+  problems: StairProblem[]
+): StairLayout | null {
+  const id = idName(stair.id)
+  const upward = ends.to.level >= ends.from.level
+  const lower = upward ? ends.from : ends.to
+  const upper = upward ? ends.to : ends.from
+  const rise = upper.level - lower.level
+  if (rise < tolerance('sameFloorLevel')) {
+    problems.push(problem(stair.id, 'stair/no-rise', 'error', said('issue.stair/no-rise', { stair: id })))
+    return null
+  }
+  const centre = fromTuple(stair.arc.centre)
+  const radius = distance(centre, stated[0]!)
+  const sweepStated = (stair.arc.sweep * Math.PI) / 180
+  const footAngle = Math.atan2(stated[0]!.y - centre.y, stated[0]!.x - centre.x)
+  const curve: StairCurve = upward ? { centre, radius, start: footAngle, sweep: sweepStated } : { centre, radius, start: footAngle + sweepStated, sweep: -sweepStated }
+  const line = upward ? [...stated] : [...stated].reverse()
+  const length = radius * Math.abs(curve.sweep)
+  const risersStated = stair.risers !== undefined
+  const risers = stair.risers ?? workedRisers(rise, [length])
+  if (risers < 2) {
+    problems.push(
+      problem(
+        stair.id,
+        'stair/too-few-risers',
+        'error',
+        said('issue.stair/too-few-risers', {
+          stair: id,
+          risers: said('issue.stair/too-few-risers.risers.one', { n: risers }),
+          flights: said('issue.stair/too-few-risers.flights.one', { n: 1 }),
+          fewest: 2
+        })
+      )
+    )
+    return null
+  }
+  const treads = risers - 1
+  const going = length / treads
+  const riserHeight = rise / risers
+  const half = stair.width / 2
+  // Looking up the stair, its left is towards the centre when it turns counter-clockwise.
+  const [left, right] = curve.sweep > 0 ? [radius - half, radius + half] : [radius + half, radius - half]
+  const riserLines: RiserLine[] = []
+  for (let k = 0; k <= treads; k++) {
+    const angle = curve.start + (curve.sweep * k) / treads
+    riserLines.push([onStairCurve(curve, angle, left), onStairCurve(curve, angle, right)])
+  }
+  // Counter-clockwise: the outer edge the way the angle grows, then the inner edge back.
+  const whole = Math.abs(curve.sweep) >= 2 * Math.PI
+  const lo = whole ? curve.start : Math.min(curve.start, curve.start + curve.sweep)
+  const hi = whole ? curve.start + 2 * Math.PI : Math.max(curve.start, curve.start + curve.sweep)
+  const outline = [
+    ...stairCurveAngles(lo, hi).map((angle) => onStairCurve(curve, angle, radius + half)),
+    ...stairCurveAngles(hi, lo).map((angle) => onStairCurve(curve, angle, radius - half))
+  ]
+  const flight: StairFlight = {
+    outline,
+    from: line[0]!,
+    to: line[line.length - 1]!,
+    risers,
+    risersBelow: 0,
+    going,
+    riserLines,
+    curve
+  }
+  return {
+    id: stair.id,
+    name,
+    from: stair.from,
+    to: stair.to,
+    lower,
+    upper,
+    width: stair.width,
+    line,
+    rise,
+    risers,
+    risersStated,
+    riserHeight,
+    going,
+    pitch: (Math.atan2(riserHeight, going) * 180) / Math.PI,
+    flights: [flight],
+    landings: [],
+    footprint: Math.min(2 * Math.PI, Math.abs(curve.sweep)) * radius * stair.width
+  }
+}
+
 /** What validation leaves out of a floor's slice, without the checks that read the whole plan. */
 export type BrokenOnFloor = (slice: FloorPlan) => ReadonlySet<string>
 
@@ -404,11 +576,16 @@ export function planStairs(plan: FloorPlan, broken: BrokenOnFloor): PlanStairs {
       problems.push(problem(stair.id, 'stair/same-floor', 'error', said('issue.stair/same-floor', { stair: idName(stair.id), floor })))
       continue
     }
-    const points = stair.run.map(fromTuple)
-    if (!points.every((p) => known(p.x) && known(p.y)) || !known(stair.width)) {
+    const stated = stair.run.map(fromTuple)
+    const arcSound = stair.arc === undefined || (known(stair.arc.centre[0]) && known(stair.arc.centre[1]))
+    if (!stated.every((p) => known(p.x) && known(p.y)) || !known(stair.width) || !arcSound) {
       problems.push(problem(stair.id, 'stair/run-too-short', 'error', said('issue.stair/run-too-short.tooLarge', { stair: idName(stair.id) })))
       continue
     }
+    // LVL-35: a curved stair's walking line is its arc, traced; its ends step away along it.
+    const curved = stair.arc === undefined ? null : curvedLine({ ...stair, arc: stair.arc }, problems)
+    if (stair.arc !== undefined && curved === null) continue
+    const points = curved ?? stated
     // An end's room: the one the walking line's end stands in, stepping away from the stair.
     const first = points[0]!
     const last = points[points.length - 1]!
@@ -420,9 +597,14 @@ export function planStairs(plan: FloorPlan, broken: BrokenOnFloor): PlanStairs {
       from: end(stair.from, first, away(first, points[1]!)),
       to: end(stair.to, last, away(last, points[points.length - 2]!))
     }
-    const layout = layOut(stair, name, ends, problems)
+    const layout = stair.arc === undefined ? layOut(stair, name, ends, problems) : layOutCurved({ ...stair, arc: stair.arc }, name, ends, points, problems)
     if (layout === null) continue
     laidOut.push(layout)
+    if (layout.going < limit('stairGoingLeast')) {
+      problems.push(
+        problem(stair.id, 'stair/going-short', 'warning', said('issue.stair/going-short', { stair: idName(stair.id), going: num(metresText(layout.going)), least: num(metresText(limit('stairGoingLeast'))) }))
+      )
+    }
     for (const side of [layout.lower, layout.upper]) {
       if (side.room !== null) continue
       const floorName = floors.get(side.floor)!.name || side.floor

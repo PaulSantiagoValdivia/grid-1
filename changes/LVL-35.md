@@ -1,0 +1,18 @@
+# 2026-12-01: curved and spiral stairs, and short goings questioned (LVL-35)
+
+## For people
+
+- A stair can now curve: give it a centre and the angle it turns through (`arc` with `centre` and `sweep`, up to three whole turns), and Grid lays it out as one curved flight with its risers square to its walking line, draws its treads, break line and arrow in plan, cuts each tread in a section, builds each as a wedge in 3D and writes it to IFC as a curved or spiral stair. A spiral no longer has to be written as a run of short straight flights (LVL-35).
+- A stair whose treads are shallower on its walking line than Grid's own least drawn going (0.15 m, Grid's own size, not a code figure) is questioned: a ladder or an escalator drawn as a stair no longer passes without a word (LVL-35).
+
+## For agents
+
+- The plan file: a stair may state `arc` (`centre`, `sweep` in degrees, counter-clockwise positive, never 0, at most 1080 either way). Its walking line runs from `run`'s first point round the centre by the sweep to its second, so a curved stair's `run` has two points (one place twice for a whole turn). Optional, so every plan reads as before.
+- New codes, left out: `stair/arc-ends-apart` (the head is not where the sweep takes the foot; the sentence names where it would be) and `stair/arc-too-tight` (the walking line is less than half the width from the centre). New code, worth a look: `stair/going-short` (the going on the walking line is under `stairGoingLeast`; the sentence names the going and asks whether it is a ladder or an escalator). A stair already in a plan with treads that shallow now carries this warning.
+- New tolerance `stairGoingLeast` (0.15 m) in the tolerance table.
+
+## Codes
+
+| `stair/arc-ends-apart` | {thing} does not end where its curve takes it | a head on the circle where the sweep takes the foot round the centre |
+| `stair/arc-too-tight` | {thing} curves tighter than half its width | a walking line at least half the stair's width from the centre |
+| `stair/going-short` | {thing} has treads shorter than Grid draws a stair with | treads at least as deep as Grid's own least going on the walking line |

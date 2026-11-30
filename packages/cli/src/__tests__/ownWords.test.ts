@@ -543,7 +543,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-90: one more, what retainingWallDrawn decides.
   // LVL-36: three more, what roofWingsMost decides.
   // ARE-91: two more, what datumLevel decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [486, 'developer'],
+  // LVL-35: three more, what stairGoingLeast decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [489, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

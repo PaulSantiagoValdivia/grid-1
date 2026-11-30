@@ -13,10 +13,14 @@
  * viewer). The break line's slope and zig-zag and the arrow head's size are proportions of the
  * stair's own width, so the symbol is drawn to scale like the stair.
  *
+ * LVL-35: a curved stair's break line runs across the tread the cut falls on, square to its
+ * walking line, and its edges are traced along their arcs, seen below the cut and dashed above.
+ *
  * Pure, and never throws.
  */
 
-import type { StairLayout } from './stairs'
+import type { StairCurve, StairFlight, StairLayout } from './stairs'
+import { onStairCurve, stairCurveAngles } from './stairs'
 import type { Vec2 } from './vec2'
 import { add, distance, lerp, normalize, perp, scale, sub } from './vec2'
 import { limit, tolerance } from './tolerances'
@@ -79,6 +83,8 @@ function cutAt(stair: StairLayout, height: number): { flight: number; along: num
  * the part above dashed, on its lower floor; whole on its upper floor.
  */
 export function stairSymbol(stair: StairLayout, end: 'lower' | 'upper'): StairSymbol {
+  const curved = stair.flights.length === 1 ? stair.flights[0]! : null
+  if (curved?.curve !== undefined) return curvedSymbol(stair, curved, curved.curve, end)
   const lines: StairSymbolLine[] = []
   const arrow = arrowHead(stair.line, stair.width)
   const height = limit('planCutHeight')
@@ -149,5 +155,45 @@ export function stairSymbol(stair: StairLayout, end: 'lower' | 'upper'): StairSy
     { kind: 'walk', points: [...stair.line.slice(0, cut.flight + 1), through], closed: false, above: false },
     { kind: 'walk', points: [through, ...stair.line.slice(cut.flight + 1)], closed: false, above: true }
   )
+  return { lines, cut: breakLine, arrow }
+}
+
+/** LVL-35: the symbol of a curved stair, one flight round its centre. */
+function curvedSymbol(stair: StairLayout, flight: StairFlight, curve: StairCurve, end: 'lower' | 'upper'): StairSymbol {
+  const half = stair.width / 2
+  const treads = Math.max(1, flight.riserLines.length - 1)
+  const head = curve.start + curve.sweep
+  // The arrow points along the last stretch of the walking line, a tread or half the width back.
+  const back = Math.sign(curve.sweep) * Math.min(Math.abs(curve.sweep), Math.max(flight.going, half) / curve.radius)
+  const arrow = arrowHead([onStairCurve(curve, head - back), onStairCurve(curve, head)], stair.width)
+  // How many treads up the line of the nosings reaches the plan's cut, as in `cutAt`.
+  const height = limit('planCutHeight')
+  const up = end === 'lower' && stair.rise > height && stair.riserHeight > 0 ? Math.max(0, height / stair.riserHeight - 1) : null
+  if (up === null || up > treads) {
+    const lines: StairSymbolLine[] = [
+      { kind: 'outline', points: flight.outline, closed: true, above: false },
+      ...flight.riserLines.map(([a, b]): StairSymbolLine => ({ kind: 'riser', points: [a, b], closed: false, above: false })),
+      { kind: 'walk', points: stair.line, closed: false, above: false }
+    ]
+    return { lines, cut: null, arrow }
+  }
+  const cutAngle = curve.start + (curve.sweep * up) / treads
+  const lines: StairSymbolLine[] = []
+  for (const radius of [curve.radius - half, curve.radius + half]) {
+    lines.push(
+      { kind: 'outline', points: stairCurveAngles(curve.start, cutAngle).map((angle) => onStairCurve(curve, angle, radius)), closed: false, above: false },
+      { kind: 'outline', points: stairCurveAngles(cutAngle, head).map((angle) => onStairCurve(curve, angle, radius)), closed: false, above: true }
+    )
+  }
+  flight.riserLines.forEach(([a, b], k) => lines.push({ kind: 'riser', points: [a, b], closed: false, above: k > up }))
+  lines.push(
+    { kind: 'walk', points: stairCurveAngles(curve.start, cutAngle).map((angle) => onStairCurve(curve, angle)), closed: false, above: false },
+    { kind: 'walk', points: stairCurveAngles(cutAngle, head).map((angle) => onStairCurve(curve, angle)), closed: false, above: true }
+  )
+  // The break line, across the walking line at the cut, its zig-zag stepping along it.
+  const inner = onStairCurve(curve, cutAngle, curve.radius - half)
+  const outer = onStairCurve(curve, cutAngle, curve.radius + half)
+  const along = scale(perp(normalize(sub(outer, inner))), stair.width * BREAK_ZIG)
+  const breakLine = [inner, add(lerp(inner, outer, 0.45), along), sub(lerp(inner, outer, 0.55), along), outer]
   return { lines, cut: breakLine, arrow }
 }

@@ -496,6 +496,11 @@ export const CODES = {
   'stair/too-few-risers': {},
   'stair/end-in-no-room': {},
   'stair/duplicate-id': {},
+  // LVL-35: a curved stair whose head is off its arc, or that curves tighter than half its width,
+  // is left out; a going shallower than Grid's own least is questioned.
+  'stair/arc-ends-apart': {},
+  'stair/arc-too-tight': {},
+  'stair/going-short': {},
   // --- Opening patterns (LVL-8) ---------------------------------------------------------------
   // What kept a pattern's openings from being placed. The found is the expansion's own sentence:
   // which wall, how much room it needed and had, which opening it would have covered.
