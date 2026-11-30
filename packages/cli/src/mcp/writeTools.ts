@@ -12,6 +12,7 @@ import { planInMetres } from '@ongrid/floorplan/types/units'
 import { DOOR_KINDS, OPENING_KINDS, WINDOW_KINDS, WallKindSchema, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { changeType, TYPE_FIELDS, TYPE_OF, type TypeOf } from '../edit/types'
 import { ARC_SEGMENTS_RANGE, GLB_DOOR_MODES, GLB_WALL_MODES, limit, planFloors, phaseCounts, planInState, polygonsOnCircles, validatePlan, type FloorPlan, type PlanState } from '@ongrid/floorplan/geometry'
+import { deepFreeze } from '@ongrid/floorplan/geometry/kept'
 import { keptDerived, LAYOUT_SHAPES, type LayoutShape } from '@ongrid/floorplan/rooms'
 import { doorsThatChangedRooms } from '@ongrid/floorplan/geometry/rules/doors'
 import { inspectPlan } from '@ongrid/rules'
@@ -545,7 +546,9 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   patch = asWork(patch)
   // CNT-45: an item standing against a wall the change moves moves with it.
   patch = followWalls(loaded.plan, patch, planAfter)
-  const after = planAfter(patch)
+  // MSG-38: the plan after the change is the change's own new object, never the plan as read; frozen,
+  // its validation, index, floor slices and survey are worked out once for every part of the answer.
+  const after = deepFreeze(planAfter(patch))
   const fresh = newProblems(loaded.plan, after)
   if (fresh.length > 0) throw new ToolRefusal(`That change would break the drawing, so nothing was written: ${problemsText(fresh)}`)
   // MSG-29: the seen marks beside the plan, against the plan as it is, when the change replaces it.
