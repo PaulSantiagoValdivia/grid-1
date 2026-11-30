@@ -461,6 +461,7 @@ says what is meant and Grid works out the rest. Rooms text writes it in a line o
 | `run` | The walking line, down the middle of the flight: from the stair's edge on `from` to its edge on `to`. Each point between is a turn, with a square landing as wide as the flight. A straight stair may give its two ends as `start` and `end` instead |
 | `risers` | Optional: how many risers, when the design has chosen. Unstated, Grid takes the number that brings twice the riser plus the going nearest 0.63 m |
 | `arc` | Optional (LVL-35): a curved or spiral stair. `centre` is the middle of its circle and `sweep` the angle its walking line turns through round it from `run`'s first point to its second, in degrees, counter-clockwise positive, never 0 and at most 1080 (three whole turns) either way. Its `run` has two points, one place twice for a whole turn; the radius of its walking line is the distance from the centre to the first |
+| `kind` | Optional (LVL-35): `stair` (unstated), `ladder` or `escalator`. Each is laid out as a stair is and joins its floors for the way-out check and routes. A ladder is drawn as its stiles and rungs with no walking line, each rung a bar 0.05 m deep in a section and in 3D (`ladderRung`); an escalator as its steps between two handrails, on a truss 1 m deep (`escalatorTruss`). Only a stair is asked about its going |
 | `name` | Optional |
 
 A curved stair is one flight round its centre, with no landing: its riser lines run square to the

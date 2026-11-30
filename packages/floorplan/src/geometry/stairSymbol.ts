@@ -15,6 +15,8 @@
  *
  * LVL-35: a curved stair's break line runs across the tread the cut falls on, square to its
  * walking line, and its edges are traced along their arcs, seen below the cut and dashed above.
+ * A ladder is drawn as its stiles and rungs and an escalator as its steps between its two
+ * handrails, each with the arrow up it and no walking line: neither is walked up as a stair is.
  *
  * Pure, and never throws.
  */
@@ -83,6 +85,28 @@ function cutAt(stair: StairLayout, height: number): { flight: number; along: num
  * the part above dashed, on its lower floor; whole on its upper floor.
  */
 export function stairSymbol(stair: StairLayout, end: 'lower' | 'upper'): StairSymbol {
+  const drawn = stairOwnSymbol(stair, end)
+  if (stair.kind === 'stair') return drawn
+  const lines = drawn.lines.filter((line) => line.kind !== 'walk')
+  if (stair.kind === 'escalator') {
+    // Its handrails, a share of its width in from each side, along every straight flight.
+    for (const flight of stair.flights) {
+      const first = flight.riserLines[0]
+      const last = flight.riserLines[flight.riserLines.length - 1]
+      if (first === undefined || last === undefined || flight.curve !== undefined) continue
+      for (const t of [HANDRAIL_INSET, 1 - HANDRAIL_INSET]) {
+        lines.push({ kind: 'outline', points: [lerp(first[0], first[1], t), lerp(last[0], last[1], t)], closed: false, above: false })
+      }
+    }
+  }
+  return { ...drawn, lines }
+}
+
+/** LVL-35: how far in from each side an escalator's handrails are drawn, as a share of its width. */
+const HANDRAIL_INSET = 1 / 8
+
+/** The symbol of a stair as a stair of treads draws it, straight or curved. */
+function stairOwnSymbol(stair: StairLayout, end: 'lower' | 'upper'): StairSymbol {
   const curved = stair.flights.length === 1 ? stair.flights[0]! : null
   if (curved?.curve !== undefined) return curvedSymbol(stair, curved, curved.curve, end)
   const lines: StairSymbolLine[] = []

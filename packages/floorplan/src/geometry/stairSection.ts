@@ -58,6 +58,16 @@ export function stairWaist(): number {
   return limit('stairWaist')
 }
 
+/**
+ * LVL-35: what a flight stands on, below the roots of its steps, square to its slope: a stair's
+ * waist, a ladder's stile (`ladderRung`) or an escalator's truss (`escalatorTruss`).
+ */
+export function flightWaist(stair: Pick<StairLayout, 'kind'>): number {
+  if (stair.kind === 'ladder') return limit('ladderRung')
+  if (stair.kind === 'escalator') return limit('escalatorTruss')
+  return stairWaist()
+}
+
 /** A landing's slab: as thick as the waist, and at least one riser, so the last riser below meets it. */
 export function landingThickness(stair: StairLayout): number {
   return Math.max(stairWaist(), stair.riserHeight)
@@ -81,7 +91,7 @@ export function flightProfile(stair: StairLayout, flight: StairFlight): FlightPr
   const foot = flight.risersBelow === 0 ? lower : landingLevels(stair, flight.risersBelow).bottom
   // The soffit drops below the roots of the steps by the waist, measured square to the slope.
   const slope = going > 0 ? riser / going : 0
-  const drop = stairWaist() * Math.sqrt(1 + slope * slope)
+  const drop = flightWaist(stair) * Math.sqrt(1 + slope * slope)
   const soffit = (s: number): number => lower + s * slope - drop
   const topAt = (s: number): number => {
     const k = going > 0 ? Math.min(treads - 1, Math.max(0, Math.floor(s / going))) : 0

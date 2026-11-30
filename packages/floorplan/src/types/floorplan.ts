@@ -1826,6 +1826,13 @@ export const StairArcSchema = z.object({
   }),
 })
 
+/**
+ * LVL-35: what a stair is: a `stair` of treads (unstated), a `ladder` of rungs, or an
+ * `escalator`, moving steps on a truss. Each is laid out the same way and joins its floors for
+ * routes; each has its own symbol, section and 3D, and only a stair is asked about its going.
+ */
+export const STAIR_KINDS = ['stair', 'ladder', 'escalator'] as const
+
 export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   id: text('id'),
   name: text('name').optional(),
@@ -1855,6 +1862,8 @@ export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   // `arc.centre` by `arc.sweep` to its second, one curved flight with no landing. Its `run` has
   // two points. Optional and never defaulted (version 1).
   arc: StairArcSchema.optional(),
+  // LVL-35: a ladder or an escalator; a stair when unstated. Optional and never defaulted.
+  kind: z.enum(STAIR_KINDS).optional(),
 }).superRefine((stair, ctx) => {
   if (stair.arc !== undefined && stair.run.length !== 2) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['run'], message: english(said('read.stair.arcRun')) })
@@ -3494,6 +3503,7 @@ export type Opening = z.infer<typeof OpeningSchema>
 export type OpeningPattern = z.infer<typeof OpeningPatternSchema>
 export type PatternOpening = z.infer<typeof PatternOpeningSchema>
 export type Stair = z.infer<typeof StairSchema>
+export type StairKind = (typeof STAIR_KINDS)[number]
 export type Ceiling = z.infer<typeof CeilingSchema>
 export type Roof = z.infer<typeof RoofSchema>
 export type Rooflight = z.infer<typeof RooflightSchema>

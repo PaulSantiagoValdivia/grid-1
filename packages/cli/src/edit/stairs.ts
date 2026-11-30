@@ -11,11 +11,12 @@
  * LVL-35: a curved or spiral stair is given its centre and sweep, and its foot either as the
  * walking line's first point (`run`, its head the second) or by its radius and the angle it
  * starts at (`radius`, `starts`). It is laid out by `planStairs` alone, as rooms text has no line
- * for it yet; a change keeps its arc unless a straight walking line or a room is given.
+ * for it yet; a change keeps its arc unless a straight walking line or a room is given. A
+ * ladder or an escalator (`kind`) is laid out as a stair is and kept in the file's `kind`.
  */
 import { layStair, stairSummary, stairWordsOf, StairRefused, type StairMade, type StairShape, type StairWay, type StairWords } from '@ongrid/floorplan/rooms'
 import { floorOf, planFloors, planStairs, type StairLayout } from '@ongrid/floorplan/geometry'
-import { StairSchema, type FloorPlan, type Stair } from '@ongrid/floorplan/types/floorplan'
+import { StairSchema, type FloorPlan, type Stair, type StairKind } from '@ongrid/floorplan/types/floorplan'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch } from './edits'
 import { EditRefused } from './refused'
@@ -43,6 +44,8 @@ export interface StairRequest {
   /** LVL-35: its walking line's distance from the centre, and the angle its foot stands at, in degrees from east, counter-clockwise. */
   readonly radius?: number
   readonly starts?: number
+  /** LVL-35: a stair, a ladder or an escalator. */
+  readonly kind?: StairKind
 }
 
 /** LVL-35: the curve fields of a request. */
@@ -87,6 +90,7 @@ interface CurvedWords {
   readonly run?: readonly Pair[]
   readonly radius?: number
   readonly starts?: number
+  readonly kind?: StairKind
 }
 
 /** LVL-35: a curved stair laid out and checked as every stair is (`planStairs`), or refused. */
@@ -118,6 +122,7 @@ function laidCurved(plan: FloorPlan, words: CurvedWords): { stair: Stair; layout
     run: [[run[0][0], run[0][1]], [run[1][0], run[1][1]]],
     ...(words.risers === undefined ? {} : { risers: words.risers }),
     arc: { centre: [words.centre[0], words.centre[1]], sweep: words.sweep },
+    ...(words.kind === undefined || words.kind === 'stair' ? {} : { kind: words.kind }),
   }
   const checked = StairSchema.safeParse(stair)
   if (!checked.success) throw new EditRefused(sentence(`the stair would not be read: ${checked.error.issues[0]!.path.join('.')} ${checked.error.issues[0]!.message}`))
@@ -149,6 +154,16 @@ const listed = (stairs: readonly Stair[]): string => (stairs.length === 0 ? 'The
 /** The lines every stair change ends with: what Grid worked out, and what is worth a look. */
 const after = (made: StairMade): string[] => [...made.guesses.map(sentence), sentence(stairSummary(made.layout)), ...made.warnings.map(sentence)]
 
+/** LVL-35: a stair laid out by its words, made the kind given and laid out again as that kind, for its warnings. */
+function kinded(plan: FloorPlan, made: StairMade, kind: StairKind | undefined): StairMade {
+  const { kind: _was, ...rest } = made.stair
+  const stair: Stair = kind === undefined || kind === 'stair' ? rest : { ...rest, kind }
+  const laid = planStairs({ ...plan, stairs: [...(plan.stairs ?? []).filter((s) => s.id !== stair.id), stair] }, () => new Set())
+  const layout = laid.stairs.find((s) => s.id === stair.id) ?? made.layout
+  const warnings = laid.problems.filter((p) => p.stair === stair.id && p.severity === 'warning').map((p) => p.message.charAt(0).toLowerCase() + p.message.slice(1))
+  return { ...made, stair, layout, warnings }
+}
+
 /** A stair added to the plan, laid in a room by its words or along its walking line. */
 export function addStair(survey: Survey, request: StairRequest): Patch {
   const plan = survey.plan
@@ -163,18 +178,19 @@ export function addStair(survey: Survey, request: StairRequest): Patch {
     id = `stair-${n}`
   } else if (stairs.some((s) => s.id === id)) throw new EditRefused(`The plan has a stair with the id ${id} already: give the new one its own, or change that one with grid_change_stair.`)
   if (CURVE_FIELDS.some((k) => request[k] !== undefined)) {
-    const curved = laidCurved(plan, curvedWords(request, { id, ...(request.name === undefined ? {} : { name: request.name }), from: request.from, to: request.to, width: request.width }))
+    const curved = laidCurved(plan, curvedWords(request, { id, ...(request.name === undefined ? {} : { name: request.name }), from: request.from, to: request.to, width: request.width, ...(request.kind === undefined ? {} : { kind: request.kind }) }))
     return {
-      ...emptyPatch([`Added curved stair ${id} from floor ${curved.stair.from} to floor ${curved.stair.to}, ${M(curved.stair.width)} wide.`, curvedSummary(curved.layout), ...curved.warnings]),
+      ...emptyPatch([`Added curved ${curved.stair.kind ?? 'stair'} ${id} from floor ${curved.stair.from} to floor ${curved.stair.to}, ${M(curved.stair.width)} wide.`, curvedSummary(curved.layout), ...curved.warnings]),
       plan: { stairs: [...stairs, curved.stair] },
       extra: { stair: id },
     }
   }
-  const words: StairWords = { ...request, id, from: request.from, to: request.to, width: request.width }
-  const made = laid(plan, words)
+  const { kind, ...rest } = request
+  const words: StairWords = { ...rest, id, from: request.from, to: request.to, width: request.width }
+  const made = kinded(plan, laid(plan, words), kind)
   const where = made.room === null ? 'along its walking line' : `in ${made.room}`
   return {
-    ...emptyPatch([`Added stair ${id} from floor ${made.stair.from} to floor ${made.stair.to}, ${where}, ${M(made.stair.width)} wide.`, ...after(made)]),
+    ...emptyPatch([`Added ${made.stair.kind ?? 'stair'} ${id} from floor ${made.stair.from} to floor ${made.stair.to}, ${where}, ${M(made.stair.width)} wide.`, ...after(made)]),
     plan: { stairs: [...stairs, made.stair] },
     extra: { stair: id },
   }
@@ -193,6 +209,7 @@ interface CurvedKept {
   readonly centre?: Pair
   readonly sweep?: number
   readonly run?: readonly Pair[]
+  readonly kind?: StairKind
 }
 
 /**
@@ -207,7 +224,8 @@ function curvedWords(request: StairRequest, kept: CurvedKept): CurvedWords {
   const sweep = request.sweep ?? kept.sweep
   if (centre === undefined || sweep === undefined) throw new EditRefused('A curved stair is given its centre and its sweep, the angle it turns through in degrees, counter-clockwise positive: give both.')
   const risers = request.risers === 0 ? undefined : (request.risers ?? kept.risers)
-  const base = { id: kept.id, ...(kept.name === undefined ? {} : { name: kept.name }), from: kept.from, to: kept.to, width: kept.width, ...(risers === undefined ? {} : { risers }), centre, sweep }
+  const kind = request.kind ?? kept.kind
+  const base = { id: kept.id, ...(kept.name === undefined ? {} : { name: kept.name }), from: kept.from, to: kept.to, width: kept.width, ...(risers === undefined ? {} : { risers }), ...(kind === undefined ? {} : { kind }), centre, sweep }
   if (request.run !== undefined) return { ...base, run: request.run, ...(request.radius === undefined ? {} : { radius: request.radius }), ...(request.starts === undefined ? {} : { starts: request.starts }) }
   const moves = CURVE_FIELDS.some((k) => request[k] !== undefined)
   if (!moves && kept.run !== undefined) return { ...base, run: kept.run }
@@ -230,7 +248,7 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
     const left = stairs.filter((s) => s !== stair)
     return { ...emptyPatch([`Took stair ${stair.id} out of the plan.`]), plan: { stairs: left.length === 0 ? null : left }, extra: { stair: stair.id } }
   }
-  if (given.length === 0) throw new EditRefused('Give what changes: from, to, width, room, shape, runs, then, along, run, risers, name, centre, sweep, radius or starts; or remove.')
+  if (given.length === 0) throw new EditRefused('Give what changes: from, to, width, room, shape, runs, then, along, run, risers, name, kind, centre, sweep, radius or starts; or remove.')
   const layoutGiven = LAYOUT_FIELDS.some((k) => request[k] !== undefined)
   const curveGiven = CURVE_FIELDS.some((k) => request[k] !== undefined)
   // LVL-35: a curved stair stays curved unless a room or a walking line of its own is given.
@@ -242,13 +260,14 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
       to: request.to ?? stair.to,
       width: request.width ?? stair.width,
       ...(stair.risers === undefined ? {} : { risers: stair.risers }),
+      ...(stair.kind === undefined ? {} : { kind: stair.kind }),
       ...(stair.arc === undefined ? {} : { centre: [stair.arc.centre[0], stair.arc.centre[1]] as Pair, sweep: stair.arc.sweep, run: stair.run.map((p) => [p[0], p[1]] as Pair) }),
     }
     const curved = laidCurved(plan, curvedWords(request, kept))
     const next = curved.stair
     return {
       ...emptyPatch([`Changed curved stair ${stair.id}: ${given.join(', ')}.`, curvedSummary(curved.layout), ...curved.warnings]),
-      parts: new Map([['stairs', new Map([[stair.id, { from: next.from, to: next.to, width: next.width, run: next.run, start: null, end: null, risers: next.risers ?? null, arc: next.arc, ...(next.name === undefined ? {} : { name: next.name }) }]])]]),
+      parts: new Map([['stairs', new Map([[stair.id, { from: next.from, to: next.to, width: next.width, run: next.run, start: null, end: null, risers: next.risers ?? null, arc: next.arc, kind: next.kind ?? null, ...(next.name === undefined ? {} : { name: next.name }) }]])]]),
       extra: { stair: stair.id },
     }
   }
@@ -283,7 +302,7 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
       throw new EditRefused(`Stair ${stair.id} runs along a walking line of its own, not laid in a room by Grid: give room and runs (and shape) to lay it in a room, or a new walking line in run.`)
     }
   } else words = { ...kept, run: stair.run.map((p) => [p[0], p[1]] as Pair) }
-  const made = laid(plan, words)
+  const made = kinded(plan, laid(plan, words), request.kind ?? stair.kind)
   const next = made.stair
   const parts: string[] = []
   if (next.from !== stair.from || next.to !== stair.to) parts.push(`floors ${stair.from} to ${stair.to}, now ${next.from} to ${next.to}`)
@@ -292,6 +311,7 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
   if (moved) parts.push(made.room === null ? 'a new walking line' : `laid again in ${made.room}`)
   if (next.risers !== stair.risers) parts.push(next.risers === undefined ? 'risers left to Grid to work out' : `risers ${stair.risers ?? 'worked out'} to ${next.risers}`)
   if (next.name !== stair.name) parts.push('its name')
+  if ((next.kind ?? 'stair') !== (stair.kind ?? 'stair')) parts.push(`a ${stair.kind ?? 'stair'}, now a ${next.kind ?? 'stair'}`)
   // The file's own record changes only in what changed; a stair said by its two ends is said by its walking line now.
   const change: Record<string, unknown> = {
     from: next.from,
@@ -299,6 +319,7 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
     width: next.width,
     ...(moved ? { run: next.run, start: null, end: null } : {}),
     ...(stair.arc === undefined ? {} : { arc: null }),
+    kind: next.kind ?? null,
     risers: next.risers ?? null,
     ...(next.name === undefined ? {} : { name: next.name }),
   }

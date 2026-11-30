@@ -162,3 +162,51 @@ describe('a going shallower than Grid draws a stair with (LVL-35)', () => {
     expect(issues(house({}))).toEqual([])
   })
 })
+
+describe('a ladder and an escalator (LVL-35)', () => {
+  const straight = (kind: Stair['kind'], run: [number, number][]): FloorPlan => ({ ...twoFloorHouse(), stairs: [{ id: 'k', from: 'ground', to: 'first', width: 0.6, run, risers: 13, ...(kind === undefined ? {} : { kind }) }] })
+  const ladder = straight('ladder', [[0.6, 0.6], [0.6, 1.2]])
+  const escalator = straight('escalator', [[2, 0.6], [2, 3.4]])
+
+  it('reads the kind, and lays each out as a stair is, joining its floors', () => {
+    expect(parseFloorPlan(ladder).stairs![0]!.kind).toBe('ladder')
+    expect(FloorPlanSchema.safeParse({ walls: [], stairs: [{ ...ladder.stairs![0]!, kind: 'pole' }] }).success).toBe(false)
+    for (const plan of [ladder, escalator]) {
+      const [stair] = laid(plan).stairs
+      expect(stair!.kind).toBe(plan.stairs![0]!.kind)
+      expect(floorJoins(plan).joins.some((j) => j.via === 'k')).toBe(true)
+    }
+  })
+
+  it('asks a stair about its 5 cm going, and never a ladder', () => {
+    expect(issues(straight(undefined, [[0.6, 0.6], [0.6, 1.2]])).map((i) => i.code)).toEqual(['stair/going-short'])
+    expect(issues(ladder)).toEqual([])
+  })
+
+  it('draws a ladder with no walking line, and an escalator between two handrails', () => {
+    const rungs = stairSymbol(laid(ladder).stairs[0]!, 'upper')
+    expect(rungs.lines.some((l) => l.kind === 'walk')).toBe(false)
+    expect(rungs.lines.filter((l) => l.kind === 'riser')).toHaveLength(13)
+    expect(rungs.arrow).not.toBeNull()
+    const steps = stairSymbol(laid(escalator).stairs[0]!, 'upper')
+    const rails = steps.lines.filter((l) => l.kind === 'outline' && !l.closed)
+    expect(rails.map((l) => l.points.map((p) => p.x.toFixed(3)))).toEqual([['1.775', '1.775'], ['2.225', '2.225']])
+  })
+
+  it('builds a ladder\'s rungs as bars and an escalator\'s steps on its truss in 3D, a stair\'s solid to the floor', () => {
+    const bottoms = (plan: FloorPlan) => buildScene(planForFloor(plan, 'ground')).stairs[0]!.blocks.map((b) => b.top - b.bottom)
+    for (const depth of bottoms(ladder)) expect(depth).toBeCloseTo(limit('ladderRung'), 9)
+    expect(Math.max(...bottoms(escalator))).toBeCloseTo(limit('escalatorTruss'), 9)
+    const tall = bottoms(straight(undefined, [[2, 0.6], [2, 3.4]]))
+    expect(tall[tall.length - 1]).toBeGreaterThan(limit('escalatorTruss'))
+  })
+
+  it('draws an escalator\'s truss deeper than a stair\'s waist in a section', () => {
+    // The area of the flight's cut: the deeper what it stands on, the more.
+    const depth = (plan: FloorPlan): number => {
+      const ring = planSection(plan, { from: { x: 2, y: -1 }, to: { x: 2, y: 9 }, toward: 'right' }).parts.find((p) => p.kind === 'stair')!.rings[0]!
+      return Math.abs(ring.reduce((sum, p, i) => sum + p.x * ring[(i + 1) % ring.length]!.y - ring[(i + 1) % ring.length]!.x * p.y, 0)) / 2
+    }
+    expect(depth(escalator)).toBeGreaterThan(depth(straight(undefined, [[2, 0.6], [2, 3.4]])))
+  })
+})

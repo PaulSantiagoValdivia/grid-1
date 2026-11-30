@@ -35,6 +35,7 @@ import type { Issue } from './validate'
 import { brokenOnFloor, validatePlan } from './validate'
 import type { StairLayout } from './stairs'
 import { planStairs } from './stairs'
+import { flightWaist } from './stairSection'
 import { floorElevations } from './elevations'
 import { planFloors, wholePlan } from './floors'
 import { wholeWall } from './through'
@@ -234,7 +235,10 @@ export function stairBlocks(stair: StairLayout, floorLevel: number): SceneStair 
       const [a, b] = flight.riserLines[k]!
       const [c, d] = flight.riserLines[k + 1]!
       // Left to right across the flight, looking up it: counter-clockwise is right, up, left, down.
-      blocks.push({ outline: [b, d, c, a], bottom: base, top: base + (flight.risersBelow + k + 1) * stair.riserHeight })
+      const top = base + (flight.risersBelow + k + 1) * stair.riserHeight
+      // LVL-35: a ladder's rung is a bar at its height, an escalator's step stands on its truss.
+      const bottom = stair.kind === 'stair' ? base : Math.max(base, top - flightWaist(stair))
+      blocks.push({ outline: [b, d, c, a], bottom, top })
     }
   }
   for (const landing of stair.landings) {

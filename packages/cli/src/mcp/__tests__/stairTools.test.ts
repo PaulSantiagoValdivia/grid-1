@@ -126,6 +126,30 @@ describe('a curved or spiral stair (LVL-35)', () => {
   })
 })
 
+describe('a ladder and an escalator (LVL-35)', () => {
+  it('adds a ladder unquestioned where a stair of the same treads is asked about, and makes it a stair again', async () => {
+    const stair = await ok('grid_add_stair', { plan: 'house.json', id: 'l', from: 'ground', to: 'first', width: 0.5, run: ['3,1', '3,1.6'], risers: 13, out: 'ladder.json' })
+    expect(stair.text).toContain('is it a ladder or an escalator?')
+    const ladder = await ok('grid_add_stair', { plan: 'house.json', id: 'l', kind: 'ladder', from: 'ground', to: 'first', width: 0.5, run: ['3,1', '3,1.6'], risers: 13, out: 'ladder.json' })
+    expect(ladder.text).toContain('Added ladder l from floor ground to floor first, along its walking line, 0.5 m wide.')
+    expect(ladder.text).not.toContain('is it a ladder')
+    expect(stairs('ladder.json')).toEqual([{ id: 'l', from: 'ground', to: 'first', width: 0.5, run: [[3, 1], [3, 1.6]], risers: 13, kind: 'ladder' }])
+    await ok('grid_change_stair', { plan: 'ladder.json', id: 'l', width: 0.6 })
+    expect(stairs('ladder.json')).toMatchObject([{ width: 0.6, kind: 'ladder' }])
+    const back = await ok('grid_change_stair', { plan: 'ladder.json', id: 'l', kind: 'stair' })
+    expect(back.text).toContain('a ladder, now a stair')
+    expect(stairs('ladder.json')).toEqual([{ id: 'l', from: 'ground', to: 'first', width: 0.6, run: [[3, 1], [3, 1.6]], risers: 13 }])
+  })
+
+  it('lays an escalator in a room as a stair line does, and keeps a curved stair\'s kind', async () => {
+    await ok('grid_add_stair', { plan: 'house.json', id: 'e', kind: 'escalator', from: 'ground', to: 'first', room: 'hall', width: 1, runs: 'north', out: 'esc.json' })
+    expect(stairs('esc.json')).toMatchObject([{ id: 'e', kind: 'escalator', width: 1 }])
+    await ok('grid_add_stair', { plan: 'house.json', id: 'sp', kind: 'escalator', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, radius: 0.8, out: 'spesc.json' })
+    await ok('grid_change_stair', { plan: 'spesc.json', id: 'sp', width: 0.7 })
+    expect(stairs('spesc.json')).toMatchObject([{ id: 'sp', kind: 'escalator', width: 0.7, arc: { sweep: 360 } }])
+  })
+})
+
 describe('grid_write_rooms with stairs', () => {
   it('writes a stair line, and keeps the file\'s stairs when the text writes none', async () => {
     const reply = await ok('grid_write_rooms', { plan: 'lined.json', rooms: [...HOUSE, 'stair st from ground to first in hall, 1 wide, U, runs north'].join('\n') })

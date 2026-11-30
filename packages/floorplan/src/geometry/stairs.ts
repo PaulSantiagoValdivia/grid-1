@@ -24,11 +24,13 @@
  * across it and its outline the sector of a ring as wide as the stair. Its going is measured on
  * the walking line. Every stair whose going is shallower than Grid's own `stairGoingLeast` is
  * questioned (`stair/going-short`): treads that short are a ladder or an escalator drawn as a stair.
+ * A ladder or an escalator (`kind`) is laid out the same way and never asked about its going.
  *
  * Pure, total and never throws: a stair that cannot be laid out is left out and its problem said.
  */
 
 import type { FloorPlan, PlanIndex, Stair } from './plan'
+import type { StairKind } from '../types/floorplan'
 import { indexPlan } from './plan'
 import { planFloors, planForFloor, wholePlan } from './floors'
 import { floorElevations } from './elevations'
@@ -107,6 +109,8 @@ export interface StairEnd {
 export interface StairLayout {
   readonly id: string
   readonly name: string
+  /** LVL-35: a stair, a ladder or an escalator, as the plan states it; a stair when it states none. */
+  readonly kind: StairKind
   /** As stated: the floor the walking line starts on, and the one it ends on. */
   readonly from: string
   readonly to: string
@@ -374,6 +378,7 @@ function layOut(
   return {
     id: stair.id,
     name,
+    kind: stair.kind ?? 'stair',
     from: stair.from,
     to: stair.to,
     lower,
@@ -510,6 +515,7 @@ function layOutCurved(
   return {
     id: stair.id,
     name,
+    kind: stair.kind ?? 'stair',
     from: stair.from,
     to: stair.to,
     lower,
@@ -600,7 +606,8 @@ export function planStairs(plan: FloorPlan, broken: BrokenOnFloor): PlanStairs {
     const layout = stair.arc === undefined ? layOut(stair, name, ends, problems) : layOutCurved({ ...stair, arc: stair.arc }, name, ends, points, problems)
     if (layout === null) continue
     laidOut.push(layout)
-    if (layout.going < limit('stairGoingLeast')) {
+    // A ladder's rungs and an escalator's steps are not treads to walk: only a stair is asked.
+    if (layout.kind === 'stair' && layout.going < limit('stairGoingLeast')) {
       problems.push(
         problem(stair.id, 'stair/going-short', 'warning', said('issue.stair/going-short', { stair: idName(stair.id), going: num(metresText(layout.going)), least: num(metresText(limit('stairGoingLeast'))) }))
       )
