@@ -67,7 +67,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_mirror` | Mirrors the plan left to right or top to bottom (`how`), or turns it a quarter or half round (`turn`: 90, 180, 270 or -90 degrees, counter-clockwise as Grid draws it); `keep_north` mirrors the building and leaves the stated north where it is, for a plan drawn the wrong way round |
 | `grid_merge_rooms` | Knocks two rooms into one, taking out the stretch of wall they share. Two rooms of different uses need `use`, or `zones` to keep both as zones of one open-plan room ([Zones inside one room](plan-file.md#zones-inside-one-room)); left out, the call is refused and asks. The verdict names any use the plan no longer has |
 | `grid_split_room` | Splits a room with a new wall, the new room taking one side, with a door in it. It gives both measured areas and checks the remaining room for windows, including ones placed by a pattern |
-| `grid_add_room` | Builds a room against the outside of a side of a room, saying what happens to openings in the wall it covers |
+| `grid_add_room` | Builds a room, or outdoor space such as a porch or deck, against the outside of a side of a room, saying what happens to openings in the wall it covers ([outdoor space](#outdoor-space-with-grid_add_room)) |
 | `grid_stretch` | Makes the whole building wider or longer, at its outside wall or through a room, to any of the eight compass ways. A building turned on the drawing, with no wall facing the way asked, is stretched along its own axis nearest it (said in `guessed`); one turned 45 degrees, with two axes as near, is refused naming both. A stretch that would turn a wall crossing its line at an angle is refused, naming each wall and its turn |
 | `grid_rename_room` | Renames a room or changes its use, saying which checks now look at it, names its floor, wall, ceiling and skirting finishes (for many rooms, a wall face, a band or no skirting, `grid_set_finishes`), or says whether it is heated or cooled (`conditioned`, ARE-60) |
 | `grid_square_scan` | Squares a scanned plan: turns each wall marked scanned (every wall with `all`) within about 3 degrees of the plan's main directions onto them, and says how far each wall turned and moved ([Where a value came from](plan-file.md#where-a-value-came-from)) |
@@ -108,6 +108,27 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_save_view` | Saves a camera record `grid_view` returned under a name, with the plan, in its `views`, as Grid's setting and as BCF's camera; with `replace` over a view of that name, with `remove` takes one out ([below](#a-camera-you-can-set-and-saved-views)) |
 
 In a plan that states a phase, an edit is building work. `correction` on `grid_change_opening`, `grid_change_wall`, `grid_move_room_side`, `grid_mirror`, `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_stretch`, `grid_square_scan`, `grid_fill_room` and `grid_add_opening` makes the change a correction of the survey instead: it is made in place and no part's phase changes ("the hall is on the right, actually"; [plan-file.md](plan-file.md#existing-demolished-and-new)). The first change on one of them that makes building work in a plan with none yet, made without `correction` (a surveyed door moved just after `grid_start_works`), says in `guessed` that it was taken as the work, and that `grid_undo` and the same change with `correction` make it a fix of the survey.
+
+### Outdoor space with grid_add_room
+
+A lanai, porch, deck or terrace is added as outdoor space, never as a walled room counted inside:
+`outdoor` names its kind ([outdoor space](plan-file.md#outdoor-space-roofed-or-open); a lanai or a
+veranda is `porch`, a deck or a patio `terrace`) and `roofed` (`yes` or `no`) says whether a roof
+covers it. Left out, `roofed` is not written: a porch and a carport are roofed and the other kinds are not. It is
+listed apart from the net and gross areas.
+
+`edge` is what its other three sides are, as rooms text has them:
+
+- `open` (the default): dividing lines on its faces.
+- `railing`: a railing as high as `railing_height`, which the call must give, 0.10 m thick.
+- `posts`: open, with square columns just inside the edges, at the outer corners and no farther
+  apart than the post spacing ([tolerances.md](tolerances.md)); none against the building. The
+  columns are the plan's own and take their floor off the space's area. A column takes no phase,
+  so in a plan with phases they show before the work too, and the answer says so.
+
+The wall it stands against stays an outside wall. `in_the_way` and `opening_width` work as for a
+room indoors. `door_width` is refused, as the far side has no wall for a door: add the door from
+the house with `grid_add_opening`. `grid edit add-room` takes the same options.
 
 A merge, a split or a new use (`grid_merge_rooms`, `grid_split_room`, `grid_rename_room` with
 `use`) names the fixtures and furniture standing in each room it makes, counted by kind

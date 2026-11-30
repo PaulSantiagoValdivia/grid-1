@@ -8,11 +8,16 @@
  * the covered stretch is the call's to say (`inTheWay`): removed, or kept as an opening between
  * the two rooms; left unsaid, the call is refused naming it, and nothing is written.
  *
+ * CMD-67: the new room may be outdoor space (C26), roofed or open. Its three other sides are then
+ * its edge, as rooms text has them (WRT-76): open (dividing lines on its faces), a railing, or
+ * open on posts, which are square columns just inside the edge. The wall it stands against faces
+ * outside where one of the two rooms is outdoor space (LVL-12).
+ *
  * Pure: a survey in, a patch out.
  */
-import { add, dot, scale, signedArea, sub, tolerance, wallAxis, type Vec2 } from '@ongrid/floorplan/geometry'
-import { english, name as idName, said as sentence } from '@ongrid/floorplan/messages'
-import { heightStated } from '@ongrid/floorplan/types/floorplan'
+import { add, dot, limit, planHasPhases, scale, signedArea, sub, tolerance, wallAxis, type Vec2 } from '@ongrid/floorplan/geometry'
+import { english, joined, name as idName, num, said as sentence } from '@ongrid/floorplan/messages'
+import { heightStated, ROOFED_BY_KIND, type OutdoorKind } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
 import type { Survey } from '../quantities/survey'
 import { refuseCurved, type Direction, type OpeningChange, type Patch, type RoomChange } from './edits'
@@ -24,6 +29,10 @@ import { facing } from './split'
 
 export const SIZE_BASES = ['inside', 'centre'] as const
 export const IN_THE_WAY = ['remove', 'keep'] as const
+export const OUTDOOR_EDGES = ['open', 'railing', 'posts'] as const
+
+/** CMD-67: a railing is as thick as rooms text's inside walls, which is what it draws one as. */
+const RAILING_THICKNESS = 0.1
 
 export interface AddRoomRequest {
   readonly id: string
@@ -43,6 +52,42 @@ export interface AddRoomRequest {
   /** A doorless opening between the two rooms, and a door in its far side: widths, 0 or left out for none. */
   readonly openingWidth?: number
   readonly doorWidth?: number
+  /** CMD-67 (C26): the new room is outdoor space of this kind; `roofed` left out, as its kind usually is. */
+  readonly outdoor?: OutdoorKind
+  readonly roofed?: boolean
+  /** Its sides that no other room faces, `open` when left out; a railing states its height, in metres. */
+  readonly edge?: (typeof OUTDOOR_EDGES)[number]
+  readonly railingHeight?: number
+}
+
+/** CMD-67: the outdoor arguments agree with each other and with a door in the far side. */
+function checkOutdoor(request: AddRoomRequest): void {
+  if (request.outdoor === undefined) {
+    const given = request.roofed !== undefined ? 'roofed' : request.edge !== undefined ? 'edge' : request.railingHeight !== undefined ? 'railing_height' : null
+    if (given !== null) throw new EditRefused(english(sentence('edit.addRoom.needsOutdoor', { arg: given })))
+    return
+  }
+  if (request.edge === 'railing' && request.railingHeight === undefined) throw new EditRefused(english(sentence('edit.addRoom.railingNeedsHeight')))
+  if (request.edge !== 'railing' && request.railingHeight !== undefined) throw new EditRefused(english(sentence('edit.addRoom.heightNeedsRailing')))
+  if ((request.doorWidth ?? 0) > 0) throw new EditRefused(english(sentence('edit.addRoom.outdoorDoor')))
+}
+
+/**
+ * CMD-67: where posts stand on the three outer edges of a space `low` to `high` along the wall and
+ * out to `far`, as distances along it and out from it: square and just inside the edge, at the
+ * outer corners and no farther apart than `porchPostSpacing`. None where an edge meets the wall's
+ * face at `near`: the building carries the roof there.
+ */
+function postPlaces(low: number, high: number, near: number, far: number): [number, number][] {
+  const half = limit('porchPostSize') / 2
+  const bays = (span: number): number => Math.max(1, Math.ceil(span / limit('porchPostSpacing') - tolerance('touch')))
+  const between = (a: number, b: number, n: number, i: number): number => a + ((b - a) * i) / n
+  const across = bays(high - low - 2 * half)
+  const out = bays(far - half - near)
+  return [
+    ...Array.from({ length: across + 1 }, (_, i): [number, number] => [between(low + half, high - half, across, i), far - half]),
+    ...[low + half, high - half].flatMap((s) => Array.from({ length: out - 1 }, (_, i): [number, number] => [s, between(near, far - half, out, i + 1)])),
+  ]
 }
 
 export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
@@ -61,8 +106,12 @@ export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
   refuseCurved([wall], 'addRoom')
   const axis = wallAxis(wall)
   const span = spanOn(host, wall)!
+  checkOutdoor(request)
+  const outdoor = request.outdoor
+  const edge = outdoor === undefined ? undefined : (request.edge ?? 'open')
   const tw = wall.thickness
-  const t = wall.thickness
+  // The new room's own sides: walls like the one it is built against, a railing, or dividing lines with no thickness.
+  const t = edge === undefined ? wall.thickness : edge === 'railing' ? RAILING_THICKNESS : 0
   const basis = request.size ?? 'inside'
   const wIn = basis === 'centre' ? request.width - t : request.width
   const dIn = basis === 'centre' ? request.depth - tw / 2 - t / 2 : request.depth
@@ -101,8 +150,12 @@ export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
   const pieces = pieceIds(wall, kept, used, (i) => `${wall.id}-${letters[i]}`)
   const covered = pieces.find((p) => p.part === 'covered')!
   const cut = cutWall(wall, pieces)
-  const addWalls: Record<string, unknown>[] = cut.add.map((w) => (w['id'] === covered.id ? { ...w, kind: 'interior' } : w))
-  const change = cut.change === undefined ? undefined : covered.id === wall.id ? { ...cut.change, kind: 'interior' as const } : cut.change
+  // LVL-12: with a room on both faces it is an inside wall, and an outside one where one of them is
+  // outdoor space; between two outdoor spaces it stays what it was.
+  const hostOutdoor = plan.rooms.find((r) => r.id === request.against)!.outdoor !== undefined
+  const between = hostOutdoor && outdoor !== undefined ? wall.kind : hostOutdoor || outdoor !== undefined ? ('exterior' as const) : ('interior' as const)
+  const addWalls: Record<string, unknown>[] = cut.add.map((w) => (w['id'] === covered.id ? { ...w, kind: between } : w))
+  const change = cut.change === undefined ? undefined : covered.id === wall.id ? { ...cut.change, kind: between } : cut.change
 
   // The new room's corners, counter-clockwise, and its three walls.
   const point = (s: number, n: number): Vec2 => add(add(axis.start, scale(axis.dir, s)), scale(out, n))
@@ -120,12 +173,25 @@ export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
     const side = facing({ from: a, to: b, length: len }) ?? 'side'
     const id = freshId(used, `${request.id}-${side}`)
     used.add(id)
-    newWalls.push({ id, start: pair(a), end: pair(b), thickness: t, ...(heightStated(wall) ? { height: wall.height } : {}), kind: 'exterior', ...(wall.floor !== undefined ? { floor: wall.floor } : {}) })
+    const made = edge === undefined
+      ? { thickness: t, ...(heightStated(wall) ? { height: wall.height } : {}), kind: 'exterior' }
+      : edge === 'railing'
+        ? { thickness: t, height: request.railingHeight!, kind: 'exterior', railing: true }
+        : { thickness: 0, height: 0, kind: 'exterior', virtual: true }
+    newWalls.push({ id, start: pair(a), end: pair(b), ...made, ...(wall.floor !== undefined ? { floor: wall.floor } : {}) })
     boundary.push(id)
   }
   boundary.push(covered.id)
   // The middle of the three runs between the two far corners, whichever way round they go.
   const farWall = newWalls[1]!
+
+  // CMD-67: the posts, columns (C25) of their own, turned with the wall.
+  const turn = r3((((Math.atan2(axis.dir.y, axis.dir.x) * 180) / Math.PI) % 90 + 90) % 90)
+  const posts = (edge === 'posts' ? postPlaces(low, high, tw / 2, far) : []).map(([s, n], i) => {
+    const id = freshId(used, `${request.id}-post-${i + 1}`)
+    used.add(id)
+    return { id, shape: 'square', width: limit('porchPostSize'), at: pair(point(s, n)), ...(turn % 90 !== 0 ? { turn } : {}), ...(wall.floor !== undefined ? { floor: wall.floor } : {}) }
+  })
 
   // Every room that named the wall names the pieces beside it.
   const rooms = new Map<string, RoomChange>()
@@ -192,11 +258,33 @@ export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
 
   const where = request.from !== undefined ? `${(request.distance ?? 0).toFixed(2)} m from the ${request.from} side of ${hostName}` : `centred on ${hostName}`
   if (request.from === undefined) guessed.push(`${quoted(request.name)} is centred on the ${request.side} side of ${hostName}: pass from and distance to place it.`)
-  said.unshift(
-    `New room ${quoted(request.name)}, ${wIn.toFixed(2)} by ${dIn.toFixed(2)} m inside, against the ${request.side} side of ${hostName}, ${where}; its walls ${newWalls.map((w) => quoted(w['id'] as string)).join(', ')} are ${t.toFixed(2)} m thick, as wall ${quoted(wall.id)}.`,
-    `Wall ${quoted(wall.id)} is cut in ${pieces.length}: ${quoted(covered.id)}, between the two rooms, is an inside wall now.`,
-  )
-  const addRooms = [{ id: request.id, name: request.name, ...(request.use !== undefined ? { use: request.use } : {}), boundary, ...(wall.floor !== undefined ? { floor: wall.floor } : {}) }]
+  const placed = `New room ${quoted(request.name)}, ${wIn.toFixed(2)} by ${dIn.toFixed(2)} m inside, against the ${request.side} side of ${hostName}, ${where}`
+  const wallNames = newWalls.map((w) => quoted(w['id'] as string)).join(', ')
+  const cutSaid = `Wall ${quoted(wall.id)} is cut in ${pieces.length}: ${quoted(covered.id)}, between the two rooms,`
+  if (outdoor === undefined) {
+    said.unshift(
+      `${placed}; its walls ${wallNames} are ${t.toFixed(2)} m thick, as wall ${quoted(wall.id)}.`,
+      `${cutSaid} ${english(sentence(hostOutdoor ? 'edit.addRoom.between.outside' : 'edit.addRoom.between.inside'))}`,
+    )
+  } else {
+    const walls = joined(newWalls.map((w) => idName(w['id'] as string)), 'join.comma', 'join.and')
+    const edgeSaid = edge === 'open'
+      ? sentence('edit.addRoom.edge.open', { walls })
+      : edge === 'railing'
+        ? sentence('edit.addRoom.edge.railing', { walls, height: num(request.railingHeight!.toFixed(2)), thickness: num(t.toFixed(2)) })
+        : sentence('edit.addRoom.edge.posts', { walls, count: posts.length, size: num(limit('porchPostSize').toFixed(2)), posts: joined(posts.map((p) => idName(p.id)), 'join.comma', 'join.and') })
+    const roofed = request.roofed ?? ROOFED_BY_KIND.has(outdoor)
+    said.unshift(
+      `${placed}.`,
+      english(sentence(roofed ? 'edit.addRoom.outdoor.roofed' : 'edit.addRoom.outdoor.unroofed', { room: idName(request.name), kind: outdoor })),
+      english(edgeSaid),
+      `${cutSaid} ${english(sentence(hostOutdoor ? 'edit.addRoom.between.kept' : 'edit.addRoom.between.outside'))}`,
+    )
+    if (request.roofed === undefined) guessed.push(english(sentence(roofed ? 'edit.addRoom.guessed.roofed' : 'edit.addRoom.guessed.unroofed', { room: idName(request.name), kind: outdoor })))
+    if (request.edge === undefined) guessed.push(english(sentence('edit.addRoom.guessed.edge', { room: idName(request.name) })))
+    if (posts.length > 0 && planHasPhases(plan)) notKept.push(english(sentence('edit.addRoom.posts.noPhase')))
+  }
+  const addRooms = [{ id: request.id, name: request.name, ...(request.use !== undefined ? { use: request.use } : {}), ...(outdoor !== undefined ? { outdoor } : {}), ...(request.roofed !== undefined ? { roofed: request.roofed } : {}), boundary, ...(wall.floor !== undefined ? { floor: wall.floor } : {}) }]
   return {
     walls: change ? new Map([[wall.id, change]]) : new Map(),
     openings,
@@ -209,5 +297,6 @@ export function addRoom(survey: Survey, request: AddRoomRequest): Patch {
     addWalls: [...addWalls, ...newWalls],
     addRooms,
     addOpenings,
+    ...(posts.length > 0 ? { lists: new Map([['columns', { remove: new Set<string>(), add: posts }]]) } : {}),
   }
 }
