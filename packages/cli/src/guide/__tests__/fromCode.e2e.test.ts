@@ -99,8 +99,11 @@ describe('what docs/from-code.md says of the commands', () => {
     const dir = folder()
     writeFileSync(join(dir, 'plan.json'), readFileSync(join(cli, 'fixtures', 'two-bed-flat.json')))
     const refused = await grid(['check', 'missing.json', '--json'], dir)
-    expect(refused).toMatchObject({ status: EXIT_REFUSED, out: '' })
+    expect(refused.status).toBe(EXIT_REFUSED)
     expect(refused.err).toMatch(/^grid: [^\n]+\n$/)
+    // MSG-40: with --json, the refusal's record on standard output, its message the line's.
+    expect(JSON.parse(refused.out)).toEqual({ error: expect.objectContaining({ code: 'call/plan-not-read', message: refused.err.slice('grid: '.length, -1), retryable: false }) })
+    expect(section('What a failure looks like')).toContain('"code": "call/plan-not-read"')
     expect(await grid(['check', '--no-such-option'], dir)).toMatchObject({ status: EXIT_USAGE, out: '' })
     const failed = await grid(['find', '--kind', 'door', '--fail-on', 'found', '--json'], dir)
     expect(failed.status).toBe(EXIT_FAILED_ON)

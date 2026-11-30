@@ -272,22 +272,31 @@ To fail a build on what a report finds, give `--fail-on`: `grid check --fail-on 
 
 ## What a failure looks like
 
-Grid has no single error object: each way in has its own. A refusal has no field with a code for
-its reason (a refused rooms text names its `rooms/…` codes inside the words). Tell failures apart
-by the exit code, `isError` and `error.code`, and do not match on the words.
+Every refusal comes with one error record, `{ code, message, line, ids, fix, retryable }`, the
+same from a command and from a tool call ([the error record](result-contract.md#the-error-record)).
+Match on its `code` (`call/plan-not-read`, `call/arguments`, `rooms/syntax`, ...), never on the
+words; `retryable` is `true` only when the same call sent again may succeed. A protocol fault is a
+JSON-RPC `error.code` instead, below.
 
-**A command** that refuses prints nothing on standard output, even with `--json`, and one line on
-standard error that starts `grid: ` and says why. The line may be long. The exit code is `1` or
-`2`. A fault inside Grid starts `grid: something went wrong inside Grid:`, is followed by more
-lines for a bug report, and exits `1`.
+**A command** that refuses prints one line on standard error that starts `grid: ` and says why.
+The line may be long. With `--json` it also prints the record on standard output, as
+`{"error": {...}}`; without `--json` standard output stays empty. The exit code is `1` or `2`. A
+fault inside Grid starts `grid: something went wrong inside Grid:`, is followed by more lines for a
+bug report, and exits `1`.
+
+```text
+$ grid check missing.json --json
+grid: There is no file missing.json.            (standard error)
+{"error": {"code": "call/plan-not-read", ...}}  (standard output)
+```
 
 **A tool call** that is refused is an ordinary JSON-RPC result, not a JSON-RPC error: `isError` is
-`true`, the reason is the text of the first block of `content`, in one line or several, and there is
-no `structuredContent`. A change that is refused writes nothing. This covers a bad argument, a plan
-that is not there or cannot be read, and a plan changed since `based_on`.
+`true`, the reason is the text of the first block of `content`, in one line or several, and the
+record is `structuredContent.error`. A change that is refused writes nothing. This covers a bad
+argument, a plan that is not there or cannot be read, and a plan changed since `based_on`.
 
 ```json
-{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"There is no file missing.json."}],"isError":true}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"There is no file missing.json."}],"structuredContent":{"error":{"code":"call/plan-not-read","message":"There is no file missing.json.","line":null,"ids":[],"fix":"Run grid_check on the plan file: it says what the format refuses, and where.","retryable":false}},"isError":true}}
 ```
 
 **A request the protocol cannot take** is a JSON-RPC error, `{"error": {"code", "message"}}`:
