@@ -67,11 +67,23 @@ envelope's facets.
   check says why.
 - A mono-pitch or flat roof stays one plane cut to the outline: it already follows it.
 
+- Separate blocks of one floor (built in the second step): a stated roof is laid per block, each
+  block's eaves line its own roof, as wings that do not overlap. Grid's own flat roof (no roof
+  stated, no floor height) lies over each block standing apart at the tallest wall standing in it
+  (`lowBlocks` in `envelope.ts`, through `tallestDrawnWall`'s new filter), where it lay on the
+  tallest wall of the whole floor.
+
 ### Not built here
 
-- Barrel and curved roofs over a band (a new roof shape in `RoofSchema`): left for its own change.
-- A roof per separate mass of one floor at that mass's wall height, unless time allows; written in
-  the report if not.
+- Barrel and curved roofs over a band: a new roof shape in `RoofSchema`, left for its own change.
+- Parts of one joined block with walls of different heights still share one flat roof at the
+  tallest; only blocks standing apart are roofed on their own walls.
+- A curved wall is not cut by the roof (`wallAxis` throws for it, so its top stays its height); a
+  hip over a circle meets it at the eaves, so this shows only when the eaves differ from the wall.
+- The take-off's roof edges (`roofEdges` in the CLI's `estimate.ts`) are still worked out over the
+  rectangle, as its rule says; a cone or a roof of wings has other edges.
+- The IFC cuts a wall or space under a roof of wings by the planes of the one wing standing highest
+  over its middle (`planesNear`), so a gable end of a crossing wing over a wall is not cut into it.
 
 ## Done
 
