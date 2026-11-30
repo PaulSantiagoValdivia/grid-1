@@ -717,7 +717,7 @@ interface FloorDraft {
   openings: OpeningLine[]
   raw: { walls: unknown[]; rooms: unknown[]; openings: unknown[] }
   /** CNT-4: each placement of a flat type on this floor: its label, its unit, its rooms and whether it is mirrored. */
-  flats: Array<{ label: string; unit: string; mirrored: boolean; rooms: RoomDraft[] }>
+  flats: FlatDraft[]
   /** WRT-47: the walls line this floor is written by: the one in force when it started, and the line it came from. */
   rule: WallsRule
   /** WRT-55: the rows of units repeated on this floor, so a room placed beside one is held to it. */
@@ -744,13 +744,49 @@ interface WallsRule {
 interface Unit {
   openSides: string[]
   params: Map<string, string>
-  body: Array<{ line: number; text: string }>
+  /** WRT-94: each line with the storey it is written on, 1 below the unit's first `storey` line. */
+  body: Array<{ line: number; text: string; storey: number }>
+  /** WRT-94: how many storeys the unit holds (`floors <n>` on its line), 1 unless written. */
+  floors: number
 }
 
 interface PlaceCtx {
   local: Map<string, RoomDraft>
   mx: boolean
   my: boolean
+  /** WRT-94: in a unit with floors, the storey being placed, how many there are and the storey each rising room rises to, by its id. */
+  storey?: { k: number; of: number; rises: Map<string, number> }
+}
+
+/**
+ * WRT-94: the next storey of a unit with floors placed on a floor below, waiting for the next floor
+ * written: the placement as its line wrote it, the move that placed the storey below, and the rooms
+ * that rise into it, in the unit's own frame.
+ */
+interface StoreyAbove {
+  unit: string
+  label: string
+  params: Map<string, string>
+  mx: boolean
+  my: boolean
+  dx: number
+  dy: number
+  k: number
+  rises: Map<string, number>
+  risen: RoomDraft[]
+  /** The floor the storey below stands on, and the placement's line. */
+  below: string
+  line: number
+  flat: FlatDraft | null
+}
+
+/** CNT-4: one placement of a flat type; WRT-94: with the rooms of its storeys on the floors above. */
+interface FlatDraft {
+  label: string
+  unit: string
+  mirrored: boolean
+  rooms: RoomDraft[]
+  upper?: Array<{ fl: FloorDraft; rooms: RoomDraft[] }>
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -956,6 +992,9 @@ class Compiler {
   private flatTypes = new Map<string, { name: string; flatName: string | null }>()
   /** WRT-4: rooms that rise through the floors written after their own, up to `through`. */
   private risers: Array<{ room: string; from: string; through: string; line: number; done?: boolean }> = []
+  /** WRT-94: the storeys of units with floors waiting for the next floor written, and the floors that took one. */
+  private storeysAbove: StoreyAbove[] = []
+  private readonly storeyFloors = new Map<string, StoreyAbove>()
   private cur: FloorDraft | null = null
   readonly problems: RoomsProblem[] = []
   readonly warnings: RoomsProblem[] = []
@@ -1113,31 +1152,49 @@ class Compiler {
           // CNT-4: `unit <name> flat "<type name>" ["<flat name>"]`: the unit is a flat type.
           const typeName = settings[1]
           if (typeName === undefined || typeName.includes('=')) this.stop('rooms/syntax', at, `line ${at}: a flat type is written 'unit <name> flat "<type name>" ["<flat name>"] [setting=default ...]'.`)
-          const sideFollows = settings[2] === 'open' && OPEN_SIDES.includes(settings[3] ?? '')
+          const sideFollows = (settings[2] === 'open' && OPEN_SIDES.includes(settings[3] ?? '')) || (settings[2] === 'floors' && isNumberWord(settings[3] ?? ''))
           const flatName = settings[2] !== undefined && !settings[2].includes('=') && !sideFollows ? settings[2] : null
           this.flatTypes.set(t[1]!, { name: typeName, flatName })
           settings = settings.slice(flatName === null ? 2 : 3)
         }
         const openSides: string[] = []
+        let floors = 1
         for (let j = 0; j < settings.length; j++) {
           const p = settings[j]!
           if (p === 'open' && OPEN_SIDES.includes(settings[j + 1] ?? '')) {
             openSides.push(settings[++j]!)
             continue
           }
+          if (p === 'floors') {
+            // WRT-94: `floors <n>`: the unit is a home on n storeys, placed one on each floor in turn.
+            const word = settings[j + 1] ?? ''
+            const n = isNumberWord(word) ? Number(word) : Number.NaN
+            if (!Number.isInteger(n) || n < 2 || n > UNIT_FLOORS_MAX || floors !== 1) this.stop('rooms/syntax', at, english(said('rooms.unit.floors', { line: at, word, max: UNIT_FLOORS_MAX, unit: t[1]! })))
+            floors = n
+            j++
+            continue
+          }
           const eq = p.indexOf('=')
           if (eq < 0) this.stop('rooms/syntax', at, `line ${at}: a unit's settings are written name=value, found '${p}'.`)
           params.set(p.slice(0, eq), p.slice(eq + 1))
         }
-        const body: Array<{ line: number; text: string }> = []
+        const body: Unit['body'] = []
+        let storey = 1
         while (i < this.lines.length && wordsOf(this.lines[i]!, i + 1)[0] !== 'end') {
           const line = this.lines[i]!
-          if (line.trim() !== '' && !line.trim().startsWith('#')) body.push({ line: i + 1, text: line })
+          const words = wordsOf(line, i + 1)
+          if (words[0] === 'storey' || words[0] === 'story') storey = this.storeyLine(words, i + 1, t[1]!, floors, storey)
+          else if (line.trim() !== '' && !line.trim().startsWith('#')) body.push({ line: i + 1, text: line, storey })
           i++
         }
         if (i >= this.lines.length) this.stop('rooms/syntax', at, `line ${at}: unit '${t[1]}' has no closing 'end' line.`)
         i++
-        this.units.set(t[1]!, { openSides, params, body })
+        // WRT-94: every storey of the unit holds a room of its own.
+        for (let k = 1; k <= floors; k++) {
+          const own = body.some((b) => b.storey === k && wordsOf(b.text, b.line)[0] === 'room')
+          if (!own && k > 1) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyEmpty', { line: at, unit: t[1]!, k })))
+        }
+        this.units.set(t[1]!, { openSides, params, body, floors })
       } else {
         this.statement(t, at)
       }
@@ -1150,6 +1207,11 @@ class Compiler {
         riser.line,
         `line ${riser.line}: room '${riser.room}' rises through '${riser.through}', which is not a floor written after floor '${riser.from}'. ${after.length === 0 ? 'No floor is written after it.' : `Floors written after it: ${after.join(', ')}.`}`
       )
+    }
+    // WRT-94: a storey of a unit with floors that no floor written after its own was left to take.
+    const left = this.storeysAbove[0]
+    if (left !== undefined) {
+      this.stop('rooms/unknown-floor', left.line, english(said('rooms.unit.storeyNoFloor', { line: left.line, unit: left.unit, label: left.label, k: left.k, floors: this.units.get(left.unit)!.floors, floor: this.floors[this.floors.length - 1]?.id ?? left.below })))
     }
     this.rawFloors()
     this.wallRooms()
@@ -1644,6 +1706,7 @@ class Compiler {
     this.buildingLines.floor(fl.id, fl.level)
     this.cur = fl
     this.riseInto(fl)
+    this.placeStoreys(fl, copy !== null, at)
     if (copy !== null) this.stCopy(copy, at)
   }
 
@@ -1992,8 +2055,16 @@ class Compiler {
         i += 2
       } else if ((w === 'number' || w === 'dept' || w === 'facts') && (i + 1 < t.length || w === 'facts')) {
         i = this.readRoomFacts(room, t, i, at, ctx)
+      } else if (w === 'through' && i + 1 < t.length && ctx?.storey !== undefined) {
+        // WRT-94: in a unit with floors, the room rises to that storey of the unit, or its top one.
+        const { k, of, rises } = ctx.storey
+        const word = t[i + 1]!
+        const to = word === 'top' ? of : isNumberWord(word) ? Number(word) : Number.NaN
+        if (!Number.isInteger(to) || to <= k || to > of) this.stop('rooms/syntax', at, english(said('rooms.unit.through', { line: at, word, k, floors: of })))
+        rises.set(id, to)
+        i += 2
       } else if (w === 'through' && i + 1 < t.length) {
-        if (ctx !== null) this.stop('rooms/syntax', at, `line ${at}: 'through <floor>' is written on a room line of its own, not inside a unit.`)
+        if (ctx !== null) this.stop('rooms/syntax', at, `line ${at}: 'through <floor>' is written on a room line of its own, not inside a unit; a unit with 'floors <n>' on its line takes 'through <storey>'.`)
         room.through = t[i + 1]!
         i += 2
       } else if ((w === 'walls' || w === 'wall') && i + 1 < t.length) {
@@ -2802,7 +2873,19 @@ class Compiler {
   // ------------------------------------------------------------------------------------------
   // Units
 
-  private expand(name: string, label: string, params: Map<string, string>, mx: boolean, my: boolean, at: number): Array<{ line: number; words: string[] }> {
+  /**
+   * WRT-94: a `storey <k>` line in a unit's body: the next storey of a unit with floors, in order
+   * from 2 up to its floors. Returns the storey the lines after it are on.
+   */
+  private storeyLine(words: readonly string[], at: number, unit: string, floors: number, current: number): number {
+    if (floors === 1) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyNoFloors', { line: at, unit, word: words[0]! })))
+    const next = current + 1
+    if (next > floors) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyPast', { line: at, unit, floors })))
+    if (words.length !== 2 || words[1] !== String(next)) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyOrder', { line: at, unit, floors, next, word: words.slice(1).join(' ') })))
+    return next
+  }
+
+  private expand(name: string, label: string, params: Map<string, string>, mx: boolean, my: boolean, at: number, storey = 1): Array<{ line: number; words: string[] }> {
     const unitDef = this.units.get(name)
     if (!unitDef) this.stop('rooms/unknown-unit', at, `line ${at}: there is no unit called '${name}'. Units written: ${[...this.units.keys()].join(', ') || 'none'}.`)
     const vals = new Map(unitDef.params)
@@ -2813,13 +2896,14 @@ class Compiler {
     const raw: Array<{ line: number; words: string[] }> = []
     const localIds = new Set<string>()
     const keys = [...vals.keys()].sort((a, b) => b.length - a.length)
-    for (const { line, text } of unitDef.body) {
+    // WRT-94: the lines of the storey placed; a room of every storey is the unit's own, so a storey names the rooms that rise into it.
+    for (const { line, text, storey: on } of unitDef.body) {
       let filled = text
       for (const k of keys) filled = filled.split(`$${k}`).join(vals.get(k)!)
       if (filled.includes('$')) this.stop('rooms/syntax', line, `line ${line}: '${filled.trim()}' uses a setting the unit does not have.`)
       const words = wordsOf(filled.split('{n}').join(label), line)
       if (words[0] === 'room' && words[1] !== undefined) localIds.add(words[1])
-      if (words.length > 0) raw.push({ line, words })
+      if (words.length > 0 && on === storey) raw.push({ line, words })
     }
     return raw.map(({ line, words }) => {
       const kw = words[0]!
@@ -2850,13 +2934,17 @@ class Compiler {
     })
   }
 
-  private placeUnit(name: string, label: string, place: UnitPlace, params: Map<string, string>, mx: boolean, my: boolean, at: number, written: Omit<LevelLabel, 'openings'> | null = null): void {
+  private placeUnit(name: string, label: string, place: UnitPlace, params: Map<string, string>, mx: boolean, my: boolean, at: number, written: Omit<LevelLabel, 'openings'> | null = null, upper: StoreyAbove | null = null): void {
     const fl = this.floor()
     // LVL-25: a label is not a room's id: only another placement's label is taken.
     if (fl.inst.has(label)) this.stop('rooms/duplicate-id', at, `line ${at}: the label '${label}' is already used on this floor.`)
-    const ctx: PlaceCtx = { local: new Map(), mx, my }
+    // WRT-94: a unit with floors is placed a storey at a time; the rooms rising into this one stand first, in the unit's frame.
+    const floors = this.units.get(name)?.floors ?? 1
+    const k = upper?.k ?? 1
+    const ctx: PlaceCtx = { local: new Map(), mx, my, ...(floors > 1 ? { storey: { k, of: floors, rises: new Map(upper?.rises) } } : {}) }
+    for (const r of upper?.risen ?? []) this.addRoom({ ...r, poly: [...r.poly], through: null, risenFrom: r.risenFrom ?? upper!.below, number: null }, ctx)
     const pending: OpeningLine[] = []
-    const lines = this.expand(name, label, params, mx, my, at)
+    const lines = this.expand(name, label, params, mx, my, at, k)
     // WRT-41: the unit's own dividing lines, wherever they are in it, place its rooms against each other.
     for (const { words } of lines) {
       const pair = openedPair(words)
@@ -2883,7 +2971,9 @@ class Compiler {
     const W = ub[2] - ub[0]
     const D = ub[3] - ub[1]
     let box: Box
-    if (place.at) box = [place.at[0], place.at[1], place.at[0] + W, place.at[1] + D]
+    // WRT-94: a storey above is moved by what moved the storey below, so every storey of a row has one pitch.
+    if (upper !== null) box = [ub[0] + upper.dx, ub[1] + upper.dy, ub[2] + upper.dx, ub[3] + upper.dy]
+    else if (place.at) box = [place.at[0], place.at[1], place.at[0] + W, place.at[1] + D]
     else if (place.dir !== undefined) {
       const { box: rbox, rooms: rrooms } = this.lookup(place.ref!, at, null)
       const dir = place.dir
@@ -2908,6 +2998,8 @@ class Compiler {
     }
     const dx = box[0] - ub[0]
     const dy = box[1] - ub[1]
+    // WRT-94: the rooms that rise into the storey above, as they stand in the unit's frame.
+    const rising = ctx.storey === undefined || k >= floors ? [] : rooms.filter((r) => (ctx.storey!.rises.get(r.id) ?? 0) > k).map((r) => ({ ...r }))
     for (const r of rooms) {
       r.poly = r.poly.map((p) => [p[0] + dx, p[1] + dy] as P)
       if (r.curves !== undefined) r.curves = r.curves.map((k) => ({ c: [k.c[0] + dx, k.c[1] + dy] as P, r: k.r }))
@@ -2918,8 +3010,38 @@ class Compiler {
     fl.inst.set(label, rooms.map((r) => r.id))
     if (written !== null && hasLevelMark(written.written)) fl.labels.set(label, { ...written, openings: pending.map((o) => o.words[1]!) })
     // CNT-4: a placement of a flat type is a flat, mirrored when it is placed mirrored (WRT-4).
-    if (this.flatTypes.has(name)) fl.flats.push({ label, unit: name, mirrored: mx !== my, rooms })
+    // WRT-94: a storey above adds its rooms to the flat its lowest storey made.
+    let flat = upper?.flat ?? null
+    if (upper === null && this.flatTypes.has(name)) {
+      flat = { label, unit: name, mirrored: mx !== my, rooms }
+      fl.flats.push(flat)
+    } else if (flat !== null) flat.upper = [...(flat.upper ?? []), { fl, rooms }]
     fl.openings.push(...pending)
+    if (k < floors) {
+      this.storeysAbove.push({ unit: name, label, params, mx, my, dx, dy, k: k + 1, rises: ctx.storey!.rises, risen: rising, below: upper?.below ?? fl.id, line: upper?.line ?? at, flat })
+    }
+  }
+
+  /**
+   * WRT-94: the storeys of units with floors placed on the floor below, placed on this one as it
+   * starts, before its own lines, so they are worked out as this floor's rooms and its lines may
+   * name them. A floor that takes one copies no floor: the copy would stand the storey below on it.
+   */
+  private placeStoreys(fl: FloorDraft, copies: boolean, at: number): void {
+    const waiting = this.storeysAbove
+    this.storeysAbove = []
+    const byLine = new Map<number, StoreyAbove[]>()
+    for (const s of waiting) {
+      if (copies) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyCopy', { line: at, floor: fl.id, k: s.k, label: s.label, unit: s.unit, placed: s.line })))
+      this.storeyFloors.set(fl.id, s)
+      this.placeUnit(s.unit, s.label, {}, s.params, s.mx, s.my, s.line, null, s)
+      byLine.set(s.line, [...(byLine.get(s.line) ?? []), s])
+    }
+    // The answer says once a placement line where its storey went.
+    for (const [line, placed] of byLine) {
+      const s = placed[0]!
+      this.guesses.push(english(said(placed.length === 1 ? 'rooms.unit.storeyPlaced' : 'rooms.unit.storeyPlacedRow', { line, k: s.k, unit: s.unit, first: s.label, last: placed[placed.length - 1]!.label, count: placed.length, floor: fl.id, below: s.below })))
+    }
   }
 
   /**
@@ -3030,11 +3152,18 @@ class Compiler {
   private stPlace(t: string[], at: number): void {
     if (t.length < 4 || t[2] !== 'as') this.stop('rooms/syntax', at, `line ${at}: write 'place <unit> as <label> <where> [mirror east-west] [name=value]'.`)
     const { place, params, mx, my } = this.readPlace(t.slice(4), at)
+    if (place.turn !== undefined) this.squareStoreys(t[1]!, at)
     const before = this.placedMark()
     // LVL-25: `{level}` in the label is the floor's level.
     const label = withLevel(t[3]!, this.floor().level)
     this.placeUnit(t[1]!, label, place, params, mx, my, at, { written: t[3]!, k: 0, count: 1 })
     if (place.turn !== undefined) this.turnPlaced(before, [label], place.turn.deg, place.turn.about ?? place.at ?? null, t[1]!, at)
+  }
+
+  /** WRT-94: a unit with floors is placed square for now: its storeys above are placed by the move alone. */
+  private squareStoreys(unit: string, at: number): void {
+    const floors = this.units.get(unit)?.floors ?? 1
+    if (floors > 1) this.stop('rooms/syntax', at, english(said('rooms.unit.storeysTurned', { line: at, unit, floors })))
   }
 
   /** WRT-92: how much of the floor's openings, outside wall lines and side wall lines there is before a placement, so what it adds can be turned. */
@@ -3128,6 +3257,7 @@ class Compiler {
     const fill = f >= 0 && f + 1 < all.length ? numberOf(all[f + 1]!, at, this.plain) : null
     const words = f >= 0 ? [...all.slice(0, f), ...all.slice(f + 2)] : all
     const { place, params, mx, my } = this.readPlace(words, at)
+    if (place.turn !== undefined) this.squareStoreys(t[1]!, at)
     if (named && (place.at !== undefined || place.dir !== undefined)) {
       this.stop('rooms/syntax', at, `line ${at}: this repeat already starts ${d} of '${ref}'; say where the first goes only in the form without 'of': 'repeat <unit> <n> ${d} as ${label} at x,y'.`)
     }
@@ -3191,6 +3321,7 @@ class Compiler {
     const n = isNumberWord(t[2]!) ? numberOf(t[2]!, at) : Number.NaN
     if (!Number.isInteger(n) || n < 1 || n > REPEAT_MAX) this.stop('rooms/syntax', at, english(said('rooms.repeat.arcCount', { line: at, word: t[2]!, max: REPEAT_MAX })))
     if (!isNumberWord(t[6]!)) form()
+    this.squareStoreys(t[1]!, at)
     const radius = numberOf(t[6]!, at, this.plain)
     if (!(radius > 0)) form()
     const label = t[8]!
@@ -3338,6 +3469,8 @@ class Compiler {
     if (!src) this.stop('rooms/unknown-floor', at, `line ${at}: there is no floor '${t[1]}'. Floors so far: ${this.floors.map((f) => f.id).join(', ')}.`)
     const fl = this.floor()
     if (fl === src) this.stop('rooms/syntax', at, `line ${at}: a floor cannot copy itself. Start the new floor with a 'floor' line first.`)
+    const storey = this.storeyFloors.get(fl.id)
+    if (storey !== undefined) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyCopy', { line: at, floor: fl.id, k: storey.k, label: storey.label, unit: storey.unit, placed: storey.line })))
     // LVL-22: turned, moved or scaled (`floorCopies.ts`), once or as the k-th floor of a repeat.
     const words = nth?.words ?? readCopyWords(t, at, this.plain)
     const tr = inPlace(words) ? null : nthTransform(words, nth?.about ?? words.about ?? middleOf([...src.rooms.values()].map((r) => r.poly)), nth?.k ?? 1)
@@ -3359,7 +3492,7 @@ class Compiler {
     // CNT-4: the flats placed on the floor copied are flats here too, of the copied rooms.
     for (const flat of src.flats) {
       const rooms = flat.rooms.flatMap((r) => (src.rooms.get(r.id) === r && fl.rooms.has(r.id) ? [fl.rooms.get(r.id)!] : []))
-      fl.flats.push({ ...flat, rooms })
+      fl.flats.push({ label: flat.label, unit: flat.unit, mirrored: flat.mirrored, rooms })
     }
     for (const [k, v] of src.between) fl.between.set(k, { ...v })
     // LVL-22: a wall line's side turns with its room.
@@ -3463,6 +3596,7 @@ class Compiler {
       this.floors.push(fl)
       this.cur = fl
       this.riseInto(fl)
+      this.placeStoreys(fl, true, at)
       this.stCopy(['copy', src.id], at, { words, k, about })
     })
     this.guesses.push(repeatSaid(at, src.id, ids, words))
@@ -5837,7 +5971,8 @@ class Compiler {
     const flats: NonNullable<FloorPlan['flats']> = []
     for (const fl of this.floors) {
       for (const flat of fl.flats) {
-        const rooms = flat.rooms.filter((r) => fl.rooms.get(r.id) === r).map((r) => idOf(fl, r.id))
+        // WRT-94: a home on several floors holds its rooms on each, its stair on each too.
+        const rooms = [{ fl, rooms: flat.rooms }, ...(flat.upper ?? [])].flatMap((on) => on.rooms.filter((r) => on.fl.rooms.get(r.id) === r).map((r) => idOf(on.fl, r.id)))
         if (rooms.length === 0) continue
         const type = this.flatTypes.get(flat.unit)!
         const id = labels.get(flat.label) === fl.id ? flat.label : `${fl.id}-${flat.label}`
@@ -5968,6 +6103,9 @@ function newFloor(id: string, name: string, level: number, rule: WallsRule): Flo
 
 /** The most times one line may repeat a unit: a corridor of rooms, not a city. */
 const REPEAT_MAX = 500
+
+/** WRT-94: the most storeys one unit may hold: a house or a maisonette, not a tower. */
+const UNIT_FLOORS_MAX = 10
 
 /** How many times a plan whose sizes run to the walls is placed again, at most. */
 const SETTLE_ROUNDS = 8
