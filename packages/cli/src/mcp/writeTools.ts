@@ -59,6 +59,7 @@ import { BRIEF_OUTPUT } from './briefTool'
 import { writeLayout, writeOptions } from '../brief/layout'
 import { ARRANGEMENTS, type Arrangement } from '../brief/wings'
 import { VIA_SERVER } from './revisions'
+import { optionsSheetAnswer } from './optionsSheetAnswer'
 import { TAPED_OUTPUT, TAPED_ROWS_IN_AN_EDIT, tapedRows, tapedTable } from '../taped/table'
 import {
   asRefusal,
@@ -338,10 +339,13 @@ const sheetTool: GridTool = {
     + 'It writes the PDF into the exports folder beside the plan, replacing an earlier sheet of the same name and layout, and answers with the path and what is on each page. It never changes the plan. '
     + `${ROOM_NAMES_TRAVEL} `
     + 'Layout drawing (SHT-6, SHT-20) is the building to print and measure: every floor, one page each (or the one floor asked for), all drawn at one true scale (scale, N in 1:N) on one paper (A4 to A0), in black on white with walls joined, dimensions along the walls and room sizes, each page with a scale bar, a caption, north, a title block and the label; it writes one vector PDF, an SVG and a PNG of each page, and returns the PNGs to look at. Left out, the scale is the largest of 1:100, 1:200 and 1:500 every floor fits and the paper the smallest; a floor too large for the paper asked for is refused naming it, with a paper and a scale that fit and the pages split would take. With split true, a long floor is cut over pages at the scale, each part saying which it is, with a dashed line where the next continues. '
+    + 'Layout options (CMD-72) prints up to 4 plans of one brief side by side on one A3 page at one scale, to choose between: each option\'s floors (floors alike drawn once, as a typical floor with how many), the brief\'s lines met and missed, the person\'s own figures as measured, and a title block with the site\'s name and address. The options are the files in options, else the option files grid_write_rooms options= wrote beside the plan. '
     + 'A client or check sheet comes back with a small picture of each page, in order, to look at before you hand it over. Do not use for a single picture (grid_view) or a file for another program (grid_export).',
   args: {
     plan: { type: 'string', maxLength: PATH_MAX, required: true, description: 'The plan file, as a path inside the project folder.', examples: ['plan.json'] },
-    layout: { type: 'string', required: true, enum: ['client', 'check', 'access', 'drawing'], description: 'client, check, access for the access measurements drawn and tabled, or drawing for one floor at a true scale.', examples: ['client', 'check', 'access', 'drawing'] },
+    layout: { type: 'string', required: true, enum: ['client', 'check', 'access', 'drawing', 'options'], description: 'client, check, access for the access measurements drawn and tabled, drawing for one floor at a true scale, or options for up to 4 options of one brief side by side.', examples: ['client', 'check', 'access', 'drawing', 'options'] },
+    // CMD-72: the options printed side by side.
+    options: { type: 'array', items: { maxLength: PATH_MAX }, minItems: 1, maxItems: 4, description: 'Options only: the plan files to print side by side, in order (A, B, ...). The option files beside the plan (<plan>-option-a.json and on) when left out.', examples: [['plan-option-a.json', 'plan-option-b.json']] },
     sheet: {
       type: 'object',
       description: 'Client and drawing (a check or access sheet takes none): the words, as the sheet file holds them. A drawing uses name as the project and drawing as its title in the title block. <plan>.sheet.json beside the plan is read when left out.',
@@ -349,6 +353,7 @@ const sheetTool: GridTool = {
       schema: sheetWordsJsonSchema(),
       // The shape and limits here; the plan's floor ids in run(), where the plan is known.
       read: (value, earlier) => {
+        if (earlier['layout'] === 'options') throw new ToolRefusal('sheet is for client and drawing, not options: leave it out.')
         // A check sheet takes no words: that refusal comes before any about the words.
         sheetLayoutOf(earlier['layout'], true)
         const problem = sheetWordsProblem(value, null)
@@ -370,17 +375,21 @@ const sheetTool: GridTool = {
     // SHT-20: svg and png are the first page's; svgs and pngs every page's, in order.
     svg: NULLABLE_STRING, png: NULLABLE_STRING, scale: { type: ['number', 'null'] }, paper: NULLABLE_STRING,
     svgs: { type: ['array', 'null'], items: STRING }, pngs: { type: ['array', 'null'], items: STRING },
+    // CMD-72: what an options sheet printed for each option; null otherwise.
+    options: { type: ['array', 'null'], items: objectSchema({ label: STRING, file: STRING, drawn: listSchema(objectSchema({ floor: STRING, title: STRING, count: NUMBER })), met: NUMBER, missed: NUMBER, notPrinted: NUMBER }) },
   }),
   async run(args, context) {
     // Already read: layout is one of the four, and words with a check or access sheet were refused there.
-    const layout = args['layout'] as SheetKind
+    const layout = args['layout'] as SheetKind | 'options'
     const given = args['sheet'] as Record<string, unknown> | undefined
     const drawingAsked = DRAWING_ARGS.filter((name) => args[name] !== undefined)
     if (layout !== 'drawing' && drawingAsked.length > 0) {
       throw new ToolRefusal(`${drawingAsked.join(' and ')} ${drawingAsked.length === 1 ? 'is' : 'are'} for layout drawing, not ${layout}: leave ${drawingAsked.length === 1 ? 'it' : 'them'} out.`)
     }
     if (args['scale'] !== undefined && !Number.isInteger(args['scale'])) throw new ToolRefusal('scale is N in 1:N, a whole number, such as 100.')
+    if (args['options'] !== undefined && layout !== 'options') throw new ToolRefusal(`options is for layout options, not ${layout}: leave it out.`)
     try {
+      if (layout === 'options') return await optionsSheetAnswer(args, context)
       const { project, file, loaded } = readPlan(context, args['plan'])
       if (layout === 'drawing') {
         const words = given !== undefined ? parseSheetWordsChecked(given, planFloors(loaded.plan).map((floor) => floor.id)) : readSheetWords(project, file, loaded, undefined)
@@ -403,7 +412,7 @@ const sheetTool: GridTool = {
         const [image, ...images] = done.pngs.map((data) => ({ data, mimeType: 'image/png' as const }))
         return {
           text: lines.join('\n'),
-          data: { written: written.pdf, layout, pages, leftOut, note: done.note ?? null, svg: written.svgs[0]!, png: written.pngs[0]!, scale: done.set.scale, paper: done.set.paper, svgs: written.svgs, pngs: written.pngs },
+          data: { written: written.pdf, layout, pages, leftOut, note: done.note ?? null, svg: written.svgs[0]!, png: written.pngs[0]!, scale: done.set.scale, paper: done.set.paper, svgs: written.svgs, pngs: written.pngs, options: null },
           image: image!,
           ...(images.length > 0 ? { images } : {}),
         }
@@ -422,7 +431,7 @@ const sheetTool: GridTool = {
       // VEW-62: each page as a small picture, in page order, to look at before the sheet goes on.
       const images = (done.previews ?? []).map((data) => ({ data, mimeType: 'image/png' as const }))
       if (images.length > 0) lines.push(`The ${images.length === 1 ? 'picture is' : `${images.length} pictures are`} the page${images.length === 1 ? '' : 's'}, in order, drawn small: look at ${images.length === 1 ? 'it' : 'them'} before you hand the sheet on.`)
-      return { text: lines.join('\n'), data: { written, layout, pages: done.pages, leftOut, note: done.note ?? null, svg: null, png: null, scale: null, paper: null, svgs: null, pngs: null }, ...(images.length === 0 ? {} : { images }) }
+      return { text: lines.join('\n'), data: { written, layout, pages: done.pages, leftOut, note: done.note ?? null, svg: null, png: null, scale: null, paper: null, svgs: null, pngs: null, options: null }, ...(images.length === 0 ? {} : { images }) }
     } catch (error) {
       if (error instanceof SheetWordsRefused) throw new ToolRefusal(`The sheet words: ${error.message}.`)
       if (error instanceof ExportWriteFailed) throw new ToolRefusal(error.message)

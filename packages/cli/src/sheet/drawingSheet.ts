@@ -35,20 +35,20 @@ export const PIXEL_MM = 2.5 / TEXT_PX.dimension
 /** The sheet's own text sizes, in millimetres on the paper. */
 export const TEXT_MM = { note: 2.5, field: 2.5, value: 3, caption: 3.5, drawing: 5, project: 6 } as const
 
-const MARGIN = 10
+export const MARGIN = 10
 /** Space kept round the drawing inside its area, and between the blocks, in millimetres. */
-const PAD = 4
-const GAP = 5
+export const PAD = 4
+export const GAP = 5
 const TITLE_BLOCK_WIDTH = 110
 /** Below this, the caption and scale bar go above the title block, not beside it. */
 const SIDE_MIN = 70
 const BAR_TARGET = 50
 const BAR_HEIGHT = 2
 const NORTH_RADIUS = 5
-const LINE = { frame: 0.35, rule: 0.18, bar: 0.18 } as const
-const INK = '#000000'
-const QUIET = '#3c3c3c'
-const PAPER_FILL = '#ffffff'
+export const LINE = { frame: 0.35, rule: 0.18, bar: 0.18 } as const
+export const INK = '#000000'
+export const QUIET = '#3c3c3c'
+export const PAPER_FILL = '#ffffff'
 const FONT = "'Source Sans 3', Helvetica, Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif"
 
 /** Measures text in millimetres: the sheet's sans face at `size` mm, semibold when `bold`. */
@@ -119,7 +119,7 @@ export class DrawingDoesNotFit extends Error {
 const n = (value: number): string => String(Math.round(value * 1000) / 1000)
 
 /** The words of the sheet's foot, wrapped, and the height each block takes. */
-function wrap(measure: MeasureText, text: string, size: number, width: number, bold = false): string[] {
+export function wrap(measure: MeasureText, text: string, size: number, width: number, bold = false): string[] {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(' ')) {
@@ -140,14 +140,14 @@ function fitted(measure: MeasureText, text: string, size: number, least: number,
   return { size: shrunk, lines: wrap(measure, text, shrunk, width, bold) }
 }
 
-const textNode = (x: number, y: number, size: number, words: string, extra: Record<string, string | number> = {}): SvgNode =>
+export const textNode = (x: number, y: number, size: number, words: string, extra: Record<string, string | number> = {}): SvgNode =>
   el('text', { x: n(x), y: n(y), fill: INK, 'font-family': FONT, 'font-size': n(size), ...extra }, [words])
 
 const line = (x1: number, y1: number, x2: number, y2: number, width: number = LINE.rule): SvgNode =>
   el('line', { x1: n(x1), y1: n(y1), x2: n(x2), y2: n(y2), stroke: INK, 'stroke-width': n(width) })
 
 /** One line's height for text of a size: 1.3 times it. */
-const lead = (size: number): number => size * 1.3
+export const lead = (size: number): number => size * 1.3
 
 interface Field { readonly label: string; readonly value: string; readonly size: number; readonly least: number; readonly bold?: boolean }
 
@@ -163,9 +163,9 @@ function cellNodes(field: Field, laid: { lines: string[]; size: number }, x: num
   return [label, ...values]
 }
 
-interface TitleBlock { readonly width: number; readonly height: number; readonly nodes: (x: number, y: number) => SvgNode[] }
+export interface TitleBlock { readonly width: number; readonly height: number; readonly nodes: (x: number, y: number) => SvgNode[] }
 
-function titleBlock(measure: MeasureText, words: DrawingWords, width: number, language: Language): TitleBlock {
+export function titleBlock(measure: MeasureText, words: DrawingWords, width: number, language: Language): TitleBlock {
   const project: Field = { label: say(language, 'sheet.block.project'), value: words.project, size: TEXT_MM.project, least: TEXT_MM.value, bold: true }
   const drawing: Field = { label: say(language, 'sheet.block.drawing'), value: words.drawing, size: TEXT_MM.drawing, least: TEXT_MM.value }
   const small: Field[] = [
@@ -213,7 +213,7 @@ function figure(value: number, language: Language): string {
   return decimalFor(language) === 'comma' ? text.replace('.', ',') : text
 }
 
-function scaleBarNodes(scale: number, x: number, y: number, language: Language): { nodes: SvgNode[]; metres: number; length: number } {
+export function scaleBarNodes(scale: number, x: number, y: number, language: Language): { nodes: SvgNode[]; metres: number; length: number } {
   const metres = scaleBarMetres(scale)
   const lead = Number(String(metres)[0])
   const parts = lead === 2 ? 4 : 5
@@ -338,7 +338,7 @@ function doesNotFit(framed: Bounds, request: DrawingRequest, foot: (innerWidth: 
 }
 
 /** The floor's picture, sized so that its view is the framed floor and the space round it. */
-function floorPicture(plan: FloorPlan, options: PictureOptions, framed: Bounds, scale: number, widthPx?: number): Picture {
+export function floorPicture(plan: FloorPlan, options: PictureOptions, framed: Bounds, scale: number, widthPx?: number): Picture {
   const pad = (PAD * scale) / 1000
   const want = { width: framed.width + 2 * pad, height: framed.height + 2 * pad }
   const cx = (framed.min.x + framed.max.x) / 2
@@ -455,7 +455,7 @@ const splitPages = (floor: FloorToDraw, scale: number, paper: PaperName, options
 }
 
 /** Leaves out the picture's own north arrow: the sheet draws its own, beside the scale bar. */
-function withoutNorth(nodes: readonly SvgNode[]): SvgNode[] {
+export function withoutNorth(nodes: readonly SvgNode[]): SvgNode[] {
   return nodes.filter((node) => node.attrs['data-part'] !== 'north-arrow')
 }
 

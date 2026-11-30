@@ -11,6 +11,7 @@ met or missed after an edit means.
 - [A size written in a room's name](#a-size-written-in-a-rooms-name)
 - [The first plan with no brief](#the-first-plan-with-no-brief)
 - [A first layout from the brief](#a-first-layout-from-the-brief)
+  - [Big briefs: rows, wings and courts, and options side by side](#big-briefs-rows-wings-and-courts-and-options-side-by-side)
 
 ## What the brief holds
 
@@ -357,8 +358,8 @@ Sizes not kept (3):
   more as its `count` asks, named after the use ("Bedroom 3"). A wish to avoid a room, or a count
   of 0, places nothing. A room with no size is not placed, and the answer says so.
 - **What it does not do**: doors and windows, the footprint (its line is said, not packed to),
-  the plot, the orientation, more than one floor, rooms that are not rectangles, and more than
-  `layoutRooms` rooms.
+  the plot, the orientation and rooms that are not rectangles. More than `layoutRooms` rooms,
+  or floors, are laid out in bars (below).
 - With no brief beside the plan, or one that can't be read, nothing is written. Over a plan
   written some other way it is refused as rooms text is, and `replace` writes over it.
 - `layout` is one of three ways in, with `rooms` and `scan` (a phone room scan,
@@ -370,4 +371,50 @@ The answer's data adds `layout`: `shape`, `rooms` (the rooms text written), `out
 (the hall Grid added, by name, or null), `notKept` (each `room`, `name`, `text` and `by`, the
 change of its area in m²), `notPlaced` and `touch` (`wished`, `held`). Every answer of
 `grid_write_rooms` carries `layout`, null unless a layout was written, as it carries `scan`.
+
+### Big briefs: rows, wings and courts, and options side by side
+
+A brief of more than `layoutRooms` rooms, up to `layoutWingRooms` (200), or one given
+`arrangement` or `floors`, is laid out in bars (CMD-72): two rows of rooms along a corridor,
+every room written with its corner (`at x,y`), so the bars meet at the inside wall's thickness.
+
+- **`arrangement`**: `rows` (the default) stands bars side by side north to south, an open yard
+  of `layoutYard` between two, joined at their west end by a spine corridor; of every count of
+  bars, the squarest outline is kept. `wings` stands two, three or four bars round a central
+  hall as wide as a bar. `court` stands a ring of rooms, a corridor ring inside it and, when one
+  ring does not hold the rooms in less space, a ring of rooms facing the court, round an
+  unroofed outdoor courtyard no narrower than `layoutYard`; the walls round the court are
+  outside walls.
+- **Depth**: every row is as deep as one depth: of the sides the brief asks, the one that keeps
+  the most rooms' sizes, never less than the deepest room needs. A room given only an area keeps
+  it at that depth (WRT-61's narrowest still holds). A room shallower than the row is made as
+  deep as it, and named as a size not kept.
+- **Filling**: the rooms fill the rows in the brief's order, each row up to its share of them.
+  With `tidy` a row's end left over takes a spare room ("Spare 1") when one is at least
+  `layoutNarrowest` wide, else a room of the row given only an area (else its last room) takes
+  it up; with `sizes` the rows of bars end where their rooms end. A court always closes.
+- **`floors`**: the rooms are dealt over that many floors in the brief's order, every floor on
+  the frame of the first, so floors of alike rooms are drawn alike (and print once, below).
+- The answer names everything Grid added (corridors, the central hall, spare rooms, the court),
+  each size not kept (the first 24, then how many more) and the rooms text, or, past 24 lines,
+  where it is in the data. It places no door, window or stair.
+- **`options`** (2 to `layoutOptions`, 4): that many options of the brief, each its own
+  arrangement (the one asked, else `rows`, then the others, then the first with the other
+  shape), written into `<plan>-option-a.json` and on with the brief copied beside each, each
+  change in that file's own log. The plan named is not changed. Option files there already are
+  refused, before anything is written, unless `replace`.
+
+The answer's `layout` adds `arrangement` (null for the two rows above), `floors`, `addedRooms`
+(each `id`, `name` and `kind`: `corridor`, `hall`, `spare` or `court`) and `options` (null, or
+each option's `file`, `arrangement`, `shape`, `outline`, `floors`, `rooms`, `notKept`, `met`,
+`missed` and `missedLines`).
+
+`grid_sheet layout=options` prints up to four options side by side on one A3 page, landscape,
+at the largest usual scale every option fits its panel at: the files in `options`, else the
+option files beside the plan. Each panel is an option's floors, floors alike drawn once as a
+typical floor with how many, then the brief against it: how many lines are met and missed, the
+person's own figures as measured and the lines it misses (as many as the panel holds, then how
+many more). The title block carries the project with the site's name and address and the label.
+It writes `<plan>-options.pdf`, `.svg` and `.png` into the exports folder beside the plan and
+answers `options` (each `label`, `file`, `drawn`, `met`, `missed` and `notPrinted`).
 
