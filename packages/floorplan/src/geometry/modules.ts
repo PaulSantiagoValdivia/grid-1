@@ -63,25 +63,43 @@ export interface ModulePart {
   readonly top: number
 }
 
+/** One of a module's parts in the module's own frame: x across its width, y along its length, from its middle. */
+export interface ModuleLocalPart {
+  readonly part: ModulePart['part']
+  readonly side: ModulePart['side']
+  /** Its corners in the module's own frame: from (`u0`, `v0`) to (`u1`, `v1`). */
+  readonly u0: number
+  readonly v0: number
+  readonly u1: number
+  readonly v1: number
+  readonly bottom: number
+  readonly top: number
+}
+
 /**
- * A module's six parts: its floor, its ceiling and its four walls between them. The two walls
- * along its length run its whole length; the two across it stand between them, so no two parts
- * share any volume and their sum is the box less the room inside it.
+ * A module's six parts in its own frame: its floor, its ceiling and its four walls between them.
+ * The two walls along its length run its whole length; the two across it stand between them, so
+ * no two parts share any volume and their sum is the box less the room inside it.
  */
-export function moduleParts(module: Pick<VolumetricModule, 'at' | 'turn'>, type: ModuleType): ModulePart[] {
+export function moduleLocalParts(type: ModuleType): ModuleLocalPart[] {
   const w = type.width / 2
   const l = type.length / 2
   const t = type.wallThickness
   const wallsFrom = type.floorThickness
   const wallsTo = type.height - type.ceilingThickness
   return [
-    { part: 'floor', side: null, outline: box(module, -w, -l, w, l), bottom: 0, top: type.floorThickness },
-    { part: 'wall', side: 'left', outline: box(module, -w, -l, -w + t, l), bottom: wallsFrom, top: wallsTo },
-    { part: 'wall', side: 'right', outline: box(module, w - t, -l, w, l), bottom: wallsFrom, top: wallsTo },
-    { part: 'wall', side: 'front', outline: box(module, -w + t, -l, w - t, -l + t), bottom: wallsFrom, top: wallsTo },
-    { part: 'wall', side: 'back', outline: box(module, -w + t, l - t, w - t, l), bottom: wallsFrom, top: wallsTo },
-    { part: 'ceiling', side: null, outline: box(module, -w, -l, w, l), bottom: wallsTo, top: type.height },
+    { part: 'floor', side: null, u0: -w, v0: -l, u1: w, v1: l, bottom: 0, top: type.floorThickness },
+    { part: 'wall', side: 'left', u0: -w, v0: -l, u1: -w + t, v1: l, bottom: wallsFrom, top: wallsTo },
+    { part: 'wall', side: 'right', u0: w - t, v0: -l, u1: w, v1: l, bottom: wallsFrom, top: wallsTo },
+    { part: 'wall', side: 'front', u0: -w + t, v0: -l, u1: w - t, v1: -l + t, bottom: wallsFrom, top: wallsTo },
+    { part: 'wall', side: 'back', u0: -w + t, v0: l - t, u1: w - t, v1: l, bottom: wallsFrom, top: wallsTo },
+    { part: 'ceiling', side: null, u0: -w, v0: -l, u1: w, v1: l, bottom: wallsTo, top: type.height },
   ]
+}
+
+/** A module's six parts on the plan (`moduleLocalParts`, placed and turned with it). */
+export function moduleParts(module: Pick<VolumetricModule, 'at' | 'turn'>, type: ModuleType): ModulePart[] {
+  return moduleLocalParts(type).map((p) => ({ part: p.part, side: p.side, outline: box(module, p.u0, p.v0, p.u1, p.v1), bottom: p.bottom, top: p.top }))
 }
 
 /** A module type's gross area: its outside footprint, in m². */

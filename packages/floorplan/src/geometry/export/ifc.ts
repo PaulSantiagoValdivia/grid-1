@@ -81,6 +81,7 @@ import type { Phase } from '../../types/floorplan'
 import { isItemKind, itemElevation, itemRoom, roomShapes } from '../items'
 import { itemIfcType, itemKindWord, type ItemIfcType } from '../itemKinds'
 import { columnArea, columnDepth, columnFloorIds, columnPart, soundColumns } from '../columns'
+import { moduleGrossArea, moduleLocalParts, moduleNetArea, soundModules } from '../modules'
 import { GENERAL_GUIDANCE_LABEL } from '../rules/types'
 import { roomFloorArea } from '../room'
 import { FLAT_AREA_RULE, MEASURES, planAreaFigures } from '../areas'
@@ -2473,6 +2474,66 @@ function writeColumns(building: Context, plan: FloorPlan, storeys: readonly Stor
   }
 }
 
+/**
+ * LVL-33 (C23): each volumetric module as one IfcElementAssembly made in the factory, on the
+ * storey of its own floor, placed at its middle and turned as the plan turns it. Its six parts
+ * are aggregated in it, never in the storey: its floor (an IfcSlab, FLOOR), its four walls
+ * (IfcWall) and its ceiling (an IfcSlab named and typed as a ceiling), each a box in the
+ * module's own frame. `ObjectType` is the module type's name and `Tag` the module's id; a
+ * `Grid_Module` set gives its type's id, its gross and net area and its joint, so a supplier's
+ * tool counts modules, not walls. Written after the columns, in a containment relation of their
+ * own per storey, so a plan with no modules writes the same file.
+ */
+function writeModules(building: Context, storeys: readonly Storey[]): void {
+  for (const storey of storeys) {
+    const { index, floor } = storey.model
+    const placed = soundModules(index.plan).filter((m) => m.floor === floor.id)
+    if (placed.length === 0) continue
+    const c = onFloor(building, floor.id)
+    const written: number[] = []
+    for (const { module, type } of placed) {
+      try {
+        const turn = ((module.turn ?? 0) * Math.PI) / 180
+        const along: Triple = [Math.cos(turn), Math.sin(turn), 0]
+        const modulePlacement = placement(c.w, storey.placement, [module.at[0], module.at[1], 0], along)
+        const assembly = c.w.add(
+          'IFCELEMENTASSEMBLY',
+          str(c.guid('module', module.id)),
+          ref(c.owner),
+          str(module.label ?? module.id),
+          NULL,
+          str(type.name ?? type.id),
+          ref(modulePlacement),
+          NULL,
+          str(module.id),
+          en('FACTORY'),
+          en('USERDEFINED')
+        )
+        const parts = moduleLocalParts(type).map((part, n) => {
+          const solid = boxSolid(c, [(part.u0 + part.u1) / 2, (part.v0 + part.v1) / 2], [part.u1 - part.u0, part.v1 - part.v0], part.bottom, part.top - part.bottom)
+          const shape = ref(productShape(c, [bodyRepresentation(c, solid)]))
+          const at = ref(placement(c.w, modulePlacement, [0, 0, 0]))
+          const key = `${module.id}:${n}`
+          const name = str(`${module.label ?? module.id} ${part.side ?? part.part}`)
+          if (part.part === 'wall') return c.w.add('IFCWALL', str(c.guid('module-part', key)), ref(c.owner), name, NULL, str('module wall'), at, shape, str(module.id))
+          return c.w.add('IFCSLAB', str(c.guid('module-part', key)), ref(c.owner), name, NULL, str(`module ${part.part}`), at, shape, str(module.id), en(part.part === 'floor' ? 'FLOOR' : 'USERDEFINED'))
+        })
+        aggregate(c, `module:${module.id}`, assembly, parts)
+        propertySet(c, `module:${module.id}`, 'Grid_Module', [
+          property(c, 'ModuleType', identifier(type.id)),
+          property(c, 'GrossArea', `IFCAREAMEASURE(${real(moduleGrossArea(type))})`),
+          property(c, 'NetArea', `IFCAREAMEASURE(${real(moduleNetArea(type))})`),
+          ...(type.joint === undefined ? [] : [property(c, 'Joint', `IFCLENGTHMEASURE(${real(type.joint)})`)]),
+        ], assembly)
+        written.push(assembly)
+      } catch {
+        // A module that cannot be built is left out.
+      }
+    }
+    if (written.length > 0) relate(c, 'IFCRELCONTAINEDINSPATIALSTRUCTURE', `modules:${floor.id}`, refs(written), ref(storey.id))
+  }
+}
+
 /** CNT-9: the name of the property set that holds a part's facts of the person's own. */
 export const IFC_FACTS_SET = 'Grid_Properties'
 
@@ -2838,6 +2899,7 @@ function buildDocument(given: FloorPlan, options: IfcOptions): string {
   writeMassing(c, plan, storeys, origin)
   writeStairs(c, plan, storeys)
   writeColumns(c, plan, storeys)
+  writeModules(c, storeys)
   writeZones(c, plan, storeys)
   writeFacts(c)
   writePhases(c)
