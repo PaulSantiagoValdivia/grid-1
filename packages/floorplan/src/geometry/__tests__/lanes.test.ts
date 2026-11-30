@@ -14,7 +14,7 @@ const HOUSE = ['walls outside 0.3 inside 0.1 height 2.7', 'room office "Office" 
 function planWith(...things: Partial<SiteThing>[]) {
   const result = compileRoomsText(HOUSE.join('\n'))
   expect(result.problems).toEqual([])
-  const raw = { ...result.plan, site: { ...result.plan.site, things } }
+  const raw = { ...result.plan!, site: { ...result.plan!.site, things } }
   const plan = safeParseFloorPlan(raw)
   expect(plan).not.toBeNull()
   return plan!
@@ -80,7 +80,7 @@ describe('a lane measured', () => {
 describe('a lane\'s own fields', () => {
   it('are refused on any other kind of thing, by name', () => {
     const result = compileRoomsText(HOUSE.join('\n'))
-    const raw = { ...result.plan, site: { ...result.plan.site, things: [{ id: 'f', kind: 'fence', points: [[0, 0], [1, 0]], direction: 'one-way', vehicle: 5 }] } }
+    const raw = { ...result.plan!, site: { ...result.plan!.site, things: [{ id: 'f', kind: 'fence', points: [[0, 0], [1, 0]], direction: 'one-way', vehicle: 5 }] } }
     const parsed = FloorPlanSchema.safeParse(raw)
     expect(parsed.success).toBe(false)
     const paths = parsed.error!.issues.map((i) => i.path.at(-1))
@@ -90,7 +90,7 @@ describe('a lane\'s own fields', () => {
 
   it('refuses a direction Grid does not know', () => {
     const result = compileRoomsText(HOUSE.join('\n'))
-    const raw = { ...result.plan, site: { ...result.plan.site, things: [{ id: 'l', kind: 'lane', points: [[0, 0], [10, 0]], width: 3, direction: 'sideways' }] } }
+    const raw = { ...result.plan!, site: { ...result.plan!.site, things: [{ id: 'l', kind: 'lane', points: [[0, 0], [10, 0]], width: 3, direction: 'sideways' }] } }
     expect(FloorPlanSchema.safeParse(raw).success).toBe(false)
   })
 })

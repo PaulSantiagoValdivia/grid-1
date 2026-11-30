@@ -3557,6 +3557,8 @@ export const es: Messages = {
   'diff.massing.kind.light': 'punto de luz',
   'diff.massing.kind.assembly-point': 'punto de reunión',
   'diff.massing.kind.other': 'otro elemento',
+  'diff.massing.kind.lane': 'carril de vehículos',
+  'diff.massing.kind.marking': 'marca vial',
   'diff.massing.figures': 'Lado a lado: {figures}',
   'diff.massing.figure.gea': 'superficie construida exterior {before} → {after} m²',
   'diff.massing.figure.coverage': 'ocupación del solar {before} → {after} %',

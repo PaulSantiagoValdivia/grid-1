@@ -3568,6 +3568,8 @@ export const en = {
   'diff.massing.kind.light': 'lighting point',
   'diff.massing.kind.assembly-point': 'assembly point',
   'diff.massing.kind.other': 'other thing',
+  'diff.massing.kind.lane': 'vehicle lane',
+  'diff.massing.kind.marking': 'marking',
   'diff.massing.figures': 'Side by side: {figures}',
   'diff.massing.figure.gea': 'gross external area {before} → {after} m²',
   'diff.massing.figure.coverage': 'plot coverage {before} → {after} %',
