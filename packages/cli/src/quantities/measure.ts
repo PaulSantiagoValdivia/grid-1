@@ -396,7 +396,13 @@ function routeSearch(survey: Survey, from: string, to: string, acrossFloors: boo
     if (!graphs.has(floor)) graphs.set(floor, wayGraph(survey, floor))
     return graphs.get(floor)!
   }
-  const aboveGround = out && floorsToo ? groundLevel(survey.plan).aboveGround : (): boolean => false
+  // ARE-93: a door out is read by its own ground first (`wayOutBy`): a street door up a hillside is a way out.
+  const site = out && floorsToo ? groundLevel(survey.plan) : null
+  const wayOut = (floor: string, via: string): boolean => {
+    if (site === null) return true
+    const door = graphOf(floor).openings.get(via)
+    return door === undefined ? !site.aboveGround(floor) : site.wayOutBy(floor, door)
+  }
   const found: Joins = across !== null ? across.found : floorsToo ? stairJoins(survey.plan) : { joins: [], stairs: [] }
   const joins = found.joins
   const key = (n: RouteNode): string => `${n.floor}\u0000${n.room}`
@@ -413,8 +419,9 @@ function routeSearch(survey: Survey, from: string, to: string, acrossFloors: boo
     const onward: { node: RouteNode | null; via: string; stair: boolean }[] = []
     for (const step of graphOf(at.floor).next.get(at.room) ?? []) {
       if (step.room === OUTSIDE) {
-        // On a floor that stands above the ground, a door out is no way out (the check's rule).
-        if (out && !aboveGround(at.floor) && (onlyExit === null || step.via === onlyExit)) onward.push({ node: null, via: step.via, stair: false })
+        // On a floor that stands above the ground, a door out is no way out (the check's rule),
+        // unless it opens onto the ground (ARE-93).
+        if (out && wayOut(at.floor, step.via) && (onlyExit === null || step.via === onlyExit)) onward.push({ node: null, via: step.via, stair: false })
         continue
       }
       if (at.floor !== fromFloor && !floorsToo) continue

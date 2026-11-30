@@ -84,7 +84,10 @@
  *   `site.spotLevels`, the ground's level at points of the plan; with them the ground passes
  *   through every stated level instead. LVL-30 adds `site.breaklines` (a level at each point of a
  *   line: a bank's top or toe, a kerb) and `site.pads` (an area flat at one level), which the
- *   ground's triangles follow with the spot levels. CNT-50 adds
+ *   ground's triangles follow with the spot levels. ARE-93 adds an opening's `ontoGround`, the
+ *   level of the ground a door opens onto, in the same datum: it is read before the site's ground
+ *   at that door, and the door `front` names is read as opening onto the ground at its floor
+ *   unless its own level or the slope says otherwise. CNT-50 adds
  *   `site.address` and `site.name`, the site's address and its own name in the person's words:
  *   one line each, kept as written and never looked up or checked against a map. ARE-91 adds
  *   `site.datums`, named levels the site is designed against (a street's crown, the person's own
@@ -1701,6 +1704,10 @@ export const OpeningFieldsSchema = z.object({
   // LVL-38 (C19): on a wall through floors, the floor its sill is measured from: one the wall
   // stands on. Optional and never defaulted (version 1): unstated, the wall's own floor.
   floor: text('id').pipe(z.string().min(1)).optional(),
+  // ARE-93 (C7): the level of the ground a door opens onto, in metres from the plan's datum (the
+  // one `site.ground` and a floor's `elevation` use): a street door on a hillside house's top
+  // floor. Optional and never defaulted (version 1): unstated, the site's ground is read.
+  ontoGround: finite().optional(),
   // CNT-9 (C9): facts of the person's own. Optional and never defaulted (version 1).
   properties: PropertiesSchema.optional(),
   // CNT-59 (C9): what another tool calls it (IdentitySchema). Optional and never defaulted (version 1).

@@ -599,8 +599,14 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
   const leftOutOn = new Map<string, ReadonlySet<string>>()
   const drawnFloors = new Map<string, DrawnFloor>()
   // CNT-49: on a slope, the doors out of a floor on the ground that open over the ground at their
-  // own place, by floor, each with its height over it: said, and never a way out.
+  // own place, by floor, each with its height over it: said, and never a way out. ARE-93: and a
+  // door whose own ground (`doorGround`) lies further below its floor, on any floor.
   const midAir = new Map<string, { room: string; opening: string; height: number }[]>()
+  // ARE-93: the floors above the ground with a door out onto the ground at their floor (a street
+  // door on a hillside house's top floor, the named front door): checked from those doors.
+  const enteredAbove = new Set<string>()
+  // ARE-93: on a floor above the ground, the doors out that have no ground of their own, said by the floor's height.
+  const outAbove = new Map<string, { room: string; opening: string }[]>()
   const openingsOf = new Map(plan.openings.map((o) => [o.id, o] as const))
   for (const floor of floors) {
     const drawn = drawable(planForFloor(plan, floor.id))
@@ -608,22 +614,40 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
     const { storey, leftOut } = drawn
     const index = indexPlan(storey)
     let graph = floorGraph(storey, leftOut.rooms)
-    if (site.under.has(floor.id) && !aboveGround(floor.id)) {
-      const up: { room: string; opening: string; height: number }[] = []
+    const up: { room: string; opening: string; height: number }[] = []
+    if (!aboveGround(floor.id)) {
       const exits = graph.exits.filter(({ room, opening }) => {
         const door = openingsOf.get(opening)
-        const at = door === undefined ? null : openingPoint(plan, door)
-        const height = at === null ? 0 : site.aboveAt(floor.id, at)
-        if (!(height > limit('outsideDoorAboveGround'))) return true
-        up.push({ room, opening, height })
+        const own = door === undefined ? null : site.doorGround(floor.id, door)
+        if (own === null || !(own.height > limit('outsideDoorAboveGround'))) return true
+        up.push({ room, opening, height: own.height })
         return false
       })
-      if (up.length > 0) {
-        midAir.set(floor.id, up)
-        graph = { ...graph, exits }
+      if (up.length > 0) graph = { ...graph, exits }
+    } else {
+      const onGround = graph.exits.filter(({ opening }) => {
+        const door = openingsOf.get(opening)
+        return door !== undefined && site.wayOutBy(floor.id, door)
+      })
+      // The other doors out: by the ground they state when they state one, else by the floor's
+      // height, as before (on a slope a floor above the ground stands over every door's ground).
+      const rest: { room: string; opening: string }[] = []
+      for (const { room, opening } of graph.exits) {
+        if (onGround.some((e) => e.opening === opening && e.room === room)) continue
+        const door = openingsOf.get(opening)
+        const own = door === undefined ? null : site.doorGround(floor.id, door)
+        if (own?.from === 'stated') up.push({ room, opening, height: own.height })
+        else rest.push({ room, opening })
+      }
+      if (up.length > 0) outAbove.set(floor.id, rest)
+      if (onGround.length > 0) {
+        enteredAbove.add(floor.id)
+        outAbove.set(floor.id, rest)
+        graph = { ...graph, exits: onGround }
       }
     }
-    routes.set(floor.id, { id: floor.id, name: floorName(floor.id), graph, exitsCount: !aboveGround(floor.id) })
+    if (up.length > 0) midAir.set(floor.id, up)
+    routes.set(floor.id, { id: floor.id, name: floorName(floor.id), graph, exitsCount: !aboveGround(floor.id) || enteredAbove.has(floor.id) })
     // A door no person fits through (MSG-18), on every floor: it is why a room may have no door.
     const openingsById = new Map(storey.openings.map((o) => [o.id, o] as const))
     for (const { opening, rooms, short } of graph.tooSmall) {
@@ -665,7 +689,8 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
   // parts, is checked from those ways, as a flat entered from a landing on the ground floor is.
   const fromCommon = new Set(floors.filter((f) => !checkedGroups.has(find(f.id)) && reachesCommon(routes.get(f.id)!)).map((f) => f.id))
   for (const id of fromCommon) checkedGroups.add(find(id))
-  const startsHere = (id: string): boolean => groundIds.has(id) || fromCommon.has(id)
+  for (const id of enteredAbove) checkedGroups.add(find(id))
+  const startsHere = (id: string): boolean => groundIds.has(id) || fromCommon.has(id) || enteredAbove.has(id)
 
   const doorless = new Set<string>()
   for (const floor of floors) {
@@ -678,7 +703,7 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
     findings.push(...own.findings)
     for (const room of own.doorless) doorless.add(at(floor.id, room))
   }
-  findings.push(...frontDoorFindings(plan, floors, routes, stairLinks, leftOutOn, aboveGround))
+  findings.push(...frontDoorFindings(plan, floors, routes, stairLinks, leftOutOn, (id) => routes.get(id)?.exitsCount !== true))
   const lets = planLets(plan)
   for (const root of checkedGroups) {
     const members = floors.filter((f) => find(f.id) === root).map((f) => routes.get(f.id)!)
@@ -736,7 +761,7 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
     // virtual wall are left alone: they edge a terrace or a stand, not a door.
     if (aboveGround(floor.id)) {
       const height = metresText(standsAt(floor.id))
-      for (const { room, opening } of graph.exits) {
+      for (const { room, opening } of outAbove.get(floor.id) ?? graph.exits) {
         if (!openingIds.has(opening)) continue
         // CNT-6: a floor above the ground only by what it states lies below it has no height to say.
         if (!(standsAt(floor.id) > limit('outsideDoorAboveGround'))) {

@@ -3650,6 +3650,12 @@ export const en = {
   'diff.opening.side.outside': 'outside',
   'diff.opening.side.none': 'nothing drawn',
   'edit.opening.otherWall': 'It was between {before}; it is now between {after}.',
+  // ARE-93: the ground a door opens onto, and the plan's front door, set by grid_change_opening.
+  'edit.opening.ontoGround': '{opening} now opens onto the ground at {level} m, from the plan\'s datum.',
+  'edit.opening.ontoGroundCleared': '{opening} states no ground of its own now: the site\'s ground is read at it.',
+  'edit.opening.front': '{opening} is now the front door: the walk, the access routes and the way-out check start from it.',
+  'edit.opening.frontCleared': '{opening} is no longer named the front door.',
+  'edit.opening.windowGround': 'A window opens onto no ground and is no front door: {field} is for a door or a doorless opening.',
 
   // --- Comparing a plan by phase: a window the work leaves between two rooms (CMD-31, `diff/building.ts`)
   'diff.issue.windowBetweenRooms': 'Window {opening} now stands between {first} and {second}; before the work one side of it was {before}',

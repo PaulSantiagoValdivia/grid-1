@@ -3637,6 +3637,12 @@ export const es: Messages = {
   'diff.opening.side.outside': 'el exterior',
   'diff.opening.side.none': 'nada dibujado',
   'edit.opening.otherWall': 'Estaba entre {before}; ahora está entre {after}.',
+  // ARE-93: el terreno al que da una puerta, y la puerta principal del plano.
+  'edit.opening.ontoGround': '{opening} da ahora al terreno a {level} m, desde la cota cero del plano.',
+  'edit.opening.ontoGroundCleared': '{opening} ya no indica un terreno propio: se lee en ella el terreno del solar.',
+  'edit.opening.front': '{opening} es ahora la puerta principal: el recorrido, las rutas de acceso y la comprobación de salida empiezan en ella.',
+  'edit.opening.frontCleared': '{opening} ya no es la puerta principal.',
+  'edit.opening.windowGround': 'Una ventana no da a ningún terreno ni es puerta principal: {field} es para una puerta o un hueco sin puerta.',
 
   // --- Comparar un plano por fases: una ventana que la obra deja entre dos estancias (CMD-31)
   'diff.issue.windowBetweenRooms': 'La ventana {opening} queda ahora entre {first} y {second}; antes de la obra uno de sus lados era {before}',

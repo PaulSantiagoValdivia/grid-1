@@ -599,6 +599,20 @@ foot lies under the ground is named, wholly or in part (`opening/below-ground`).
 ground floor is the floor at level 0, as before, and nothing is named: every report says the
 check needs the ground level.
 
+**A door's own ground (ARE-93).** A door may state the level of the ground it opens onto,
+`ontoGround`, in metres in the same datum: `{ "id": "d-street", …, "ontoGround": 5.6 }` for a
+hillside house's street door on its top floor. It is read before the site's ground at that door,
+and the door the plan names as its `front` is read as opening onto the ground at its floor unless
+its own level or the slope says otherwise. A door out of a floor above the ground that opens onto
+ground at its floor (within the same 2 m) is a way out: the floor is checked from it as a ground
+floor is, the floor's other doors out are still named in mid-air, and the routes out, the access
+measure and the walk-through start there. A door out of a floor at the ground that opens over
+ground more than 2 m below it is named in mid-air, and a door whose stated ground lies under its
+foot is not below the ground. A stepped block entered at its top and its bottom states each
+street door's level, with `site.ground` at either. `grid_change_opening` takes `onto_ground` and
+`front`. Rooms text does not write it yet: a plan that states it reads back in Grid's own terms
+for that floor.
+
 The escape check excludes every window or door named by `opening/below-ground`. Grid accounts
 for a light well whose floor reaches the opening's foot and for an opening at the foot of a ramp
 before giving that note. If the escape check finds no other candidate, `room/no-escape-opening`
