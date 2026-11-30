@@ -7,7 +7,7 @@
  * Every answer is short text in Grid's own words, with the same facts as data under the tool's
  * output schema. Names and ids that come from the plan file are quoted.
  */
-import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
+import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, facadeLeftOut, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
 import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera, type CameraAsk, type CameraFit } from '../draw/cameraAsk'
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
@@ -2938,6 +2938,7 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
     : ends !== null
     ? `The ground falls along this face, from ${levelText(ends[0]!, units)} at its left to ${levelText(ends[1]!, units)} at its right, the slope the site states.`
     : facade.ground.stated ? `The ground line is at ${levelText(facade.ground.level, units)}, the level the site states.` : "The site states no ground level: the ground line is drawn at the ground floor's floor level. " + english(said('site.ground.how'))
+  const leftOut = facade.extent === null ? [] : facadeLeftOut(plan, facade)
   const lines = facade.extent === null
     ? [`Nothing of the plan faces ${side}: no outside face of any floor turns that way. ${facing}`]
     : [
@@ -2948,6 +2949,8 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
           : say('en', 'view.paperScale.drawn', { scale: `1:${size.paperScale}`, px: view.pxPerMetre.toFixed(1), title: elevationTitle(plan, facade, ENGLISH_WORDS, size.paperScale) }),
         `It shows ${count(facade.walls.length, 'wall')} and ${count(facade.openings.length, 'opening')} (doors and windows), and ${count(facade.levels.length, 'floor')}: ${levels}. ${ground}`,
         facadeRoofLine(plan),
+        // VEW-95: what the plan states and this drawing leaves out, so the picture is not called complete.
+        ...leftOut.map((entry) => entry.words),
         'The ground is the heaviest line, the outline against the sky the next; faces set back from the front are drawn lighter. Look at the picture before you describe it.',
       ]
   const data = {
@@ -2969,6 +2972,8 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
       // VEW-90: the columns seen, standing clear of the walls.
       columns: facade.columns,
       extent: facade.extent,
+      // VEW-95: the stated parts it does not draw.
+      leftOut: leftOut.map((entry) => ({ kind: entry.kind, ids: entry.ids, words: entry.words })),
     },
   }
   return { text: lines.join('\n'), data, image: { data: view.png, mimeType: 'image/png' }, picture: { svg: view.svg, bounds: null, pixelToMetres: view.pixelToMetres } }

@@ -11,7 +11,7 @@ import { bench, type Bench, type Reply } from './replay/harness'
 const wall = (id: string, start: number[], end: number[], floor: string) => ({ id, start, end, thickness: 0.3, height: 2.7, floor })
 
 /** Two floors, the first set 3 m back from the south; a row of windows on each floor's south wall. */
-function house(extra: Record<string, unknown> = {}): Record<string, unknown> {
+function house(extra: Record<string, unknown> = {}, brick = false): Record<string, unknown> {
   return {
     version: '1',
     units: 'm',
@@ -20,7 +20,7 @@ function house(extra: Record<string, unknown> = {}): Record<string, unknown> {
       { id: 'first', name: 'First floor', level: 1 },
     ],
     walls: [
-      wall('gs', [0, 0], [10, 0], 'ground'),
+      brick ? { ...wall('gs', [0, 0], [10, 0], 'ground'), wallType: 'brick' } : wall('gs', [0, 0], [10, 0], 'ground'),
       wall('ge', [10, 0], [10, 8], 'ground'),
       wall('gn', [10, 8], [0, 8], 'ground'),
       wall('gw', [0, 8], [0, 0], 'ground'),
@@ -45,6 +45,7 @@ let b: Bench
 beforeAll(() => {
   b = bench({
     'house.json': house(),
+    'left-out.json': house({ types: { walls: [{ id: 'brick', name: 'Brick', material: 'Brick' }] }, site: { things: [{ id: 'hedge-1', kind: 'tree', at: [12, 3] }] } }, true),
     'edit.json': house(),
     'rooms.json': house(),
     'lost.json': house({ patterns: [{ id: 'lost', wall: 'gnn', opening: { type: 'window', width: 1, height: 1 }, count: 1 }] }),
@@ -73,6 +74,15 @@ describe('grid_view kind=facade', () => {
     expect(facade.ground.stated).toBe(false)
     expect(reply.text).toContain('Facade of the north side of the drawing')
     expect(reply.text).toContain('The site states no ground level')
+  })
+
+  it('lists what the plan states and the elevation does not draw, in its words and its data', async () => {
+    const reply = await ok('grid_view', { plan: 'left-out.json', kind: 'facade', side: 'south' })
+    expect(reply.text).toContain('no material is drawn')
+    expect(reply.text).toContain('the fences, trees, paths and the rest of the ground are not drawn')
+    const facade = reply.data!['facade'] as { leftOut: { kind: string; ids: string[] }[] }
+    expect(facade.leftOut.map((l) => l.kind)).toEqual(['material', 'site'])
+    expect((await ok('grid_view', { plan: 'house.json', kind: 'facade', side: 'north' })).text).not.toContain('not drawn')
   })
 
   it('takes the technical look, and needs a side', async () => {
