@@ -23,6 +23,7 @@ import type { BuildingKind, ToleranceName } from './tolerances'
 import { limit } from './tolerances'
 import { fixedText } from './rounding'
 import type { Said, Value } from '../messages/say'
+import { roomsNamedAsNoHome } from './kindAsk'
 import { english, joined, name, num, said } from '../messages/say'
 import { groupedNum, withSaid } from './issueWords'
 import type { Issue } from './validate'
@@ -38,11 +39,13 @@ export type KindOfPlan = Pick<FloorPlan, 'rooms' | 'building' | 'floors'>
 
 /**
  * What kind of building the plan says it is: a hall when it, or a floor of it, is said to be for
- * assembly, sport, industry or a warehouse (WRT-22); else a home when a room in it is used as one.
+ * assembly, sport, industry or a warehouse (WRT-22); else a home when a room in it is used as one,
+ * unless a room asks what the building is (ARE-85, `roomsNamedAsNoHome`).
  */
 export function buildingKind(plan: KindOfPlan): BuildingKind {
   const said = [plan.building, ...(plan.floors ?? []).map((floor) => floor.building)]
   if (said.some((kind) => kind !== undefined && HALL_BUILDINGS.includes(kind))) return 'hall'
+  if (roomsNamedAsNoHome(plan).length > 0) return 'any'
   return plan.rooms.some((room) => room.use !== undefined && HOME_USES.includes(room.use)) ? 'home' : 'any'
 }
 

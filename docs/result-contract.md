@@ -424,6 +424,7 @@ found in them. A `reason` is one of:
 | Reason | Why |
 |---|---|
 | `no_place` | no place is stated, so no figure was applied |
+| `kind_not_said` | rooms written as a home's are named as no home's room is, and the plan does not say what kind of building this is, so no figure was applied (ARE-85) |
 | `not_for_building` | the figures were read for homes (houses and flats people live in), and the plan says this is {an office}: the plan, or that floor, is a kind of building the check does not run in (CNT-5) |
 | `no_figures_for_place` | no figures for the place the plan is for: the ones here are from US model codes |
 | `no_rooms` | no rooms on the floor |

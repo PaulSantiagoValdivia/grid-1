@@ -155,6 +155,13 @@ plan's own kind is the reason on every floor (`plan/not-checked-sizes-for-buildi
 the record's `coverage` says the uses it looks at and the kinds of building it runs in. A floor
 the plan says is a home gets the figure checks, and their notes say the plan says it is a home.
 
+Where the plan does not say, one thing holds the figures back. A bedroom, living or dining room
+named as no home's room is (a bed bay, an ICU, HDU or UCI room, a ward, an isolation or patient
+room, triage or resuscitation) makes the check ask what the building is
+(`plan/not-checked-building-kind`). Until the plan, or the floor, states a kind, neither figure
+check runs on a floor that states none (`kind_not_said`), nothing is asked about homes, and every
+change's answer asks again. A home with such a room says `building home` and is read as before.
+
 A room says what it is for with `use`, one of 27:
 
 | Group | Uses |
