@@ -183,7 +183,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-40: the one-line descriptions of the documentation pages, as the tool server lists them.
   // VEW-73: one more, the 3D files page's.
   // VEW-80: two more, the plan-as-data page's.
-  'packages/cli/src/guide/docPages.ts': [24, 'agent'],
+  // CNT-64: two more, the page on using Grid from code's.
+  'packages/cli/src/guide/docPages.ts': [26, 'agent'],
   // CNT-46: ten more, the car park's question.
   'packages/cli/src/guide/guide.ts': [90, 'agent'],
   'packages/cli/src/guide/paragraphs.ts': [16, 'agent'],
