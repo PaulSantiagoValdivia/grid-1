@@ -7,9 +7,15 @@
  *
  * A stair laid in a room is laid out again from its words when its room, shape, way or width
  * changes; a stair along a walking line of its own keeps that line unless a new one is given.
+ *
+ * LVL-35: a curved or spiral stair is given its centre and sweep, and its foot either as the
+ * walking line's first point (`run`, its head the second) or by its radius and the angle it
+ * starts at (`radius`, `starts`). It is laid out by `planStairs` alone, as rooms text has no line
+ * for it yet; a change keeps its arc unless a straight walking line or a room is given.
  */
 import { layStair, stairSummary, stairWordsOf, StairRefused, type StairMade, type StairShape, type StairWay, type StairWords } from '@ongrid/floorplan/rooms'
-import type { FloorPlan, Stair } from '@ongrid/floorplan/types/floorplan'
+import { floorOf, planFloors, planStairs, type StairLayout } from '@ongrid/floorplan/geometry'
+import { StairSchema, type FloorPlan, type Stair } from '@ongrid/floorplan/types/floorplan'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch } from './edits'
 import { EditRefused } from './refused'
@@ -31,6 +37,97 @@ export interface StairRequest {
   readonly run?: readonly Pair[]
   /** A whole number; 0 leaves the count to Grid again. */
   readonly risers?: number
+  /** LVL-35: a curved stair's centre and the angle it turns through, in degrees, counter-clockwise positive. */
+  readonly centre?: Pair
+  readonly sweep?: number
+  /** LVL-35: its walking line's distance from the centre, and the angle its foot stands at, in degrees from east, counter-clockwise. */
+  readonly radius?: number
+  readonly starts?: number
+}
+
+/** LVL-35: the curve fields of a request. */
+const CURVE_FIELDS = ['centre', 'sweep', 'radius', 'starts'] as const
+
+/** A figure for a sentence: to the millimetre or the tenth of a degree, no trailing zeros. */
+const figure = (v: number, places: number): string => String(Math.round(v * 10 ** places) / 10 ** places + 0)
+
+/** LVL-35: the floor a word names: a floor's id, or a room's, which stands for its floor. */
+function floorNamed(plan: FloorPlan, word: string, which: 'from' | 'to'): string {
+  const floors = planFloors(plan).map((f) => f.id)
+  if (floors.includes(word)) return word
+  const room = plan.rooms.find((r) => r.id === word)
+  if (room !== undefined) return floorOf(room)
+  throw new EditRefused(`'${word}' after ${which} is neither a floor of the plan (its floors: ${floors.join(', ')}) nor a room.`)
+}
+
+/** LVL-35: what Grid worked out for a curved stair, as the answer says it. */
+function curvedSummary(layout: StairLayout): string {
+  const curve = layout.flights[0]!.curve!
+  const end = (e: StairLayout['lower']): string => (e.room === null ? `on floor ${e.floor}, in no room` : `in ${e.room} on floor ${e.floor}`)
+  const turn = figure((Math.abs(curve.sweep) * 180) / Math.PI, 1)
+  return (
+    `Stair ${layout.id} climbs ${figure(layout.rise, 3)} m in ${layout.risers} risers of ${figure(layout.riserHeight, 3)} m${layout.risersStated ? '' : ' (worked out)'}, ` +
+    `going ${figure(layout.going, 3)} m on its walking line, pitch ${layout.pitch.toFixed(1)}°, ${figure(layout.width, 3)} m wide, ` +
+    `one curved flight turning ${turn}° ${curve.sweep > 0 ? 'counter-clockwise' : 'clockwise'} going up, round ${figure(curve.centre.x, 3)},${figure(curve.centre.y, 3)} at ${figure(curve.radius, 3)} m, ` +
+    `from its foot ${end(layout.lower)} to its head ${end(layout.upper)}.`
+  )
+}
+
+/** LVL-35: a curved stair's words: the stair as the file keeps it. */
+interface CurvedWords {
+  readonly id: string
+  readonly name?: string
+  readonly from: string
+  readonly to: string
+  readonly width: number
+  readonly risers?: number
+  readonly centre: Pair
+  readonly sweep: number
+  /** Its foot and head; or its radius and the angle its foot stands at. */
+  readonly run?: readonly Pair[]
+  readonly radius?: number
+  readonly starts?: number
+}
+
+/** LVL-35: a curved stair laid out and checked as every stair is (`planStairs`), or refused. */
+function laidCurved(plan: FloorPlan, words: CurvedWords): { stair: Stair; layout: StairLayout; warnings: string[] } {
+  if (!Number.isFinite(words.width) || words.width <= 0) throw new EditRefused("Give the stair's width, across its walking line.")
+  const from = floorNamed(plan, words.from, 'from')
+  const to = floorNamed(plan, words.to, 'to')
+  if (from === to) throw new EditRefused(`A stair joins two floors, and from and to are both floor ${from}.`)
+  let run: [Pair, Pair]
+  if (words.run !== undefined) {
+    if (words.radius !== undefined || words.starts !== undefined) throw new EditRefused("Give a curved stair's foot and head (run) or its radius and where it starts (radius, starts), not both.")
+    if (words.run.length !== 2) throw new EditRefused("A curved stair's run has two points, its foot and its head, joined by its arc.")
+    run = [words.run[0]!, words.run[1]!]
+  } else {
+    if (words.radius === undefined) throw new EditRefused("Give a curved stair's radius, the distance from its centre to its walking line, or its foot and head as run.")
+    const at = (degrees: number): Pair => {
+      const a = (degrees * Math.PI) / 180
+      return [Number(figure(words.centre[0] + words.radius! * Math.cos(a), 6)), Number(figure(words.centre[1] + words.radius! * Math.sin(a), 6))]
+    }
+    const starts = words.starts ?? 0
+    run = [at(starts), at(starts + words.sweep)]
+  }
+  const stair: Stair = {
+    id: words.id,
+    ...(words.name === undefined ? {} : { name: words.name }),
+    from,
+    to,
+    width: words.width,
+    run: [[run[0][0], run[0][1]], [run[1][0], run[1][1]]],
+    ...(words.risers === undefined ? {} : { risers: words.risers }),
+    arc: { centre: [words.centre[0], words.centre[1]], sweep: words.sweep },
+  }
+  const checked = StairSchema.safeParse(stair)
+  if (!checked.success) throw new EditRefused(sentence(`the stair would not be read: ${checked.error.issues[0]!.path.join('.')} ${checked.error.issues[0]!.message}`))
+  const others = (plan.stairs ?? []).filter((s) => s.id !== stair.id)
+  const laid = planStairs({ ...plan, stairs: [...others, stair] }, () => new Set())
+  const own = laid.problems.filter((p) => p.stair === stair.id)
+  const error = own.find((p) => p.severity === 'error')
+  const layout = laid.stairs.find((s) => s.id === stair.id)
+  if (error !== undefined || layout === undefined) throw new EditRefused(sentence(error?.message ?? `stair ${stair.id} could not be laid out`))
+  return { stair, layout, warnings: own.filter((p) => p.severity === 'warning').map((p) => sentence(p.message)) }
 }
 
 /** A length for a sentence: to the millimetre, no trailing zeros, as the stair's summary gives it. */
@@ -65,6 +162,14 @@ export function addStair(survey: Survey, request: StairRequest): Patch {
     while (stairs.some((s) => s.id === `stair-${n}`)) n++
     id = `stair-${n}`
   } else if (stairs.some((s) => s.id === id)) throw new EditRefused(`The plan has a stair with the id ${id} already: give the new one its own, or change that one with grid_change_stair.`)
+  if (CURVE_FIELDS.some((k) => request[k] !== undefined)) {
+    const curved = laidCurved(plan, curvedWords(request, { id, ...(request.name === undefined ? {} : { name: request.name }), from: request.from, to: request.to, width: request.width }))
+    return {
+      ...emptyPatch([`Added curved stair ${id} from floor ${curved.stair.from} to floor ${curved.stair.to}, ${M(curved.stair.width)} wide.`, curvedSummary(curved.layout), ...curved.warnings]),
+      plan: { stairs: [...stairs, curved.stair] },
+      extra: { stair: id },
+    }
+  }
   const words: StairWords = { ...request, id, from: request.from, to: request.to, width: request.width }
   const made = laid(plan, words)
   const where = made.room === null ? 'along its walking line' : `in ${made.room}`
@@ -76,6 +181,42 @@ export function addStair(survey: Survey, request: StairRequest): Patch {
 }
 
 const LAYOUT_FIELDS = ['room', 'shape', 'runs', 'then', 'along'] as const
+
+/** LVL-35: what a curved stair keeps from before: its floors, width, name and risers, and its curve as it was. */
+interface CurvedKept {
+  readonly id: string
+  readonly name?: string
+  readonly from: string
+  readonly to: string
+  readonly width: number
+  readonly risers?: number
+  readonly centre?: Pair
+  readonly sweep?: number
+  readonly run?: readonly Pair[]
+}
+
+/**
+ * LVL-35: a curved stair's words from a request and what it keeps. A new walking line is taken
+ * as given; a new centre, sweep, radius or start lays its foot again round its centre, at its old
+ * radius and start where the call gives none; otherwise its foot and head stay where they were.
+ */
+function curvedWords(request: StairRequest, kept: CurvedKept): CurvedWords {
+  const given = LAYOUT_FIELDS.filter((k) => request[k] !== undefined)
+  if (given.length > 0) throw new EditRefused(`A curved stair is given its centre and sweep, not ${given.join(', ')}: leave those out, or leave out ${CURVE_FIELDS.filter((k) => request[k] !== undefined).join(', ')} for a stair laid in a room.`)
+  const centre = request.centre ?? kept.centre
+  const sweep = request.sweep ?? kept.sweep
+  if (centre === undefined || sweep === undefined) throw new EditRefused('A curved stair is given its centre and its sweep, the angle it turns through in degrees, counter-clockwise positive: give both.')
+  const risers = request.risers === 0 ? undefined : (request.risers ?? kept.risers)
+  const base = { id: kept.id, ...(kept.name === undefined ? {} : { name: kept.name }), from: kept.from, to: kept.to, width: kept.width, ...(risers === undefined ? {} : { risers }), centre, sweep }
+  if (request.run !== undefined) return { ...base, run: request.run, ...(request.radius === undefined ? {} : { radius: request.radius }), ...(request.starts === undefined ? {} : { starts: request.starts }) }
+  const moves = CURVE_FIELDS.some((k) => request[k] !== undefined)
+  if (!moves && kept.run !== undefined) return { ...base, run: kept.run }
+  const foot = kept.run?.[0]
+  const was = kept.centre
+  const radius = request.radius ?? (foot !== undefined && was !== undefined ? Math.hypot(foot[0] - was[0], foot[1] - was[1]) : undefined)
+  const starts = request.starts ?? (foot !== undefined && was !== undefined ? (Math.atan2(foot[1] - was[1], foot[0] - was[0]) * 180) / Math.PI : undefined)
+  return { ...base, ...(radius === undefined ? {} : { radius }), ...(starts === undefined ? {} : { starts }) }
+}
 
 /** One stair changed or removed, by id. */
 export function changeStair(survey: Survey, request: StairRequest & { readonly id: string; readonly remove?: boolean }): Patch {
@@ -89,8 +230,28 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
     const left = stairs.filter((s) => s !== stair)
     return { ...emptyPatch([`Took stair ${stair.id} out of the plan.`]), plan: { stairs: left.length === 0 ? null : left }, extra: { stair: stair.id } }
   }
-  if (given.length === 0) throw new EditRefused('Give what changes: from, to, width, room, shape, runs, then, along, run, risers or name; or remove.')
+  if (given.length === 0) throw new EditRefused('Give what changes: from, to, width, room, shape, runs, then, along, run, risers, name, centre, sweep, radius or starts; or remove.')
   const layoutGiven = LAYOUT_FIELDS.some((k) => request[k] !== undefined)
+  const curveGiven = CURVE_FIELDS.some((k) => request[k] !== undefined)
+  // LVL-35: a curved stair stays curved unless a room or a walking line of its own is given.
+  if (curveGiven || (stair.arc !== undefined && !layoutGiven && request.run === undefined)) {
+    const kept: CurvedKept = {
+      id: stair.id,
+      ...((request.name ?? stair.name) === undefined ? {} : { name: request.name ?? stair.name! }),
+      from: request.from ?? stair.from,
+      to: request.to ?? stair.to,
+      width: request.width ?? stair.width,
+      ...(stair.risers === undefined ? {} : { risers: stair.risers }),
+      ...(stair.arc === undefined ? {} : { centre: [stair.arc.centre[0], stair.arc.centre[1]] as Pair, sweep: stair.arc.sweep, run: stair.run.map((p) => [p[0], p[1]] as Pair) }),
+    }
+    const curved = laidCurved(plan, curvedWords(request, kept))
+    const next = curved.stair
+    return {
+      ...emptyPatch([`Changed curved stair ${stair.id}: ${given.join(', ')}.`, curvedSummary(curved.layout), ...curved.warnings]),
+      parts: new Map([['stairs', new Map([[stair.id, { from: next.from, to: next.to, width: next.width, run: next.run, start: null, end: null, risers: next.risers ?? null, arc: next.arc, ...(next.name === undefined ? {} : { name: next.name }) }]])]]),
+      extra: { stair: stair.id },
+    }
+  }
   if (request.run !== undefined && layoutGiven) throw new EditRefused("Give the stair's walking line (run) or the room it is laid in with its shape and the way it runs, not both.")
   const kept = {
     id: stair.id,
@@ -137,6 +298,7 @@ export function changeStair(survey: Survey, request: StairRequest & { readonly i
     to: next.to,
     width: next.width,
     ...(moved ? { run: next.run, start: null, end: null } : {}),
+    ...(stair.arc === undefined ? {} : { arc: null }),
     risers: next.risers ?? null,
     ...(next.name === undefined ? {} : { name: next.name }),
   }
