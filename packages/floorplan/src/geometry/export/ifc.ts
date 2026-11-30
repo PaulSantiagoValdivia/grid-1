@@ -60,7 +60,7 @@ import {
 import type { MultiPolygon } from 'polygon-clipping'
 import { planEnvelope, roomCeiling, type FloorRoof } from '../envelope'
 import { isOutdoor, outdoorKind, outdoorRoofed } from '../outdoor'
-import { faceUnderTop, floorRoofShape, planeAt, roofOverRoom, volumeUnder, wallPeak, wallTopProfile, type RoofPlane } from '../roofs'
+import { faceUnderTop, floorRoofShape, planeAt, planesNear, roofOverRoom, volumeUnder, wallPeak, wallTopProfile, type RoofPlane } from '../roofs'
 import { multiArea, piecesAsRings, ringOf } from '../polygons'
 import { tolerance } from '../tolerances'
 import { tryRoomShape } from '../room'
@@ -978,7 +978,9 @@ function writeWall(c: Context, storey: Storey, wall: Wall, ends: WallEnds | unde
   const peak = top === null ? wall.height : Math.max(...top.map((p) => p.z))
   const cuts: HalfSpaceCut[] = []
   const planes: RoofPlane[] = []
-  for (const plane of roof?.planes ?? []) {
+  // LVL-36: on a roof of wings, the planes of the wing standing highest over the wall's middle.
+  const middle = { x: axis.start.x + (axis.dir.x * axis.length) / 2, y: axis.start.y + (axis.dir.y * axis.length) / 2 }
+  for (const plane of roof === null ? [] : planesNear(roof, middle)) {
     const a = plane.z0 + plane.gx * axis.start.x + plane.gy * axis.start.y
     const b = plane.gx * axis.dir.x + plane.gy * axis.dir.y
     if (Math.min(a, a + b * axis.length) < peak - tolerance('joint')) {
@@ -1587,7 +1589,9 @@ function writeSpace(c: Context, storey: Storey, room: Room): number | null {
   // A room raised to the ceiling or past it (asked about by the checks) keeps the storey's height.
   const height = reach - offset > 0 ? reach - offset : reach
   const corners = [footprint.outline, ...footprint.holes].flat()
-  const cutting = (roof?.planes ?? []).filter(
+  // LVL-36: on a roof of wings, the planes of the wing standing highest over the room's middle.
+  const middle = { x: corners.reduce((sum, p) => sum + p.x, 0) / Math.max(1, corners.length), y: corners.reduce((sum, p) => sum + p.y, 0) / Math.max(1, corners.length) }
+  const cutting = (roof === null ? [] : planesNear(roof, middle)).filter(
     (plane) => Math.min(...corners.map((p) => plane.z0 + plane.gx * p.x + plane.gy * p.y)) - offset < height - tolerance('joint')
   )
   const cuts = cutting.map((plane) => above(plane, offset))

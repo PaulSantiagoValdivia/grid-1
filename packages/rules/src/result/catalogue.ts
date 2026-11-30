@@ -634,6 +634,8 @@ export const CODES = {
   'floor/roof-part-misplaced': {},
   // LVL-31: a roof over part of its floor that names a room not on it, or covers none of it.
   'floor/roof-over-misplaced': {},
+  // LVL-36: a stated roof that is not drawn, and why.
+  'floor/roof-not-drawn': {},
   'floor/size-question': {},
   'floor/spaces-unknown': {},
   'floor/overlaps-unknown': {},

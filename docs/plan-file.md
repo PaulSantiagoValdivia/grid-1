@@ -13,7 +13,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`
 - [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
 - [Slabs, roofs, ceilings and the ground](#slabs-roofs-ceilings-and-the-ground): `opening/below-ground`
-- [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `wall/under-roof`, `opening/missing-wall`
+- [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `floor/roof-not-drawn`, `wall/under-roof`, `opening/missing-wall`
 - [A floor outline before the walls](#a-floor-outline-before-the-walls): `floor/past-outline`; massing, storeys, homes and parking spaces
 - [Floor no room claims](#floor-no-room-claims): `floor/unclaimed`, `room/space-mismatch`, `room/not-enclosed`, `floor/spaces-unknown`
 - [Rooms that overlap, and rooms inside rooms](#rooms-that-overlap-and-rooms-inside-rooms): `room/overlap`, `room/inside-no-host`, `room/overlap-unknown`, `floor/overlaps-unknown`
@@ -627,10 +627,25 @@ flat on the floor's walls, as above.
 
 Where the roof stands: its eaves run round the smallest rectangle that holds the lines of the
 floor's outside walls (every solid wall when none is stated `exterior`), turned to the longest of
-them, so a plan drawn off the drawing's axes gets a roof square to its walls. A gable's two planes
-rise from the two sides along its ridge, a hip's four from all four sides at one pitch, a
-mono-pitch roof's one from the side opposite its high side. Over an L or a T the planes cover the
-whole rectangle: there are no valleys yet.
+them, so a plan drawn off the drawing's axes gets a roof square to its walls. A curved wall
+counts as the straight pieces it is traced by (LVL-36), so a round or oval floor's rectangle holds
+its curve. A gable's two planes rise from the two sides along its ridge, a hip's four from all four
+sides at one pitch, a mono-pitch roof's one from the side opposite its high side.
+
+The roof follows the walls where they close into one ring (LVL-36):
+
+- A hip over a convex outline that is no rectangle (a circle, an oval, an octagon) rises from every
+  side of it, one plane per side at the roof's pitch, to a point or a ridge over the middle.
+- A gable or a hip over an outline of square corners that is no rectangle (an L, a T, a U) is laid
+  as wings, one per largest rectangle the outline holds (at most `roofWingsMost`), each its own
+  gable or hip. Where wings overlap the higher one is the roof, so a hip closes with a valley at
+  each inside corner and every wing's eaves meet its walls; gables cross, each running the length of
+  its wing with its gable ends on the outside walls. A stated ridge is the highest wing's.
+- A flat or mono-pitch roof is one plane cut to the outline, and an outline that closes no ring (a
+  wall standing off it, two separate blocks) keeps one roof over its rectangle.
+
+A stated roof that is not drawn is named (`floor/roof-not-drawn`): its walls hold no area, or the
+floor says something other than the open air lies above it.
 
 A roof over part of the floor (`over`, LVL-31) stands on that part's rectangle instead: the floor's
 outside walls whose middle lies in the open part (its own edges when none does), the walls its

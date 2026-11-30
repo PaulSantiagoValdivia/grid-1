@@ -538,7 +538,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: six more, what layoutWingRooms, layoutYard and layoutOptions decide.
   // LVL-33: four more, what moduleOverlap and moduleJointShort decide.
   // ARE-90: one more, what retainingWallDrawn decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [481, 'developer'],
+  // LVL-36: three more, what roofWingsMost decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [484, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -812,6 +813,7 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and ARE-90 11: the garden's levels in grid_change_site (mcp/siteTools.ts 8), the schema's
     // refusals (types/floorplan.ts 2) and what retainingWallDrawn decides (geometry/tolerances.ts 1)
     // (odd/tasks/ARE-90.md).
+    // and LVL-36 3: what roofWingsMost decides (geometry/tolerances.ts 3), within the ceiling (odd/tasks/LVL-36.md).
     expect(left).toBeLessThanOrEqual(2836)
   })
 

@@ -616,6 +616,9 @@ export const es: Messages = {
   'issue.floor/roof-over-misplaced': 'La cubierta sobre la planta {floor} {problem}',
   'issue.floor/roof-over-misplaced.room': 'está sobre el local {room}, que no es un local de esta planta: se excluye de lo que cubre la cubierta',
   'issue.floor/roof-over-misplaced.nothing': 'no cubre ninguna parte de la planta, así que no se coloca',
+  'issue.floor/roof-not-drawn': 'La cubierta {shape} que indica la planta {floor} no se dibuja: {why}',
+  'issue.floor/roof-not-drawn.noArea': 'los muros sobre los que se apoya no encierran superficie, así que no tiene aleros de los que arrancar',
+  'issue.floor/roof-not-drawn.above': 'la planta dice que lo que tiene encima es {above}, no el aire libre, y una planta con algo encima no tiene cubierta',
   'issue.floor/dormer-misplaced.low': 'no es más alta que la cubierta en su frente, así que no saldría del faldón',
   'issue.wall/under-roof':
     'El muro {wall} se queda por debajo de la cubierta sobre la planta {floor}: tiene {height} m de altura y la cara inferior de la cubierta sobre él está a {range}, así que deja un hueco de hasta {gap} m encima. Un muro indicado como exterior sube hasta la cubierta: indique su tipo exterior (exterior), o dele la altura que llega a la cubierta',
@@ -1866,6 +1869,9 @@ export const es: Messages = {
   'line.floor/roof-part-misplaced.fix': 'Nombre el lado del que sale, mueva su punto at a lo largo de ese lado o hágalo más ancho. Hasta entonces se excluye.',
   'line.floor/roof-over-misplaced.says': '{label} tiene una cubierta sobre una parte de la planta que no existe',
   'line.floor/roof-over-misplaced.needed': 'una cubierta cuyo over nombre locales de su propia planta, o un contorno sobre algunos de los muros de la planta',
+  'line.floor/roof-not-drawn.says': '{label} tiene una cubierta que no se dibuja',
+  'line.floor/roof-not-drawn.needed': 'una cubierta sobre una planta cuyos muros cierran algo de suelo, sin nada encima',
+  'line.floor/roof-not-drawn.fix': 'Cierre los muros sobre los que se apoya la cubierta, lleve la cubierta a la planta más alta en ese lugar, o diga que la planta tiene el aire libre encima.',
   'line.floor/roof-over-misplaced.fix': 'Nombre los locales de esta planta sobre los que está la cubierta, dibuje su contorno sobre ellos, o diga open para la parte sin nada encima. Un local que no existe se excluye.',
 
   // ── Tras fusionar main en 8b599e9: los patrones de huecos (LVL-8) ───────────────────────────

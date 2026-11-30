@@ -82,7 +82,7 @@ import { groundLevel } from './ground'
 import { overItsWalls } from './partyWalls'
 import type { RoofPart, RoofShape } from './plan'
 import { grownByOverhang, overhangSides, roofPartPlace } from './roofParts'
-import { floorRoofShape, regionAtLeast, roofFacets, rooflightPlace, type RoofPlane, type RooflightPlace, type RoofShapeOverFloor } from './roofs'
+import { facetPieces, floorRoofShape, regionAtLeast, roofFacets, rooflightPlace, type RoofPlane, type RooflightPlace, type RoofShapeOverFloor } from './roofs'
 
 /** What a slab is open over. */
 export type SlabOpeningKind = 'stair' | 'stair-room' | 'lift' | 'void' | 'ramp'
@@ -559,7 +559,8 @@ export function roofFacetsOver(shape: RoofShapeOverFloor, pieces: MultiPolygon, 
   return roofFacets(shape).flatMap((facet): RoofFacetPieces[] => {
     // VEW-12: a hip line running exactly through a corner of the outline can defeat the cut; the
     // plane is then cut again, pulled in toward its middle by a hair (`noLength`), never lost.
-    let under = cutOutline('intersection', pieces, [[[ringOf([...facet.polygon])]]]) ?? cutOutline('intersection', pieces, [[[ringOf(pulledIn(facet.polygon))]]])
+    // LVL-36: a wing's facet may have holes where a higher wing stands; it is cut whole.
+    let under = cutOutline('intersection', pieces, [facetPieces(facet)]) ?? (facet.holes === undefined ? cutOutline('intersection', pieces, [[[ringOf(pulledIn(facet.polygon))]]]) : null)
     if (under === null || under.length === 0) return []
     const holes = rooflights.filter((r) => samePlane(r.plane, facet.plane)).map((r): MultiPolygon => [[ringOf([...r.outline])]])
     if (holes.length > 0) under = cutOutline('difference', under, holes) ?? under
@@ -783,7 +784,7 @@ export function roomCeiling(room: Room, index: PlanIndex, storeyHeight: number, 
   const offset = roomFloorOffset(room)
   return pieces.flatMap((piece) => {
     const region = regionAtLeast(roof, piece.height + offset)
-    const under = region.length < 3 ? [] : cutOutline('intersection', piece.pieces, [[[ringOf(region)]]]) ?? []
+    const under = region.length === 0 ? [] : (cutOutline('intersection', piece.pieces, [union(region.map((ring): MultiPolygon => [[ringOf(ring)]]))]) ?? [])
     return under.length === 0 ? [] : [{ ...piece, pieces: under, area: multiArea(under) }]
   })
 }

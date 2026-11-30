@@ -602,6 +602,10 @@ export const en = {
   'issue.floor/roof-over-misplaced': 'The roof over floor {floor} {problem}',
   'issue.floor/roof-over-misplaced.room': 'is over room {room}, which is not a room of this floor: it is left out of what the roof covers',
   'issue.floor/roof-over-misplaced.nothing': 'covers no part of the floor, so it is not laid',
+  // LVL-36: a stated roof Grid does not lay, and why.
+  'issue.floor/roof-not-drawn': 'The {shape} roof floor {floor} states is not drawn: {why}',
+  'issue.floor/roof-not-drawn.noArea': 'the walls it stands on hold no area, so it has no eaves to rise from',
+  'issue.floor/roof-not-drawn.above': 'the floor says what lies above it is {above}, not the open air, and a floor with something over it has no roof',
   'issue.floor/dormer-misplaced.low': 'is no higher than the roof at its front, so it would not stand out of the slope',
   'issue.wall/under-roof':
     "Wall {wall} stops under the roof over floor {floor}: it is {height} m high, and the roof's underside over it is at {range}, so a gap of up to {gap} m is left over it. A wall stated exterior rises to the roof: state its kind exterior, or give it the height that meets the roof",
@@ -1858,6 +1862,10 @@ export const en = {
   // LVL-31: a roof over part of its floor.
   'line.floor/roof-over-misplaced.says': '{label} has a roof over a part of the floor that is not there',
   'line.floor/roof-over-misplaced.needed': "a roof whose over names rooms of its own floor, or an outline over some of the floor's walls",
+  // LVL-36: a stated roof that is not drawn.
+  'line.floor/roof-not-drawn.says': '{label} has a roof that is not drawn',
+  'line.floor/roof-not-drawn.needed': 'a roof over a floor whose walls close round some floor, with nothing over it',
+  'line.floor/roof-not-drawn.fix': 'Close the walls the roof stands on, take the roof to the floor that is uppermost there, or say the floor has the open air above it.',
   'line.floor/roof-over-misplaced.fix': "Name the rooms of this floor the roof stands over, draw its outline over them, or say open for the part with nothing above. A room that is not there is left out.",
 
   // ── After merging main at 8b599e9: LVL-8's opening patterns ─────────────────────────────────
