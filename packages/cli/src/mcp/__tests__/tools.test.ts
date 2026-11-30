@@ -237,7 +237,9 @@ describe('tools/list', () => {
     // counted seats and areas by hand.
     // 79 since LVL-37: typical floors and unit types linked, so a change reaches every copy, which
     // agents made floor by floor, missing some.
-    expect((await listed()).length).toBeLessThanOrEqual(79)
+    // 80 since ARE-92: massing outlines moved, turned and resized on every floor at once, which
+    // agents did by rewriting each floor's outline in the file, one storey at a time.
+    expect((await listed()).length).toBeLessThanOrEqual(80)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {

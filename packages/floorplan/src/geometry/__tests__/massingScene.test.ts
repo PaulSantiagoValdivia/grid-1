@@ -75,7 +75,7 @@ describe('framedBounds', () => {
 
   it('is the walls alone when no floor states an outline', () => {
     const plan = walled()
-    const bare = { ...plan, floors: plan.floors!.map(({ outline: _, ...rest }) => rest) }
+    const bare = { ...plan, floors: plan.floors!.map((floor) => ({ ...floor, outline: undefined })) }
     expect(framedBounds(bare)).toEqual(planBounds(bare))
   })
 })
