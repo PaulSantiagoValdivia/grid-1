@@ -81,3 +81,21 @@ the change is finished.
   the width changes.
 - Every test fails before the change and passes after it. Typecheck, lint, build, the
   tolerances, own words and contract tests, and the scoreboard with no count worse.
+
+## As finished
+
+Built: curved and spiral stairs (plan file, layout, plan symbol, section, 3D, IFC, both stair
+tools), the short going questioned (`stair/going-short`, written by a change and never a
+refusal: `edit/fit.ts` lets it through as it does a fixture's fit), and the `ladder` and
+`escalator` kinds (plan file, symbol, section, 3D, both stair tools). `grid_add_ramp`'s
+description names people's ramps.
+
+Left for later:
+
+- Rooms text: a `stair` line with an arc or a kind, and its read-back. `rooms/` is another
+  change's; until then a plan with a curved stair reads back in Grid's own terms (`raw`) on its
+  floors, and a ladder or an escalator reads back as a stair.
+- Ramps drawn in a section and built in 3D; ramps for people beside vehicles' (a width under
+  1 m in the tool, an entrance ramp from the ground up a plinth, outdoor steps).
+- Poles, and lifts with a car size and a door set against the person's figures.
+- The IFC export names a ladder or an escalator as a stair of its shape.

@@ -1,4 +1,4 @@
-# 2026-12-01: curved and spiral stairs, and short goings questioned (LVL-35)
+# 2026-12-01: curved and spiral stairs, ladders and escalators, and short goings questioned (LVL-35)
 
 ## For people
 
@@ -10,10 +10,10 @@
 
 - The plan file: a stair may state `arc` (`centre`, `sweep` in degrees, counter-clockwise positive, never 0, at most 1080 either way). Its walking line runs from `run`'s first point round the centre by the sweep to its second, so a curved stair's `run` has two points (one place twice for a whole turn). Optional, so every plan reads as before.
 - New codes, left out: `stair/arc-ends-apart` (the head is not where the sweep takes the foot; the sentence names where it would be) and `stair/arc-too-tight` (the walking line is less than half the width from the centre). New code, worth a look: `stair/going-short` (the going on the walking line is under `stairGoingLeast`; the sentence names the going and asks whether it is a ladder or an escalator). A stair already in a plan with treads that shallow now carries this warning.
-- The plan file: a stair may state `kind`, `ladder` or `escalator` (a stair when unstated). Only a stair is asked about its going.
+- The plan file: a stair may state `kind`, `ladder` or `escalator` (a stair when unstated). Only a stair is asked about its going. A ladder or an escalator keeps its kind only through the tools and the plan file: rooms text's `stair` line has no kind yet, so a plan written again from its read-back text makes it a stair.
 - New tolerances `stairGoingLeast` (0.15 m, Grid's own size, not a code figure), `ladderRung` (0.05 m) and `escalatorTruss` (1 m) in the tolerance table.
 - `grid_add_stair` and `grid_change_stair` take `kind` (`stair`, `ladder`, `escalator`); the answer starts `Added ladder <id>` or `Added escalator <id>`, and a change of kind says `a ladder, now a stair`. They take `centre` (`"x,y"`) and `sweep` (degrees, counter-clockwise positive, at most 1080 either way), with `radius` and `starts` (the angle the foot stands at, degrees counter-clockwise from east, 0 when left out) or `run` as the foot and head. The answer says the curve: `one curved flight turning <sweep>° counter-clockwise|clockwise going up, round <x,y> at <radius> m`. A change keeps a curved stair curved (a new sweep, centre or radius lays its foot again at its old radius and start) unless a room or a straight walking line is given, which drops `arc`. A stair change that leaves a short going is written, with the question in its answer, never refused for it. Rooms text has no line for a curved stair yet: `grid describe --as rooms` writes its foot and head as a walking line, so the floors it joins are read back in Grid's own terms (`raw`) and the arc is not in the text.
-- `grid_add_ramp`'s description names a ramp people walk up (a museum's spiral, a ramp down to a garage at its stated slope) beside a car park's, and that a ramp is never a stair of a hundred risers, a stair forced round in chords or a flat room halfway up. Its arguments are as before. No new code in the record for kinds.
+- `grid_add_ramp`'s description names a ramp people walk up (a museum's spiral, a ramp down to a garage at its stated slope) beside a car park's, and that a ramp is never a stair of a hundred risers, a stair forced round in chords or a flat room halfway up. Its arguments are as before.
 
 ## Codes
 
