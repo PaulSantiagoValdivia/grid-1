@@ -1493,6 +1493,26 @@ export const TOLERANCES = {
     basis: own
   },
 
+  // ── Volumetric modules (LVL-33) ─────────────────────────────────────────────────────────────
+  moduleOverlap: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm²',
+    decides:
+      'Two modules of one floor that share more floor than this overlap: two boxes cannot stand ' +
+      'in one place, so the warning says one of them is misplaced; each is still counted.',
+    basis: own
+  },
+  moduleJointShort: {
+    kind: 'tolerance',
+    value: 0.001,
+    unit: 'm',
+    decides:
+      'Two modules of one floor whose clear gap is narrower than the joint their types state by ' +
+      'more than this stand too close: the warning gives the gap and the joint.',
+    basis: own
+  },
+
   // ── The sun and its shadows (CNT-58) ──────────────────────────────────────────────────────
   sunLowest: {
     kind: 'tolerance',
