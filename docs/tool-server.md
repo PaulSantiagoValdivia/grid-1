@@ -1408,6 +1408,14 @@ building and its hard surfaces. Its data adds `estimate`, `bays`, `softRemainder
 (a thing under the building, past the boundary, or a tree's canopy over the building, which
 `grid_check` names too), and each thing's `length`, `area` and `bays`.
 
+The garden's levels (ARE-90): `level` on any thing (a sunken terrace's paving, a deck, a lawn, a
+path: the ground is cut or filled flat to it); `from_level` and `to_level` on steps or a path (a
+ramp), the levels at its first and last point, given together; `risers` on steps; `left_level`
+and `right_level` on a retaining wall, the ground either side, given together; `depth` on a pool.
+The answer says the levels and works out the steps' risers as a stair's (or keeps the ones
+given), the ramp's slope and the wall's height held back; `what=site` lists them all under "The
+garden's levels", with `levels` in its data. See [the plan file](plan-file.md).
+
 A pond, lake or basin (VEW-91) is `kind: "water"`: `points` round its shoreline at its normal water
 level, `level` (that level, in metres from the ground floor's floor level), and when known `bank`
 (the top of its bank), `bottom`, `slope` (metres across per metre up or down its sides: 3 for 3:1;
