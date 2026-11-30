@@ -423,6 +423,28 @@ the ids it had.
   corridor) and that runs past an end of that room is said once, first among the warnings and
   first among the problems when the text is refused, with how much narrower each unit makes it
   end with the room (`rooms/row-overrun`); so is a room of a fixed length placed beside a row.
+- A wing not square to the drawing is a unit written square and turned (WRT-92): `place wing as
+  a at 0,0 turn 30 [clockwise] [about x,y]` places the unit as the line says and then turns it,
+  about the point written, else the point `at` names, else the south-west corner of the box round
+  its rooms as placed; `turn` on a `repeat` line turns the whole row as one. The unit's own lines
+  name its sides as the unit is written: `window w1 in c1 south` goes in the side that was south
+  before the turn, as do a distance measured `from west`, `hinged` words, the unit's wall lines
+  and its open sides. Lines outside the unit name the turned rooms' sides by the way they face on
+  the drawing (`se`, `nw`, …), and the answer says which way the unit's south side faces. The
+  rooms are turned before the walls are worked out, so the walls between them are as they are
+  square, and nothing rounds a corner on the way.
+- `repeat hut 8 along arc radius 20 as h1 [about x,y] [from <deg>] [every <deg> [clockwise]]
+  [gap <t>]` places the units round a circle about `about` (left out, 0,0): the middle of each
+  one's south side on the circle, that side facing the centre. The first stands at `from` degrees
+  (east 0, counter-clockwise; 90, north of the centre and upright, unless written); each next
+  `every` degrees on, or, left out, as far on as half of each unit's width and the gap take as a
+  chord, so their front corners stand the gap apart: `gap`, else twice the outside wall, each
+  unit's own (a smaller gap lays their outside walls over each other). A circle too small for two
+  units side by side, or units that would go more than once round it, are refused.
+- Polygon rooms written at an angle by a script, their corners rounded to the centimetre or the
+  millimetre, get the thickness the text states between them (the inside or outside walls, a
+  wall line's, a `walltype`'s) when the gap the rounding leaves is within 2 cm of it
+  (`roomsFaceSkew`), never a wall a few millimetres off it.
 - `floor l4 "Fourth floor" level 4 copy l3 with openings` starts a floor as a copy of another,
   on its own line, as `copy l3` does on the line after. The copy takes the floor's outline, roof,
   parapet, homes and parking too; a `raw floor` line on the copy sets any of them for that floor
@@ -803,6 +825,27 @@ end
 repeat cell 4 east as 101 at 0,0
 room corridor "Corridor" corridor * x 1.5 north of 101 until 104
 repeat cell 4 east as 105 north of corridor mirror north-south
+```
+
+### Turned wings
+
+A wing not square to the drawing is a unit written square and turned: place <unit> as <label> <where> turn <deg> [clockwise] [about x,y] turns it once placed (degrees counter-clockwise; about left out, the point at names, else the south-west corner of its rooms), and turn on a repeat turns the row as one. repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] puts n units round a circle (about left out, 0,0), each one's south side on it facing the centre, the first at from (east 0, counter-clockwise; 90 unless written), the next every degrees on (left out, as far as the units' widths and the gap, twice the outside wall unless written, take). The unit's own lines name its sides as it is written; other lines name them by the way they face now (se, nw ...). Never work out turned corners in a script.
+
+```rooms
+walls outside 0.35 inside 0.2 height 3
+unit wing
+  room c1 "Class 1" office 7.5 x 8 at 0,0
+  room c2 "Class 2" office 7.5 x 8 east of c1
+  room k "Corridor" corridor * x 2.4 north of c1 until c2
+  door d1 between c1 and k, centred, 0.9 wide
+  window w1 in c1 south, centred, 2 wide
+end
+place wing as a at 0,0 turn 30
+unit hut
+  room r "Hut {n}" bedroom 3 x 4 at 0,0
+  door d in r south, centred, 0.9 wide
+end
+repeat hut 5 along arc radius 20 as h1 about 0,40 from 300
 ```
 
 ### Turned floors

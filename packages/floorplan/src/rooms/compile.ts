@@ -129,6 +129,14 @@
  *       (A1, A2, ...), so the ids are the same on every writing. 'fill <length>' works out the one
  *       setting written '*' so the row is that long, to the faces its sizes measure to (WRT-55); a
  *       row that runs past an end of the room its first is placed beside is said once (`rooms/row-overrun`)
+ *   place|repeat ... turn <deg> [clockwise] [about x,y]
+ *       WRT-92: the unit (or the row, as one) turned once placed, counter-clockwise, about the point
+ *       written, else the point 'at' names, else the south-west corner of the box round its rooms;
+ *       the unit's own lines name its sides as it is written, other lines as they face now
+ *   repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] [...]
+ *       WRT-92: round a circle (about 0,0 unless written), the middle of each unit's south side on
+ *       it facing the centre; the first at 'from' (east 0, counter-clockwise; 90 unless written),
+ *       each next 'every' on, else as far as half of each one's width and the gap take as a chord
  *   copy <floor> [with openings]   rename <room> <new id> "<name>" [use]   remove <id>
  *       a copy takes the floor's rooms and its raw floor fields (LVL-16), its openings only when
  *       asked; an id written on several floors is kept on the first and has the floor's id in
@@ -222,7 +230,7 @@ import { NOTE_LINE_WORDS, NoteLines } from './notes'
 import { BASE_LINE_WORDS, BaseLine, restOnBase, type BasePlan } from './base'
 import { edgeWords, mirroredSide, OPEN_SIDES, outdoorWordKind, outsideEdge, type EdgeWord } from './edges'
 import { countedLabel, hasLevelMark, withLevel } from './levels'
-import { inPlace, middleOf, nthTransform, readCopyWords, readRepeatFloors, repeatedIds, repeatSaid, turnedOpeningWords, turnedRooms, turnedSides, turnPoint, type CopyWords, type FloorTransform } from './floorCopies'
+import { inPlace, middleOf, nthTransform, readCopyWords, readRepeatFloors, repeatedIds, repeatSaid, turnedOpeningWords, turnedRooms, turnedSides, turnPoint, turnWords, type CopyWords, type FloorTransform } from './floorCopies'
 import { PARKING_LINE_WORDS, ParkingLines } from './parking'
 import { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, RoofLines, roofOfWords, roofPartOfWords, rooflightOfWords } from './roofs'
 import { COLUMN_LINE_WORDS, ColumnLines } from './columns'
@@ -2967,6 +2975,8 @@ class Compiler {
     const params = new Map<string, string>()
     let mx = false
     let my = false
+    let turn: number | null = null
+    let about: P | null = null
     let i = 0
     while (i < t.length) {
       const w = t[i]!
@@ -2993,22 +3003,101 @@ class Compiler {
         if (how === 'x' || how === 'east-west') mx = true
         else my = true
         i += 2
+      } else if (w === 'turn') {
+        // WRT-92: the unit turned once placed, as a floor copy turns.
+        const read = turnWords(t, i)
+        if (read === null || turn !== null) this.stop('rooms/syntax', at, english(said('rooms.place.turn', { line: at })))
+        turn = read!.turn
+        i = read!.next
+      } else if (w === 'about') {
+        const p = t[i + 1]
+        if (p === undefined || !isPointWord(p) || about !== null) this.stop('rooms/syntax', at, english(said('rooms.place.about', { line: at })))
+        about = pointOf(p!, at, this.plain)
+        i += 2
       } else if (w.includes('=')) {
         const eq = w.indexOf('=')
         params.set(w.slice(0, eq), w.slice(eq + 1))
         i++
       } else {
-        this.stop('rooms/syntax', at, `line ${at}: '${w}' is not understood when placing a unit. Known: at x,y; <direction> of <room>; align; shift; gap; mirror east-west|north-south; name=value.`)
+        this.stop('rooms/syntax', at, `line ${at}: '${w}' is not understood when placing a unit. Known: at x,y; <direction> of <room>; align; shift; gap; mirror east-west|north-south; turn <deg> [clockwise]; about x,y; name=value.`)
       }
     }
+    if (about !== null && turn === null) this.stop('rooms/syntax', at, english(said('rooms.place.about', { line: at })))
+    if (turn !== null) place.turn = { deg: turn, about }
     return { place, params, mx, my }
   }
 
   private stPlace(t: string[], at: number): void {
     if (t.length < 4 || t[2] !== 'as') this.stop('rooms/syntax', at, `line ${at}: write 'place <unit> as <label> <where> [mirror east-west] [name=value]'.`)
     const { place, params, mx, my } = this.readPlace(t.slice(4), at)
+    const before = this.placedMark()
     // LVL-25: `{level}` in the label is the floor's level.
-    this.placeUnit(t[1]!, withLevel(t[3]!, this.floor().level), place, params, mx, my, at, { written: t[3]!, k: 0, count: 1 })
+    const label = withLevel(t[3]!, this.floor().level)
+    this.placeUnit(t[1]!, label, place, params, mx, my, at, { written: t[3]!, k: 0, count: 1 })
+    if (place.turn !== undefined) this.turnPlaced(before, [label], place.turn.deg, place.turn.about ?? place.at ?? null, t[1]!, at)
+  }
+
+  /** WRT-92: how much of the floor's openings, outside wall lines and side wall lines there is before a placement, so what it adds can be turned. */
+  private placedMark(): { openings: number; extover: number; sides: Set<string> } {
+    const fl = this.floor()
+    return { openings: fl.openings.length, extover: fl.extover.length, sides: new Set(fl.betweenSide.keys()) }
+  }
+
+  /**
+   * WRT-92: the units placed as `labels`, turned `deg` counter-clockwise about `about`, else about
+   * the south-west corner of the box round their rooms. Their rooms' corners and curves turn; a
+   * turned room is placed by its inside faces, as a turned floor copy's are. What the units' own
+   * lines name by a side (their doors, windows and openings, wall lines and open sides) is named
+   * in the unit's frame, so each word is turned to the side it named before the turn. The walls
+   * are worked out later from the turned rooms, whose faces stay exactly parallel.
+   */
+  private turnPlaced(mark: { openings: number; extover: number; sides: ReadonlySet<string> }, labels: readonly string[], deg: number, about: P | null, unit: string, at: number, say = true): void {
+    const fl = this.floor()
+    const rooms = labels.flatMap((label) => fl.inst.get(label) ?? []).map((id) => fl.rooms.get(id)!)
+    if (rooms.length === 0) return
+    const box = boxOf(rooms.map((r) => r.poly))
+    const tr: FloorTransform = { turn: deg, about: about ?? [box[0], box[1]], move: [0, 0], scale: 1 }
+    const before = new Map<string, P[]>()
+    const curves = new Map<CurveCircle, CurveCircle>()
+    for (const r of rooms) {
+      before.set(r.id, r.poly)
+      r.poly = r.poly.map((p) => turnPoint(p, tr) as P)
+      r.box = boxOf([r.poly])
+      r.drawn = undefined
+      r.off = undefined
+      if (r.curves !== undefined) {
+        r.curves = r.curves.map((k) => {
+          const turned = { c: turnPoint(k.c, tr) as P, r: k.r }
+          curves.set(k, turned)
+          return turned
+        })
+      }
+    }
+    const polys = (room: string): { before: P[]; after: P[] } | undefined => (before.has(room) ? { before: before.get(room)!, after: fl.rooms.get(room)!.poly } : undefined)
+    const sidesOn = (room: string, side: string): string[] => {
+      const p = polys(room)
+      return p === undefined ? [side] : turnedSides(p.before, p.after, side)
+    }
+    for (const r of rooms) if (r.openSides !== undefined) r.openSides = [...new Set(r.openSides.flatMap((side) => sidesOn(r.id, side)))]
+    fl.openings = fl.openings.map((o, n) => (n < mark.openings ? o : { ...o, words: turnedOpeningWords(o.words, polys, tr) }))
+    fl.extover = [
+      ...fl.extover.slice(0, mark.extover),
+      ...fl.extover.slice(mark.extover).flatMap((e) => sidesOn(e.room, e.side).map((side) => ({ ...e, side, ...(e.curve === undefined ? {} : { curve: curves.get(e.curve) ?? e.curve }) }))),
+    ]
+    for (const [k, v] of [...fl.betweenSide]) {
+      if (mark.sides.has(k)) continue
+      const [a, b, room, side] = k.split('\u0000') as [string, string, string, string]
+      if (!before.has(room)) continue
+      fl.betweenSide.delete(k)
+      for (const word of sidesOn(room, side)) fl.betweenSide.set([a, b, room, word].join('\u0000'), v)
+    }
+    if (!say) return
+    const south = turnPoint([0, -1], { ...tr, about: [0, 0] })
+    this.guesses.push(english(said(labels.length === 1 ? 'rooms.place.turned' : 'rooms.place.turnedRow', {
+      line: at, unit, label: labels[0]!, last: labels[labels.length - 1]!, count: labels.length,
+      turn: num(metres(Math.abs(deg))), way: said(deg >= 0 ? 'rooms.repeatFloors.ccw' : 'rooms.repeatFloors.cw'),
+      x: num(f2(tr.about[0])), y: num(f2(tr.about[1])), side: compassOf(south),
+    })))
   }
 
   /**
@@ -3018,6 +3107,8 @@ class Compiler {
    * before. 'first' and 'last' settings hold for the two ends only.
    */
   private stRepeat(t: string[], at: number): void {
+    // WRT-92: 'repeat <unit> <n> along arc radius <r> ...': round a circle, each unit turned to face its centre.
+    if (t[3] === 'along') return this.stRepeatArc(t, at)
     const named = t[4] === 'of' && t[6] === 'as'
     if (t.length < (named ? 8 : 6) || !(named || t[4] === 'as') || !Object.hasOwn(DIRS, t[3]!)) {
       this.stop(
@@ -3056,6 +3147,7 @@ class Compiler {
       filled = { key, value: r4(value) }
     }
     const labels: string[] = []
+    const before = this.placedMark()
     // WRT-55: a label counts from its digits and keeps their width (001, 002; A01, A02); one with none takes a number after it.
     // LVL-25: counted as written, then `{level}` filled with the floor's level ({level}01, {level}02: 101, 102).
     for (let k = 0; k < n; k++) {
@@ -3079,6 +3171,106 @@ class Compiler {
       if (street !== undefined) this.rowOverrun(row, street, firstPlace.dir, at)
     }
     fl.rows.push(row)
+    // WRT-92: a row turned turns as one, about the point given, else where its first unit is placed.
+    if (place.turn !== undefined) this.turnPlaced(before, labels, place.turn.deg, place.turn.about ?? place.at ?? null, t[1]!, at)
+  }
+
+  /**
+   * WRT-92: `repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>]
+   * [every <deg> [clockwise]] [gap <t>] [mirror ...] [settings] [first ...] [last ...]`: n units
+   * round a circle about `about` (the drawing's origin unless written), the middle of each one's
+   * south side on the circle and that side facing the centre, so each is turned 90 degrees less
+   * than its place round the circle. The first stands at `from` degrees (east 0, counter-clockwise;
+   * 90 unless written: north of the centre, upright); each next `every` degrees on, else as far
+   * on as half of each unit's width and the gap between them take as a chord, so their front
+   * corners stand the gap apart: `gap <t>`, else twice the outside wall, each unit's own.
+   */
+  private stRepeatArc(t: string[], at: number): void {
+    const form = (): never => this.stop('rooms/syntax', at, english(said('rooms.repeat.arcForm', { line: at })))
+    if (t[4] !== 'arc' || t[5] !== 'radius' || t[6] === undefined || t[7] !== 'as' || t[8] === undefined) form()
+    const n = isNumberWord(t[2]!) ? numberOf(t[2]!, at) : Number.NaN
+    if (!Number.isInteger(n) || n < 1 || n > REPEAT_MAX) this.stop('rooms/syntax', at, english(said('rooms.repeat.arcCount', { line: at, word: t[2]!, max: REPEAT_MAX })))
+    if (!isNumberWord(t[6]!)) form()
+    const radius = numberOf(t[6]!, at, this.plain)
+    if (!(radius > 0)) form()
+    const label = t[8]!
+    const { words: all, ends } = this.endSettings(t.slice(9), at)
+    let centre: P = [0, 0]
+    let from = 90
+    let every: number | null = null
+    const rest: string[] = []
+    for (let i = 0; i < all.length; ) {
+      const w = all[i]!
+      if (w === 'about' && all[i + 1] !== undefined && isPointWord(all[i + 1]!)) {
+        centre = pointOf(all[i + 1]!, at, this.plain)
+        i += 2
+      } else if (w === 'from' || w === 'every') {
+        const read = turnWords(all, i)
+        if (read === null) form()
+        if (w === 'from') from = read!.turn
+        else every = read!.turn
+        i = read!.next
+      } else {
+        rest.push(w)
+        i++
+      }
+    }
+    const { place, params, mx, my } = this.readPlace(rest, at)
+    if (place.at !== undefined || place.dir !== undefined || place.turn !== undefined || place.align !== undefined || place.shift !== undefined) form()
+    if (every === 0 && n > 1) form()
+    const fl = this.floor()
+    const gap = place.gap ?? 2 * fl.rule.outside
+    const rad = (deg: number): number => (deg * Math.PI) / 180
+    const labels: string[] = []
+    const slack = (tolerance('curveSweep') * 180) / Math.PI
+    // The angle round the circle the half widths of two units and the gap between them take as a chord.
+    const apart = (a: number, b: number): number => {
+      const chord = a / 2 + gap + b / 2
+      if (chord > 2 * radius) this.stop('rooms/size', at, english(said('rooms.repeat.arcTight', { line: at, unit: t[1]!, chord: num(f2(chord)), radius: num(f2(radius)) })))
+      return (2 * Math.asin(chord / (2 * radius)) * 180) / Math.PI
+    }
+    let angle = from
+    let width: number | null = null
+    let firstWidth = 0
+    for (let k = 0; k < n; k++) {
+      const lab = withLevel(countedLabel(label, k, n), fl.level)
+      const settings = new Map(params)
+      if (k === 0) for (const [key, value] of ends.first) settings.set(key, value)
+      if (k === n - 1) for (const [key, value] of ends.last) settings.set(key, value)
+      const mark = this.placedMark()
+      this.placeUnit(t[1]!, lab, { at: [0, 0], ...(place.openSides === undefined ? {} : { openSides: place.openSides }) }, settings, mx, my, at, { written: label, k, count: n })
+      const rooms = (fl.inst.get(lab) ?? []).map((id) => fl.rooms.get(id)!)
+      const box = boxOf(rooms.map((r) => r.poly))
+      const w = box[2] - box[0]
+      if (width === null) firstWidth = w
+      else angle += every ?? apart(width, w)
+      // The units go round once at most: the last stands short of the first.
+      const round = Math.abs(angle - from) + (k > 0 && every === null ? apart(w, firstWidth) : 0)
+      if (round > 360 + slack || (every !== null && Math.abs(angle - from) >= 360 - slack)) {
+        this.stop('rooms/size', at, english(said('rooms.repeat.arcRound', { line: at, unit: t[1]!, count: n, radius: num(f2(radius)) })))
+      }
+      width = w
+      const on: P = [centre[0] + radius * Math.cos(rad(angle)), centre[1] + radius * Math.sin(rad(angle))]
+      this.moveRooms(rooms, on[0] - (box[0] + box[2]) / 2, on[1] - box[1])
+      this.turnPlaced(mark, [lab], angle - 90, on, t[1]!, at, false)
+      labels.push(lab)
+    }
+    const step = n > 1 ? (angle - from) / (n - 1) : 0
+    this.guesses.push(english(said(n === 1 ? 'rooms.repeat.arcOne' : 'rooms.repeat.arcSaid', {
+      line: at, count: n, unit: t[1]!, radius: num(f2(radius)), x: num(f2(centre[0])), y: num(f2(centre[1])),
+      first: labels[0]!, last: labels[labels.length - 1]!, from: num(metres(from)),
+      step: num(metres(Number(Math.abs(step).toFixed(2)))), way: said(step >= 0 ? 'rooms.repeatFloors.ccw' : 'rooms.repeatFloors.cw'),
+    })))
+  }
+
+  /** WRT-92: rooms already placed moved by dx, dy, with their curves and boxes. */
+  private moveRooms(rooms: readonly RoomDraft[], dx: number, dy: number): void {
+    for (const r of rooms) {
+      r.poly = r.poly.map((p) => [p[0] + dx, p[1] + dy] as P)
+      if (r.curves !== undefined) r.curves = r.curves.map((k) => ({ c: [k.c[0] + dx, k.c[1] + dy] as P, r: k.r }))
+      r.box = [r.box[0] + dx, r.box[1] + dy, r.box[2] + dx, r.box[3] + dy]
+      if (r.drawn !== undefined) r.drawn = [r.drawn[0] + dx, r.drawn[1] + dy, r.drawn[2] + dx, r.drawn[3] + dy]
+    }
   }
 
   /** WRT-55: how many units a repeat line places. */
@@ -3392,6 +3584,17 @@ class Compiler {
       [fl.rule.inside, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
     // WRT-31: what a wall between a room and outdoor space may be without a word: the outside thickness, or one a line states.
     const outsideStated = (t: number): boolean => [fl.rule.outside, ...this.statedT].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
+    // WRT-92: between faces not square to the drawing, or a little out of parallel, corners written
+    // to the centimetre (an agent's own trigonometry) leave a gap a few millimetres off the wall
+    // meant: a thickness the text states within `roomsFaceSkew` of it is that wall, the wall line's
+    // first, so a 0.2 m inside wall is never drawn 0.1998 m thick.
+    const angledMeant = (A: RoomDraft, B: RoomDraft, d: number, said: number | null): number => {
+      const stated = facesOutdoor(A, B) ? [fl.rule.outside, ...this.statedT] : [fl.rule.inside, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)]
+      const within = (t: number): boolean => Math.abs(t - d) <= tolerance('roomsFaceSkew')
+      if (said !== null && within(said)) return said
+      return stated.filter(within).sort((x, y) => Math.abs(x - d) - Math.abs(y - d))[0] ?? d
+    }
+    const squareToDrawing = (u: P): boolean => Math.min(Math.abs(u[0]), Math.abs(u[1])) <= tolerance('parallel')
     const reported = new Set<string>()
     for (const e of edges) {
       const taken: Array<[number, number]> = []
@@ -3503,8 +3706,9 @@ class Compiler {
         if (order.get(A.id)! > order.get(B.id)!) continue
         const key = pairKey(A.id, B.id)
         const turn = turnedT.has(key) ? c.turn : undefined
-        let d = turn ? turnedT.get(key)! : c.d
         const spec = wallSayAt(e, c.f)
+        let d = turn ? turnedT.get(key)! : c.d
+        if (!turn && d >= tolerance('roomsTouch') && (c.turn !== undefined || !squareToDrawing(e.u))) d = angledMeant(A, B, d, spec?.t ?? null)
         let kind: WallKind =
           (spec && spec.kind !== null && spec.kind !== 'virtual' ? spec.kind : null) ??
           // LVL-12: the wall between a room and outdoor space is an outside wall.
@@ -5708,6 +5912,8 @@ interface UnitPlace {
   shift?: number
   gap?: number
   openSides?: string[]
+  /** WRT-92: the unit turned once placed, counter-clockwise, about the point given or else its south-west corner as placed. */
+  turn?: { deg: number; about: P | null }
 }
 
 /**

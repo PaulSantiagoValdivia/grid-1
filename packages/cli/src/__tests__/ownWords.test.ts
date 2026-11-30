@@ -295,7 +295,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-79: nine more, the roofs and columns topics and the plinth line.
   // WRT-81: eight more, the phases topic.
   // LVL-29: one more, the brise-soleil line in the roofs example.
-  'packages/cli/src/mcp/roomsGrammar.ts': [132, 'tools'],
+  'packages/cli/src/mcp/roomsGrammar.ts': [138, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
@@ -491,7 +491,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: four more, what siteThingUnder and siteThingPast decide.
   // VEW-93: four more, the presentation look's posts, shadow and tilt.
   // LVL-30: one more, what groundSplitsMost decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [467, 'developer'],
+  // WRT-92: one more, roomsFaceSkew now also decides the stated thickness between angled faces.
+  'packages/floorplan/src/geometry/tolerances.ts': [468, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
