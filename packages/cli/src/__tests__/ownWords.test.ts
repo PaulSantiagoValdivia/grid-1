@@ -143,6 +143,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/merge.ts': [32, 'notYet'],
   // CMD-65: buildings, flats or rooms moved: the receipt and the refusals.
   'packages/cli/src/edit/move.ts': [9, 'notYet'],
+  // ARE-92: massing outlines reshaped, its receipt and refusals.
+  'packages/cli/src/edit/outline.ts': [10, 'notYet'],
   'packages/cli/src/edit/types.ts': [18, 'notYet'],
   'packages/cli/src/edit/phases.ts': [8, 'notYet'],
   'packages/cli/src/edit/rename.ts': [9, 'notYet'],
@@ -366,7 +368,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
+  // ARE-92: grid_shape_outline, its description and arguments.
   'packages/cli/src/mcp/roomRowTool.ts': [15, 'tools'],
+  'packages/cli/src/mcp/outlineTool.ts': [11, 'tools'],
   // CNT-45: the item tools' help and refusals. CNT-47: twelve more, the row and side-clearance arguments. CNT-48: two more, a typical room's usual fixtures.
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.
@@ -853,7 +857,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and WRT-97 33: grid_record_taped (mcp/tapedTool.ts 22) and its output fields
     // (mcp/outputFields.ts 2), and the grammar's survey topic (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
     // and CMD-75 35: a zone marked in an open room (edit/zones.ts), within the ceiling (odd/tasks/CMD-75.md).
-    expect(left).toBeLessThanOrEqual(2929)
+    // and ARE-92 21: massing outlines reshaped (edit/outline.ts 10) and grid_shape_outline
+    // (mcp/outlineTool.ts 11) (odd/tasks/ARE-92.md).
+    expect(left).toBeLessThanOrEqual(2950)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
