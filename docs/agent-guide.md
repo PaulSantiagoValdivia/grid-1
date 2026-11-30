@@ -5,6 +5,7 @@ Read this before you write your first plan with Grid. It is all an agent needs t
 - [Start here](#start-here)
 - [What agents ask first](#what-agents-ask-first)
 - [Writing rooms](#writing-rooms)
+- [Structure and the site](#structure-and-the-site)
 - [The raw-wall form](#the-raw-wall-form)
 - [Check, read back and change](#check-read-back-and-change)
 - [Retelling what Grid says](#retelling-what-grid-says)
@@ -204,6 +205,24 @@ One statement per line; `#` starts a comment. A plain number is metres, unless a
 - `raw wall|room|opening {...}` writes one part the plan file's way ([The raw-wall form](#the-raw-wall-form)).
 
 Rooms are placed in the order written, so a room is named only after its line. Rooms that overlap, touch with no wall, or leave a gap are refused, each with a code such as `rooms/overlap` and the line that would mend it. The whole language is in [rooms-first.md](rooms-first.md), and three realistic plans written this way are in [samples/](samples/): a flat (`flat.rooms`), a two-storey house (`house.rooms`) and an open-plan home (`open-plan.rooms`), each beside the plan file it writes.
+
+## Structure and the site
+
+Columns, structural grids and the site are lines of rooms text of their own, never walls or rooms. `column <id> <width> at x,y` stands one column (`round`, or `<width> x <depth>`); `columns <group> <width> at x,y, count <n> x <m>, every <s>` sets out rows of them. `grid <id> at x,y x <spacing> ... y <spacing> ...` is a structural grid (`2@6` is two spacings of 6 m; `polar` for a radial one), which is drawn only; `columns <width> on grid <id>` stands a column at each of its crossings. `plot <width> x <depth> at x,y`, or `site boundary x,y x,y ...`, is the plot, with `street <side>` and `north <degrees>`; `site <kind> <points | at x,y>` is one of the site's things, such as a car park, a lawn, a fence or a tree ([rooms-first.md](rooms-first.md)). `grid_set_site` and `grid_change_site` change the site of a plan as it is.
+
+```rooms
+room unit "Unit" storage 18 x 12 at 0,0
+door way-in in unit south, centred, 1 wide, opens out
+grid s at 3,3 x 2@6 y 6
+columns 0.3 on grid s
+plot 30 x 24 at -6,-8
+street south
+north 20
+site parking -5,-7 5,-7 5,-2 -5,-2 bays 4
+site tree at 21,-3 canopy 4
+```
+
+To count columns and parking bays, call `grid_takeoff` (`grid takeoff`); never count them from the plan file. It gives the columns by shape and size, each counted once on its own floor, with their metres and volume, and the parking bays on each floor with their numbers; `floor` counts one floor. `grid_find` and `grid_count` with `kind=column` list columns and group them, by room or by floor; they do not ask of parking bays. A bay is one drawn by a `bay` or `bays` line: the number a site car park states (`bays 4` above) is not in the take-off's count.
 
 ## The raw-wall form
 

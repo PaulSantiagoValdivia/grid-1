@@ -103,7 +103,7 @@ import { GitUnread } from '../versions/git'
 import { MARKER_NAME, MarkerRefused } from '../versions/markers'
 import { namedVersion, VersionRefused } from '../versions/named'
 import { estimateCsv, priceEstimate, rateCard, RATE_UNITS, RATES_FILE, type PricedLine, type Pricing } from '../quantities/rates'
-import { columnRule, earthRule, parkingRule, planTakeoff, TAKEOFF_RULES, type BayCount, type ColumnRun, type EarthTakeoff, type RampFigures } from '../quantities/takeoff'
+import { columnRule, earthRule, parkingRule, planTakeoff, takeoffCounts, TAKEOFF_RULES, type BayCount, type ColumnRun, type EarthTakeoff, type RampFigures } from '../quantities/takeoff'
 import { FINISH_RULE, FINISH_SURFACES, FINISH_UNITS, WALL_TYPE_RULE, planFinishes, wallTypeRuns, type FinishSurface } from '../quantities/finishes'
 import {
   askPlan,
@@ -405,6 +405,12 @@ const compareTool: GridTool = {
   },
 }
 
+/** CMD-63: the line saying what grid_takeoff counts on the plan. None with a state asked: the take-off has none. */
+function takeoffPointer(plan: FloorPlan, floor: string | undefined, state: unknown, s: Speaker = ENGLISH_SPEAKER): string[] {
+  const key = state === undefined ? takeoffCounts(plan, floor) : null
+  return key === null ? [] : [s.say(key)]
+}
+
 // ---------------------------------------------------------------------------------------------
 // grid_areas
 
@@ -419,7 +425,7 @@ const areasTool: GridTool = {
   title: 'Floor areas',
   hint: 'read',
   description:
-    'Use this when the person asks how big the plan or a room is, for the total floor area, a gross internal or gross external area, square feet, circulation or net to gross, or an area table for a spreadsheet. '
+    'Use this when the person asks how big the plan or a room is, for the total floor area, a gross internal or gross external area, square feet, circulation or net to gross, or an area table for a spreadsheet (parking bays and columns: grid_takeoff). '
     + 'It lists every room with its inside size and net area, the totals by floor and by use, the area of each flat the plan lists (and of the rooms in no flat), and the gross areas, each with a sentence saying what it measures, what it does not take off and what the plan cannot say. '
     + 'The plan\'s own site.country is read as grid_check reads it; pass country to override it for the gross measure the reader there usually means (the inside face of the outer walls in the UK and most of Europe, the outside face for US homes), or gross to ask for one or both. '
     + 'It gives the living area under air (conditioned: the rooms heated or cooled, to the outside face of their walls, a garage out) and the total under roof (underRoof: the gross external area, garage in, plus roofed outdoor space) on every floor and in all; for a US plan they lead the answer. Mark a room heated or not with grid_rename_room conditioned. For a plan built in Spain it also gives the useful area and the built area without and with the shared parts, per flat; for a US plan, the area under air above the ground, a heated basement out (local). '
@@ -739,6 +745,7 @@ const areasTool: GridTool = {
     // Any rule beyond the measures' (ARE-14: free floor is one of them now, said with its figure).
     const measureRules: readonly string[] = [...Object.values(AREA_RULES), MEASURES.headroom.measures, MEASURES.freeFloor.measures, MEASURES.conditioned.measures, MEASURES.underRoof.measures]
     lines.push(...[...areas.rules.filter((rule) => !measureRules.includes(rule)), ...areas.notes].map((line) => s.text(line)))
+    lines.push(...takeoffPointer(survey.plan, floor, args['state'], s))
     return { text: lines.join('\n'), data }
   },
 }
@@ -1017,7 +1024,7 @@ const takeoffTool: GridTool = {
   title: 'Quantities for pricing',
   hint: 'read',
   description:
-    'Use this when a builder or the person asks for quantities to price work: metres of wall (outside walls, inner walls, partitions), plaster or paint area per room less openings, ceiling areas, skirting lengths, slab and roof areas, or these as a spreadsheet. '
+    'Use this when a builder or the person asks for quantities to price work, or how many parking bays or columns there are: wall metres by kind, plaster or paint area per room less openings, ceiling, skirting, slab and roof areas, or these as a spreadsheet. '
     + 'With for=estimate, or when the person asks what the plan will cost, how much flooring, paint or plasterboard it takes, or for a bill of quantities, it gives the figures a first estimate needs instead: floor finishes and wall faces by room use, ceilings, skirting, reveals, walls by kind and thickness, the outside face, doors and windows by size, the slab, upper floors and the roof (assumed: the plan holds none), and the gross internal area, each line with a key, its rule and an assumed mark. '
     + 'With for=change, for a refurbishment whose plan marks parts existing, demolished or new, it gives the work as three lists instead: demolish (walls by kind and thickness, doors and windows), make good (floor where walls stood, wall faces where they met, openings filled in, reveals of new openings in old walls) and new (walls, doors and windows, the new rooms\' floors), so taking a wall out is work to price, never a saving. '
     + say('en', 'tool.estimateChange.takeoffTool') + ' '
@@ -1026,6 +1033,7 @@ const takeoffTool: GridTool = {
     + 'It also gives each floor\'s slab and the roof over every part with nothing above, worked out from the outlines and marked assumed. '
     + 'On a plan that names wall types or room finishes (types and finishes in the plan), it also gives the walls of each named type (length and face, with its material) and each finish\'s quantity (floor, walls and ceiling by area, skirting by length), a zone\'s finish taking its part of its room, and each band (a splashback behind a kitchen run, tiles to a height) and wall face finished apart (grid_set_finishes) with its own area, taken off its room\'s walls finish; a room with no skirting has none. The estimate then prices them by type and by finish. '
     + 'On a plan with parking bays or ramps (bays and ramps in the plan), it also counts the bays on each floor, with their numbers, and gives each ramp\'s two levels in metres, its rise, its length and its slope in percent, as numbers. '
+    + say('en', 'tool.takeoffPointer.takeoffTool') + ' '
     + 'Do not use for floor areas alone (grid_areas) or a list of doors and windows (grid_schedule). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
@@ -1702,7 +1710,7 @@ const findTool: GridTool = {
   title: 'Find parts by their fields and facts',
   hint: 'read',
   description:
-    'Use this when the person asks which parts of the plan have, lack or match something: "which doors have no fire rating", "rooms of the Sales department", "windows lower than 900 mm", "walls rated EI 60 on the first floor". '
+    'Use this when the person asks which parts of the plan have, lack or match something (parking bays, and column totals: grid_takeoff): "which doors have no fire rating", "rooms of the Sales department", "windows lower than 900 mm", "walls rated EI 60 on the first floor". '
     + 'It returns the ids of the walls, doors, windows, openings, rooms, floors, fixtures, furniture or columns (kind=fixture, kind=furniture: "the beds in the plan", "every WC on the first floor"; kind=column, where room use = meeting: "the columns in the meeting rooms") that meet every condition, with only the fields you name, and a view argument to pass to grid_view so they are shown picked out. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
     + 'Call grid_fields first for the names. Do not use for how many or how much by group (grid_count), for areas (grid_areas) or for a door schedule (grid_schedule). Lengths are metres, areas square metres.',
   args: {
@@ -1753,6 +1761,7 @@ const findTool: GridTool = {
         ...shownLines,
         ...(listed.length > 30 ? [`  … and ${listed.length - 30} more in the data.`] : []),
         ...(found.length === 0 ? [] : [`To see them picked out, pass view to grid_view${floors.length > 1 ? `: they are on ${floors.length} floors, so draw each floor in turn` : ''}.`]),
+        ...takeoffPointer(survey.plan, floor, state),
         QUERY_RULE,
       ]
       return { text: lines.join('\n'), data: { count: found.length, ids, rows, fields: fields.map(fieldName), more: Math.max(0, found.length - limit), floors, view: state === undefined ? view : { ...view, state }, rule: QUERY_RULE } }
@@ -1765,7 +1774,7 @@ const countTool: GridTool = {
   title: 'Count and sum parts by group',
   hint: 'read',
   description:
-    'Use this when the person asks how many or how much, grouped by a field or a fact of their own: "area per department", "how many doors of each fire rating", "head count by floor", "total window width on each floor", "how many beds in each room" (kind=furniture, by item kind or room), "how many extinguishers on each floor" (kind=point, where item kind = extinguisher, by floor), "how many basins in each toilet" (kind=fixture, where item kind = basin, by room), "columns by room" (kind=column, by room). '
+    'Use this when the person asks how many or how much, grouped by a field or a fact of their own (parking bays, and column sizes: grid_takeoff): "area per department", "how many doors of each fire rating", "head count by floor", "total window width on each floor", "how many beds in each room" (kind=furniture, by item kind or room), "how many extinguishers on each floor" (kind=point, where item kind = extinguisher, by floor), "how many basins in each toilet" (kind=fixture, where item kind = basin, by room), "columns by room" (kind=column, by room). '
     + 'It groups the parts that meet every condition by the field named in by, and gives each group its count, the sum of each field named in sum, and its ids, with a view argument to pass to grid_view so each group is shown in its own colour. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
     + 'Rooms are counted as grid_areas counts them, so an area sum is its net: a zone with its room, a stair or lift drawn on floor after floor once, on the floor it rises from (stairs=per floor counts it on each floor), and no void or outdoor space; the answer lists each room left out, with why. '
     + 'Call grid_fields first for the names. Do not use for the list of parts itself (grid_find), for the plan\'s areas by use (grid_areas) or for a door schedule (grid_schedule). Areas are square metres, lengths metres.',
@@ -1853,7 +1862,7 @@ const countTool: GridTool = {
         : by === null ? undefined : fieldName(by)
       const { view, floors } = viewOf(ask, found.map((p) => p.id), colour === undefined ? { highlight: found.slice(0, 2000).map((p) => p.id) } : { colour })
       if (found.length > 0) lines.push(`To see ${by === null ? 'them picked out' : 'each group in its own colour'}, pass view to grid_view${floors.length > 1 ? `: they are on ${floors.length} floors, so draw each floor in turn` : ''}.`)
-      lines.push(QUERY_RULE)
+      lines.push(...takeoffPointer(survey.plan, floor, undefined), QUERY_RULE)
       return {
         text: lines.join('\n'),
         data: {
@@ -3456,7 +3465,7 @@ const describeTool: GridTool = {
   title: 'Read the plan in room terms',
   hint: 'read',
   description:
-    'Use this when the person asks what is in the plan, what the rooms are and how they connect, which side a door or window is on, or when you need to read the plan before changing it. '
+    'Use this when the person asks what is in the plan, what the rooms are and how they connect, which side a door or window is on, or when you need to read the plan before changing it (to total parking bays or columns, grid_takeoff). '
     + 'It gives the plan in rooms: each room with its inside size and area, the rooms next to it, and each door and window with the side it is on, its distance from the corners and the two rooms it joins. '
     + 'length=line is one line, rooms (the default) each room, walls also every wall. for=person never shows an id; for=agent is terse and gives the ids to edit with. '
     + 'length=walk is the long form, for "walk me through it" or "what do I see when I come in": the plan walked room by room from its way in, standing in the doorway of each room, with what is ahead, on the left, on the right and in the wall you stand in, and how far; floor walks one floor, and pictures=true adds a picture at eye height from each doorway, looking ahead (at most ' + String(WALK_PICTURES_MAX) + '). '
@@ -3522,7 +3531,10 @@ const describeTool: GridTool = {
       const text = each.join('\n\n')
       return { text, data: { length, for: audience, as: null, text, state: 'both' } }
     }
-    const text = describePlan(loaded, length, audience, { language })
+    const described = describePlan(loaded, length, audience, { language })
+    // CMD-63: an agent's reading by room or by wall ends with what the take-off counts; a person's names no tool.
+    const pointer = audience === 'agent' && length !== 'line' ? takeoffPointer(read.plan, undefined, args['state'], s) : []
+    const text = pointer.length === 0 ? described : `${described.trimEnd()}\n${pointer.join('\n')}\n`
     return told({ text, data: { length, for: audience, as: null, text } })
   },
 }
