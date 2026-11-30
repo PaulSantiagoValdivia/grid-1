@@ -86,6 +86,11 @@ describe('the address the server listens on', () => {
   it('is never every address at once, nor a name', () => {
     expect(() => listenAddress('0.0.0.0', true)).toThrow(/every address/)
     expect(() => listenAddress('::', true)).toThrow(/every address/)
+    for (const spelled of ['0:0:0:0:0:0:0:0', '::0', '0::', '::ffff:0.0.0.0', '::FFFF:0:0', '::%lo0']) {
+      expect(() => listenAddress(spelled, true), spelled).toThrow(/every address|IP address/)
+    }
+    expect(listenAddress('::1', true)).toBe('::1')
+    expect(listenAddress('10.0.0.5', true)).toBe('10.0.0.5')
     expect(() => listenAddress('example.com', true)).toThrow(/IP address/)
   })
 })
@@ -264,6 +269,20 @@ describe('a project per session, inside a projects folder', () => {
     const reply = await send(server.port, { path: '/mcp?project=bob', headers: { 'mcp-session-id': alice }, body: rpc('tools/list') })
     expect(reply.status).toBe(400)
     expect(reply.text).toContain('the project it was started with')
+  })
+
+  it("lists a call with no session no file another project's call wrote", async () => {
+    const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} }
+    const exported = await send(server.port, { path: '/mcp?project=alice', body: rpc('tools/call', { name: 'grid_export', arguments: { plan: 'plan.json', format: 'dxf' }, _meta: meta }) })
+    const link = /http:\/\/[^"]+\/files\/[\w-]+/.exec(exported.text)?.[0]
+    expect(link).toBeDefined()
+    const listed = await send(server.port, { path: '/mcp?project=bob', body: rpc('resources/list', { _meta: meta }) })
+    expect(listed.text).not.toContain(link!)
+    const read = await send(server.port, { path: '/mcp?project=bob', body: rpc('resources/read', { uri: link, _meta: meta }) })
+    expect(read.text).not.toContain('"blob"')
+    expect(read.text).not.toContain(new URL(link!).pathname)
+    const again = await send(server.port, { path: '/mcp?project=alice', body: rpc('resources/list', { _meta: meta }) })
+    expect(again.text).toContain(link!)
   })
 
   it("reads no path outside its project, as over stdio", async () => {

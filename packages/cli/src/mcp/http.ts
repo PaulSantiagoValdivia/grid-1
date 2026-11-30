@@ -125,11 +125,20 @@ interface Session {
 export function listenAddress(host: string | undefined, openToNetwork: boolean): string {
   const asked = host ?? HTTP_HOST
   if (asked !== 'localhost' && isIP(asked) === 0) throw new HttpRefused(`--host takes an IP address of this computer, such as ${HTTP_HOST}: ${quoted(asked.slice(0, 64))} is none.`)
-  if (asked === '0.0.0.0' || asked === '::') throw new HttpRefused(`--host ${asked} means every address of this computer; name the one address to listen on.`)
+  if (everyAddress(asked)) throw new HttpRefused(`--host ${asked} means every address of this computer; name the one address to listen on.`)
   if (!LOOPBACK.has(asked) && !openToNetwork) {
     throw new HttpRefused(`--host ${asked} would let other computers reach every project this server has, with no sign-in and no encryption; add --open-to-network to mean it, or leave --host out for this computer only.`)
   }
   return asked
+}
+
+/**
+ * Whether an address means every address of the computer, however it is spelled: `0.0.0.0`, `::`,
+ * `::0`, `0:0:0:0:0:0:0:0`, `::ffff:0.0.0.0` (its zone, after `%`, set aside).
+ */
+function everyAddress(address: string): boolean {
+  const plain = address.split('%')[0]!.toLowerCase().replace(/^::ffff:/, '')
+  return /^[0:.]+$/.test(plain)
 }
 
 /** The Host values a request to this server may carry. */
@@ -217,8 +226,13 @@ export async function startHttpToolServer(options: HttpServerOptions): Promise<H
   let hosts = new Set<string>()
   const base = projectResources()
   const sessions = new Map<string, Session>()
-  /** The links written by calls with no session. */
-  const loose = new Map<string, FileLink>()
+  /** The links written by calls with no session, kept apart by project, so one project's call never lists another's. */
+  const loose = new Map<string, Map<string, FileLink>>()
+  const looseOf = (project: Project): Map<string, FileLink> => {
+    let found = loose.get(project.folder)
+    if (found === undefined) loose.set(project.folder, (found = new Map()))
+    return found
+  }
   /** The links the call being run keeps its files in: calls run one at a time. */
   let shelf: { readonly project: Project; readonly files: Map<string, FileLink> } | null = null
 
@@ -320,7 +334,7 @@ export async function startHttpToolServer(options: HttpServerOptions): Promise<H
       return sendError(response, 400, INVALID_PARAMS, asked, id ?? null)
     }
     const project = session?.project ?? (asked as { project: Project | PathRefused }).project
-    const files = session?.files ?? loose
+    const files = session?.files ?? (project instanceof PathRefused ? new Map<string, FileLink>() : looseOf(project))
     const answer = await oneAtATime(async () => {
       shelf = project instanceof PathRefused ? null : { project, files }
       try {
@@ -337,7 +351,7 @@ export async function startHttpToolServer(options: HttpServerOptions): Promise<H
   }
 
   const file = (response: ServerResponse, token: string): void => {
-    const held = loose.get(token) ?? [...sessions.values()].map((session) => session.files.get(token)).find((found) => found !== undefined)
+    const held = [...loose.values()].map((files) => files.get(token)).find((found) => found !== undefined) ?? [...sessions.values()].map((session) => session.files.get(token)).find((found) => found !== undefined)
     if (held === undefined) return sendText(response, 404, 'No such file: a link serves only a file its session wrote, while the session lasts.')
     let bytes: Uint8Array
     try {
