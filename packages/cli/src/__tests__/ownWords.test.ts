@@ -179,6 +179,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/annotate.ts': [7, 'notYet'],
   'packages/cli/src/edit/square.ts': [11, 'notYet'],
   'packages/cli/src/edit/stretch.ts': [10, 'notYet'],
+  // CMD-75: a zone marked in an open room, drawn anew or taken out, its answer and refusals.
+  'packages/cli/src/edit/zones.ts': [35, 'notYet'],
   'packages/cli/src/export/dxfProfile.ts': [5, 'command'],
   'packages/cli/src/export/projectExports.ts': [2, 'command'],
   // VEW-83: a workbook's XML parts.
@@ -401,6 +403,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/helpTool.ts': [15, 'tools'],
   'packages/cli/src/mcp/toolGroups.ts': [7, 'tools'],
   'packages/cli/src/mcp/viewTool.ts': [15, 'tools'],
+  // CMD-75: grid_mark_zone's description, arguments and refusals.
+  'packages/cli/src/mcp/zoneTool.ts': [19, 'tools'],
   // SHT-6: eight more, grid_sheet's layout drawing, its arguments and its refusals.
   // WRT-38: six more, grid_change_wall's description and arguments.
   // CMD-38: three more, roomsFile's description and refusal, and what rooms text writes.
@@ -844,6 +848,7 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
     // and WRT-97 33: grid_record_taped (mcp/tapedTool.ts 22) and its output fields
     // (mcp/outputFields.ts 2), and the grammar's survey topic (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
+    // and CMD-75 35: a zone marked in an open room (edit/zones.ts), within the ceiling (odd/tasks/CMD-75.md).
     expect(left).toBeLessThanOrEqual(2929)
   })
 

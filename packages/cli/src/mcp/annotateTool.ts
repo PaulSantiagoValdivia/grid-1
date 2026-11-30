@@ -28,7 +28,7 @@ const LINE_MAX = 4000
 const LARGEST = 100_000
 
 /** A point written `x,y`, each length in metres or with its unit; refused naming the argument. */
-function pointArg(name: string, text: string): Pair {
+export function pointArg(name: string, text: string): Pair {
   const usage = `${name} takes points written x,y, each a length in metres or with its unit (3.5,0 or 12ft,0), with a decimal point.`
   const parts = text.split(',').map((p) => p.trim())
   if (parts.length !== 2 || parts.some((p) => p === '')) throw new ToolRefusal(usage)
