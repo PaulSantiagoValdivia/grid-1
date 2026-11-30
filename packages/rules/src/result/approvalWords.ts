@@ -12,6 +12,9 @@
  * MSG-11: the Spanish words of the same kind are here too (cumple, aprobado, conforme, homologado,
  * certificado, válido, autorizado, reglamentario and their kin), so a Spanish line is held to the
  * same rule. MSG-43: and the Chinese words of the same kind.
+ *
+ * MSG-41: so are the French ones (conforme, approuvé, certifié, valide, autorisé, réglementaire,
+ * homologué and their kin).
  */
 
 /** Each forbidden word or phrase, as a pattern over lower-case text. */
@@ -32,7 +35,15 @@ const FORBIDDEN: readonly RegExp[] = [
   /(?<!\p{L})(?:reglamentari[oa]s?|normativ[oa] vigente)(?!\p{L})/u,
   /(?<!\p{L})supera(?:n|do|da)? (?:la|las|el|los) (?:comprobaci|revisi|inspecci)/u,
   // MSG-43: the same in Simplified Chinese (pass, approve, compliant, certified, valid, authorised).
-  /通过了?(?:检查|审查|审核|验收|校验)|批准|核准|合格|合规|符合(?:规范|规定|法规|标准|要求)|认证|获准|有效性|授权/u
+  /通过了?(?:检查|审查|审核|验收|校验)|批准|核准|合格|合规|符合(?:规范|规定|法规|标准|要求)|认证|获准|有效性|授权/u,
+  // MSG-41: the same in French.
+  /(?<!\p{L})(?:conform(?:e|es|ité|ément)|non[- ]conform(?:e|es|ité))(?!\p{L})/u,
+  /(?<!\p{L})(?:approuv(?:er|é|ée|és|ées|e|es|ent)|approbation)(?!\p{L})/u,
+  /(?<!\p{L})(?:certifi(?:e|es|ent|er|é|ée|és|ées))(?!\p{L})/u,
+  /(?<!\p{L})(?:homolog(?:ue|uent|uer|ué|uée|ués|uées)|homologation)(?!\p{L})/u,
+  /(?<!\p{L})(?:valid(?:e|es|ent|é|ée|és|ées)|validité)(?!\p{L})/u,
+  /(?<!\p{L})(?:autoris(?:e|es|ent|er|é|ée|és|ées)|autorisation)(?!\p{L})/u,
+  /(?<!\p{L})(?:réglementaires?|(?:satisfait|satisfont|respecte|respectent) (?:à |aux? |les? |la )?(?:normes?|règles?|réglementation))(?!\p{L})/u
 ]
 
 /** A name in double quotes, as Grid writes one (JSON escapes inside it). */

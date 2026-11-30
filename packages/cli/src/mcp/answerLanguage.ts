@@ -17,7 +17,7 @@ export const LANGUAGE_ARG_NAME = 'language'
 export const ANSWER_LANGUAGE_ARG: ArgSpec = {
   type: 'string',
   maxLength: 35,
-  description: `The language of the answer's own words, as a language tag (${LANGUAGES.join(', ')}, de, pt-BR); a region is its language. The plan's own display.language when left out, else en. Codes, ids and figures are the same in every language.`,
+  description: `The language of the answer's own words, as a language tag (${FILE_LANGUAGES.join(', ')}, de, pt-BR); a region is its language. Pass the person's own language, never another in its place. The plan's own display.language when left out, else en. Codes, ids and figures are the same in every language.`,
   examples: ['es'],
 }
 

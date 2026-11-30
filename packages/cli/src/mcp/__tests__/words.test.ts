@@ -123,19 +123,19 @@ describe('grid_words (MSG-24)', () => {
   }, 60_000)
 
   it('writes a language with no words in English, and says so once', async () => {
-    const reply = await b.call('grid_check', { plan: 'bare.json', language: 'fr' })
+    const reply = await b.call('grid_check', { plan: 'bare.json', language: 'it' })
     expect(reply.isError, reply.text).toBe(false)
     expect(reply.text).toContain(english({ key: 'label' }))
     const hints = reply.text.split('\n').filter((line) => line.includes('grid_words'))
-    expect(hints).toEqual(['Grid has no words in "fr" for this plan, so its own words here are in English (Grid has words in en, es, zh (a draft, in part), de (a draft, in part)): grid_words with language "fr" and an output lists them to translate, and writes yours into the plan.'])
+    expect(hints).toEqual(['Grid has no words in "it" for this plan, so its own words here are in English (Grid has words in en, es, zh (a draft, in part), de (a draft, in part), fr (a draft, in part)): grid_words with language "it" and an output lists them to translate, and writes yours into the plan.'])
     // English and Spanish need no words.
     for (const language of ['en', 'es']) expect((await b.call('grid_check', { plan: 'bare.json', language })).text).not.toContain('grid_words')
   })
 
   it('says how many words were in English when the plan gives some', async () => {
-    await b.call('grid_words', { plan: 'bare.json', language: 'fr', words: { label: 'Indications générales, pas vos règles locales' } })
-    const reply = await b.call('grid_check', { plan: 'bare.json', language: 'fr' })
+    await b.call('grid_words', { plan: 'bare.json', language: 'it', words: { label: 'Indications générales, pas vos règles locales' } })
+    const reply = await b.call('grid_check', { plan: 'bare.json', language: 'it' })
     expect(reply.text).toContain('Indications générales, pas vos règles locales')
-    expect(reply.text).toMatch(/\d+ of the \d+ words of Grid's here have no word in "fr" and are in English/)
+    expect(reply.text).toMatch(/\d+ of the \d+ words of Grid's here have no word in "it" and are in English/)
   })
 })

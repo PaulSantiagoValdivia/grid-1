@@ -21,7 +21,7 @@ import { phaseReading, planHasPhases } from '../geometry/phases'
 import { planFloors } from '../geometry/floors'
 import { english, ownWording, said } from '../messages/say'
 import { en, type MessageKey } from '../messages/en'
-import { LANGUAGES } from '../messages/languages'
+import { FILE_LANGUAGES } from '../messages/languages'
 import { tryRoomPolygon } from '../geometry/room'
 import { isOutdoor } from '../geometry/outdoor'
 import { wallSides } from '../geometry/exposure'
@@ -1252,7 +1252,7 @@ function withNotHeld(text: string, notHeld: readonly string[]): string {
 const OWN_NOTE_KEYS = ['label', 'describe.rooms.notHeld', 'describe.rooms.patterns.one', 'describe.rooms.patterns.many', 'describe.rooms.plainIds'] as const satisfies readonly MessageKey[]
 const ownNotes = (): RegExp[] =>
   OWN_NOTE_KEYS.flatMap((key) =>
-    LANGUAGES.flatMap((language) => {
+    FILE_LANGUAGES.flatMap((language) => {
       const wording = language === 'en' ? en[key] : ownWording(language, key)?.text
       if (wording === undefined) return []
       const pattern = wording.split(/\{[a-zA-Z]+\}/).map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')

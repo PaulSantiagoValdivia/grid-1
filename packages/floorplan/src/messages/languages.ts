@@ -22,7 +22,7 @@ export type ShippedLanguage = (typeof LANGUAGES)[number]
  * drawing's key, the sheet's title block), a draft no person has reviewed. A key the file lacks is
  * said in English. `LANGUAGES` stays the languages with every key.
  */
-export const DRAFT_LANGUAGES = ['zh', 'de'] as const
+export const DRAFT_LANGUAGES = ['zh', 'de', 'fr'] as const
 export type DraftLanguage = (typeof DRAFT_LANGUAGES)[number]
 
 /** MSG-43: every language Grid has a file of its words for, whole or in part. */
@@ -54,7 +54,8 @@ export const LANGUAGE_STATUS: Readonly<Record<ShippedLanguage, 'source' | 'draft
 /** MSG-43: how far each partial file has been checked: none has been read by a person. */
 export const DRAFT_STATUS: Readonly<Record<DraftLanguage, 'draft translation, not reviewed'>> = {
   zh: 'draft translation, not reviewed',
-  de: 'draft translation, not reviewed'
+  de: 'draft translation, not reviewed',
+  fr: 'draft translation, not reviewed'
 }
 
 /**
@@ -72,7 +73,8 @@ export function ofLanguage<T>(table: ByLanguage<T>, language: Language): T | und
 export const LANGUAGE_DECIMAL: ByLanguage<'point' | 'comma'> = {
   en: 'point',
   es: 'comma',
-  de: 'comma'
+  de: 'comma',
+  fr: 'comma'
 }
 
 /** Whether Grid ships a file of its words for the language. */
@@ -110,5 +112,6 @@ export function readLanguage(value: unknown): Language | null {
 export const GROUND_FLOOR_NAME: ByLanguage<string> = {
   en: 'Ground floor',
   es: 'Planta baja',
-  de: 'Erdgeschoss'
+  de: 'Erdgeschoss',
+  fr: 'Rez-de-chaussée'
 }

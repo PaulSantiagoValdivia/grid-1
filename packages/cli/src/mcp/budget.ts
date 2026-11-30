@@ -95,7 +95,7 @@ function kb(n: number): number {
 /** The language the call's answer is in: its own `language`, else English. */
 function languageOf(args: Readonly<Record<string, unknown>>): Language {
   const asked = args['language']
-  return typeof asked === 'string' && (LANGUAGES as readonly string[]).includes(asked) ? asked : DEFAULT_LANGUAGE
+  return typeof asked === 'string' && (FILE_LANGUAGES as readonly string[]).includes(asked) ? asked : DEFAULT_LANGUAGE
 }
 
 /** A line with its numbers and quoted names taken out: lines alike have the same. */

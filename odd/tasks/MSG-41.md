@@ -12,11 +12,11 @@ substituted: with French asked for, Grid answers in French, not Spanish.
 
 ## Design
 
-- `messages/languages.ts`: `fr` joins `LANGUAGES`, with status draft, a decimal comma and the
+- `messages/languages.ts`: `LANGUAGES` stays the languages whose file holds every key; `fr` is in `DRAFT_LANGUAGES`, and `FILE_LANGUAGES` is both, with status draft, a decimal comma and the
   ground floor name `Rez-de-chaussée`.
 - `messages/fr.ts`: the same type as `es.ts`. Every key of `en.ts` is present (a test holds it);
-  the keys translated so far are written out, the others take the English wording through a spread
-  of `en` and are listed in `UNTRANSLATED` so the work left is a number that goes down, not a
+  the keys translated so far are written out, a key it lacks is said in English (a draft language, no spread)
+  and is listed in `UNTRANSLATED` so the work left is a number that goes down, not a
   guess. Placeholders are the English key's (a test holds it).
 - `messages/say.ts`: `loadLanguage` loads `fr` on demand, as Spanish.
 - `messages/uses.ts`: a French label for every room use.
