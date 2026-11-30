@@ -9,8 +9,8 @@
  * a distance is enough. The ways are read by the plan's north, and a plan that states none is
  * answered with north as the top of the drawing, said first (`northLine`).
  */
-import { areaText as areaFigure, isOutdoor, metresText, outdoorRoofed, planFacing, siteMeasures, siteThingMeasures, siteThingsText, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type SiteThingMeasures, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
-import { english, name, said, type Said } from '@ongrid/floorplan/messages'
+import { areaText as areaFigure, isOutdoor, levelText, metresText, outdoorRoofed, outdoorSteps, planFacing, retainingWalls, siteMeasures, siteThingMeasures, siteThingsText, thingsOfGround, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type SiteThingMeasures, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
+import { english, joined, name, said, type Said } from '@ongrid/floorplan/messages'
 import type { Display } from '@ongrid/floorplan/types/units'
 import { FIGURES_HEADING } from '../brief/brief'
 import { northData, northLine } from './facing'
@@ -104,6 +104,45 @@ function waterAnswer(plan: FloorPlan, display: Display, levels?: readonly [numbe
   return { lines, data }
 }
 
+/** ARE-90: the garden's levels: each outdoor flight of steps and ramp worked out, each retaining wall, and the things left out of the ground; `only` one thing's. */
+export function levelsAnswer(plan: FloorPlan, display: Display, only?: string): { lines: string[]; data: Record<string, unknown> | null } {
+  const steps = outdoorSteps(plan.site).filter((s) => only === undefined || s.id === only)
+  const walls = retainingWalls(plan.site).filter((w) => only === undefined || w.id === only)
+  const setAside = thingsOfGround(plan).setAside.filter((id) => only === undefined || id === only)
+  if (steps.length === 0 && walls.length === 0 && setAside.length === 0) return { lines: [], data: null }
+  const L = (v: number): string => lengthText(v, display)
+  const H = (v: number): string => levelText(v, display)
+  const lines: string[] = []
+  if ((steps.length > 0 || walls.length > 0) && only === undefined) lines.push(english(said('site.levels.heading')))
+  for (const step of steps) {
+    const thing = name(step.label ?? step.id)
+    const ends = { thing, low: H(step.low), high: H(step.high), rise: L(step.rise), run: L(step.run) }
+    if (step.kind === 'ramp') {
+      lines.push(`  ${english(step.slope === null || step.rise === 0 ? said('site.levels.level', ends) : said('site.levels.ramp', { ...ends, slope: percentText(step.slope / 100) }))}.`)
+      continue
+    }
+    if (step.risers === null || step.riser === null) {
+      lines.push(`  ${english(said('site.levels.level', ends))}.`)
+      continue
+    }
+    const parts: Said[] = [said('site.levels.steps', { ...ends, risers: step.risers, riser: L(step.riser) })]
+    if (step.going !== null) parts.push(said('site.levels.going', { going: L(step.going), run: L(step.run) }))
+    parts.push(said(step.risersStated ? 'site.levels.risersStated' : 'site.levels.risersWorked'))
+    lines.push(`  ${parts.map((part) => english(part)).join(', ')}.`)
+  }
+  for (const wall of walls) lines.push(`  ${english(said('site.levels.wall', { thing: name(wall.label ?? wall.id), length: L(wall.length), left: H(wall.left), right: H(wall.right), held: L(wall.held) }))}.`)
+  if (setAside.length > 0) lines.push(english(said('site.levels.setAside', { things: joined(setAside.map((id) => name(id)), 'join.comma') })))
+  const r = (v: number | null): number | null => (v === null ? null : round(v))
+  return {
+    lines,
+    data: {
+      steps: steps.map((step) => ({ id: step.id, kind: step.kind, low: round(step.low), high: round(step.high), rise: round(step.rise), run: round(step.run), risers: step.risers, risersStated: step.risersStated, riser: r(step.riser), going: r(step.going), slope: r(step.slope) })),
+      retainingWalls: walls.map((wall) => ({ id: wall.id, left: round(wall.left), right: round(wall.right), held: round(wall.held), high: wall.high, length: round(wall.length) })),
+      setAside,
+    },
+  }
+}
+
 export interface SiteAnswer {
   readonly lines: readonly string[]
   readonly data: Record<string, unknown>
@@ -167,6 +206,9 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
   // VEW-91: the ponds and lakes, measured.
   const water = waterAnswer(plan, display, options.levels)
   lines.push(...water.lines)
+  // ARE-90: the garden's levels.
+  const levels = levelsAnswer(plan, display)
+  lines.push(...levels.lines)
 
   const data = {
     measures: 'geometry, set against the person\'s own set-backs',
@@ -223,6 +265,7 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
           placing: measured.placing.map((p) => ({ id: p.id, kind: p.kind, what: p.what, amount: round(p.amount) })),
         }),
     ...(water.data.length === 0 ? {} : { water: water.data }),
+    ...(levels.data === null ? {} : { levels: levels.data }),
     // LVL-23: only on a plan that names buildings.
     ...(site.buildings === undefined
       ? {}

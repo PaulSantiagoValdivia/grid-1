@@ -212,6 +212,7 @@ is not asked whether it was typed in feet.
 | `laneVehicleLength` | limit | 5 m | The length of a vehicle a lane's capacity is counted by when neither the call nor the lane states one; Grid's own round figure for a car, said so (ARE-89) |
 | `laneVehicleGap` | limit | 1 m | The gap between queued vehicles when a lane's capacity is counted and the call states none; Grid's own, said so (ARE-89) |
 | `groundSplitsMost` | limit | 2000 count | How many points the ground's triangles may add on the middles of the breaklines and pad edges they miss, so each is an edge of a triangle (LVL-30) |
+| `retainingWallDrawn` | limit | 0.25 m | How thick a retaining wall on the site that states no width is taken to be, so the ground on each side runs up to its face and steps down across it; drawn only (ARE-90) |
 | `largest` | limit | 10000000 m | The largest coordinate or size Grid accepts (10,000 km); past it the part is refused |
 | `farFromOrigin` | limit | 500 m | A plan reaching further from the origin gets a warning: from `site.origin` where the plan states one, else from (0, 0) (HND-11) |
 | `cameraTilt` | limit | 89 degree | How far a camera may look down at, or up to, what it is pointed at, from level; straight down or up a picture has no up, so a camera turned further is refused (VEW-3) |

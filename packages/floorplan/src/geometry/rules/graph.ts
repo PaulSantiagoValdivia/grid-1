@@ -211,12 +211,23 @@ export type ShortOf = 'width' | 'height' | 'sill'
  * which are not code figures. The first it falls short of (sill, width, height), or `null` when it is a way
  * through. Compared as drawn, never rounded first (ARE-7): a door drawn at exactly the size fits.
  */
-export function shortOf(opening: Opening): ShortOf | null {
+export function shortOf(opening: Opening, wall?: Pick<Wall, 'height'>): ShortOf | null {
   // A door up in the wall is named for that first, whatever its size.
   if (overFigure(opening.sill, limit('passableSill'), 'm')) return 'sill'
   if (underFigure(opening.width, limit('passableWidth'), 'm')) return 'width'
-  if (underFigure(opening.height, limit('passableHeight'), 'm')) return 'height'
+  // ARE-90: a gap from the wall's foot to its top, in a garden or retaining wall, has nothing over it.
+  if (underFigure(opening.height, limit('passableHeight'), 'm') && !(wall !== undefined && fullHeightGap(opening, wall))) return 'height'
   return null
+}
+
+/**
+ * ARE-90: whether an opening runs from the foot of its wall to the top: a gap in a low wall, open
+ * to the sky, so no head keeps a person from passing however low the wall is.
+ */
+export function fullHeightGap(opening: Pick<Opening, 'sill' | 'height'>, wall: Pick<Wall, 'height'>): boolean {
+  const same = tolerance('sameFloorLevel')
+  const sill = Number.isFinite(opening.sill) ? opening.sill : 0
+  return Number.isFinite(wall.height) && sill <= same && sill + opening.height >= wall.height - same
 }
 
 /** A door or doorless opening no person fits through, and the rooms on its sides, in id order. */
@@ -440,7 +451,7 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
     if (wall === undefined) continue
     const sides = openingSides(opening, index, outlines)
     // A door no person fits through is named, and is not a way through (MSG-18).
-    const short = shortOf(opening)
+    const short = shortOf(opening, wall)
     if (short !== null) {
       const rooms = [...new Set(sides.filter((room): room is string => room !== null))].sort(byText)
       if (rooms.length > 0) tooSmall.push({ opening: opening.id, rooms, short })
@@ -542,9 +553,9 @@ function courtWays(
     if (joins !== null) return joins
     joins = new Map()
     for (const opening of plan.openings) {
-      if (opening.type === 'window' || shortOf(opening) !== null) continue
+      if (opening.type === 'window') continue
       const wall = index.wallsById.get(opening.wall)
-      if (wall === undefined) continue
+      if (wall === undefined || shortOf(opening, wall) !== null) continue
       const [left, right] = openingSides(opening, index, outlines)
       if (left !== null || right !== null) continue
       const along = opening.offset + opening.width / 2

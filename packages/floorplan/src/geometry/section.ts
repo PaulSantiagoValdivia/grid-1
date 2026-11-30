@@ -60,7 +60,8 @@ import { planInState } from './phases'
 import { floorRoofShape, headroomBands, roofOverRoom, planeAt, risesToRoof, roomHeadroom, topAt, undersideAlong, wallTopProfile, type RoofPlane, type RoofShapeOverFloor, type WallTopPoint } from './roofs'
 import { wallTypeOf } from './partTypes'
 import type { MultiPolygon, Polygon } from 'polygon-clipping'
-import { heightByDefault } from '../types/floorplan'
+import { heightByDefault, type SiteThingKind } from '../types/floorplan'
+import { siteThing } from './plot'
 import type { Floor, FloorPlan, Opening, RoofShape, Wall } from './plan'
 import { indexPlan, openingsOf } from './plan'
 import { floorOf, planFloors, planForFloor } from './floors'
@@ -92,6 +93,7 @@ import type { Vec2 } from './vec2'
 import { add, dot, length, perp, scale, signedArea, sub } from './vec2'
 import type { Bounds } from './floorplan'
 import { waterCrossings, type WaterCrossing } from './water'
+import { poolHollows } from './siteLevels'
 import { english, joined as joinedValues, name, num, said, withSentence, type Name, type Said, type Value } from '../messages/say'
 
 /** Which side of the line the section looks toward, walking from its first point to its second. */
@@ -260,6 +262,19 @@ export interface SectionOpening {
   readonly head: number
 }
 
+/** ARE-90: a site thing the line runs through: where across the section, and the level it is drawn at. */
+export interface SectionThing {
+  readonly id: string
+  readonly kind: SiteThingKind
+  /** The person's word for it, else its kind's. */
+  readonly label: string
+  readonly from: number
+  readonly to: number
+  /** Its stated level (steps' or a ramp's: the middle of the two), else the ground's under its middle. */
+  readonly level: number
+  readonly stated: boolean
+}
+
 export type SectionAssumptionKind = 'slab' | 'roof' | 'wall-height' | 'wall-top' | 'wall-roof' | 'marked' | 'ground' | 'level' | 'room-height' | 'no-stair' | 'risers' | 'waist'
 
 /** Something the section takes that the plan does not state. */
@@ -322,8 +337,10 @@ export interface PlanSection {
     readonly fall?: SectionGroundFall
     readonly profile?: GroundProfile
   }
-  /** VEW-91: the stretches of the line through the site's ponds and lakes, each its water's level and its bed; none when left out. */
+  /** VEW-91: the stretches of the line through the site's ponds and lakes, each its water's level and its bed; none when left out. ARE-90: and its pools. */
   readonly water?: readonly WaterCrossing[]
+  /** ARE-90: the site's things the line runs through (paving, a lawn, a pool, steps), left to right; none when left out. */
+  readonly things?: readonly SectionThing[]
   /** Every floor's level, lowest first. */
   readonly levels: readonly SectionLevel[]
   /** The top of each roof the line cuts, by the floor it covers. */
@@ -1501,7 +1518,20 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     ...faces.flatMap((f) => (f.edge === null ? f.pieces.flatMap((p) => p.outline) : [...f.edge]))
   ]
   // VEW-91: the site's water the line runs through.
-  const water = waterCrossings(plan, [pointAt(0).x, pointAt(0).y], [pointAt(lineLength).x, pointAt(lineLength).y])
+  // ARE-90: and its pools, each a hollow under its level.
+  const pools = poolHollows(plan.site, (p) => ground.surface?.at(p) ?? ground.level)
+  const water = waterCrossings(plan, [pointAt(0).x, pointAt(0).y], [pointAt(lineLength).x, pointAt(lineLength).y], pools)
+  // ARE-90: the site's things the line runs through, each named with its level.
+  const things: SectionThing[] = []
+  for (const thing of plan.site?.things ?? []) {
+    const drawnThing = siteThing(thing)
+    if (drawnThing === null || drawnThing.rings.length === 0) continue
+    for (const [from, to] of inside(frame, drawnThing.rings)) {
+      const stated = thing.level ?? (thing.levels === undefined ? undefined : (thing.levels[0] + thing.levels[1]) / 2)
+      things.push({ id: thing.id, kind: thing.kind, label: drawnThing.label, from: snap(from), to: snap(to), level: snap(stated ?? groundAt((from + to) / 2)), stated: stated !== undefined })
+    }
+  }
+  things.sort((a, b) => a.from - b.from)
   const points: Vec2[] = [
     ...drawn,
     ...water.flatMap((w) => w.bed.map(([x, y]) => ({ x, y }))),
@@ -1532,6 +1562,7 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     beyond: faces,
     ground: { level: ground.level, stated: ground.stated, segments, earth, ...(fall === undefined ? {} : { fall }), ...(profile === undefined ? {} : { profile }) },
     ...(water.length === 0 ? {} : { water }),
+    ...(things.length === 0 ? {} : { things }),
     levels: levels.map((level) => withSpan(level, floorSpan(level.floor))).sort((a, b) => a.level - b.level),
     roofs,
     rooms: shownRooms,

@@ -249,15 +249,18 @@ export interface WaterCrossing {
   readonly bed: [number, number][]
 }
 
-/** Where the line from `from` to `to` runs through the site's water, each stretch with its bed. */
-export function waterCrossings(plan: Pick<FloorPlan, 'site'>, from: readonly [number, number], to: readonly [number, number]): WaterCrossing[] {
+/**
+ * Where the line from `from` to `to` runs through the site's water, each stretch with its bed.
+ * ARE-90: `more`, other bodies of water to cross after the site's own: its pools as hollows.
+ */
+export function waterCrossings(plan: Pick<FloorPlan, 'site'>, from: readonly [number, number], to: readonly [number, number], more: readonly WaterBody[] = []): WaterCrossing[] {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1])
   if (length === 0) return []
   const ux = (to[0] - from[0]) / length
   const uy = (to[1] - from[1]) / length
   const steps = Math.max(2, Math.round(limit('waterCornerSteps')))
   const crossings: WaterCrossing[] = []
-  for (const water of planWater(plan)) {
+  for (const water of [...planWater(plan), ...more]) {
     const ring = shoreline(water)
     // Where the line crosses the shoreline, as distances along it.
     const hits: number[] = []

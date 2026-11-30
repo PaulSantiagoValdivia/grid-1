@@ -39,7 +39,8 @@ describe('VEW-91 a pond through grid_change_site', () => {
   it('refuses a bank below the water, a shelf without its depth, and a thing\'s fields on water', async () => {
     expect((await b.call('grid_change_site', { plan: 'house.json', ...POND, bank: -1 })).text).toContain('bank is below the water')
     expect((await b.call('grid_change_site', { plan: 'house.json', ...POND, shelf_depth: undefined })).text).toContain('A shelf needs shelf_width and shelf_depth')
-    expect((await b.call('grid_change_site', { plan: 'house.json', action: 'add', kind: 'tree', at: '1,1', level: 0 })).text).toContain("are a pond's or lake's")
+    // ARE-90: a level is any thing's; a bank is a pond's or lake's alone.
+    expect((await b.call('grid_change_site', { plan: 'house.json', action: 'add', kind: 'tree', at: '1,1', bank: 0 })).text).toContain("are a pond's or lake's")
     expect((await b.call('grid_change_site', { plan: 'house.json', ...POND, level: undefined })).text).toContain('give level')
   })
 

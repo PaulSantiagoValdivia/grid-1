@@ -29,6 +29,8 @@ const NAME_PX = 28
 const DISC_PX = 12
 /** How far under a room's label point its level stands, in pixels: below the name and the area. */
 const LEVEL_DY_PX = 32
+/** ARE-90: half a spot level's cross, in pixels. */
+const SPOT_PX = 4
 /** ARE-15: how far over a room's label point its mark's middle stands, in pixels: above its name. */
 const ROOM_MARK_DY_PX = 24
 /** ARE-15: how far out from its wall's face an opening's mark's middle stands, in pixels. */
@@ -138,6 +140,16 @@ export function drawingMarkNodes(marks: DrawingMarks, look: Look, mpp: number, p
       el('g', { 'data-part': 'level-mark', 'data-id': mark.room, 'data-level': n(mark.level), 'data-stated': String(mark.stated), transform: pixelGroup(mark.at, mpp) }, [
         el('path', { d: `M-22,${LEVEL_DY_PX - 8}L-14,${LEVEL_DY_PX - 8}L-18,${LEVEL_DY_PX - 2}Z`, fill: look.colors.labelSoft }),
         el('text', { x: -10, y: LEVEL_DY_PX, ...level }, [levelText(mark.level)])
+      ])
+    )
+  }
+
+  // ARE-90: a spot level on the site: a small cross at its point, its level beside it.
+  for (const spot of marks.spots ?? []) {
+    nodes.push(
+      el('g', { 'data-part': 'spot-level', ...(spot.thing === null ? {} : { 'data-id': spot.thing }), 'data-level': n(spot.level), transform: pixelGroup(spot.at, mpp) }, [
+        el('path', { d: `M-${SPOT_PX},0L${SPOT_PX},0M0,-${SPOT_PX}L0,${SPOT_PX}`, fill: 'none', stroke: look.colors.labelSoft, 'stroke-width': n(lines.width('mark') / mpp) }),
+        el('text', { x: SPOT_PX + 2, y: -SPOT_PX, ...level }, [levelText(spot.level)])
       ])
     )
   }

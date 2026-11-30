@@ -10,7 +10,10 @@
  *   plan states, else by the drawing's own, north at the top (CNT-3). It also names the facade
  *   that draws that side (LVL-8, `planFacade`): the side of the drawing it is seen from.
  * - **A level mark** is each drawn room's floor level: its storey's (LVL-1) and its own offset
- *   (LVL-7), with whether the plan states the storey's elevation.
+ *   (LVL-7), with whether the plan states the storey's elevation. ARE-90: an open outdoor space
+ *   on the floor the site is drawn on, stating no offset, is marked at the ground under its label
+ *   when the site gives the ground a shape; and the site's spot levels and every thing that states
+ *   a level are marked there too (`spots`), each at its point, a thing's at its middle.
  * - **A schedule mark** (ARE-15) is each drawn room's and opening's mark in the schedules, as the
  *   caller gives them by id (the room's number, `D1`, `W1`): a room's at its label point, an
  *   opening's on the face of its wall away from a door's swing, or on a window's room side, so it
@@ -38,6 +41,9 @@ import type { SectionLine } from './section'
 import type { FacadeSide } from './facade'
 import { sectionFrame } from './section'
 import { pointInPolygon } from './innerPoint'
+import { groundSurface, statesSlope } from './groundSurface'
+import { siteFloors } from './site'
+import { outdoorRoofed } from './outdoor'
 
 export interface SectionMark {
   /** The cut line as given. */
@@ -73,6 +79,14 @@ export interface LevelMark {
   readonly level: number
   /** Whether the floor states its elevation (or stands at the datum, 0); otherwise worked out. */
   readonly stated: boolean
+}
+
+/** ARE-90: a level on the site: a spot level the site states, or a site thing's level (steps' and a ramp's two at their ends). */
+export interface SpotMark {
+  readonly at: Vec2
+  readonly level: number
+  /** The site thing's id, or null for a spot level. */
+  readonly thing: string | null
 }
 
 /** ARE-15: a room's or an opening's mark, tied to its row in the schedules by the part's id. */
@@ -119,6 +133,8 @@ export interface DrawingMarks {
   readonly sections: readonly SectionMark[]
   readonly elevations: readonly ElevationMark[]
   readonly levels: readonly LevelMark[]
+  /** ARE-90: the site's spot levels and things' levels, on the floor the site is drawn on, when levels are asked for. */
+  readonly spots: readonly SpotMark[]
   /** ARE-15: one per drawn room and opening the schedules give a mark. */
   readonly schedule: readonly ScheduleMark[]
   /** SHT-27: null when the access marks are not asked for. */
@@ -169,19 +185,25 @@ export function drawingMarks(plan: FloorPlan, floor: string, drawing: PlanDrawin
   }
 
   const levels: LevelMark[] = []
+  const spots: SpotMark[] = []
   if (asked.levels === true) {
     const storey = floorElevations(plan).floors.get(floor)
     const stated = planFloors(plan).find((f) => f.id === floor)?.elevation !== undefined || (storey?.floorLevel ?? 0) === 0
     const byId = new Map(plan.rooms.map((room) => [room.id, room] as const))
+    // ARE-90: the ground's shape, read only on the floor the site is drawn on, and only when the site gives it one.
+    const site = plan.site
+    const surface = site !== undefined && statesSlope(plan) && siteFloors(plan).includes(floor) ? groundSurface(plan) : null
     for (const room of drawing.rooms) {
       const own = byId.get(room.id)
       const offset = own === undefined ? 0 : roomFloorOffset(own)
-      levels.push({ room: room.id, at: room.labelAt, level: (storey?.floorLevel ?? 0) + offset, stated })
+      const onGround = surface !== null && own !== undefined && own.floorOffset === undefined && outdoorRoofed(own) === false
+      levels.push({ room: room.id, at: room.labelAt, level: onGround ? surface.at(room.labelAt) : (storey?.floorLevel ?? 0) + offset, stated })
     }
+    if (site !== undefined && ((site.spotLevels ?? []).length > 0 || (site.things ?? []).some((t) => t.level !== undefined || t.levels !== undefined)) && siteFloors(plan).includes(floor)) spots.push(...spotMarks(site))
   }
 
   return {
-    section, sections, elevations, levels,
+    section, sections, elevations, levels, spots,
     schedule: asked.schedule == null ? [] : scheduleMarks(drawing, asked.schedule),
     access: asked.access == null ? null : accessMarks(drawing, asked.access),
   }
@@ -273,6 +295,36 @@ function markSide(drawing: PlanDrawing, opening: PlanDrawing['openings'][number]
 function facadeSideOf(out: Vec2): FacadeSide {
   if (Math.abs(out.y) >= Math.abs(out.x)) return out.y >= 0 ? 'north' : 'south'
   return out.x >= 0 ? 'east' : 'west'
+}
+
+/** ARE-90: the site's spot levels, and each thing's level at its middle (steps' and a ramp's two at the ends of their line). */
+function spotMarks(site: NonNullable<FloorPlan['site']>): SpotMark[] {
+  const out: SpotMark[] = []
+  for (const spot of site.spotLevels ?? []) if (Number.isFinite(spot.at[0]) && Number.isFinite(spot.at[1])) out.push({ at: { x: spot.at[0], y: spot.at[1] }, level: spot.level, thing: null })
+  for (const thing of site.things ?? []) {
+    const points = (thing.points ?? []).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    if (thing.levels !== undefined && points.length >= 2) {
+      const [first, last] = [points[0]!, points.at(-1)!]
+      out.push({ at: { x: first[0], y: first[1] }, level: thing.levels[0], thing: thing.id }, { at: { x: last[0], y: last[1] }, level: thing.levels[1], thing: thing.id })
+      continue
+    }
+    if (thing.level === undefined) continue
+    const at = thing.at !== undefined ? { x: thing.at[0], y: thing.at[1] } : points.length === 0 ? null : middleOf(points)
+    if (at !== null) out.push({ at, level: thing.level, thing: thing.id })
+  }
+  return out
+}
+
+/** The middle of a thing's points: inside an area, on a line's middle piece. */
+function middleOf(points: readonly (readonly [number, number])[]): Vec2 {
+  if (points.length >= 3) {
+    const ring = points.map(([x, y]) => ({ x, y }))
+    const c = { x: ring.reduce((s, p) => s + p.x, 0) / ring.length, y: ring.reduce((s, p) => s + p.y, 0) / ring.length }
+    if (pointInPolygon(c, ring)) return c
+  }
+  const i = Math.floor((points.length - 1) / 2)
+  const [a, b] = [points[i]!, points[Math.min(points.length - 1, i + 1)]!]
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }
 }
 
 /** The points the marks reach on the plan, for the picture to frame them too. */
