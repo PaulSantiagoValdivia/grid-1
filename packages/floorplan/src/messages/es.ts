@@ -1032,6 +1032,10 @@ export const es: Messages = {
   'line.part.siteThing.assembly-point.many': '{count} puntos de reunión',
   'line.part.siteThing.other.one': '{count} otro elemento',
   'line.part.siteThing.other.many': '{count} otros elementos',
+  'line.part.siteThing.lane.one': '{count} carril de vehículos',
+  'line.part.siteThing.lane.many': '{count} carriles de vehículos',
+  'line.part.siteThing.marking.one': '{count} marca vial',
+  'line.part.siteThing.marking.many': '{count} marcas viales',
   'line.part.edgeFaces': 'que mira al {way}{north}{street}',
   'line.part.edgeFaces.noNorth': ' (con el norte arriba en el dibujo: el plano no indica el norte)',
   'line.part.edgeFaces.street': ', a la calle',
@@ -4667,6 +4671,7 @@ export const es: Messages = {
   'describe.column.in': ', en {room}',
   // CNT-19 (C29): plazas de aparcamiento y rampas.
   'read.bay.blankNumber': 'está en blanco: deja el número fuera',
+  'read.site.laneOnly': 'es solo para un carril, no para {kind}',
   'read.ramp.tooManyPoints': 'tiene {count} puntos; la línea media de una rampa puede tener como mucho {most}',
   'issue.part.bay': 'La plaza {id}',
   'issue.part.bay.numbered': 'La plaza {number} ({id})',

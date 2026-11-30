@@ -1022,6 +1022,10 @@ export const en = {
   'line.part.siteThing.assembly-point.many': '{count} assembly points',
   'line.part.siteThing.other.one': '{count} other thing',
   'line.part.siteThing.other.many': '{count} other things',
+  'line.part.siteThing.lane.one': '{count} vehicle lane',
+  'line.part.siteThing.lane.many': '{count} vehicle lanes',
+  'line.part.siteThing.marking.one': '{count} marking',
+  'line.part.siteThing.marking.many': '{count} markings',
   'line.part.edgeFaces': 'which faces {way}{north}{street}',
   'line.part.edgeFaces.noNorth': ' (with north as the top of the drawing: the plan states no north)',
   'line.part.edgeFaces.street': ', on the street',
@@ -4689,6 +4693,7 @@ export const en = {
   'describe.column.in': ', in {room}',
   // CNT-19 (C29): parking bays and ramps.
   'read.bay.blankNumber': 'is blank: leave the number out instead',
+  'read.site.laneOnly': 'is for a lane only, not a {kind}',
   'read.ramp.tooManyPoints': 'has {count} points; a ramp\'s middle line may have at most {most}',
   'issue.part.bay': 'Bay {id}',
   'issue.part.bay.numbered': 'Bay {number} ({id})',

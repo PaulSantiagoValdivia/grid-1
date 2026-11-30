@@ -2175,11 +2175,16 @@ export const FrontSchema = z
  * (a middle line and a width, as a path), a hedge, a kerb, edging, a retaining wall (lines), a
  * lighting point and an assembly point. `other` is a thing of a kind Grid does not know, kept with
  * its word as its label rather than dropped.
+ *
+ * ARE-89: a vehicle `lane` (a centre line and a width, as a road, where vehicles queue or drive:
+ * a ferry's marshalling lane, a lorry park's row, a drive-through) and a `marking` painted on the
+ * ground (a line: a stop line, a lane line, a hatched area's edge).
  */
 export const SITE_THING_KINDS = [
   'fence', 'gate', 'path', 'paving', 'tree', 'pool',
   'parking', 'bike-store', 'lawn', 'courtyard', 'planting', 'deck', 'steps', 'pergola', 'pond',
   'road', 'street', 'hedge', 'kerb', 'edging', 'retaining-wall', 'light', 'assembly-point', 'other',
+  'lane', 'marking',
 ] as const
 export type SiteThingKind = (typeof SITE_THING_KINDS)[number]
 
@@ -2192,11 +2197,15 @@ export type SiteThingKind = (typeof SITE_THING_KINDS)[number]
 export type SiteThingShape = 'line' | 'strip' | 'area' | 'point' | 'any'
 export const SITE_THING_SHAPES: Readonly<Record<SiteThingKind, SiteThingShape>> = {
   fence: 'line', gate: 'line', hedge: 'line', kerb: 'line', edging: 'line', 'retaining-wall': 'line',
-  path: 'strip', road: 'strip', street: 'strip',
+  path: 'strip', road: 'strip', street: 'strip', lane: 'strip', marking: 'line',
   paving: 'area', pool: 'area', parking: 'area', 'bike-store': 'area', lawn: 'area', courtyard: 'area', planting: 'area', deck: 'area', steps: 'area', pergola: 'area', pond: 'area',
   tree: 'point', light: 'point', 'assembly-point': 'point',
   other: 'any',
 }
+
+/** ARE-89: the ways a lane is driven: along its points only, or both ways. */
+export const LANE_DIRECTIONS = ['one-way', 'two-way'] as const
+export type LaneDirection = (typeof LANE_DIRECTIONS)[number]
 
 /** WRT-90: a thing of a kind Grid does not know is read as `other`, its word kept as its label. */
 function withKnownThingKind(input: unknown): unknown {
@@ -2215,6 +2224,9 @@ function withKnownThingKind(input: unknown): unknown {
  * tree's) is drawn only: it is never a storey's or a roof's. `label` is the person's word for it.
  * WRT-90: every other kind by its shape (`SITE_THING_SHAPES`); `bays`, the parking bays a
  * car park holds, as the person counts them.
+ * ARE-89: a lane's `direction`, `one-way` along its points (first to last) or `two-way` (unstated:
+ * two-way), and `vehicle`, the length in metres of the vehicle it queues, which its capacity is
+ * counted by unless the measure is asked for another. Both are for a lane only.
  */
 export const SiteThingSchema = z.preprocess(
   withKnownThingKind,
@@ -2228,6 +2240,9 @@ export const SiteThingSchema = z.preprocess(
       canopy: finite().positive().optional(),
       height: finite().positive().optional(),
       bays: z.number().int().min(0).max(100000).optional(),
+      // ARE-89: a lane's direction and the length of the vehicle it queues.
+      direction: z.enum(LANE_DIRECTIONS).optional(),
+      vehicle: finite().positive().optional(),
       label: text('name').optional(),
     })
     .superRefine((thing, ctx) => {
@@ -2247,6 +2262,9 @@ export const SiteThingSchema = z.preprocess(
       else if (shape === 'point') need(thing.at !== undefined, 'at, where it stands', 'at')
       if (shape === 'any') need(thing.at !== undefined || points >= 2, 'at, a point, or points, two or more', 'points')
       if (thing.bays !== undefined && thing.kind !== 'parking') ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is for parking only, not a ${thing.kind}`, path: ['bays'] })
+      for (const field of ['direction', 'vehicle'] as const) {
+        if (thing[field] !== undefined && thing.kind !== 'lane') ctx.addIssue({ code: z.ZodIssueCode.custom, message: english(said('read.site.laneOnly', { kind: thing.kind })), path: [field] })
+      }
     }),
 )
 

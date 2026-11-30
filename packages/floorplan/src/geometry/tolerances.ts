@@ -1682,6 +1682,20 @@ export const TOLERANCES = {
     decides: 'How far one of the site\'s things must reach past the plot\'s boundary before it is said to; less is a fence or a path drawn on the boundary.',
     basis: own
   },
+  laneVehicleLength: {
+    kind: 'limit',
+    value: 5,
+    unit: 'm',
+    decides: 'The length of a vehicle a lane\'s capacity is counted by when neither the call nor the lane states one: Grid\'s own round figure for a car, said as Grid\'s own wherever it is used.',
+    basis: own
+  },
+  laneVehicleGap: {
+    kind: 'limit',
+    value: 1,
+    unit: 'm',
+    decides: 'The gap left between one queued vehicle and the next when a lane\'s capacity is counted and the call states none: Grid\'s own figure, said as Grid\'s own wherever it is used.',
+    basis: own
+  },
 
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {
