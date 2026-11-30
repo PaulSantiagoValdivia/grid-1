@@ -89,6 +89,9 @@ const FIELDS: Readonly<Record<string, Readonly<Record<string, Kind>>>> = {
   // CNT-4: a flat type, and a flat with the type it names; its rooms are ids (below).
   flatTypes: { id: 'id', name: 'name' },
   flats: { id: 'id', name: 'name', type: 'id' },
+  // LVL-37: a typical floor and a unit type; their floors, rooms and parts are ids in the schema.
+  floorTypes: { id: 'id', name: 'name' },
+  unitTypes: { id: 'id', name: 'name' },
   // CNT-16: a column names its floor and the highest floor it rises through; a structural grid
   // has a name (its floors and its lines' names are in the schema's own text checks).
   columns: { id: 'id', floor: 'id', through: 'id', label: 'name' },

@@ -411,6 +411,21 @@
  *   protected stair the plan does not draw). It is read as a `common` part, a way on and never an
  *   exit, and every answer that rests on it says it was taken as the host's circulation. A named
  *   host building is not stated. Optional and never defaulted (version 1).
+ *
+ * C34 · Typical floors and unit types, kept linked (LVL-37)
+ *   A plan MAY name typical floors in `floorTypes`: each an id, a name and the `floors` that are
+ *   copies of one another, by id, and MAY name `rooms` of its first floor: then only those rooms
+ *   are typical (a core), with their walls, openings and fixtures. A plan MAY name unit types in
+ *   `unitTypes`: each an id, a name and its `placements`, each an id, its floor and its `rooms`
+ *   by id, and `mirror` (`east-west` or `north-south`) when it is the first placement's mirror
+ *   image. The parts themselves stay in the plan's lists as they are, every copy whole: the types
+ *   only say which parts are copies of which. Two parts on two floors of a type are copies when
+ *   they stand in the same place; on two placements of a unit, when one stands where the other
+ *   does carried from the box round its rooms' walls to the other's (and mirrored in it). A change
+ *   to a part is made to each of its copies (`geometry/linked.ts`); a part a type lists as `own`
+ *   has no copies, so a copy may differ on purpose, and a copy changed apart is no copy any more.
+ *   Ids a type names that are no floor, room or part are left out, never refused. Optional and
+ *   never defaulted: a plan with none reads and changes exactly as before (version 1).
  */
 import { z } from 'zod'
 import { limit, tolerance } from '../geometry/tolerances'
@@ -2846,6 +2861,46 @@ export const FlatSchema = z.object({
   mirrored: z.boolean().optional(),
 })
 
+/** LVL-37: a list of ids a typical floor or a unit type names, at most `PARTS_MAX` long. */
+const idList = (noun: string) => parts(text('id').pipe(z.string().min(1)), noun)
+
+/**
+ * LVL-37: a typical floor, stated once over the floors that are its copies: an id, a name, its
+ * `floors` by id (the first is the one it is read from), the `rooms` of that floor that are
+ * typical when only some are (a core), and the parts that are each copy's `own`, never changed
+ * with the others. Optional and never defaulted (version 1).
+ */
+export const FloorTypeSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  name: text('name').optional(),
+  floors: idList('floors').pipe(z.array(z.string()).min(1, { message: 'A floor type lists at least one floor' })),
+  rooms: idList('rooms').optional(),
+  own: idList('parts').optional(),
+})
+
+/** LVL-37: the two ways a unit's placement may be its type's mirror image, as rooms text's `place ... mirror` words them. */
+export const UNIT_MIRRORS = ['east-west', 'north-south'] as const
+
+/** LVL-37: one placement of a unit type: an id, its floor, its rooms by id, and its mirror. */
+export const UnitPlacementSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  floor: text('id').pipe(z.string().min(1)).optional(),
+  rooms: idList('rooms').pipe(z.array(z.string()).min(1, { message: 'A unit placement lists at least one room' })),
+  mirror: z.enum(UNIT_MIRRORS).optional(),
+})
+
+/**
+ * LVL-37: a unit type, stated once and placed many times: an id, a name, its placements, and the
+ * parts that are their placement's `own`, never changed with the others. Optional and never
+ * defaulted (version 1).
+ */
+export const UnitTypeSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  name: text('name').optional(),
+  placements: parts(UnitPlacementSchema, 'unit placements').refine((list) => list.length > 0, { message: 'A unit type has at least one placement' }),
+  own: idList('parts').optional(),
+})
+
 /** CNT-15 (C24): the one word a wall type's height may be instead of metres: as high as a wall on its floor that states none. */
 export const WALL_TYPE_HEIGHTS = ['floor'] as const
 
@@ -3386,6 +3441,10 @@ export const FloorPlanFieldsSchema = z.object({
   // of rooms by id (`FlatSchema`). Optional and never defaulted (version 1).
   flatTypes: parts(FlatTypeSchema, 'flat types').optional(),
   flats: parts(FlatSchema, 'flats').optional(),
+  // LVL-37: the typical floors and the unit types, each naming the parts that are copies of one
+  // another (`FloorTypeSchema`, `UnitTypeSchema`). Optional and never defaulted (version 1).
+  floorTypes: parts(FloorTypeSchema, 'floor types').optional(),
+  unitTypes: parts(UnitTypeSchema, 'unit types').optional(),
   // CNT-6 (C23): the plan's buildings, each a named group of its own floors (`PlanBuildingSchema`),
   // and shapes drawn round it for context, in no measure (`ContextShapeSchema`). Optional and
   // never defaulted (version 1).
@@ -3540,6 +3599,10 @@ export type AccessibleRoute = z.infer<typeof AccessibleRouteSchema>
 export type Taped = z.infer<typeof TapedSchema>
 export type FlatType = z.infer<typeof FlatTypeSchema>
 export type Flat = z.infer<typeof FlatSchema>
+export type FloorType = z.infer<typeof FloorTypeSchema>
+export type UnitType = z.infer<typeof UnitTypeSchema>
+export type UnitPlacement = z.infer<typeof UnitPlacementSchema>
+export type UnitMirror = (typeof UNIT_MIRRORS)[number]
 export type PlanBuilding = z.infer<typeof PlanBuildingSchema>
 export type ContextShape = z.infer<typeof ContextShapeSchema>
 export type Column = z.infer<typeof ColumnSchema>

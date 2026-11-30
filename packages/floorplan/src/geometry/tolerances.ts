@@ -631,6 +631,17 @@ export const TOLERANCES = {
     basis: own
   },
 
+  linkedPlace: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'Two parts on two copies of a typical floor or of a unit type are copies of one another when ' +
+      'each point of one, carried to the other copy, lies this close to the other\'s, and their ' +
+      'widths and thicknesses differ by no more than this (LVL-37).',
+    basis: own
+  },
+
   // ── The brief beside the plan (BRF-1) ─────────────────────────────────────────────────────
   briefAbout: {
     kind: 'tolerance',

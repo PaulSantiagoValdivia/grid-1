@@ -52,6 +52,7 @@ import { briefAnswer } from '../brief/answer'
 import { renameInBrief } from '../brief/rename'
 import { causedText, newLines } from '../edit/caused'
 import { followWalls } from '../edit/items'
+import { carriedPatch } from '../edit/linked'
 import { faultText } from '../command/plan'
 import { refusePlanTarget } from '../command/planFile'
 import { SEEN_NEW_OUTPUT, seenBefore as seenMarksBefore, seenMadeNew, seenNewData, seenNewLines } from '../edit/seen'
@@ -569,6 +570,8 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
     if (error instanceof EditRefused) throw new ToolRefusal(`${error.message} Nothing was written.`, { cause: error })
     throw error
   }
+  // LVL-37: the change is made on every copy of what it changes, on typical floors and unit types.
+  patch = carriedPatch(loaded.plan, patch).patch
   // WRT-59: one rule for a plan the reader leaves parts of out: the change goes on and the answer says
   // what was left out, the file keeping every part as written. A change of the whole plan would leave
   // those parts where they were, so it is refused, naming them.

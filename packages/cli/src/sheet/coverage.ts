@@ -76,6 +76,10 @@ export const SHEET_COVERAGE = {
   // type as a table, from the same rows as grid_schedule of=flats. A flat type is in that table.
   flats: { shown: 'drawn and tabled' },
   flatTypes: { shown: 'tabled' },
+  // LVL-37: a typical floor and a unit type say which parts are copies of which; every copy is a
+  // whole part of its own in the plan's lists, drawn and measured where it stands.
+  floorTypes: { shown: 'not shown', why: 'It says which floors are copies of one another (LVL-37); each copy is drawn and measured on its own page.' },
+  unitTypes: { shown: 'not shown', why: 'It says which rooms are copies of one unit (LVL-37); each copy is drawn and measured where it stands.' },
   // CNT-6: each floor's page already measures its floor; a building's own figures are the sum of
   // its floors', in grid_areas. Context shapes are drawn on the floor they stand on, in no table.
   buildings: { shown: 'not shown', why: "Each floor's page measures that floor; a building's own areas and height are in grid_areas (CNT-6)." },

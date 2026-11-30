@@ -53,6 +53,7 @@ import { STAIR_TOOLS } from './stairTools'
 import { BUILDING_TOOLS } from './buildingTools'
 import { moveTool } from './moveTool'
 import { setLevelsTool } from './levelsTool'
+import { linkTool } from './linkTools'
 import { ITEM_TOOLS } from './itemTools'
 import { PARKING_TOOLS } from './parkingTools'
 import { MODULE_TOOLS } from './moduleTools'
@@ -124,6 +125,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   moveTool,
   // LVL-24: the floors' floor-to-floor, stacked as their levels.
   setLevelsTool,
+  // LVL-37: typical floors and unit types linked, so a change reaches every copy.
+  linkTool,
   // CNT-45: fixtures and furniture added against a wall, moved and taken out.
   ...ITEM_TOOLS,
   // CNT-46: rows of parking bays placed and a ramp added between two floors, after the stairs.
