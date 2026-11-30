@@ -77,7 +77,8 @@ import { hasIdentity, IDENTITY_FACTS, type Identity } from '../../types/identity
 import { indexPlan } from '../plan'
 import { roomZones } from '../zones'
 import { DXF_APP, DXF_XDATA_BYTES, Handles, KeyedNumbers, wallsOfRings, type DxfPartKind, type DxfPartRef } from './dxfIds'
-import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_PROFILE, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile } from './dxfProfile'
+import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_PROFILE, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile, type DxfUnit } from './dxfProfile'
+import { displayOf, showLength } from '../../types/units'
 
 export * from './dxfProfile'
 export { DXF_APP, DXF_XDATA_BYTES, type DxfPartKind, type DxfPartRef } from './dxfIds'
@@ -143,6 +144,27 @@ export const DXF_VERSION = 'AC1027'
 
 /** `$INSUNITS` for metres. */
 export const DXF_METRES = 6
+
+/**
+ * CMD-70: what each unit a DXF may be written in means in the file. `perMetre` is how many of it
+ * make a metre; `insunits` is `$INSUNITS`; `lunits` and `dimlunit` are how lengths and dimension
+ * text are shown (2 decimal, 4 and 6 architectural, 5 and 7 fractional); `decimals` the places
+ * (or, in inches, the fraction's precision) and `post` the mark a dimension's text ends in.
+ */
+export const DXF_UNIT_FILE: Readonly<Record<DxfUnit, { readonly perMetre: number; readonly insunits: number; readonly lunits: number; readonly dimlunit: number; readonly decimals: number; readonly post: string; readonly metric: boolean }>> = {
+  mm: { perMetre: 1000, insunits: 4, lunits: 2, dimlunit: 2, decimals: 0, post: '', metric: true },
+  cm: { perMetre: 100, insunits: 5, lunits: 2, dimlunit: 2, decimals: 1, post: '', metric: true },
+  m: { perMetre: 1, insunits: 6, lunits: 2, dimlunit: 2, decimals: 2, post: '', metric: true },
+  in: { perMetre: 10_000 / 254, insunits: 1, lunits: 5, dimlunit: 7, decimals: 3, post: '<>"', metric: false },
+  'ft-in': { perMetre: 10_000 / 254, insunits: 1, lunits: 4, dimlunit: 6, decimals: 3, post: '', metric: false }
+}
+
+/** CMD-70: a length in metres as the file's unit writes it, without its unit: `12000`, `12.00`, `12'-6"`, `150"`. */
+function lengthText(unit: DxfUnit, metres: number): string {
+  if (unit === 'm') return metresText(metres)
+  const display = displayOf(unit === 'in' ? 'ft-in' : unit, 'point', undefined, DXF_UNIT_FILE[unit].decimals)
+  return showLength(metres, display, { unit: false, kind: unit === 'in' ? 'height' : 'length' })
+}
 
 /** The block every room tag inserts, and its attributes' tags. */
 export const DXF_ROOM_TAG = { block: 'GRID-ROOM-TAG', number: 'NUMBER', name: 'NAME', area: 'AREA' } as const
@@ -214,6 +236,8 @@ function degrees(radians: number): number {
 /** Group codes and values, two lines each, CRLF: what the format is written with. */
 class Out {
   readonly lines: string[] = []
+  /** CMD-70: how many of the file's unit make a metre; 1 for what is written in metres or on paper. */
+  k = 1
   /** VEW-72: how far a floor after the first is moved along X in model space, added to every point. */
   shift: Vec2 = { x: 0, y: 0 }
 
@@ -223,9 +247,14 @@ class Out {
 
   /** A point: x and y at `code` and `code + 10`, and z, always 0 in a plan, at `code + 20`. */
   point(at: Vec2, code = 10, z = true): void {
-    this.pair(code, num(at.x + this.shift.x))
-    this.pair(code + 10, num(at.y + this.shift.y))
+    this.pair(code, num((at.x + this.shift.x) * this.k))
+    this.pair(code + 10, num((at.y + this.shift.y) * this.k))
     if (z) this.pair(code + 20, num(0))
+  }
+
+  /** CMD-70: a length in metres in the file's unit. */
+  len(value: number): string {
+    return num(value * this.k)
   }
 
   /** Each handle and its owner: `5` (or `105` for a dimension style), `330`. */
@@ -254,6 +283,9 @@ class Out {
 
 /** What the whole document shares while it is written. */
 interface Doc {
+  /** CMD-70: the unit the file is written in, and how many of it make a metre. */
+  readonly unit: DxfUnit
+  readonly k: number
   readonly handles: Handles
   readonly profile: DxfProfile
   /** Each category's layer name, spelt as the first category with that name spells it. */
@@ -359,8 +391,8 @@ class Space {
     this.out.pair(70, closed ? 1 : 0)
     // CMD-56: a massing floor's outline stands at its floor level (38) and rises its height (39).
     if (rise !== undefined && writable(rise.elevation, rise.thickness)) {
-      if (rise.elevation !== 0) this.out.pair(38, num(rise.elevation))
-      this.out.pair(39, num(rise.thickness))
+      if (rise.elevation !== 0) this.out.pair(38, this.out.len(rise.elevation))
+      this.out.pair(39, this.out.len(rise.thickness))
     }
     points.forEach((p, i) => {
       this.out.point(p, 10, false)
@@ -375,7 +407,7 @@ class Space {
     if (!writable(centre.x, centre.y, radius)) return
     this.start('CIRCLE', layer, 'AcDbCircle')
     this.out.point(centre)
-    this.out.pair(40, num(radius))
+    this.out.pair(40, this.out.len(radius))
     this.named()
   }
 
@@ -385,7 +417,7 @@ class Space {
     if (!writable(arc.center.x, arc.center.y, arc.radius, start, end)) return
     this.start('ARC', layer, 'AcDbCircle')
     this.out.point(arc.center)
-    this.out.pair(40, num(arc.radius))
+    this.out.pair(40, this.out.len(arc.radius))
     this.out.pair(100, 'AcDbArc')
     this.out.pair(50, num(degrees(start)))
     this.out.pair(51, num(degrees(end)))
@@ -403,7 +435,7 @@ class Space {
     if (value.length === 0 || !writablePoints([at]) || !writable(height, rotation)) return
     this.start('TEXT', layer, 'AcDbText')
     this.out.point(at)
-    this.out.pair(40, num(height))
+    this.out.pair(40, this.out.len(height))
     this.out.pair(1, value)
     if (rotation !== 0) this.out.pair(50, num(rotation))
     this.out.pair(7, this.doc.style)
@@ -469,7 +501,7 @@ class Space {
   private attribute(layer: string, a: Attribute): void {
     this.start('ATTRIB', layer, 'AcDbText', a.tag)
     this.out.point(a.at)
-    this.out.pair(40, num(a.height))
+    this.out.pair(40, this.out.len(a.height))
     this.out.pair(1, dxfText(a.value))
     this.out.pair(7, this.doc.style)
     this.out.pair(72, 1)
@@ -484,7 +516,7 @@ class Space {
   attributeDefinition(a: Omit<Attribute, 'value'> & { readonly prompt: string }): void {
     this.start('ATTDEF', '0', 'AcDbText', a.tag)
     this.out.point(a.at)
-    this.out.pair(40, num(a.height))
+    this.out.pair(40, this.out.len(a.height))
     this.out.pair(1, '')
     this.out.pair(7, this.doc.style)
     this.out.pair(72, 1)
@@ -615,7 +647,7 @@ const keySize = (value: number): string => String(Math.round(value * 1000) / 100
 const markSide = (hand: OpeningBlock['hand']): number => (hand === 'L' ? -1 : 1)
 
 /** VEW-72: a dimension in metres as an attribute holds it, or nothing when it is not known. */
-const metresValue = (value: number | null | undefined): string => (value === null || value === undefined || !writable(value) ? '' : metresText(value))
+const metresValue = (value: number | null | undefined, unit: DxfUnit): string => (value === null || value === undefined || !writable(value) ? '' : lengthText(unit, value))
 
 /**
  * Each opening as a block and where it goes. A block is drawn along +X from its insertion point,
@@ -628,7 +660,7 @@ const metresValue = (value: number | null | undefined): string => (value === nul
  * two windows of one width and different heights are two blocks, and each insert carries the
  * opening's mark, type, width, height and sill as attributes.
  */
-function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; readonly facts: ReadonlyMap<string, DxfOpeningFacts> | undefined }[]): { blocks: OpeningBlock[]; places: OpeningPlace[][] } {
+function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; readonly facts: ReadonlyMap<string, DxfOpeningFacts> | undefined }[], unit: DxfUnit): { blocks: OpeningBlock[]; places: OpeningPlace[][] } {
   const blocks = new Map<string, OpeningBlock>()
   const places = drawings.map(({ drawing, facts }) => {
     const placed: OpeningPlace[] = []
@@ -652,7 +684,7 @@ function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; reado
       const key = `${kind}|${num(width)}|${num(opening.width)}|${num(opening.thickness)}|${hand ?? ''}|${height === null ? '' : num(height)}|${type}${symbol === null ? '' : `|${symbol.kind}|${symbolKey(symbol.pieces)}`}`
       if (!blocks.has(key)) blocks.set(key, { key, kind, width, stated: opening.width, height, type, named: namedType === null ? null : blockWord(namedType[1]!), thickness: opening.thickness, hand, handed, symbol })
       const along = Math.atan2(opening.to.y - opening.from.y, opening.to.x - opening.from.x)
-      const values = { mark: own?.mark ?? opening.id, type, width: metresValue(opening.width), height: metresValue(height), sill: metresValue(own?.sill) }
+      const values = { mark: own?.mark ?? opening.id, type, width: metresValue(opening.width, unit), height: metresValue(height, unit), sill: metresValue(own?.sill, unit) }
       placed.push({ id: opening.id, key, kind, at: fromEnd ? opening.to : opening.from, rotation: degrees(fromEnd ? along + Math.PI : along), block: blocks.get(key)!, values })
     }
     return placed
@@ -857,7 +889,7 @@ const DIMENSION_NUMBERS = 1_000_000_000
 const dimensionKey = (floor: string, dim: Dimension): string[] => ['dimension', floor, dim.kind, pointKey(dim.from), pointKey(dim.to), num(dim.offset)]
 
 /** The dimensions the file holds: the core's, each turned so its text reads from below or the right. */
-function placedDimensions(drawing: PlanDrawing, size: Doc['size']): PlacedDimension[] {
+function placedDimensions(drawing: PlanDrawing, size: Doc['size'], unit: DxfUnit): PlacedDimension[] {
   const out: PlacedDimension[] = []
   for (const dim of buildDimensions(drawing)) {
     if (!writablePoints([dim.from, dim.to, dim.normal]) || !writable(dim.offset, dim.value) || !(dim.value > 0)) continue
@@ -867,7 +899,7 @@ function placedDimensions(drawing: PlanDrawing, size: Doc['size']): PlacedDimens
     const shift = scale(dim.normal, dim.offset)
     const middle = scale(add(add(dim.from, shift), add(dim.to, shift)), 0.5)
     const textAt = add(middle, scale(across, size.gap))
-    out.push({ dim, text: `${dim.kind === 'radius' ? RADIUS_MARK : ''}${metresText(dim.value)}`, textAt, textMiddle: add(textAt, scale(across, size.text / 2)), rotation: degrees(Math.atan2(along.y, along.x)), along, across })
+    out.push({ dim, text: `${dim.kind === 'radius' ? RADIUS_MARK : ''}${lengthText(unit, dim.value)}`, textAt, textMiddle: add(textAt, scale(across, size.text / 2)), rotation: degrees(Math.atan2(along.y, along.x)), along, across })
   }
   return out
 }
@@ -909,10 +941,10 @@ function writeDimension(space: Space, layer: string, placed: PlacedDimension, bl
     out.point(placed.textMiddle, 11)
     out.pair(70, 36)
     out.pair(71, 5)
-    out.pair(42, num(dim.value))
+    out.pair(42, out.len(dim.value))
     out.pair(100, 'AcDbRadialDimension')
     out.point(dim.to, 15)
-    out.pair(40, num(distance(dim.from, dim.to)))
+    out.pair(40, out.len(distance(dim.from, dim.to)))
     return
   }
   out.point(add(dim.to, scale(dim.normal, dim.offset)))
@@ -920,7 +952,7 @@ function writeDimension(space: Space, layer: string, placed: PlacedDimension, bl
   // Aligned (1), and the block is this dimension's own (32).
   out.pair(70, 33)
   out.pair(71, 5)
-  out.pair(42, num(dim.value))
+  out.pair(42, out.len(dim.value))
   out.pair(100, 'AcDbAlignedDimension')
   out.point(dim.from, 13)
   out.point(dim.to, 14)
@@ -1100,10 +1132,15 @@ export interface DxfOptions {
    * given, else `fit`.
    */
   readonly scale?: number | 'fit'
+  /**
+   * CMD-70: the unit the file is written in, the plan's display unit; metres when left out. The
+   * profile's `units` wins over it.
+   */
+  readonly units?: DxfUnit
 }
 
 /** VEW-72: one floor of a DXF of several: its drawing and what is written with it. */
-export interface DxfFloor extends Omit<DxfOptions, 'profile' | 'scale'> {
+export interface DxfFloor extends Omit<DxfOptions, 'profile' | 'scale' | 'units'> {
   readonly id: string
   /** Its name on its layout and in its title: the floor's name, else its id. */
   readonly name: string
@@ -1215,8 +1252,8 @@ const STYLE = { name: 'Standard', font: 'arial.ttf' } as const
  * graceful degradation the canvases apply.
  */
 export function toDxf(drawing: PlanDrawing, options: DxfOptions = {}): string {
-  const { profile, scale, ...rest } = options
-  return writeDxf([{ id: '', name: DXF_LAYOUT, drawing, ...rest }], profile, scale ?? (profile === undefined ? 'fit' : profile.scale), false)
+  const { profile, scale, units, ...rest } = options
+  return writeDxf([{ id: '', name: DXF_LAYOUT, drawing, ...rest }], profile, scale ?? (profile === undefined ? 'fit' : profile.scale), false, units)
 }
 
 /**
@@ -1224,9 +1261,9 @@ export function toDxf(drawing: PlanDrawing, options: DxfOptions = {}): string {
  * from the first, moved along X by a whole number of `FLOOR_STEP` metres and titled with how far,
  * and each on a paper layout of its own named after it, at one scale. One floor is `toDxf`'s file.
  */
-export function toDxfFloors(floors: readonly DxfFloor[], options: Pick<DxfOptions, 'profile' | 'scale'> = {}): string {
+export function toDxfFloors(floors: readonly DxfFloor[], options: Pick<DxfOptions, 'profile' | 'scale' | 'units'> = {}): string {
   const scale = options.scale ?? (options.profile === undefined ? 'fit' : options.profile.scale)
-  return writeDxf(floors, options.profile, scale, floors.length > 1)
+  return writeDxf(floors, options.profile, scale, floors.length > 1, options.units)
 }
 
 /** VEW-72: a floor's name as a layout's: no character a CAD program keeps for itself, once each. */
@@ -1243,10 +1280,12 @@ function layoutNames(floors: readonly DxfFloor[], several: boolean): string[] {
   })
 }
 
-function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, scale: number | 'fit', several: boolean): string {
+function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, scale: number | 'fit', several: boolean, asked: DxfUnit = 'm'): string {
   const sheets = dxfSheets(floors, scale, !several)
   const profile: DxfProfile = { ...(given ?? NEUTRAL_DXF_PROFILE), scale: sheets[0]?.scale ?? (scale === 'fit' ? DXF_SHEET_SCALES[0] : scale) }
   const handles = new Handles()
+  const unit: DxfUnit = given?.units ?? asked
+  const perMetre = DXF_UNIT_FILE[unit].perMetre
   const metres = (mm: number): number => (mm * profile.scale) / 1000
   const size = Object.fromEntries(Object.entries(PAPER_MM).map(([key, mm]) => [key, metres(mm)])) as Doc['size']
 
@@ -1260,7 +1299,7 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
     })
   ) as Record<DxfCategory, string>
 
-  const doc: Doc = { handles, profile, layerOf, used: new Map(), size, style: STYLE.name }
+  const doc: Doc = { unit, k: perMetre, handles, profile, layerOf, used: new Map(), size, style: STYLE.name }
   doc.used.set('0', { name: '0', pen: { layer: '0', colour: 7, lineweight: -1, linetype: 'continuous' } })
 
   const fixed = (name: string): string => handles.take('frame', name)
@@ -1279,9 +1318,9 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
   const blockDef = (name: string, key: string, flags: number, draw: BlockDef['draw']): BlockDef => ({ name, key, record: handles.take('block record', key), flags, draw })
 
   // What the drawing needs as blocks: the openings', the room tag and one per dimension.
-  const openings = openingBlocks(floors.map((floor) => ({ drawing: floor.drawing, facts: floor.openings })))
+  const openings = openingBlocks(floors.map((floor) => ({ drawing: floor.drawing, facts: floor.openings })), unit)
   const names = blockNames(openings.blocks)
-  const dims = floors.map((floor) => placedDimensions(floor.drawing, size))
+  const dims = floors.map((floor) => placedDimensions(floor.drawing, size, unit))
   const blocks: BlockDef[] = openings.blocks.map((block) => blockDef(names.get(block.key)!, `opening|${block.key}`, 2, (space) => drawOpeningBlock(space, block)))
   // CNT-20: each fixture and piece of furniture, one block per entry and size.
   const items = itemBlocks(floors.map((floor) => floor.drawing))
@@ -1319,19 +1358,22 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
     const title = !several ? null : step === 0 ? english(said('dxf.floor.title', { floor: sayName(floor.name) })) : english(said('dxf.floor.moved', { floor: sayName(floor.name), dx: sayNum(metresText(step, 0)) }))
     const facts = factLines(floor.drawing, floor.facts, planFrames[k]!, size.text)
     entities.shift = shift
+    entities.k = doc.k
     const model = new Space(doc, entities, frame.modelRecord, ['model', floor.id])
     const extent = writeModel(model, floor.drawing, { floor: floor.id, leftOut: floor.leftOut ?? [], approximations: floor.approximations ?? NO_APPROXIMATIONS, facts, setbacks: floor.setbacks ?? [], massing: floor.massing ?? null, frame: planFrames[k]!, places: openings.places[k]!, names, items: { places: items.places[k]!, names: items.names }, dims: dims[k]!, dimBlocks: dimBlocks[k]!, tag, numbers: floor.roomNumbers, title })
     entities.shift = { x: 0, y: 0 }
+    entities.k = 1
     extents.push(computeBounds([add(extent.min, shift), add(extent.max, shift)]))
   })
   const layouts = layoutNames(floors, several)
   const sheetTitle = (k: number): string => (several ? english(said('dxf.sheet.floor', { floor: sayName(floors[k]!.name), scale: profile.scale })) : `Scale 1:${profile.scale} on A3`)
   const paper = new Space(doc, entities, frame.paperRecords[0]!, ['paper', floors[0]!.id], true)
-  writePaper(paper, extents[0]!, sheetTitle(0), sheets[0]!)
+  writePaper(paper, scaledBounds(extents[0]!, doc.k), sheetTitle(0), sheets[0]!)
   // VEW-72: the layouts after the first, each its paper space's block.
-  const paperBlocks: BlockDef[] = floors.slice(1).map((floor, n) => ({ name: `*Paper_Space${n}`, key: `paper|${floor.id}`, record: frame.paperRecords[n + 1]!, flags: 0, layout: frame.paperLayouts[n + 1]!, draw: (space) => void writePaper(space, extents[n + 1]!, sheetTitle(n + 1), sheets[n + 1]!) }))
+  const paperBlocks: BlockDef[] = floors.slice(1).map((floor, n) => ({ name: `*Paper_Space${n}`, key: `paper|${floor.id}`, record: frame.paperRecords[n + 1]!, flags: 0, layout: frame.paperLayouts[n + 1]!, draw: (space) => void writePaper(space, scaledBounds(extents[n + 1]!, doc.k), sheetTitle(n + 1), sheets[n + 1]!) }))
   writeBlocks(blocksOut, doc, frame, paperBlocks, false)
-  const extent = computeBounds(extents.flatMap((e) => [e.min, e.max]).filter((p) => writablePoints([p])))
+  // CMD-70: the extent as the file's unit holds it.
+  const extent = computeBounds(extents.flatMap((e) => [e.min, e.max]).filter((p) => writablePoints([p])).map((p) => ({ x: p.x * doc.k, y: p.y * doc.k })))
 
   const objects = new Out()
   writeObjects(objects, frame, extent, layouts)
@@ -1674,6 +1716,9 @@ function writeSite(space: Space, site: PlanSite | null, setbacks: readonly { rea
   }
 }
 
+/** CMD-70: a frame in metres as the file's unit holds it. */
+const scaledBounds = (bounds: Bounds, k: number): Bounds => (k === 1 ? bounds : computeBounds([scale(bounds.min, k), scale(bounds.max, k)]))
+
 /** The viewport onto the model: its middle and size on the sheet, and the model it shows. */
 interface View {
   readonly centre: Vec2
@@ -1696,7 +1741,7 @@ function writePaper(space: Space, extent: Bounds, heading: string, shown: DxfShe
     width: width - border * 2,
     height: height - border * 2 - strip,
     target: { x: (extent.min.x + extent.max.x) / 2, y: (extent.min.y + extent.max.y) / 2 },
-    modelHeight: ((height - border * 2 - strip) * ratio) / 1000
+    modelHeight: (((height - border * 2 - strip) * ratio) / 1000) * space.doc.k
   }
   const viewports = space.layer('viewport')
   // The first viewport of a layout is the sheet itself; the second shows the model.
@@ -1756,6 +1801,7 @@ function writeViewport(space: Space, layer: string, id: number, view: View, lock
 /** The blocks, after the model's and the first paper space's when `spaces` is set. */
 function writeBlocks(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef[], spaces = true): void {
   const one = (name: string, key: string, record: string, flags: number, paper: boolean, draw?: (space: Space) => void): void => {
+    out.k = paper ? 1 : doc.k
     const begin = new Space(doc, out, record, ['block', key, 'ends'], paper)
     begin.start('BLOCK', '0', 'AcDbBlockBegin')
     out.pair(2, name)
@@ -1786,7 +1832,7 @@ function tableHead(out: Out, name: TableName, handle: string, count: number): vo
 
 /** The line types: the three every drawing has, and those a layer uses, in metres in the model. */
 function lineTypes(doc: Doc): { name: string; description: string; pattern: number[] }[] {
-  const mm = (value: number): number => (value * doc.profile.scale) / 1000
+  const mm = (value: number): number => (value * doc.profile.scale * doc.k) / 1000
   const patterns: Record<DxfLinetype, { description: string; pattern: number[] }> = {
     continuous: { description: 'Solid line', pattern: [] },
     dashed: { description: 'Dashed __ __ __', pattern: [mm(PAPER_MM.dash), -mm(PAPER_MM.gap2)] },
@@ -1875,7 +1921,7 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
   out.pair(41, num(1))
   out.pair(50, num(0))
   out.pair(71, 0)
-  out.pair(42, num(doc.size.name))
+  out.pair(42, num(doc.size.name * doc.k))
   out.pair(3, STYLE.font)
   out.pair(4, '')
   out.pair(0, 'ENDTAB')
@@ -1891,18 +1937,23 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
   for (const app of apps) out.record('APPID', take('APPID', app), tables.APPID, 'AcDbRegAppTableRecord', app)
   out.pair(0, 'ENDTAB')
 
-  // Every drawing has a Standard dimension style; Grid's draws ticks, metres to two places, the
+  // Every drawing has a Standard dimension style; Grid's draws ticks, lengths in the file's unit, the
   // text above the line and along it, sized for the scale.
   tableHead(out, 'DIMSTYLE', tables.DIMSTYLE, 2)
   out.record('DIMSTYLE', take('DIMSTYLE', 'Standard'), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', 'Standard', 105)
   out.pair(340, frame.standardStyle)
   const { size } = doc
   out.record('DIMSTYLE', take('DIMSTYLE', DXF_DIMENSION_STYLE), tables.DIMSTYLE, 'AcDbDimStyleTableRecord', DXF_DIMENSION_STYLE, 105)
+  // CMD-70: sizes are metres on the model; the style holds them in the file's unit, and reads and
+  // prints lengths in it (`DXF_UNIT_FILE`).
+  const unit = DXF_UNIT_FILE[doc.unit]
+  const u = (metres: number): string => num(metres * doc.k)
   const dimvars: [number, string | number][] = [
-    [40, num(1)], [41, num(size.tick)], [42, num(size.extensionGap)], [44, num(size.extensionPast)],
-    [73, 0], [74, 0], [77, 1], [78, 0], [140, num(size.text)], [141, num(0)], [142, num(size.tick)],
-    [144, num(1)], [147, num(size.gap)], [271, 2], [277, 2], [278, 46], [340, frame.standardStyle]
+    [40, num(1)], [41, u(size.tick)], [42, u(size.extensionGap)], [44, u(size.extensionPast)],
+    [73, 0], [74, 0], [77, 1], [78, 0], [140, u(size.text)], [141, num(0)], [142, u(size.tick)],
+    [144, num(1)], [147, u(size.gap)], [271, unit.decimals], [277, unit.dimlunit], [278, 46], [340, frame.standardStyle]
   ]
+  if (unit.post !== '') dimvars.push([3, unit.post])
   for (const [code, value] of dimvars) out.pair(code, value)
   out.pair(0, 'ENDTAB')
 
@@ -1915,7 +1966,7 @@ function writeTables(out: Out, doc: Doc, frame: Frame, blocks: readonly BlockDef
     out.pair(2, name)
     out.pair(340, layout)
     // Metres for the blocks drawn in them, explodable, scaled as one.
-    out.pair(70, DXF_METRES)
+    out.pair(70, DXF_UNIT_FILE[doc.unit].insunits)
     out.pair(280, 1)
     out.pair(281, 0)
   }
@@ -2040,10 +2091,11 @@ function writeHeader(out: Out, doc: Doc, extent: Bounds): void {
   variable('$CLAYER', 8, '0')
   variable('$DIMSTYLE', 2, DXF_DIMENSION_STYLE)
   // Decimal lengths to the millimetre, in metres, metric.
-  variable('$LUNITS', 70, 2)
-  variable('$LUPREC', 70, 3)
-  variable('$INSUNITS', 70, DXF_METRES)
-  variable('$MEASUREMENT', 70, 1)
+  const file = DXF_UNIT_FILE[doc.unit]
+  variable('$LUNITS', 70, file.lunits)
+  variable('$LUPREC', 70, doc.unit === 'm' ? 3 : file.decimals)
+  variable('$INSUNITS', 70, file.insunits)
+  variable('$MEASUREMENT', 70, file.metric ? 1 : 0)
   // Line weights shown on screen, as they print.
   variable('$LWDISPLAY', 290, 1)
   variable('$TILEMODE', 70, 1)

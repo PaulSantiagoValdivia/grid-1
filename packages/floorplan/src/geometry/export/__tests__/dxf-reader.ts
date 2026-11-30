@@ -163,7 +163,7 @@ const namesIn = (doc: DxfDocument, table: string): Set<string> => new Set((doc.t
  * Every structural problem of a file Grid wrote, in words; empty when there is none. `version`
  * is the version the file must claim.
  */
-export function dxfProblems(dxf: string, version = 'AC1027'): string[] {
+export function dxfProblems(dxf: string, version = 'AC1027', insunits = '6'): string[] {
   let doc: DxfDocument
   let pairs: Pair[]
   try {
@@ -192,8 +192,8 @@ export function dxfProblems(dxf: string, version = 'AC1027'): string[] {
 
   const headerValue = (name: string): string | undefined => doc.header.get(name)?.[0]?.value
   if (headerValue('$ACADVER') !== version) say(`$ACADVER is ${headerValue('$ACADVER')}, not ${version}`)
-  if (headerValue('$INSUNITS') !== '6') say(`$INSUNITS is ${headerValue('$INSUNITS')}, not 6 (metres)`)
-  if (headerValue('$MEASUREMENT') !== '1') say('$MEASUREMENT is not metric')
+  if (headerValue('$INSUNITS') !== insunits) say(`$INSUNITS is ${headerValue('$INSUNITS')}, not ${insunits}`)
+  if (headerValue('$MEASUREMENT') !== (insunits === '1' ? '0' : '1')) say('$MEASUREMENT does not match the units')
 
   // Every handle once; the seed past every one of them.
   const all: DxfObject[] = [...doc.classes, ...[...doc.tables.values()].flatMap((t) => [t.head, ...t.records]), ...doc.blocks.flatMap((b) => [b.begin, ...b.entities, ...(b.end ? [b.end] : [])]), ...doc.entities, ...doc.objects]

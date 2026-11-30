@@ -81,7 +81,14 @@ export interface DxfPen {
   readonly linetype: DxfLinetype
 }
 
+/** CMD-70: the units a DXF may be written in. Inches and feet and inches are both written in inches. */
+export const DXF_UNITS = ['mm', 'cm', 'm', 'in', 'ft-in'] as const
+
+export type DxfUnit = (typeof DXF_UNITS)[number]
+
 export interface DxfProfile {
+  /** CMD-70: the unit the file is written in; left out, the plan's display unit, else metres. */
+  readonly units?: DxfUnit
   /** The scale the paper layout shows the plan at, and the text is sized for: 100 is 1:100. */
   readonly scale: number
   readonly pens: Readonly<Record<DxfCategory, DxfPen>>
@@ -157,7 +164,7 @@ export type DxfProfileReading = { readonly profile: DxfProfile } | { readonly pr
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * A profile as a file states it: `{ "scale": 100, "layers": { "<category>": { "layer", "colour",
+ * A profile as a file states it: `{ "scale": 100, "units": "mm", "layers": { "<category>": { "layer", "colour",
  * "lineweight", "linetype" } } }`, every part optional. Every unknown key and every value out of
  * range is a problem, named by where it is (`layers.doors.colour`) and what it may be; the text
  * of the value is never repeated.
@@ -165,7 +172,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export function readDxfProfile(value: unknown): DxfProfileReading {
   const problems: string[] = []
   if (!isRecord(value)) return { problems: ['the profile must be an object with "scale" and "layers"'] }
-  for (const key of Object.keys(value)) if (key !== 'scale' && key !== 'layers') problems.push(`"${keyName(key)}" is not a part of a profile: use "scale" and "layers"`)
+  for (const key of Object.keys(value)) if (key !== 'scale' && key !== 'layers' && key !== 'units') problems.push(`"${keyName(key)}" is not a part of a profile: use "scale", "units" and "layers"`)
 
   let scale = NEUTRAL_DXF_PROFILE.scale
   if (value['scale'] !== undefined) {
@@ -173,6 +180,13 @@ export function readDxfProfile(value: unknown): DxfProfileReading {
     if (typeof given !== 'number' || !Number.isInteger(given) || given < DXF_SCALE_RANGE.min || given > DXF_SCALE_RANGE.max) {
       problems.push(`scale must be a whole number from ${DXF_SCALE_RANGE.min} to ${DXF_SCALE_RANGE.max} (100 is 1:100)`)
     } else scale = given
+  }
+
+  let units: DxfUnit | undefined
+  if (value['units'] !== undefined) {
+    const given = value['units']
+    if (typeof given !== 'string' || !(DXF_UNITS as readonly string[]).includes(given)) problems.push(`units must be one of ${DXF_UNITS.join(', ')}`)
+    else units = given as DxfUnit
   }
 
   const pens: Record<DxfCategory, DxfPen> = { ...NEUTRAL_DXF_PROFILE.pens }
@@ -197,7 +211,7 @@ export function readDxfProfile(value: unknown): DxfProfileReading {
     if (first === undefined) byLayer.set(name, category)
     else if (!samePen(pens[first], pens[category])) problems.push(`layers.${first} and layers.${category} name the same layer with different pens: give them one pen, or a layer each`)
   }
-  return problems.length > 0 ? { problems } : { profile: { scale, pens } }
+  return problems.length > 0 ? { problems } : { profile: { scale, pens, ...(units === undefined ? {} : { units }) } }
 }
 
 /** A key as a problem names it: cut short, and without what could break the line. */
