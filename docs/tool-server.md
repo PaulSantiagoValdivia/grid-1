@@ -70,7 +70,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_split_room` | Splits a room with a new wall, the new room taking one side, with a door in it. It gives both measured areas and checks the remaining room for windows, including ones placed by a pattern |
 | `grid_add_room` | Builds a room, or outdoor space such as a porch or deck, against the outside of a side of a room, saying what happens to openings in the wall it covers ([outdoor space](#outdoor-space-with-grid_add_room)) |
 | `grid_stretch` | Makes the whole building wider or longer, at its outside wall or through a room, to any of the eight compass ways. A building turned on the drawing, with no wall facing the way asked, is stretched along its own axis nearest it (said in `guessed`); one turned 45 degrees, with two axes as near, is refused naming both. A stretch that would turn a wall crossing its line at an angle is refused, naming each wall and its turn |
-| `grid_rename_room` | Renames a room or changes its use, saying which checks now look at it, names its floor, wall, ceiling and skirting finishes (for many rooms, a wall face, a band or no skirting, `grid_set_finishes`), or says whether it is heated or cooled (`conditioned`, ARE-60) |
+| `grid_rename_room` | Renames a room or changes its use, saying which checks now look at it, names its floor, wall, ceiling and skirting finishes (for many rooms, a wall face, a band or no skirting, `grid_set_finishes`), or says whether it is heated or cooled (`conditioned`, ARE-60). It gives a room another use with what serves it in one call ([below](#a-room-given-another-use-with-what-serves-it)) |
 | `grid_square_scan` | Squares a scanned plan: turns each wall marked scanned (every wall with `all`) within about 3 degrees of the plan's main directions onto them, and says how far each wall turned and moved ([Where a value came from](plan-file.md#where-a-value-came-from)) |
 | `grid_place_item` | Places a fixture, a piece of furniture or a typical room from the library by name, at a point and a turn, or a list of them in one change (`items`, CNT-61), and says the room each item landed in and whether it fits: a wall it runs into, an item it stands in, the clear floor kept in front of one that something blocks; an office's entry from the library folder beside the plan is copied into the plan ([library.md](library.md)) |
 | `grid_fill_room` | Fills a room or a zone with one library entry (a desk, a seat, a table and its chairs) at a pitch, an aisle and clearances to walls and doors, rows back to back if asked, as one group (`desk-1`, `desk-2` …), and answers how many fit, the floor each has and what is left over; `dry_run` counts only, `replace` fills the group again ([library.md](library.md#filling-a-room-at-a-pitch)) |
@@ -139,6 +139,29 @@ through (CNT-63). `items` says what becomes of them in the same call: `keep` (th
 is on, clear of the wall. `item_kinds` limits the choice to some kinds (`desk`), and the others are
 kept. The answer's `standing` lists, per room, the ids standing in it and those `kept`, `removed`
 and `moved`.
+
+### A room given another use, with what serves it
+
+`grid_rename_room` with `use` (CMD-69) changes the room with the rooms and doors that serve only
+it: "make the two studios one lounge" is one call, `room`, `use`, `name` and `with`.
+
+- `with` knocks rooms into it, in order, each as `grid_merge_rooms` knocks one in; the room keeps
+  its id.
+- The rooms that serve only it or a room knocked in, an ensuite or a walk-in store (a room, not a
+  zone, used as a bathroom, toilet, store or utility room, whose every door and doorless opening
+  joins it to one of them), are named and kept as they are, given `ensuite_use`, or knocked in
+  too with `ensuites merge`. A bedroom off a hall is never one.
+- A door of a room knocked in that joins the room to a room, or the outside, it has a door to
+  already is taken out, the room's own kept (`doors keep` keeps it), so a merged lounge has one
+  door onto the corridor. The fixtures of a room knocked in of another use (an ensuite's toilet
+  and basin, a studio's kitchen run) are taken out (`items keep` keeps them); what stands in the
+  room is named as above.
+- `type` sets the type fact it carries, as the merge's `type` does.
+- The answer gives the beds (as `grid_schedule` counts them), the bathrooms, the beds per bathroom
+  and the net floor per bed before and after, and `converted`: `merged`, `ensuites` (`rooms` and
+  what they `became`: `kept`, `used` or `merged`), `doorsRemoved`, `fixturesRemoved` and
+  `figures` (`before` and `after`, each `beds`, `bathrooms`, `bedsPerBathroom` and `netPerBed`,
+  null with no bed or no bathroom).
 
 Every change answers with what it changed, what it guessed and what it could not keep, and
 names the plan by its path in the project, so its size does not grow with the building. When a

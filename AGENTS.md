@@ -205,7 +205,7 @@ Notes for agents and people changing this repository.
   when…" and says when not to use the tool.
 - The edits (WRT-3, `packages/cli/src/edit/`): one sentence of request is one call. `edits.ts`
   holds the patch every change makes and the opening and side moves; `merge.ts`, `split.ts`,
-  `addRoom.ts`, `stretch.ts` and `rename.ts` the room edits; `addOpening.ts` (WRT-72) a door or window added to the plan as it is, and `seat.ts` where openings go when
+  `addRoom.ts`, `stretch.ts` and `rename.ts` the room edits; `convert.ts` (CMD-69) a room given another use with the rooms knocked in and the rooms and doors that serve only it, its steps made one patch by `sequence.ts`; `addOpening.ts` (WRT-72) a door or window added to the plan as it is, and `seat.ts` where openings go when
   walls change (an opening's `anchor`, else its place in the building). `phaseMarks.ts` (WRT-73,
   tools in `src/mcp/phaseTools.ts`) sets phases: the survey marked existing, parts by id or room,
   one plan from a before and an after; an edit given `correction` skips `phasedPatch`. The room edits are the
