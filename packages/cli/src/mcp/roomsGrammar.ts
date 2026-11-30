@@ -220,6 +220,31 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
     ],
   },
   {
+    // WRT-94: a unit that holds several floors and its stair.
+    topic: 'homes on several floors',
+    says: 'unit <name> [flat "<type>" ["House {n}"]] floors <n> holds a home on n storeys: its lines up to storey 2 are its lowest storey, and storey <k> starts the next, each written in the unit\'s own frame (at 0,0 on storey 2 stands over at 0,0 below). through <k>|top on a room of it stands the room on its storeys up to that one, in the same place: the house\'s stair, which the storeys above name as their own room. Place or repeat it on the lowest floor: each next storey stands on the next floor written, moved as the storey below, so a row keeps one pitch and the same party walls on every storey, and a flat type\'s home holds the rooms of all its storeys. Write a townhouse or a maisonette this way, never as one unit per floor.',
+    example: [
+      'walls outside 0.3 inside 0.1 height 2.7',
+      'unit th flat "Townhouse" "House {n}" floors 2',
+      '  room living "Living {n}" living 4.5 x 5 at 0,0',
+      '  room stair "Stair {n}" stair 1 x 4 north of living align west through top',
+      '  room kitchen "Kitchen {n}" kitchen 3.4 x 4 east of stair',
+      '  door d-in in living south, centred, 0.9 wide',
+      '  opening o-st between living and stair, centred, 0.9 wide',
+      'storey 2',
+      '  room bed1 "Bedroom {n}" bedroom 4.5 x 5 at 0,0',
+      '  room landing "Landing {n}" corridor 1.2 x 4 east of stair',
+      '  room bed2 "Bedroom {n}b" bedroom 2.1 x 4 east of landing',
+      '  opening o-up between stair and landing, centred, 0.9 wide',
+      '  door d-bed1 between landing and bed1, centred, 0.8 wide',
+      '  door d-bed2 between landing and bed2, centred, 0.8 wide',
+      'end',
+      'floor ground "Ground floor" level 0 elevation 0',
+      'repeat th 3 east as 1 at 0,0',
+      'floor first "First floor" level 1 elevation 2.95',
+    ],
+  },
+  {
     topic: 'turned wings',
     says: 'A wing not square to the drawing is a unit written square and turned: place <unit> as <label> <where> turn <deg> [clockwise] [about x,y] turns it once placed (degrees counter-clockwise; about left out, the point at names, else the south-west corner of its rooms), and turn on a repeat turns the row as one. repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] puts n units round a circle (about left out, 0,0), each one\'s south side on it facing the centre, the first at from (east 0, counter-clockwise; 90 unless written), the next every degrees on (left out, as far as the units\' widths and the gap, twice the outside wall unless written, take). The unit\'s own lines name its sides as it is written; other lines name them by the way they face now (se, nw ...). Never work out turned corners in a script.',
     example: [
