@@ -443,6 +443,27 @@ another's printed text.
   each zone that names a finish of its own, after its room, and each finish's total. See
   [finishes and wall types](#finishes-and-wall-types).
 
+### Types that repeat
+
+`grid_schedule of=types` (CMD-76) groups the rooms, and the blocks of rooms, that repeat into
+types, so an agent never names module types of its own. A block is a flat the plan lists, or a unit
+placed by a `place` or `repeat` line of the rooms text the plan was last written from: the unit's
+rooms are found by their ids (`<room id in the unit>-<label>`, with a copied floor's id in front).
+Rooms are one type when their use, finishes and kinds of opening are the same and their sides,
+ordered by length, their openings' sizes and their areas differ by no more than `repeatSame`
+(1 cm, [tolerances.md](tolerances.md)), so a mirrored or turned room is its type's; blocks are one
+type when their rooms' types pair one to one. A type is named after its flat type, its unit or its
+rooms' use, lettered A, B and on when one name holds several (most first, then the largest, then
+by first id), and is the same on every call. Each type gives its count on each floor (a block on
+its lowest), where each one is (the flat's id, the unit's label or the room's id) and its net area
+each and in all, as `grid_areas` measures it; a zone, a void, outdoor space and a stair over the
+lowest of its shaft are in no type. On the lab's hotel floor the twelve guest units are three
+types: eight middle rooms, and the two first and two last rooms of the rows, a little narrower,
+with baths of two widths.
+
+The same types are the room field `repeat type` of `grid_find` and `grid_count`, and `by: "type"`
+means it on a plan where no room states a room type. `grid_areas by=type` adds the net by type.
+
 ### Marks
 
 Every row of the room and opening schedules has a mark, and `grid_view` with `marks schedule`
