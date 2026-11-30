@@ -356,7 +356,7 @@ const sheetTool: GridTool = {
     },
     scale: { type: 'number', description: 'Drawing only: N in 1:N, a whole number, such as 50, 100 or 200. The largest of 100, 200 and 500 the floor fits when left out.', examples: [100, 50], minimum: 1, maximum: SCALE_MAX },
     paper: { type: 'string', enum: PAPER_NAMES, description: 'Drawing only: the paper, turned the way the floor fits. The smallest that fits when left out.', examples: ['A4', 'A3'] },
-    floor: { ...FLOOR_ARG, description: 'Drawing only: the one floor to draw. Every floor, one page each at one scale and paper, when left out.' },
+    floor: { ...FLOOR_ARG, description: 'Drawing only: the one floor to draw, as one page: the floor as large as the paper allows at the scale, with your words for it (sheet floors) and its key in the foot. Every floor, one page each at one scale and paper, when left out.' },
     split: { type: 'boolean', description: 'Drawing only: true to cut a floor too large for the paper at the scale over pages at that scale (A0 when no paper is given). false when left out: such a floor is refused with what fits.', examples: [true] },
     roomSizes: { type: 'boolean', description: 'Drawing only: each room\'s width and depth along its walls. true when left out.', examples: [true, false] },
     date: { type: 'string', maxLength: 40, description: 'The date on the sheet: 2026-01-31 or a time such as 2026-01-31T09:00:00Z. SOURCE_DATE_EPOCH when left out, else today. The same date gives the same bytes.', examples: ['2026-01-31'] },
