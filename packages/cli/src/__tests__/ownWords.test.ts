@@ -262,7 +262,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: two more, grid_measure's levels and its refusal.
   // WRT-90: one more, a site thing measured that cannot be drawn.
   // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
-  'packages/cli/src/mcp/readTools.ts': [443, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [444, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -391,7 +391,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-31: three more, the roof edges' rule and line and why a roof is left out.
   'packages/cli/src/quantities/estimate.ts': [41, 'notYet'],
   'packages/cli/src/quantities/finishes.ts': [2, 'notYet'],
-  'packages/cli/src/quantities/facing.ts': [25, 'notYet'],
+  'packages/cli/src/quantities/facing.ts': [28, 'notYet'],
   // ARE-14: the free floor rule is one of the area measures now, in the message files.
   'packages/cli/src/quantities/fixtures.ts': [1, 'notYet'],
   // ARE-68: the refusals of a figure for who the building is for, in the call and the brief.

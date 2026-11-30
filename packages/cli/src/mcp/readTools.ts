@@ -1953,7 +1953,7 @@ const measureTool: GridTool = {
     to: { type: 'string', id: true, description: 'For between: the id of the wall, door, window, opening, fixture or room to measure to. For route: the room id where it ends, or "outside" for the nearest way out.', examples: ['w-west', 'bed1', 'outside'] },
     x: { type: 'number', length: true, description: 'For between, instead of to: a point\'s x on the drawing in metres, such as an inside corner. The plan names no points. For route: the point it starts from; with no room, the room the point stands in is found (on floor, when rooms on more than one floor are under it).', examples: [0.15], minimum: -limit('largest'), maximum: limit('largest') },
     y: { type: 'number', length: true, description: 'For between, with x: the point\'s y on the drawing in metres.', examples: [0.15], minimum: -limit('largest'), maximum: limit('largest') },
-    wall: { type: 'string', id: true, description: 'For wall: the wall id. For frontage: the wall the shop front stands on; the wall the room opens through most when left out.', examples: ['w-south'] },
+    wall: { type: 'string', id: true, description: 'For wall: the wall id. For facing: one wall only, inside or outside, its bearing in degrees. For frontage: the wall the shop front stands on; the wall the room opens through most when left out.', examples: ['w-south'] },
     width: { type: 'number', length: true, description: 'For fit: the box\'s width in metres; a table of 1.8 × 0.9 m with 0.75 m round it for chairs is 3.3. For route and use: the width of the body or trolley that must get through, such as 0.7 for a wheelchair; for use, Grid\'s own indicator when left out. For activity: the zone\'s width on each fixture\'s centre line, for every kind per_kind names none for; the fixture\'s own width when left out.', examples: [3.3, 0.7], minimum: 0.05, maximum: 100 },
     depth: { type: 'number', length: true, description: 'For fit: the box\'s depth in metres. It is tried both ways round. For frontage: each band\'s depth from the frontage, in metres; Grid\'s own 6.1 m (20 ft) when left out.', examples: [2.4, 0.6], minimum: 0.05, maximum: 100 },
     bands: { type: 'number', description: 'For frontage: how many bands of depth before the rest; 3 (A, B and C) when left out.', examples: [3, 2], minimum: 1, maximum: FRONTAGE_BANDS_MAX },
@@ -1993,7 +1993,7 @@ const measureTool: GridTool = {
       fit: ['room', 'width', 'depth', 'diameter', 'name'],
       route: ['room', 'from', 'to', 'width', 'x', 'y', 'start', 'end', 'floor'],
       narrow: ['under', 'width'],
-      facing: ['room'],
+      facing: ['room', 'wall'],
       sun: ['room', 'date', 'until', 'time', 'hours', 'utc_offset', 'areas'],
       site: [],
       use: ['room', 'width', 'diameter', 'clearance'],
@@ -2067,7 +2067,9 @@ const measureTool: GridTool = {
     if (what === 'facing') {
       // CNT-3: which way the rooms, their outside walls and their windows face.
       const id = args['room'] === undefined ? undefined : roomArg(survey.plan, args['room'])
-      const facing = facingAnswer(survey.plan, id)
+      const wallId = args['wall'] === undefined ? undefined : args['wall'] as string
+      if (wallId !== undefined && !survey.plan.walls.some((w) => w.id === wallId)) throw new ToolRefusal(`There is no wall ${q(wallId)} in the plan.`)
+      const facing = facingAnswer(survey.plan, id, wallId)
       return { text: [...facing.lines, FACING_RULE].join('\n'), data: { what, answer: facing.data, rule: FACING_RULE } }
     }
     if (what === 'frontage') {

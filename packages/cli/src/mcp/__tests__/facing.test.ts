@@ -90,7 +90,7 @@ describe('which rooms face east (grid_measure what=facing)', () => {
     const reply = await ok('grid_measure', { plan: 'tilted.json', what: 'facing', room: 'kitchen' })
     expect(answer(reply).rooms.map((r) => r.id)).toEqual(['kitchen'])
     expect(reply.text).toContain('"Kitchen" faces south-east (')
-    const refused = await b.call('grid_measure', { plan: 'plain.json', what: 'facing', wall: 'e' })
+    const refused = await b.call('grid_measure', { plan: 'plain.json', what: 'facing', width: 1 })
     expect(refused.isError).toBe(true)
   })
 })
@@ -186,5 +186,24 @@ describe('turning the plan a quarter (grid_mirror turn, WRT-4)', () => {
     expect((await b.call('grid_mirror', { plan: 'plain.json', turn: 0 })).isError).toBe(true)
     expect((await b.call('grid_mirror', { plan: 'plain.json', how: 'left-right', turn: 90 })).text).toContain('not both')
     expect((await b.call('grid_mirror', { plan: 'plain.json' })).text).toContain('Pass how (left-right or top-bottom) to mirror the plan, or turn')
+  })
+})
+
+describe('the bearing of a wall in the text (grid_measure what=facing)', () => {
+  it('says the bearing of every outside face, with the north the plan states', async () => {
+    const reply = await ok('grid_measure', { plan: 'tilted.json', what: 'facing' })
+    expect(reply.text).toContain('Bearing of each outside face, in degrees clockwise from north:')
+    expect(reply.text).toMatch(/wall "s1", 0\.10 to 2\.90 m along it: faces south-west, bearing 210°/)
+  })
+
+  it('answers for one wall, and gives both faces of a dividing wall', async () => {
+    const one = await ok('grid_measure', { plan: 'north.json', what: 'facing', wall: 'e' })
+    expect(one.text).toContain('wall "e"')
+    expect(answer(one).walls.every((w) => w.wall === 'e')).toBe(true)
+    const mid = await ok('grid_measure', { plan: 'north.json', what: 'facing', wall: 'mid' })
+    expect(mid.text).toContain('Wall "mid" is not an outside wall; its two faces are')
+    expect(mid.text).toContain('bearing 0°')
+    expect(mid.text).toContain('bearing 180°')
+    expect((await b.call('grid_measure', { plan: 'north.json', what: 'facing', wall: 'nope' })).isError).toBe(true)
   })
 })

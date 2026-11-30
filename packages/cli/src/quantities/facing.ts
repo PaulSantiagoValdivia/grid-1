@@ -6,7 +6,7 @@
  * A plan that states no north is answered with north taken as the top of the page it was drawn
  * on, and the answer says so first, so a guess never passes for the plan's north.
  */
-import { bearingOf, COMPASS_POINTS, compassPoint, planFacing, type CompassPoint, type FloorPlan, type PlanFacing } from '@ongrid/floorplan/geometry'
+import { bearingOf, COMPASS_POINTS, compassPoint, planFacing, wallFrameAt, wallLength, type CompassPoint, type FloorPlan, type PlanFacing } from '@ongrid/floorplan/geometry'
 import { roomCalled } from './survey'
 
 export const FACING_RULE =
@@ -48,7 +48,7 @@ export interface FacingAnswer {
 }
 
 /** The whole answer, or one room's. Room names come from the plan. */
-export function facingAnswer(plan: FloorPlan, room?: string): FacingAnswer {
+export function facingAnswer(plan: FloorPlan, room?: string, wallId?: string): FacingAnswer {
   const facing = planFacing(plan)
   const name = new Map(plan.rooms.map((r) => [r.id, roomCalled(r)]))
   const rooms = facing.rooms.filter((r) => room === undefined || r.room === room)
@@ -74,6 +74,24 @@ export function facingAnswer(plan: FloorPlan, room?: string): FacingAnswer {
       }
     }
   }
+  // A wall's bearing in degrees, for the outside faces of every wall asked about (all of them, or one room's or one wall's).
+  const outside = facing.walls.filter((w) => (room === undefined || w.rooms.includes(room)) && (wallId === undefined || w.wall === wallId))
+  const inside: { wall: string; faces: { side: 'left' | 'right'; faces: CompassPoint; bearing: number }[] }[] = []
+  if (wallId !== undefined && outside.length === 0) {
+    // Not an outside wall: it has two faces, each with a room or the open air against it, and each has its bearing.
+    const wall = plan.walls.find((w) => w.id === wallId)
+    const frame = wall === undefined || wall.virtual === true ? null : (() => { try { return wallFrameAt(wall, wallLength(wall) / 2) } catch { return null } })()
+    const faces = frame === null ? [] : ([['left', frame.normal], ['right', { x: -frame.normal.x + 0, y: -frame.normal.y + 0 }]] as const).flatMap(([side, way]) => {
+      const bearing = bearingOf(way, facing.orientation, facing.northUsed)
+      return bearing === null ? [] : [{ side, faces: compassPoint(bearing), bearing }]
+    })
+    if (faces.length > 0) inside.push({ wall: wallId, faces })
+  }
+  if (outside.length > 0) {
+    lines.push('Bearing of each outside face, in degrees clockwise from north:')
+    for (const w of outside) lines.push(`  wall ${q(w.wall)}, ${m(w.from)} to ${m(w.to)} m along it: faces ${w.faces}, bearing ${deg(w.bearing)}°`)
+  }
+  for (const w of inside) lines.push(`Wall ${q(w.wall)} is not an outside wall; its two faces are ${w.faces.map((f) => `${f.side} of its direction, facing ${f.faces}, bearing ${deg(f.bearing)}°`).join(' and ')}.`)
   const front = facing.front
   if (front !== null) {
     const part = `${front.part} ${q(front.id)}`
@@ -86,8 +104,9 @@ export function facingAnswer(plan: FloorPlan, room?: string): FacingAnswer {
     ...northData(facing),
     front: front === null ? null : 'missing' in front ? { part: front.part, id: front.id, faces: null, missing: front.missing } : { part: front.part, id: front.id, wall: front.wall, faces: front.faces, bearing: deg(front.bearing) },
     rooms: rooms.map((r) => ({ id: r.room, name: name.get(r.room) ?? r.room, floor: r.floor, faces: r.walls.map((w) => w.faces), walls: r.walls.map((w) => ({ faces: w.faces, length: Math.round(w.length * 1000) / 1000 })), windows: r.windows })),
+    insideWalls: inside.map((w) => ({ wall: w.wall, faces: w.faces.map((f) => ({ side: f.side, faces: f.faces, bearing: deg(f.bearing) })) })),
     walls: facing.walls
-      .filter((w) => room === undefined || w.rooms.includes(room))
+      .filter((w) => (room === undefined || w.rooms.includes(room)) && (wallId === undefined || w.wall === wallId))
       .map((w) => ({ wall: w.wall, floor: w.floor, from: Math.round(w.from * 1000) / 1000, to: Math.round(w.to * 1000) / 1000, rooms: w.rooms, faces: w.faces, bearing: deg(w.bearing) })),
     openings: openings.map((o) => ({ id: o.opening, type: o.type, wall: o.wall, rooms: o.rooms, faces: o.faces, bearing: deg(o.bearing) })),
   }
