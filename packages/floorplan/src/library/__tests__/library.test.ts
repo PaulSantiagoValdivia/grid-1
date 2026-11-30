@@ -12,6 +12,7 @@ import { buildFloorPlan } from '../../geometry/floorplan'
 import { validatePlan } from '../../geometry/validate'
 import { itemClearanceZone, itemFootprint, convexPenetration } from '../../geometry/items'
 import { isItemKind } from '../../geometry/itemKinds'
+import { TOLERANCES } from '../../geometry/tolerances'
 import { BUILT_IN_ITEMS, BUILT_IN_ROOMS, BUILT_IN_SOURCE, LibraryFileSchema, libraryFootprint, placeFromLibrary, planLibrary } from '../index'
 
 const bed = { id: 'b1', library: 'double-bed', at: [2, 3] }
@@ -165,9 +166,20 @@ describe('Grid\'s built-in library', () => {
       exit: ['exit', 0.4, 0.4, 2.2, 0],
       refuge: ['refuge', 0.5, 0.5, 1.2, 0],
       'assembly-point': ['assembly-point', 0.6, 0.6, 2, 0],
+      // CNT-66: the clinical beds, the pendant zone and the cot, each with clear floor at its sides too.
+      'clinical-bed': ['bed', 1, 2.2, 0.7, 1.2],
+      'hospital-bed': ['bed', 1, 2.2, 0.7, 1.2],
+      'pendant-zone': ['equipment', 0.6, 0.6, 0.6, 0.6],
+      'clinical-cot': ['bed', 0.5, 0.9, 0.9, 0.6],
+    })
+    expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.clearSides !== undefined).map((e) => [e.name, e.clearSides]))).toEqual({
+      'clinical-bed': { left: 1.2, right: 1.2 },
+      'hospital-bed': { left: 1.2, right: 1.2 },
+      'pendant-zone': { left: 0.6, right: 0.6 },
+      'clinical-cot': { left: 0.6, right: 0.6 },
     })
     // CNT-55: what hangs, by its underside above the floor; every other entry stands on the floor.
-    expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.elevation !== undefined).map((e) => [e.name, e.elevation]))).toEqual({ 'wall-hung-wc': 0.2, urinal: 0.35, 'towel-radiator': 0.15, sink: 0.7, hob: 0.88, 'wall-unit': 1.45, hood: 2 })
+    expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.elevation !== undefined).map((e) => [e.name, e.elevation]))).toEqual({ 'wall-hung-wc': 0.2, urinal: 0.35, 'towel-radiator': 0.15, sink: 0.7, hob: 0.88, 'wall-unit': 1.45, hood: 2, 'pendant-zone': 1.6 })
   })
 
   it('holds the starter furniture, each counted by its own kind (CNT-42)', () => {
@@ -237,6 +249,8 @@ describe('Grid\'s built-in library', () => {
     expect(libraryFootprint(library, 'double-bed')).toEqual({ width: 1.4, depth: 2.6, what: 'item' })
     expect(libraryFootprint(library, 'double-bedroom')).toEqual({ width: 3.2, depth: 3.4, what: 'room' })
     expect(libraryFootprint(library, 'piano')).toBeNull()
+    // CNT-66: with the clear floor at its sides too.
+    expect(libraryFootprint(library, 'clinical-bed')).toEqual({ width: 3.4, depth: 3.4, what: 'item' })
   })
 })
 
@@ -275,5 +289,50 @@ describe('items that stand in each other', () => {
     const issues = validatePlan({ ...flat(), items: [at('bed', 2, 5, { kind: 'bed', clearance: 0.6 }), at('t', 2, 5.8)] }).issues.filter((i) => i.entity === 'item')
     expect(issues.map((i) => [i.code, i.id])).toEqual([['item/clearance-blocked', 'bed']])
     expect(issues[0]!.message).toBe('Bed "bed" keeps 0.60 m clear in front of it, and table "t" stands in that floor.')
+  })
+})
+
+describe('CNT-66: clinical beds and the clear floor at their sides', () => {
+  it('fills an item\'s clear sides from its entry, at Grid\'s own figures from the tolerance table, and writes them back as stated', () => {
+    const plan = parseFloorPlan({ items: [{ id: 'b1', library: 'hospital-bed', at: [2, 3] }] })
+    const item = plan.items![0]!
+    expect(item).toMatchObject({ kind: 'bed', size: [1, 2.2], clearance: TOLERANCES.clinicalBedFootClear.value, clearSides: { left: TOLERANCES.clinicalBedSideClear.value, right: TOLERANCES.clinicalBedSideClear.value } })
+    expect(item.fromLibrary).toEqual(['kind', 'size', 'height', 'clearance', 'clearSides', 'label'])
+    expect(statedItem(item)).toEqual({ id: 'b1', library: 'hospital-bed', at: [2, 3] })
+    // The person's own sides win, and are kept.
+    const own = parseFloorPlan({ items: [{ id: 'b1', library: 'clinical-bed', at: [2, 3], clearSides: { left: 2, right: 2 } }] }).items![0]!
+    expect(own.clearSides).toEqual({ left: 2, right: 2 })
+    expect(statedItem(own)).toEqual({ id: 'b1', library: 'clinical-bed', at: [2, 3], clearSides: { left: 2, right: 2 } })
+  })
+
+  it('reads clear sides from the plan\'s own and an office\'s entry, and refuses a side it does not know', () => {
+    const entry = { name: 'icu-bed', kind: 'bed', size: [1.05, 2.3], height: 0.75, clearance: 2.3, clearSides: { left: 2, right: 2 }, source: 'Our ward standard' }
+    expect(parseFloorPlan({ items: [{ id: 'b1', library: 'icu-bed', at: [2, 3] }], library: [entry] }).items![0]!.clearSides).toEqual({ left: 2, right: 2 })
+    expect(LibraryFileSchema.parse({ version: '1', items: [entry] }).items![0]!.clearSides).toEqual({ left: 2, right: 2 })
+    expect(LibraryFileSchema.safeParse({ version: '1', items: [{ ...entry, clearSides: { top: 1 } }] }).success).toBe(false)
+  })
+
+  it('names what stands in the clear floor at a bed\'s side, and not a pendant hung beside its head', () => {
+    const issues = validatePlan({
+      ...flat(),
+      items: [
+        { id: 'bed', library: 'clinical-bed', kind: 'bed', at: [6.5, 1.3], size: [1, 2.2], height: 0.7, clearance: 1.2, clearSides: { left: 1.2, right: 1.2 } },
+        { id: 'p', kind: 'equipment', at: [7.5, 1.2], size: [0.6, 0.6], height: 0.6, elevation: 1.6 },
+        { id: 't', kind: 'table', at: [8.2, 1.3], size: [0.6, 0.6], height: 0.75 },
+      ],
+    }).issues.filter((i) => i.entity === 'item' && i.id === 'bed')
+    expect(issues.map((i) => [i.code, i.hits])).toEqual([['item/clearance-blocked', ['t']]])
+    expect(issues[0]!.message).toContain('table "t"')
+  })
+
+  it('places the clinical entries by name, the cot and the pendant zone among them', () => {
+    const library = planLibrary({})
+    for (const name of ['clinical-bed', 'hospital-bed', 'pendant-zone', 'clinical-cot']) {
+      const placed = placeFromLibrary(library, { name, at: [3, 3] }, new Set())
+      expect(placed.items).toEqual([{ id: name, library: name, at: [3, 3] }])
+      const item = parseFloorPlan({ items: placed.items }).items![0]!
+      expect(item.clearSides?.left, name).toBeGreaterThan(0)
+      expect(item.clearance, name).toBeGreaterThan(0)
+    }
   })
 })

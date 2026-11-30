@@ -372,10 +372,10 @@
  *   An item's kind is one the kinds registry holds (`geometry/itemKinds.ts`): Grid's fixtures
  *   (`FIXTURE_KINDS`), its furniture (`FURNITURE_KINDS`, which takes no free floor: it can be
  *   moved) or a kind another program registers. An item MAY name a library entry in `library`,
- *   by name; the entry fills what the item leaves out, its `kind`, `size`, `height`, `clearance`
- *   and `label`, and the reading records which in `fromLibrary`, which is never written back
+ *   by name; the entry fills what the item leaves out, its `kind`, `size`, `height`, `clearance`,
+ *   `clearSides` and `label`, and the reading records which in `fromLibrary`, which is never written back
  *   (`statedItem`). The entry is the plan's own, in its top-level `library` (each `name`, `kind`,
- *   `size`, `height`, and any of `clearance`, `label` and `source`), else Grid's built-in one
+ *   `size`, `height`, and any of `clearance`, `clearSides` (CNT-66), `label` and `source`), else Grid's built-in one
  *   (`library/builtIn.ts`), whose sizes never change once released. An office's entry is copied
  *   into the plan's `library` when an item is placed from it, so the plan reads the same without
  *   the office's folder. An item MAY state `clearance`: metres of clear floor it keeps in front of
@@ -2045,7 +2045,7 @@ export type ItemKind = (typeof ITEM_KINDS)[number]
 const FROM_LIBRARY = Symbol('values from its library entry')
 
 /** CNT-20: the values of an item that its library entry may fill, and `fromLibrary` may name. */
-export const LIBRARY_VALUES = ['kind', 'size', 'height', 'elevation', 'clearance', 'label'] as const
+export const LIBRARY_VALUES = ['kind', 'size', 'height', 'elevation', 'clearance', 'clearSides', 'label'] as const
 export type LibraryValue = (typeof LIBRARY_VALUES)[number]
 
 /** CNT-20 (C30): an item's own `fromLibrary` from what `withLibrary` marked; a file's own is not read. */
@@ -2074,6 +2074,11 @@ export const LibraryItemSchema = z.object({
   // CNT-55: metres from the floor to its underside, for a thing hung on a wall (a wall unit).
   elevation: finite().nonnegative().optional(),
   clearance: finite().nonnegative().optional(),
+  // CNT-66: the clear floor kept behind it and at its left and right, as an item's `clearSides`.
+  clearSides: z
+    .object({ back: finite().nonnegative().optional(), left: finite().nonnegative().optional(), right: finite().nonnegative().optional() })
+    .strict()
+    .optional(),
   label: text('name').optional(),
   source: text('name').optional(),
 })
@@ -3553,7 +3558,7 @@ export function withLibrary(raw: unknown): unknown {
       const next: Record<string | symbol, unknown> = { ...item }
       for (const key of LIBRARY_VALUES) {
         if (entry[key] === undefined || item[key] !== undefined) continue
-        next[key] = key === 'size' ? [...entry.size] : entry[key]
+        next[key] = key === 'size' ? [...entry.size] : key === 'clearSides' ? { ...entry.clearSides } : entry[key]
         filled.push(key)
       }
       next[FROM_LIBRARY] = filled

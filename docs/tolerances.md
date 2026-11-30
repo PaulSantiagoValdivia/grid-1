@@ -137,6 +137,11 @@ is not asked whether it was typed in feet.
 | `usePassageWidth` | limit | 0.9 m | Grid's own size, not a code figure: Grid's own indicator for the way through a room, clear of its fixtures, when the person gives no body or trolley width |
 | `useTurningCircle` | limit | 1.5 m | Grid's own size, not a code figure: Grid's own indicator for the turning circle tried in a room's free floor, when the person gives none |
 | `useClearSpace` | limit | 0.6 m | Grid's own size, not a code figure: Grid's own indicator for the clear floor in front of and beside a fixture, when the person gives none |
+| `clinicalBedSideClear` | limit | 1.2 m | Grid's own size, not a code figure: the clear floor Grid's clinical bed entries keep at each side, as wide as the bed is long; the person's own figure, on the bed or in the brief, wins (CNT-66) |
+| `clinicalBedFootClear` | limit | 1.2 m | Grid's own size, not a code figure: the clear floor Grid's clinical bed entries keep at the foot, as wide as the bed; the person's own figure wins (CNT-66) |
+| `clinicalCotSideClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's clinical cot entry keeps at each side; the person's own figure wins (CNT-66) |
+| `clinicalCotFootClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's clinical cot entry keeps at its foot; the person's own figure wins (CNT-66) |
+| `pendantZoneClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's pendant zone entry keeps at each side and in front, under the pendant; the person's own figure wins (CNT-66) |
 | `useRaster` | tolerance | 0.02 m | The step of the grid the way through a room is measured on: the widest body is found to within about this |
 | `useRasterCells` | limit | 250000 count | The most points one room's way through is measured on; a bigger room is measured on a coarser grid, and the answer says the step |
 | `farthestPointStep` | tolerance | 0.25 m | The step along each side of a room's outline, between its corners, at which the walk to the nearest way is measured when the room's farthest point is sought: the farthest point is found to within about this much |

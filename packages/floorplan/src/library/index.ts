@@ -219,12 +219,17 @@ export function placeFromLibrary(library: Library, request: PlaceRequest, taken:
 
 /**
  * The floor a library item or typical room needs, width × depth in metres: an item's footprint
- * with the clear floor it keeps in front of it, or a typical room's size. Null for a name no
+ * with the clear floor it keeps in front of it (CNT-66: and at its sides and behind it), or a
+ * typical room's size. Null for a name no
  * library holds.
  */
 export function libraryFootprint(library: Library, name: string): { readonly width: number; readonly depth: number; readonly what: 'item' | 'room' } | null {
   const item = library.items.get(name)
-  if (item !== undefined) return { width: item.entry.size[0], depth: item.entry.size[1] + (item.entry.clearance ?? 0), what: 'item' }
+  if (item !== undefined) {
+    // CNT-66: with the clear floor it keeps at its sides and behind it too.
+    const sides = item.entry.clearSides ?? {}
+    return { width: round(item.entry.size[0] + (sides.left ?? 0) + (sides.right ?? 0)), depth: round(item.entry.size[1] + (item.entry.clearance ?? 0) + (sides.back ?? 0)), what: 'item' }
+  }
   const room = library.rooms.get(name)
   if (room !== undefined) return { width: room.room.size[0], depth: room.room.size[1], what: 'room' }
   return null

@@ -1069,6 +1069,53 @@ export const TOLERANCES = {
       'against this, as Grid\'s own indicator, when the person gives none.',
     basis: own
   },
+  // CNT-66: the clear zones Grid's clinical library entries keep, read once into the entries.
+  clinicalBedSideClear: {
+    kind: 'limit',
+    value: 1.2,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The clear floor Grid\'s clinical bed entries keep at ' +
+      'each side (`clearSides`), as wide as the bed is long; the person\'s own figure, on the bed ' +
+      'or in the brief, wins.',
+    basis: own
+  },
+  clinicalBedFootClear: {
+    kind: 'limit',
+    value: 1.2,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The clear floor Grid\'s clinical bed entries keep at ' +
+      'the foot (`clearance`), as wide as the bed; the person\'s own figure wins.',
+    basis: own
+  },
+  clinicalCotSideClear: {
+    kind: 'limit',
+    value: 0.6,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The clear floor Grid\'s clinical cot entry keeps at ' +
+      'each side; the person\'s own figure wins.',
+    basis: own
+  },
+  clinicalCotFootClear: {
+    kind: 'limit',
+    value: 0.6,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The clear floor Grid\'s clinical cot entry keeps at ' +
+      'its foot; the person\'s own figure wins.',
+    basis: own
+  },
+  pendantZoneClear: {
+    kind: 'limit',
+    value: 0.6,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. The clear floor Grid\'s pendant zone entry keeps at ' +
+      'each side and in front, under the pendant; the person\'s own figure wins.',
+    basis: own
+  },
   useRaster: {
     kind: 'tolerance',
     value: 0.02,
