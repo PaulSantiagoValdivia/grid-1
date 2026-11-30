@@ -140,6 +140,8 @@ export interface RuleFinding {
   readonly openings: readonly string[]
   /** One line of plain English, built from a fixed template. */
   readonly message: string
+  /** LVL-32 (C33), only on `way_out_through_common_parts`: every way on is marked as the host building's circulation. */
+  readonly host?: true
   /**
    * MSG-11: the sentence by its key and values, where the record cannot word it again from its
    * other fields (a part below the ground, a stair out of line). Not enumerable (`withSentence`).

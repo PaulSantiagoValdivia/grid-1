@@ -73,7 +73,7 @@ export function wallBeyond(wall: Pick<Wall, 'kind' | 'beyond'>): BeyondWall | nu
 /** Whether what the plan states beyond a wall is more of the building, not the outside. */
 const separates = (wall: Wall): boolean => {
   const beyond = wallBeyond(wall)
-  return beyond === 'common' || beyond === 'neighbour'
+  return beyond === 'common' || beyond === 'neighbour' || beyond === 'host'
 }
 
 /** One stretch of a wall, measured along it from its start, and the rooms on each of its faces. */

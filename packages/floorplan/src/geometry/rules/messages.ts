@@ -121,6 +121,8 @@ export const saids = {
   flatWithoutFrontDoor: (flat: string): Said => said('check.flatWithoutFrontDoor', { flat: name(flat) }),
   /** CNT-6 (lab R-10): the floor's way out goes on through common parts the plan does not draw. */
   wayOutThroughCommonParts: (floor: string): Said => said('check.wayOutThroughCommonParts', { floor: name(floor) }),
+  /** LVL-32 (C33): the same, where every way on is marked as leading into the host building's circulation. */
+  wayOutThroughHost: (floor: string): Said => said('check.wayOutThroughHost', { floor: name(floor) }),
   /** `height` as the check prints it, in metres. */
   doorOutAboveGround: (room: string, height: string): Said => said('check.doorOutAboveGround', { room: name(room), height: num(height) }),
   /**
@@ -178,6 +180,7 @@ export const wordings = {
   flatEntranceWithoutDoor: (flat: string): WordingPart[] => parts(saids.flatEntranceWithoutDoor(flat)),
   flatWithoutFrontDoor: (flat: string): WordingPart[] => parts(saids.flatWithoutFrontDoor(flat)),
   wayOutThroughCommonParts: (floor: string): WordingPart[] => parts(saids.wayOutThroughCommonParts(floor)),
+  wayOutThroughHost: (floor: string): WordingPart[] => parts(saids.wayOutThroughHost(floor)),
   doorOutAboveGround: (room: string, height: string): WordingPart[] => parts(saids.doorOutAboveGround(room, height)),
   belowGround: (...args: Parameters<typeof saids.belowGround>): WordingPart[] => parts(saids.belowGround(...args)),
   openingTooSmall: (room: string): WordingPart[] => parts(saids.openingTooSmall(room)),
@@ -267,6 +270,7 @@ export const messages = {
   flatEntranceWithoutDoor: (flat: string): string => english(saids.flatEntranceWithoutDoor(flat)),
   flatWithoutFrontDoor: (flat: string): string => english(saids.flatWithoutFrontDoor(flat)),
   wayOutThroughCommonParts: (floor: string): string => english(saids.wayOutThroughCommonParts(floor)),
+  wayOutThroughHost: (floor: string): string => english(saids.wayOutThroughHost(floor)),
   doorOutAboveGround: (room: string, height: string): string => english(saids.doorOutAboveGround(room, height)),
   belowGround: (...args: Parameters<typeof saids.belowGround>): string => english(saids.belowGround(...args)),
   openingTooSmall: (room: string): string => english(saids.openingTooSmall(room)),

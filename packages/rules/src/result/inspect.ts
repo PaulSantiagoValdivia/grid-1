@@ -599,7 +599,7 @@ function noticeCode(notice: NotChecked): string {
     case 'way_out_not_drawn':
       return 'floor/not-checked-way-out-not-drawn'
     case 'way_out_through_common_parts':
-      return 'floor/not-checked-way-out-common-parts'
+      return notice.host === true ? 'floor/not-checked-way-out-host' : 'floor/not-checked-way-out-common-parts'
     case 'cannot_be_drawn':
       return notice.rooms.length > 0 ? 'floor/not-checked-rooms-not-drawn' : 'floor/not-checked-doors-not-drawn'
     case 'no_use':

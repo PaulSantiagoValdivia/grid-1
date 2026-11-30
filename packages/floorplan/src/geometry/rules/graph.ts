@@ -310,6 +310,12 @@ export interface FloorGraph {
    * an exit, and nothing worth a note: a flat's front door onto a landing.
    */
   readonly common: readonly OneSided[]
+  /**
+   * LVL-32 (C33): the doors, doorless openings and open edges (by id) among those in `common`, and
+   * the open edges in `openEdges`, that the plan marks as leading into the host building's
+   * circulation (`beyond: 'host'`). Taken as a way on exactly as a common part is.
+   */
+  readonly host: readonly string[]
   /** CNT-6: doors and doorless openings into a neighbour the plan states beyond the wall: never a route. */
   readonly intoNeighbour: readonly OneSided[]
   /** CNT-6: open edges, each once per room; those to the outside are in `exits` too. */
@@ -358,6 +364,7 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
   const exits: OneSided[] = []
   const undrawn: OneSided[] = []
   const common: OneSided[] = []
+  const viaHost: string[] = []
   const intoNeighbour: OneSided[] = []
   const openEdges: OpenEdge[] = []
   const betweenHomes: RouteLink[] = []
@@ -395,7 +402,10 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
     if (host !== null && !outlines.has(host)) return
     const edge = wall.virtual === true && via === wall.id
     // CNT-6 (C23): what the plan states lies beyond the wall comes first.
-    const beyond = wallBeyond(wall)
+    const stated = wallBeyond(wall)
+    // LVL-32 (C33): the host building's circulation is read as a common part, and remembered as the host's.
+    const beyond = stated === 'host' ? 'common' : stated
+    if (stated === 'host') viaHost.push(via)
     if (beyond === 'common' || beyond === 'neighbour') {
       if (edge) openEdges.push({ room, edge: via, beyond })
       else (beyond === 'common' ? common : intoNeighbour).push({ room, opening: via })
@@ -489,6 +499,7 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
     ),
     exits: once(exits, (e) => `${e.room}|${e.opening}`).sort(bySide),
     undrawn: once(undrawn, (u) => `${u.room}|${u.opening}`).sort(bySide),
+    host: [...new Set(viaHost)].sort(byText),
     common: once(common, (u) => `${u.room}|${u.opening}`).sort(bySide),
     intoNeighbour: once(intoNeighbour, (u) => `${u.room}|${u.opening}`).sort(bySide),
     openEdges: once(openEdges, (e) => `${e.room}|${e.edge}|${e.beyond}`).sort((a, b) => byText(a.room, b.room) || byText(a.edge, b.edge) || byText(a.beyond, b.beyond)),
@@ -538,7 +549,7 @@ function courtWays(
       if (left !== null || right !== null) continue
       const along = opening.offset + opening.width / 2
       const beyond = wallBeyond(wall)
-      if (beyond === 'common' || beyond === 'neighbour') continue
+      if (beyond === 'common' || beyond === 'neighbour' || beyond === 'host') continue
       const a = reader.enclosedAt(wall, along, 'left')
       const b = reader.enclosedAt(wall, along, 'right')
       const join = (from: number | null, to: number | null): void => {
