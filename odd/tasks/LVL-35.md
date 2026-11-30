@@ -14,7 +14,7 @@ straight stair, a flat room or a room the size of a pole:
    line. The plan draws its treads, the break line on the tread at the plan's cut and the arrow;
    the section cuts each tread where it lies; the 3D model and the IFC export build each tread
    as a wedge. `grid_add_stair` and `grid_change_stair` take `centre`, `sweep`, and the start
-   either as `run`'s first point or as `radius` and `starts` (an angle), and answer with what
+   as `run`'s one point (its head worked out from the sweep) or its foot and head, and answer with what
    Grid worked out. A stair said as a 100-riser straight run or a run of 30-degree chords is no
    longer the only way to state a museum's spiral.
 2. **Goings questioned.** A stair whose going on its walking line is shorter than Grid's own
@@ -39,10 +39,10 @@ the change is finished.
 - `packages/floorplan/src/geometry/stairs.ts`: `layOut` lays a stair with `arc` as one curved
   flight (`StairFlight.curve`: centre, radius, start angle and sweep, in radians). Riser lines
   are radial, left edge to right edge looking up; the outline is the sector of the ring
-  between radius ∓ half the width, traced at every riser and at most `stairArcStep` between.
+  between radius ∓ half the width, traced with no piece turning more than the curved walls' `arcStep`.
   The walking line (`line`) is the arc traced the same way, so every reader that draws a line
   draws the curve. Its end must lie where the sweep takes its start (`stair/arc-ends-apart`,
-  an error that leaves it out, within `wallArcEndsApart`'s tolerance); a radius under half the
+  an error that leaves it out, within the curved walls' `arcEnds`); a radius under half the
   width leaves it out too (`stair/arc-too-tight`). The going check is in `planStairs` for every
   stair, curved or straight.
 - `packages/floorplan/src/geometry/stairSymbol.ts`: a curved flight's cut: the treads below the
@@ -55,8 +55,8 @@ the change is finished.
   riser lines, which for a curved flight is a wedge. `export/ifc.ts` names a curved stair's
   type (`CURVED_RUN_STAIR`, or `SPIRAL_STAIR` for a sweep of a whole turn or more).
 - `packages/floorplan/src/geometry/tolerances.ts` and `docs/tolerances.md`: `stairGoingLeast`
-  (Grid's own size, not a code figure) and `stairArcStep` (the widest turn one straight piece
-  of a curved stair's drawn edge takes).
+  (Grid's own size, not a code figure), `ladderRung` and `escalatorTruss` (drawing sizes). A
+  curved stair is traced with the curved walls' `arcStep` and its ends held to their `arcEnds`.
 - Messages (`messages/en.ts`, `es.ts`) for the new codes, their catalogue entries
   (`packages/rules/src/result/catalogue.ts`) and their rows in `changes/LVL-35.md`.
 - `packages/cli/src/edit/stairs.ts` and `packages/cli/src/mcp/stairTools.ts`: the curved
@@ -77,7 +77,7 @@ the change is finished.
 - The plan symbol of a curved stair cut at the plan's cut height, the section through a spiral
   holding tread pieces at rising heights, and the 3D model's blocks one per tread.
 - `cli/src/mcp/__tests__/stairTools.test.ts`: `grid_add_stair` with `centre`, `sweep`,
-  `radius` and `starts` writes the stair with its `arc`; `grid_change_stair` keeps the arc when
+  a foot writes the stair with its `arc`; `grid_change_stair` keeps the arc when
   the width changes.
 - Every test fails before the change and passes after it. Typecheck, lint, build, the
   tolerances, own words and contract tests, and the scoreboard with no count worse.

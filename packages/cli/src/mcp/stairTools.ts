@@ -9,8 +9,8 @@
  * A point is text, `x,y`, as rooms text writes it (a tool's lists hold text): each length in
  * metres, or with its unit.
  *
- * LVL-35: a curved or spiral stair is given `centre` and `sweep`, and its foot and head as `run`
- * or its `radius` and the angle it `starts` at; the changes are `edit/stairs.ts`'s.
+ * LVL-35: a curved or spiral stair is given `centre` and `sweep`, and its foot (or its foot and
+ * head) as `run`; the changes are `edit/stairs.ts`'s.
  */
 import { STAIR_SHAPES, STAIR_WAYS, type StairShape, type StairWay } from '@ongrid/floorplan/rooms'
 import { STAIR_KINDS, type StairKind } from '@ongrid/floorplan/types/floorplan'
@@ -58,12 +58,10 @@ const STAIR_ARGS: ArgSpecs = {
   runs: { type: 'string', enum: STAIR_WAYS, description: 'The way the walking line goes from the from floor, a side of the drawing (north is up it).', examples: ['north'] },
   then: { type: 'string', enum: STAIR_WAYS, description: 'For an L or a U: the way it turns, across runs. A quarter turn clockwise from runs when left out.', examples: ['west'] },
   along: { type: 'string', enum: STAIR_WAYS, description: 'For a straight stair: the side of the room it goes up against, across runs. Centred across the room when left out.', examples: ['east'] },
-  run: { type: 'array', items: { maxLength: POINT_MAX }, minItems: 2, maxItems: RUN_MAX, description: 'In place of room, shape and runs: the walking line down the middle of the flight, each point "x,y": its foot on the from floor, each turn (a square landing as wide as the flight), and its head.', examples: [['1.2,1', '1.2,4.5']] },
-  kind: { type: 'string', enum: STAIR_KINDS, description: 'stair (treads, the default), ladder (rungs: never a stair with 5 cm treads) or escalator (moving steps on a truss: never a stair with short goings). Each joins its floors for routes and has its own symbol, section and 3D; only a stair is asked about a going under Grid\'s own least.', examples: ['ladder', 'escalator'] },
-  centre: { type: 'string', maxLength: POINT_MAX, description: 'For a curved or spiral stair, with sweep: the middle of the circle its walking line runs round, "x,y". Its foot and head are run\'s two points (one place twice for a whole turn), or its radius and starts.', examples: ['2,2'] },
-  sweep: { type: 'number', description: 'For a curved or spiral stair: the angle its walking line turns through from its foot on the from floor, in degrees, counter-clockwise positive (negative turns clockwise); 360 is a whole turn, at most 1080.', examples: [360, -90], minimum: -1080, maximum: 1080 },
-  radius: { type: 'number', length: true, description: 'For a curved stair given by its centre: the distance from the centre to its walking line, at least half its width. In place of run.', examples: [1.2], minimum: 0.1, maximum: 100 },
-  starts: { type: 'number', description: 'For a curved stair given by its radius: the angle its foot stands at round the centre, in degrees counter-clockwise from east. 0 (east of the centre) when left out.', examples: [270], minimum: -360, maximum: 360 },
+  run: { type: 'array', items: { maxLength: POINT_MAX }, minItems: 1, maxItems: RUN_MAX, description: 'In place of room, shape and runs: the walking line down the middle of the flight, each point "x,y": its foot on the from floor, each turn (a square landing as wide as the flight), and its head. A curved stair\'s is its foot alone, or its foot and head.', examples: [['1.2,1', '1.2,4.5']] },
+  kind: { type: 'string', enum: STAIR_KINDS, description: 'A ladder or an escalator. A stair when left out; each joins its floors for routes and has its own symbol, section and 3D; a ladder is never a stair with 5 cm treads, nor an escalator one with short goings, and only a stair is asked about a going under Grid\'s own least.', examples: ['ladder'] },
+  centre: { type: 'string', maxLength: POINT_MAX, description: 'A curved stair\'s centre, "x,y". With sweep; run is then its foot, or its foot and head.' },
+  sweep: { type: 'number', description: 'A curved stair\'s turn, in degrees. Counter-clockwise positive from its foot on the from floor; 360 is a whole turn, 1080 the most either way.', examples: [360] },
   risers: { type: 'number', description: 'How many risers, when the design has chosen. Grid works the count out from the rise and the going when left out; 0 leaves it to Grid again.', examples: [16], minimum: 0, maximum: 600 },
   name: { type: 'string', maxLength: NAME_MAX, description: 'The person\'s name for it.', examples: ['Main stair'] },
 }
@@ -88,8 +86,6 @@ function requestOf(args: Record<string, unknown>): StairRequest {
     ...(risers === undefined ? {} : { risers }),
     ...(text('centre') === undefined ? {} : { centre: pointArg(text('centre')!, 'centre') }),
     ...(args['sweep'] === undefined ? {} : { sweep: args['sweep'] as number }),
-    ...(args['radius'] === undefined ? {} : { radius: args['radius'] as number }),
-    ...(args['starts'] === undefined ? {} : { starts: args['starts'] as number }),
     ...(text('kind') === undefined ? {} : { kind: text('kind') as StairKind }),
   }
 }
@@ -118,10 +114,10 @@ export const addStairTool: GridTool = {
   title: 'Add a stair between two floors',
   hint: 'change-plan',
   description:
-    'Use this when a plan of more than one floor needs its stair: "a straight stair up from the hall", "a U stair in the stair core", "an L stair to the loft, turning west", "a spiral stair in the corner of the study". '
+    'Use this when a plan of more than one floor needs its stair: "a straight stair up from the hall", "a U stair in the stair core", "an L stair to the loft, turning west". '
     + 'It adds the plan\'s own stair, which the drawing (treads, break line, arrow), the sections, the 3D model, the IFC export and the way-out check read: never draw treads as walls or leave the stair an empty room. '
     + 'Give from and to (floors, or rooms that stand for their floors) and width, then either room, shape and runs (Grid lays the walking line in the room, a landing as deep as the stair is wide at each end) or run, the walking line itself. '
-    + 'A ladder or an escalator is kind ladder or escalator, laid out the same way. A curved or spiral stair takes centre and sweep (degrees, counter-clockwise positive; 360 a whole turn) with radius and starts, or run as its foot and head: never a run of short straight flights. '
+    + 'A ladder or an escalator is kind ladder or escalator, laid out the same way. A curved or spiral stair takes centre and sweep (degrees, counter-clockwise positive; 360 a whole turn) with run as its foot (its head is where the sweep takes it) or its foot and head: never a run of short straight flights. '
     + 'It answers with what Grid worked out: the risers, their height, the going, the pitch and the rooms the stair leaves from and arrives in, and refuses a stair that does not fit its room, naming the room\'s size. '
     + 'Rooms text writes the same: stair st from ground to first in hall, 1 wide, U, runs north. Do not use to change or remove a stair (grid_change_stair), for a ramp, or for a lift. It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
   args: {
@@ -152,7 +148,7 @@ export const changeStairTool: GridTool = {
   hint: 'change-plan',
   description:
     'Use this when the person asks to change a stair the plan has: "make the stair 1.1 m wide", "turn it into a U", "run it east", "move it to the other hall", "16 risers", or "take the stair out". '
-    + 'Name it by id (grid_describe lists the stairs), then give what changes: from, to, width, room, shape, runs, then, along, risers, name or kind, or run, a new walking line; centre, sweep, radius or starts to make it curved or move its curve (a curved stair stays curved unless given a room or a straight walking line); or remove. A stair laid in a room is laid out again from its words with the new ones; one along a walking line of its own keeps its line unless run is given. '
+    + 'Name it by id (grid_describe lists the stairs), then give what changes: from, to, width, room, shape, runs, then, along, risers, name or kind, or run, a new walking line; centre or sweep to make it curved or turn it again from its foot, run of one point to move its foot (a curved stair stays curved unless given a room or a walking line of two points or more); or remove. A stair laid in a room is laid out again from its words with the new ones; one along a walking line of its own keeps its line unless run is given. '
     + 'It answers with what changed and what Grid worked out for the stair, and refuses, with nothing written, a stair that does not fit its room. '
     + 'Do not use to add a stair (grid_add_stair). It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
   args: {
