@@ -5,8 +5,12 @@
  * share, placed the way rooms text places an opening (centred, or a distance from a side) and
  * refused the way `changeOpening` refuses one: no wall there, a dividing line, a curved wall, no
  * free stretch of the width. Nothing is rewritten: the patch only adds the one opening.
+ *
+ * LVL-38: in a wall that rises through floors (C19), the opening goes on the room's floor: it names
+ * that floor (its sill measured from there), its height is held to that floor's part of the wall,
+ * and only the openings at that height take up the wall's stretches.
  */
-import { dot, doorKindOf, handingFromRooms, kindFits, kindWords, sub, swingNeeds, tolerance, wallAxis, wallLength, type HandSide, type Opening, type Wall } from '@ongrid/floorplan/geometry'
+import { dot, doorKindOf, floorOf, floorRise, floorStretchHeight, handingFromRooms, kindFits, kindWords, sub, swingNeeds, tolerance, wallAxis, wallLength, type HandSide, type Opening, type Wall } from '@ongrid/floorplan/geometry'
 import { DOOR_KINDS, WINDOW_KINDS, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
 import { surveyPlan, type Survey } from '../quantities/survey'
@@ -94,11 +98,18 @@ export function addOpening(survey: Survey, request: AddOpeningRequest): Patch {
   const wall = target.wall
   const roomName = quoted(survey.byId.get(request.room)!.facts.name)
   const where = request.between !== undefined ? `between ${roomName} and ${quoted(survey.byId.get(request.between)!.facts.name)}` : `in the ${request.side} side of ${roomName}`
+  // LVL-38: the room's floor, and on a wall through floors where that floor's part of it starts.
+  const roomFloor = floorOf(plan.rooms.find((r) => r.id === request.room)!)
+  // The wall as the plan states it: a floor's survey holds its own stretch of a wall through floors.
+  const whole = plan.walls.find((w) => w.id === wall.id) ?? wall
+  const through = whole.through !== undefined && whole.through !== floorOf(whole)
+  const rise = through ? floorRise(plan, whole, roomFloor) ?? 0 : 0
+  const standing = through ? floorStretchHeight(plan, whole, rise === 0 ? floorOf(whole) : roomFloor) ?? wall.height : wall.height
   const size = DEFAULTS[type]
   const width = request.width ?? size.width
-  const height = request.height ?? Math.min(size.height, wall.height)
+  const height = request.height ?? Math.min(size.height, standing)
   const sill = request.sill ?? size.sill
-  if (sill + height > wall.height + tolerance('noLength')) throw new EditRefused(`A sill of ${sill.toFixed(2)} m and a height of ${height.toFixed(2)} m reach above the ${wall.height.toFixed(2)} m wall.`)
+  if (sill + height > standing + tolerance('noLength')) throw new EditRefused(`A sill of ${sill.toFixed(2)} m and a height of ${height.toFixed(2)} m reach above the ${standing.toFixed(2)} m wall${through ? ` on ${quoted(rise === 0 ? floorOf(whole) : roomFloor)}` : ''}.`)
   const length = wallLength(wall)
   const axis = wallAxis(wall)
 
@@ -129,7 +140,7 @@ export function addOpening(survey: Survey, request: AddOpeningRequest): Patch {
   if (request.between !== undefined && (offset < target.lo - joint || offset + width > target.hi + joint)) {
     throw new EditRefused(`A ${type} ${width.toFixed(2)} m wide, ${placed}, would run from ${offset.toFixed(2)} to ${(offset + width).toFixed(2)} m along wall ${quoted(wall.id)}, but the two rooms share only ${target.lo.toFixed(2)} to ${target.hi.toFixed(2)} m of it.`)
   }
-  const free = freeStretches(plan, wall, '')
+  const free = freeStretches(plan, whole, '', through ? [rise + sill, rise + sill + height] : undefined)
   if (!free.some(([lo, hi]) => offset >= lo - joint && offset + width <= hi + joint)) {
     const fitting = free.filter(([lo, hi]) => hi - lo >= width - joint)
     const stretches = free.map(([lo, hi]) => `${lo.toFixed(2)} to ${hi.toFixed(2)} m (${(hi - lo).toFixed(2)} m)`).join(', ')
@@ -141,10 +152,11 @@ export function addOpening(survey: Survey, request: AddOpeningRequest): Patch {
   if (request.id !== undefined && used.has(request.id)) throw new EditRefused(`The id ${quoted(request.id)} is already taken by ${idHolder(plan, request.id)}: pick another, or leave id out.`)
   const id = request.id ?? freshId(used, `${type}-${request.room}-${request.between ?? request.side}`)
   const record: Record<string, unknown> = { id, wall: wall.id, type, offset: r3(offset), width: r3(width), sill: r3(sill), height: r3(height) }
+  if (rise !== 0) record['floor'] = roomFloor
   if (request.kind !== undefined) record['kind'] = request.kind
   if (anchor !== undefined) record['anchor'] = anchor
   const label = `${type} ${quoted(id)}`
-  const said = [`New ${label}, ${width.toFixed(2)} m wide, ${placed} on wall ${quoted(wall.id)}${request.from !== undefined ? ` (${where})` : ''}.`]
+  const said = [`New ${label}, ${width.toFixed(2)} m wide, ${placed} on wall ${quoted(wall.id)}${request.from !== undefined ? ` (${where})` : ''}${rise !== 0 ? `, on floor ${quoted(roomFloor)}` : ''}.`]
   if (request.kind !== undefined) said.push(`${label} is a ${kindWords(type === 'door' ? 'door' : 'window', request.kind)}.`)
 
   if (type === 'door') {

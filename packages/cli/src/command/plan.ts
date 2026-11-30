@@ -11,7 +11,7 @@
  * reads them as the plain openings they expand into.
  */
 import { planInMetres } from '@ongrid/floorplan/types/units'
-import { mergeBase, planFloors, validatePlan, withPatterns, type Issue } from '@ongrid/floorplan/geometry'
+import { mergeBase, needsExpanding, planFloors, validatePlan, withPatterns, type Issue } from '@ongrid/floorplan/geometry'
 import { floorAsked } from '@ongrid/floorplan/geometry/floorAsked'
 import { FloorPlanSchema, quoted, type Floor, type FloorPlan, type PlanSchemaIssue } from '@ongrid/floorplan/types/floorplan'
 import { readPlanText, type UnfinishedMerge } from '@ongrid/floorplan/types/jsonText'
@@ -322,7 +322,8 @@ export function loadPlanText(project: Project | null, file: string, text: string
   // CMD-51: validated when first asked, so a call refused for its arguments is refused before it.
   let checked: { readonly issues: readonly Issue[]; readonly broken: ReadonlySet<string> } | null = null
   const validated = (): NonNullable<typeof checked> => (checked ??= validatePlan(plan, undefined, { leftOutWalls: parts.leftOutWalls, leftOutParts: parts.leftOut }))
-  const expanded = options.whole === true || plan.patterns === undefined ? null : withPatterns(plan)
+  // LVL-38: openings that name a floor are read into plain ones with the patterns.
+  const expanded = options.whole === true || !needsExpanding(plan) ? null : withPatterns(plan)
   return {
     file: real,
     plan: expanded ?? plan,

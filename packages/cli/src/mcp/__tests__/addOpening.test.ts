@@ -114,4 +114,27 @@ describe('grid_add_opening', () => {
     expect(out).toContain('New window')
     expect(onDisk().some((o) => o.type === 'window' && o.width === 1.2)).toBe(true)
   })
+
+  it('puts a door on the room\'s floor of a core that rises through floors, clear of the door below it (LVL-38)', async () => {
+    const wall = (id: string, start: [number, number], end: [number, number]) => ({ id, start, end, thickness: 0.2, height: 2.7, kind: 'interior', floor: 'ground', through: 'first' })
+    const core = {
+      version: '1',
+      units: 'm',
+      floors: [{ id: 'ground', name: 'Ground', level: 0, elevation: 0, height: 2.7 }, { id: 'first', name: 'First', level: 1, elevation: 3, height: 2.7 }],
+      walls: [wall('cs', [0, 0], [3, 0]), wall('ce', [3, 0], [3, 3]), wall('cn', [3, 3], [0, 3]), wall('cw', [0, 3], [0, 0])],
+      rooms: [
+        { id: 'lift-g', name: 'Lift', boundary: ['cs', 'ce', 'cn', 'cw'], floor: 'ground' },
+        { id: 'lift-1', name: 'Lift above', boundary: ['cs', 'ce', 'cn', 'cw'], floor: 'first' },
+      ],
+      openings: [{ id: 'below', wall: 'cs', type: 'door', offset: 1, width: 1, sill: 0, height: 2.1 }],
+    } as unknown as FloorPlan
+    const reply = await add({ type: 'door', room: 'lift-1', side: 'south', width: 1, id: 'above' }, core)
+    expect(reply.isError, reply.text).toBe(false)
+    expect(onDisk().find((o) => o.id === 'above')).toMatchObject({ wall: 'cs', sill: 0, height: 2.1, offset: 1, floor: 'first' })
+    expect(reply.text).toContain('on floor "first"')
+    // On the ground floor the same stretch is taken.
+    const taken = await add({ type: 'door', room: 'lift-g', side: 'south', width: 1 }, core)
+    expect(taken.isError).toBe(true)
+    expect(taken.text).toContain('Free stretches')
+  })
 })

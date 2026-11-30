@@ -214,7 +214,12 @@
  *   any of them may list it. Its `height` is how high it stands above the `through` floor's level,
  *   as a wall of that floor; below that it runs up through each floor and slab between. An opening
  *   in it states its sill and height from the wall's own floor, as always (C2), and may reach as
- *   high as the wall does: a stair window through two storeys is one window. Each floor's slice
+ *   high as the wall does: a stair window through two storeys is one window. LVL-38: an opening
+ *   MAY state `floor`, one of the floors its wall stands on; its sill is then measured from that
+ *   floor's level, so a core rising through every floor holds a door on each, and a pattern's
+ *   `floors` (C12) place a copy on each floor of the wall at that floor's level. It is read into a
+ *   plain opening with the patterns (`withOpeningFloors`); a floor the wall does not stand on is
+ *   said, and the sill read from the wall's own floor. Each floor's slice
  *   holds the part of the wall and of its openings on that floor (`planForFloor`); the 3D view,
  *   the exports and the sections draw it once, whole.
  *   A floor whose outline does not lie over the floor below it, and a stair or lift room that does
@@ -1678,6 +1683,9 @@ export const OpeningFieldsSchema = z.object({
   opens: OpeningPartSchema.optional(),
   // WRT-3: what its place is kept from when an edit changes its wall (OpeningAnchorSchema).
   anchor: OpeningAnchorSchema.optional(),
+  // LVL-38 (C19): on a wall through floors, the floor its sill is measured from: one the wall
+  // stands on. Optional and never defaulted (version 1): unstated, the wall's own floor.
+  floor: text('id').pipe(z.string().min(1)).optional(),
   // CNT-9 (C9): facts of the person's own. Optional and never defaulted (version 1).
   properties: PropertiesSchema.optional(),
   // CNT-59 (C9): what another tool calls it (IdentitySchema). Optional and never defaulted (version 1).

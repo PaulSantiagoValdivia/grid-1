@@ -442,6 +442,8 @@ export const CODES = {
   },
   'opening/negative-sill': {},
   'opening/overlap': {},
+  // LVL-38: an opening's floor that its wall does not stand on; read from the wall's own floor.
+  'opening/floor-not-on-wall': {},
   'opening/phase-wall': {},
   'opening/size-question': {},
   'opening/swing-without-hinge': {},

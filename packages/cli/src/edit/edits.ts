@@ -10,9 +10,9 @@
  * Pure: no file is read or written here. A change that can't be made is refused with
  * `EditRefused`, saying why and what would fit; nothing is half done.
  */
-import { add, planHasTypes, cameraRecord, compassBearing, doorKindOf, dot, drawingBearing, handingFromRooms, kindFits, kindWords, planOrientation, statedKind, storedView, sub, swingNeeds, tolerance, viewSetting, wallAxis, wallLength, wrapDegrees, type FloorPlan, type HandSide, type Opening, type OpeningAnchor, type Room, type StoredView, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
+import { add, planHasTypes, cameraRecord, compassBearing, doorKindOf, dot, drawingBearing, handingFromRooms, kindFits, kindWords, openingBand, planOrientation, statedKind, storedView, sub, swingNeeds, tolerance, viewSetting, wallAxis, wallLength, wrapDegrees, type FloorPlan, type HandSide, type Opening, type OpeningAnchor, type Room, type StoredView, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
 import { english, joined, name, said as sentence, type MessageKey, type Value } from '@ongrid/floorplan/messages'
-import { DOOR_KINDS, FloorPlanSchema, WINDOW_KINDS, centreFromFace, faceFromCentre, statedItem, statedOpening, statedWall, wallWithEnds, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
+import { DEFAULT_FLOOR_ID, DOOR_KINDS, FloorPlanSchema, WINDOW_KINDS, centreFromFace, faceFromCentre, statedItem, statedOpening, statedWall, wallWithEnds, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
 import { surveyPlan, type Survey } from '../quantities/survey'
 import { changeText, displayFor, metresOr, thicknessText } from '../quantities/units'
@@ -354,11 +354,21 @@ export function applyPatch<T extends RawRecord>(raw: T, patch: Patch): T {
   return done as T
 }
 
-/** The free stretches of a wall, measured from its start, between the other openings in it. */
-export function freeStretches(plan: FloorPlan, wall: Wall, skip: string): Array<[number, number]> {
+/**
+ * The free stretches of a wall, measured from its start, between the other openings in it. LVL-38:
+ * given `band`, metres above the wall's foot, a wall through floors counts only the openings that
+ * reach into that band, so a door on one floor of a core leaves the floors above it free.
+ */
+export function freeStretches(plan: FloorPlan, wall: Wall, skip: string, band?: readonly [number, number]): Array<[number, number]> {
   const length = wallLength(wall)
+  const tall = band !== undefined && wall.through !== undefined && wall.through !== (wall.floor ?? DEFAULT_FLOOR_ID)
+  const within = (o: Opening): boolean => {
+    if (!tall) return true
+    const [low, high] = openingBand(plan, wall, o)
+    return Math.min(high, band[1]) - Math.max(low, band[0]) > tolerance('openingOverrun')
+  }
   const taken = plan.openings
-    .filter((o) => o.wall === wall.id && o.id !== skip)
+    .filter((o) => o.wall === wall.id && o.id !== skip && within(o))
     .map((o): [number, number] => [o.offset, o.offset + o.width])
     .sort((a, b) => a[0] - b[0])
   const free: Array<[number, number]> = []
@@ -519,7 +529,8 @@ export function changeOpening(survey: Survey, id: string, request: OpeningChange
     offset = keep === 'start' ? opening.offset : keep === 'end' ? opening.offset + opening.width - width : opening.offset + (opening.width - width) / 2
   }
 
-  const free = freeStretches(plan, onto, id)
+  // LVL-38: on a wall through floors, only the openings at its height take up the wall.
+  const free = freeStretches(plan, onto, id, moving ? undefined : openingBand(plan, wall, { sill, height, floor: opening.floor }))
   const fits = free.some(([lo, hi]) => offset >= lo - tolerance('joint') && offset + width <= hi + tolerance('joint'))
   if (!fits) {
     const room = free.filter(([lo, hi]) => hi - lo >= width - tolerance('joint'))

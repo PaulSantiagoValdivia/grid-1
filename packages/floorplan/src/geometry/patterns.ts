@@ -19,6 +19,12 @@
  * On a floor above, each opening stands where it stands on the pattern's wall, on the wall of that
  * floor in the same line (its body over the pattern wall's) that holds its whole width; its offset is
  * measured from that wall's own start. Offsets are kept to the micrometre, as a person writes them.
+ * LVL-38: on a floor the pattern's wall itself rises through (C19), that wall is the one: each
+ * opening stands on it at the same place, its sill raised to that floor's level, and openings on one
+ * wall through floors overlap only where they share a stretch of it at the same height.
+ *
+ * The openings that name a floor (LVL-38) are read first (`withOpeningFloors`), so the plan this
+ * gives holds plain openings only, and says which floors it could not read.
  *
  * Nothing is dropped in silence: a pattern that names a wall the plan does not have, that does not
  * fit, or whose openings would overlap another opening, take an id already taken, or find no wall
@@ -39,6 +45,7 @@ import { wallLength, wallPointAt } from './wall'
 import { curveFault, wallCurve } from './arc'
 import { english, name, num, said, type Said, type Value } from '../messages/say'
 import { groupedNum, withSaid } from './issueWords'
+import { floorRise, hasOpeningFloors, withOpeningFloors } from './openingFloors'
 
 /** What expanding a plan's patterns gives. */
 export interface PatternExpansion {
@@ -180,13 +187,13 @@ function placementsOf(plan: FloorPlan, pattern: OpeningPattern, floorIds: readon
   const { type, width, sill, height, hinge, swing, kind, opens } = pattern.opening
   // A wall above that runs the other way has its ends and faces the other way round: the handing is
   // turned with it, so each door hangs from the same jamb and opens to the same side (CNT-14).
-  const make = (id: string, wall: string, offset: number, reversed = false): Opening => ({
+  const make = (id: string, wall: string, offset: number, reversed = false, rise = 0): Opening => ({
     id,
     wall,
     type,
     offset: written(offset),
     width,
-    sill,
+    sill: rise === 0 ? sill : written(sill + rise),
     height,
     ...(hinge === undefined ? {} : { hinge: reversed ? (hinge === 'start' ? 'end' : 'start') : hinge }),
     ...(swing === undefined ? {} : { swing: reversed ? (swing === 'left' ? 'right' : 'left') : swing }),
@@ -206,6 +213,12 @@ function placementsOf(plan: FloorPlan, pattern: OpeningPattern, floorIds: readon
         ? said('issue.pattern/unknown-floor', { pattern: label(pattern), floor: name(floor) })
         : said('issue.pattern/unknown-floor.near', { pattern: label(pattern), floor: name(floor), near: name(near) })
       issues.push(problem(pattern, 'pattern/unknown-floor', sentence))
+      continue
+    }
+    // LVL-38: a floor the pattern's own wall rises through holds its openings on that wall.
+    const rise = floorRise(plan, base, floor)
+    if (rise !== null) {
+      offsets.forEach((offset, i) => out.push({ pattern, opening: make(`${pattern.id}-${floor}-${i + 1}`, base.id, offset, false, rise) }))
       continue
     }
     const walls = wallsOnFloor(plan, floor)
@@ -237,12 +250,15 @@ function placementsOf(plan: FloorPlan, pattern: OpeningPattern, floorIds: readon
  * The plan with its opening patterns expanded into plain openings, and what could not be placed.
  * A plan with no patterns is given back as it is. See the module's header for the rules.
  */
-export function expandPatterns(plan: FloorPlan): PatternExpansion {
+export function expandPatterns(stated: FloorPlan): PatternExpansion {
+  // LVL-38: the openings that name a floor, read first into plain openings.
+  const floored = withOpeningFloors(stated)
+  const plan = floored.plan
   const patterns = plan.patterns
-  if (patterns === undefined) return { plan, issues: [], placed: new Map() }
+  if (patterns === undefined) return { plan, issues: [...floored.issues], placed: new Map() }
   const { patterns: _taken, ...rest } = plan
   void _taken
-  const issues: Issue[] = []
+  const issues: Issue[] = [...floored.issues]
   const placed = new Map<string, string[]>()
   if (patterns.length === 0) return { plan: rest as FloorPlan, issues, placed }
 
@@ -254,9 +270,13 @@ export function expandPatterns(plan: FloorPlan): PatternExpansion {
   }
   const taken = new Set<string>()
   for (const list of [plan.walls, plan.rooms, plan.openings, plan.items ?? [], plan.stairs ?? [], patterns]) for (const part of list) taken.add(part.id)
-  // Each wall's openings so far, as spans along it, for the overlap check.
-  const spans = new Map<string, { id: string; from: number; to: number }[]>()
-  for (const o of plan.openings) spans.set(o.wall, [...(spans.get(o.wall) ?? []), { id: o.id, from: o.offset, to: o.offset + o.width }])
+  // Each wall's openings so far, as spans along it (and up it, from the wall's foot), for the
+  // overlap check.
+  const spans = new Map<string, { id: string; from: number; to: number; low: number; high: number }[]>()
+  const span = (o: Opening) => ({ id: o.id, from: o.offset, to: o.offset + o.width, low: o.sill, high: o.sill + o.height })
+  for (const o of plan.openings) spans.set(o.wall, [...(spans.get(o.wall) ?? []), span(o)])
+  // LVL-5 (C19), LVL-38: a wall through floors holds an opening on each floor, one over another.
+  const tall = new Set(plan.walls.filter((w) => w.through !== undefined && w.through !== floorOf(w)).map((w) => w.id))
 
   const over = tolerance('openingOverrun')
   const added: Opening[] = []
@@ -275,13 +295,17 @@ export function expandPatterns(plan: FloorPlan): PatternExpansion {
         continue
       }
       const on = spans.get(opening.wall) ?? []
-      const hit = on.find((s) => Math.min(s.to, opening.offset + opening.width) - Math.max(s.from, opening.offset) > over)
+      const hit = on.find(
+        (s) =>
+          Math.min(s.to, opening.offset + opening.width) - Math.max(s.from, opening.offset) > over &&
+          (!tall.has(opening.wall) || Math.min(s.high, opening.sill + opening.height) - Math.max(s.low, opening.sill) > over)
+      )
       if (hit !== undefined) {
         issues.push(problem(pattern, 'pattern/overlaps-opening', said('issue.pattern/overlaps-opening', { pattern: label(pattern), opening: name(opening.id), other: name(hit.id), wall: name(opening.wall) })))
         continue
       }
       taken.add(opening.id)
-      spans.set(opening.wall, [...on, { id: opening.id, from: opening.offset, to: opening.offset + opening.width }])
+      spans.set(opening.wall, [...on, span(opening)])
       added.push(opening)
       list.push(opening.id)
     }
@@ -291,5 +315,13 @@ export function expandPatterns(plan: FloorPlan): PatternExpansion {
 
 /** The plan with its patterns expanded, and nothing else: `expandPatterns(plan).plan`. */
 export function withPatterns(plan: FloorPlan): FloorPlan {
-  return plan.patterns === undefined ? plan : expandPatterns(plan).plan
+  return plan.patterns === undefined && !hasOpeningFloors(plan) ? plan : expandPatterns(plan).plan
+}
+
+/**
+ * LVL-38: whether a plan has anything `expandPatterns` reads into plain openings: its patterns, or
+ * an opening that names a floor. A reader that skips the expansion for a plan with none asks this.
+ */
+export function needsExpanding(plan: FloorPlan): boolean {
+  return plan.patterns !== undefined || hasOpeningFloors(plan)
 }

@@ -54,7 +54,7 @@ import { itemUseIssues } from './use'
 import { openingPlaceIssues } from './openingPlaces'
 import { kindFits, statedKind } from './openingKinds'
 import { DOOR_KINDS, WINDOW_KINDS } from '../types/floorplan'
-import { expandPatterns } from './patterns'
+import { expandPatterns, needsExpanding } from './patterns'
 import type { PlanState } from './phases'
 import { idsInPhase, phaseClashes, planHasPhases, planInState } from './phases'
 import { roofCover } from './roofCover'
@@ -1402,8 +1402,8 @@ function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions):
     return withTolerances(tolerances, () => validatePlan(plan, index, rest))
   }
   // LVL-8: a plan's opening patterns are checked as the plain openings they expand into, after
-  // what stopped any of them being placed.
-  if (plan.patterns !== undefined) {
+  // what stopped any of them being placed. LVL-38: so are openings that name a floor.
+  if (needsExpanding(plan)) {
     const expanded = expandPatterns(plan)
     const result = validatePlan(expanded.plan, undefined, options)
     return { issues: [...expanded.issues, ...result.issues], broken: result.broken }
