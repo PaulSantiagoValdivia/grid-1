@@ -159,7 +159,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/parking.ts': [10, 'notYet'],
   'packages/cli/src/edit/split.ts': [19, 'notYet'],
   // LVL-21: a stair's receipts and refusals.
-  'packages/cli/src/edit/stairs.ts': [15, 'notYet'],
+  // LVL-35: fifteen more, a curved stair's and a stair kind's receipts, summary and refusals.
+  'packages/cli/src/edit/stairs.ts': [30, 'notYet'],
   // LVL-23: a building's receipts and refusals.
   'packages/cli/src/edit/buildings.ts': [9, 'notYet'],
   'packages/cli/src/edit/buildingEdits.ts': [31, 'notYet'],
@@ -339,7 +340,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-50: grid_set_plan, its description, arguments and refusals.
   'packages/cli/src/mcp/planTool.ts': [21, 'tools'],
   // LVL-21: grid_add_stair and grid_change_stair, their descriptions, arguments and refusals.
-  'packages/cli/src/mcp/stairTools.ts': [28, 'tools'],
+  // LVL-35: six more, the kind, centre, sweep, radius and starts arguments and the descriptions' words for them.
+  'packages/cli/src/mcp/stairTools.ts': [34, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
@@ -544,7 +546,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-36: three more, what roofWingsMost decides.
   // ARE-91: two more, what datumLevel decides.
   // LVL-35: three more, what stairGoingLeast decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [489, 'developer'],
+  // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [495, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -821,6 +824,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/ARE-90.md).
     // and LVL-36 3: what roofWingsMost decides (geometry/tolerances.ts 3), within the ceiling (odd/tasks/LVL-36.md).
     // and ARE-91 1: a second datum with one id (types/floorplan.ts 1) (odd/tasks/ARE-91.md).
+    // and LVL-35 15: a curved stair's and a stair kind's receipts, summary and refusals (edit/stairs.ts 15),
+    // within the ceiling (odd/tasks/LVL-35.md).
     expect(left).toBeLessThanOrEqual(2837)
   })
 
