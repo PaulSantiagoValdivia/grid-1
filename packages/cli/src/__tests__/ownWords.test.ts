@@ -345,6 +345,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/buildingTools.ts': [55, 'tools'],
   // LVL-24: grid_set_levels, its description and arguments.
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
+  // ARE-91: grid_set_datums, its description, arguments and refusals.
+  'packages/cli/src/mcp/datumsTool.ts': [11, 'tools'],
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
@@ -539,7 +541,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-33: four more, what moduleOverlap and moduleJointShort decide.
   // ARE-90: one more, what retainingWallDrawn decides.
   // LVL-36: three more, what roofWingsMost decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [484, 'developer'],
+  // ARE-91: two more, what datumLevel decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [486, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -591,7 +594,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: three more, the schema's refusals of a point thing, an other and bays off a car park.
   // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
   // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
-  'packages/floorplan/src/types/floorplan.ts': [82, 'notYet'],
+  // ARE-91: one more, a second datum with one id.
+  'packages/floorplan/src/types/floorplan.ts': [83, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -814,7 +818,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // refusals (types/floorplan.ts 2) and what retainingWallDrawn decides (geometry/tolerances.ts 1)
     // (odd/tasks/ARE-90.md).
     // and LVL-36 3: what roofWingsMost decides (geometry/tolerances.ts 3), within the ceiling (odd/tasks/LVL-36.md).
-    expect(left).toBeLessThanOrEqual(2836)
+    // and ARE-91 1: a second datum with one id (types/floorplan.ts 1) (odd/tasks/ARE-91.md).
+    expect(left).toBeLessThanOrEqual(2837)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {

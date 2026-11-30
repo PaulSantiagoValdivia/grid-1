@@ -840,6 +840,8 @@ export const CODES = {
   'plan/site-thing-under-building': {},
   'plan/site-thing-past-boundary': {},
   'plan/site-canopy-over-building': {},
+  // ARE-91: a floor whose finished floor is below the person's own flood level.
+  'floor/below-flood-level': {},
   'plan/not-checked-boundary': {
     values: (s): Values => ({ wording: s.notice?.said ?? said('line.plan/not-checked-boundary.says.none') })
   },

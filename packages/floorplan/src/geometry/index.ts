@@ -116,3 +116,5 @@ export * from './massing'
 export * from './storeys'
 export * from './floorToFloor'
 export * from './alike'
+// ARE-91: the site's named datums and each floor's finished floor against them.
+export * from './datums'

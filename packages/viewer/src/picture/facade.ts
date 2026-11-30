@@ -28,6 +28,7 @@ import type { SvgNode } from './svgNode'
 import { el } from './svgNode'
 import type { Language, MessageKey } from '@ongrid/floorplan/messages'
 import { levelMarksBeside, levelSides, type LevelMarkInput } from './levelMarks'
+import { datumLevels, datumLineNodes, datumMarkInputs } from './datumLines'
 import { said } from '@ongrid/floorplan/messages'
 import { ENGLISH_WORDS, drawingText, wordsOf, type DrawingWords } from './words'
 import { METRES, type Display } from '@ongrid/floorplan/types/units'
@@ -100,8 +101,10 @@ export function facadeFraming(facade: Facade): Bounds {
   // VEW-84: room on the left too when a mark stands there.
   const leftRoom = facadeSides(facade).left.length > 0 ? span * LEVEL_ROOM : 0
   // VEW-86: on a profile, the lowest of its points along the line.
-  const min = { x: extent.u0 - run - leftRoom, y: Math.min(facade.ground.level, ...facadeGroundLine(facade, extent.u0 - run, extent.u1 + run).map(([, z]) => z)) - BELOW }
-  const max = { x: extent.u1 + run + span * LEVEL_ROOM, y: extent.top + ABOVE }
+  // ARE-91: and every named datum of the site, above or below the building.
+  const datums = datumLevels(facade)
+  const min = { x: extent.u0 - run - leftRoom, y: Math.min(facade.ground.level, ...datums, ...facadeGroundLine(facade, extent.u0 - run, extent.u1 + run).map(([, z]) => z)) - BELOW }
+  const max = { x: extent.u1 + run + span * LEVEL_ROOM, y: Math.max(extent.top, ...datums) + ABOVE }
   return { min, max, width: max.x - min.x, height: max.y - min.y }
 }
 
@@ -318,6 +321,8 @@ export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, 
   // VEW-84: the ground, each floor, the eaves and ridge or a roof's top and each parapet's top,
   // beside the building on the side each stands, on a datum line back to it, staggered.
   const building = { from: extent.u0, to: extent.u1 }
+  // ARE-91: the site's named datums, a dashed line across the facade at each.
+  if ((facade.datums ?? []).length > 0) nodes.push(el('g', { 'data-part': 'facade-datums' }, datumLineNodes(facade, extent.u0 - run, extent.u1 + run, metresPerPixel, look, lines.width('elevationLevel'))))
   nodes.push(el('g', { 'data-part': 'facade-levels' }, levelMarksBeside(facadeSides(facade, words, units), building, metresPerPixel, look, lines.width('elevationLevel'))))
   nodes.push(textNode(look, extent.u0 - run, -Math.min(facadeGroundAt(facade, extent.u0 - run), facade.ground.level) + metresPerPixel * 18, metresPerPixel, facadeCaption(facade, words), 'facade-caption'))
   return nodes
@@ -333,7 +338,7 @@ function facadeMarkInputs(facade: Facade, words: DrawingWords, units: Display): 
     const said = mark.kind === 'floor' ? `${text} ${names.get(mark.floor ?? '') ?? mark.floor}` : drawingText(words, MARK_WORDS[mark.kind], { level: text })
     const at = mark.kind === 'ground' ? {} : { from: mark.u0, to: mark.u1 }
     return { level, words: said, part: MARK_PARTS[mark.kind], prefer: 'right' as const, ...at, attrs: mark.floor === null ? {} : { 'data-floor': mark.floor } }
-  })
+  }).concat(datumMarkInputs(facade, units))
 }
 
 /** VEW-84: the words of each kind of mark but a floor's, which is its level and its name. */

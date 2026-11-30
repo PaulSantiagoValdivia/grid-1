@@ -14,6 +14,7 @@
 import {
   assumedValues,
   floorOf,
+  floorsBelowFlood,
   itemNameSaid,
   itemNounSaid,
   marksWithNoPart,
@@ -680,7 +681,7 @@ function noticeLine(notice: NotChecked, names: Names, country: string, wayOutNot
 }
 
 /** The stages of a check, by their words (`line.part.stage.*`). */
-type Stage = 'reading' | 'drawing' | 'phases' | 'door' | 'plan' | 'firm' | 'writing' | 'site' | 'orientation' | 'marks' | 'taped' | 'accessible'
+type Stage = 'reading' | 'drawing' | 'phases' | 'door' | 'plan' | 'firm' | 'writing' | 'site' | 'datums' | 'orientation' | 'marks' | 'taped' | 'accessible'
 
 function checkFailed(stage: Stage, error: unknown): ResultLine {
   return line('plan/check-failed', 'not-checked', { kind: 'plan', id: '' }, null, {
@@ -967,6 +968,14 @@ function inspectRead(read: Extract<Read, { plan: FloorPlan }>, inspectOptions: I
               ? said('line.part.siteThing.underPoint')
               : said('line.part.siteThing.underArea', { area: num(areaText(p.amount)) })
       lines.push(line(CODES[p.what], 'worth-a-look', { kind: 'plan', id: '' }, null, { ...blank(label), also: [p.id], floors: names.floors, said: why }))
+    }
+  })
+  // ARE-91: a floor whose finished floor stands below the person's own flood level, by how much.
+  stage('datums', () => {
+    for (const f of floorsBelowFlood(plan)) {
+      const at = names.thingOf('floor', f.floor)
+      const why = said('line.part.belowFlood', { level: num(metresText(f.level)), by: num(metresText(f.below)), datum: name(f.datum.name), flood: num(metresText(f.datum.level)) })
+      lines.push(line('floor/below-flood-level', 'worth-a-look', { kind: 'floor', id: f.floor }, f.floor, { ...blank(at.label), name: at.name, floorName: names.floorName(f.floor), also: [f.datum.id], floors: names.floors, said: why }))
     }
   })
   // CNT-3: a front that names no outside part, and a plan whose y runs down the page.

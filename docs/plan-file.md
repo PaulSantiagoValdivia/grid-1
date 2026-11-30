@@ -542,6 +542,8 @@ and no roof, and a garden wall standing apart carries neither.
 | `site.spotLevels` | VEW-86: the ground's level at points of the plan, each `{ "at": [x, y], "level": m }` in the same datum: one at each corner of the building, or a line of them down a street or across a terrace; two lines a few centimetres apart are a step. With them the ground passes through every stated level (see below). One level at a point; not with `fall`. `grid_set_site` takes `spot_levels` (`"x,y level"` each) |
 | `site.breaklines` | LVL-30: lines the ground bends along, each `{ "points": [[x, y, level], …], "label": "top of bank" }`, two or more points with the ground's level at each, in the same datum: the top of a bank, its toe, a kerb, a lake bed's edge. The ground runs straight along each between its points. Lines may meet at a point but not cross; not with `fall`. `grid_set_site` takes `breaklines` (`"x,y level x,y level …"` each) |
 | `site.pads` | LVL-30: areas of the ground cut or filled flat, each `{ "points": [[x, y], …], "level": m, "label": "house pad" }`, three or more corners in order round it: a house pad on a hillside, a terrace. The ground inside is at its level and runs from its edge to the levels round it. Its edges may meet the breaklines but not cross them; not with `fall`. `grid_set_site` takes `pads` (`"level x,y x,y x,y …"` each) |
+| `site.datums` | ARE-91: the named levels the site is designed against, each `{ "id": "flood", "kind": "flood", "level": m, "name": "Base flood elevation" }`, `kind` one of `street-crown`, `flood`, `grade`, `other`, the level in the same datum: the person's own figures, never a default. Every floor's finished floor is said against them (`grid_measure what=site`), a floor below the highest `flood` datum is noted (`floor/below-flood-level`), and the elevations draw each as a dashed line marked with its level and name. `grid_set_datums` writes them |
+| `site.datumReference` | ARE-91: the person's own survey reference and the ground floor's finished floor in it, `{ "name": "NAVD88", "zero": m }`. It changes only how a level is said: every stored level stays from the ground floor's finished floor |
 | floor `parapet` | Metres the floor's outside walls rise above its roof. Unstated, no parapet |
 | room `void` | The room is open to the floor below: no floor of its own |
 | room `ceiling` | The room has a ceiling, at its `height` (else its storey's). `lowered` lists the zones lower than the rest, each with `points` (its outline, three or more) and `height` (from the room's floor), and an optional `name`. A zone is clipped to its room |
@@ -2477,6 +2479,7 @@ it reaches; nothing outside the walls, such as eaves or steps, is drawn to measu
 | `plan/site-thing-under-building` | One of the site's things stands under the building (WRT-90) |
 | `plan/site-thing-past-boundary` | One of the site's things reaches past the plot's boundary (WRT-90) |
 | `plan/site-canopy-over-building` | A tree's canopy reaches over the building (WRT-90) |
+| `floor/below-flood-level` | A floor's finished floor is below the highest flood level the person named in `site.datums`, by how much (ARE-91) |
 
 ## The place
 

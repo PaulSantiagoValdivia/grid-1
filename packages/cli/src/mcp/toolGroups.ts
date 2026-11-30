@@ -46,6 +46,7 @@ const NAMED: Readonly<Record<string, ToolGroup>> = {
   grid_set_plan: 'write',
   grid_set_site: 'write',
   grid_change_site: 'write',
+  grid_set_datums: 'write',
   grid_place_trace: 'write',
   grid_set_building: 'write',
   grid_set_levels: 'write',

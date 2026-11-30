@@ -44,6 +44,7 @@ import { setFactsTool } from './factsTool'
 import { setFinishesTool } from './finishesTool'
 import { setTool } from './setTool'
 import { SITE_TOOLS } from './siteTools'
+import { setDatumsTool } from './datumsTool'
 import { CONTEXT_TOOLS } from './contextTools'
 import { setPlanTool } from './planTool'
 import { STAIR_TOOLS } from './stairTools'
@@ -125,6 +126,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...MODULE_TOOLS,
   // CNT-41: the plot, north and the site's things: the ground, never the building.
   ...SITE_TOOLS,
+  // ARE-91: the site's named datums, and floors and pads set against them, after the site's tools.
+  setDatumsTool,
   // CNT-60: party walls and the neighbours round the plan, after the site's tools.
   ...CONTEXT_TOOLS,
   // CNT-50: the plan's name, the site's name and address, its language, units and north, and the floors' names.

@@ -16,6 +16,7 @@ import { FIGURES_HEADING } from '../brief/brief'
 import { northData, northLine } from './facing'
 import { areaText, FT_PER_M, lengthText } from './units'
 import { siteFigureData, siteFigureLine, siteFigures } from './siteFigures'
+import { datumAnswer } from './datums'
 
 export const SITE_RULE =
   'The building is measured from its outside face, the walls\' outer faces of every floor at or above the ground floor, joined into one shape seen from above; a floor below the ground floor is left out, and nothing outside the walls (eaves, steps) is drawn to measure. '
@@ -209,6 +210,9 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
   // ARE-90: the garden's levels.
   const levels = levelsAnswer(plan, display)
   lines.push(...levels.lines)
+  // ARE-91: the site's named datums, and every floor's finished floor against them.
+  const datums = datumAnswer(plan, display)
+  lines.push(...datums.lines)
 
   const data = {
     measures: 'geometry, set against the person\'s own set-backs',
@@ -266,6 +270,7 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
         }),
     ...(water.data.length === 0 ? {} : { water: water.data }),
     ...(levels.data === null ? {} : { levels: levels.data }),
+    ...(datums.data === null ? {} : { datums: datums.data }),
     // LVL-23: only on a plan that names buildings.
     ...(site.buildings === undefined
       ? {}

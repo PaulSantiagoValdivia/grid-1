@@ -86,7 +86,11 @@
  *   line: a bank's top or toe, a kerb) and `site.pads` (an area flat at one level), which the
  *   ground's triangles follow with the spot levels. CNT-50 adds
  *   `site.address` and `site.name`, the site's address and its own name in the person's words:
- *   one line each, kept as written and never looked up or checked against a map. All of them are
+ *   one line each, kept as written and never looked up or checked against a map. ARE-91 adds
+ *   `site.datums`, named levels the site is designed against (a street's crown, the person's own
+ *   design flood level, the grade), each in metres from the ground floor's floor level, and
+ *   `site.datumReference`, the person's own survey reference and that floor's level in it, which
+ *   changes only how a level is said. All of them are
  *   optional and never defaulted, so a plan that states none reads exactly as before (version 1):
  *   it has no north, and its y runs up (C4).
  *
@@ -2407,6 +2411,31 @@ export const GroundPadSchema = z.object({
   label: text('name').optional(),
 })
 
+/**
+ * ARE-91 (C7): the kinds of level a site is designed against: the crown of the street, the design
+ * flood level, the finished grade, or another level the person works to.
+ */
+export const DATUM_KINDS = ['street-crown', 'flood', 'grade', 'other'] as const
+export type DatumKind = (typeof DATUM_KINDS)[number]
+
+/**
+ * ARE-91 (C7): one named level of the site, in the person's own figure: its id, its kind, its level
+ * in metres from the ground floor's finished floor (the datum of every site level) and its name as
+ * the person calls it. Grid never supplies one.
+ */
+export const SiteDatumSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  kind: z.enum(DATUM_KINDS),
+  level: finite(),
+  name: text('name').pipe(z.string().min(1)).optional(),
+})
+
+/** ARE-91 (C7): the person's own survey reference ("NAVD88") and the ground floor's finished floor in it. */
+export const DatumReferenceSchema = z.object({
+  name: text('name').pipe(z.string().min(1)),
+  zero: finite(),
+})
+
 /** LVL-30: whether two pieces of line cross each other at a point inside both (touching at an end is not crossing). */
 function piecesCross(a: readonly [number, number], b: readonly [number, number], c: readonly [number, number], d: readonly [number, number]): boolean {
   const side = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
@@ -2486,7 +2515,11 @@ export function boundaryEdgeCount(points: readonly (readonly [number, number])[]
  *
  * CNT-50: `address` and `name`, the site's address and its own name ("Harbour House") as the
  * person gives them, free text kept as written. Grid never looks an address up: `latitude` and
- * `longitude` are the only place on the earth it reads.
+ * `longitude` are the only place on the earth it reads. *
+ * ARE-91: `datums`, the named levels the site is designed against (`SiteDatumSchema`), in the same
+ * datum, and `datumReference`, the person's own reference with the ground floor's finished floor in
+ * it, which changes only how a level is said. Grid sets each floor's finished floor against them
+ * (`geometry/datums.ts`) and checks nothing against a code.
  */
 export const SiteSchema = z
   .object({
@@ -2525,6 +2558,9 @@ export const SiteSchema = z
     // LVL-30: breaklines and level pads, the ground's shape with the spot levels.
     breaklines: z.array(BreaklineSchema).min(1).max(BOUNDARY_MAX).optional(),
     pads: z.array(GroundPadSchema).min(1).max(BOUNDARY_MAX).optional(),
+    // ARE-91: the named levels the site is designed against, and the person's own reference.
+    datums: z.array(SiteDatumSchema).min(1).max(BOUNDARY_MAX).optional(),
+    datumReference: DatumReferenceSchema.optional(),
   })
   .superRefine((site, ctx) => {
     const say = (path: (string | number)[], message: string): void => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message })
@@ -2599,6 +2635,12 @@ export const SiteSchema = z
     site.water?.forEach((water, i) => {
       if (ids.has(water.id)) say(['water', i, 'id'], 'is the id of another of the site\'s things or water: give each its own')
       ids.add(water.id)
+    })
+    // ARE-91: each datum its own id.
+    const datumIds = new Set<string>()
+    site.datums?.forEach((datum, i) => {
+      if (datumIds.has(datum.id)) say(['datums', i, 'id'], 'is the id of another datum: give each its own')
+      datumIds.add(datum.id)
     })
   })
 

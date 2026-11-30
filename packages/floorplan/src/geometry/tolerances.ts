@@ -1092,6 +1092,16 @@ export const TOLERANCES = {
       'set against the other as a floor below it.',
     basis: own
   },
+  // ── Named site datums (ARE-91) ───────────────────────────────────────────────────────────
+  datumLevel: {
+    kind: 'tolerance',
+    value: 0.005,
+    unit: 'm',
+    decides:
+      'A floor whose finished floor stands closer than this to a named datum of the site is at ' +
+      'it: it is not said to be below the person\'s flood level.',
+    basis: own
+  },
   sameFootprintShare: {
     kind: 'tolerance',
     value: 0.25,
