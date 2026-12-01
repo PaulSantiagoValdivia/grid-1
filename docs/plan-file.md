@@ -203,7 +203,8 @@ the edge, chosen per person:
 
 - **Reading.** Every length a tool or `grid edit` takes is a number in metres, or text with its
   unit: `3.81`, `3.81 m`, `381 cm`, `3810 mm`, `12'6"`, `12' 6"`, `12'-6"`, `12 ft 6 in`, `150"`,
-  `6 1/2"`. With the call's `decimal` set to `comma` (`--decimal comma`), `3,81` is 3.81 m; without
+  `6 1/2"`, and in shaku or ken (ARE-109): `9 shaku`, `9shaku`, `9尺`, `3 ken`, `3間` (a shaku is
+  10/33 m, a ken six shaku). With the call's `decimal` set to `comma` (`--decimal comma`), `3,81` is 3.81 m; without
   it, `3,81` is refused with one line that names the decimal comma. A length past Grid's largest,
   or text Grid cannot read, is refused in words, by the argument's name. A plan file that states
   `"units": "mm"` (or `cm`, `ft`, `in`) is read in that unit and written back in metres.
@@ -221,14 +222,19 @@ the edge, chosen per person:
   | Field | Takes | Left out |
   |---|---|---|
   | `length` | `m`, `cm`, `mm` or `ft-in` | `m` |
-  | `area` | `m2` or `ft2` | `ft2` with `ft-in`, else `m2` |
+  | `area` | `m2`, `ft2`, `tsubo` (a ken square, 400/121 m²) or `jo` (one mat's floor, by `mat`) | `ft2` with `ft-in`, else `m2` |
+  | `mat` | the mat a jo is counted by (ARE-109): `kyoma` (1.91 × 0.955 m), `chukyoma` (1.82 × 0.91 m), `edoma` (1.76 × 0.88 m), `danchi` (1.70 × 0.85 m), `listing` (1.62 m², as Japanese property listings count a jo), or the square metres one mat covers | none: a jo with no mat is read as `m2` |
   | `decimal` | `point` (2.40) or `comma` (2,40) | the language's: `comma` for `es`, else `point` |
   | `language` | any language, as a BCP-47 tag (`en`, `es`, `de`, `pt-BR`): the language Grid writes its own words in (MSG-11, MSG-24, [Languages](languages.md)) | `en` |
   | `words` | the plan's own words for Grid's keys, per language (C32, [below](#grids-words-in-another-language)) | none |
   | `precision` | decimals shown, 0 to 5; in feet and inches, the inch in 2^n parts (0 whole inches, 3 eighths) | 2 for m, 1 for cm, 0 for mm and ft-in |
 
   A call's `units` and `decimal` (`--units`, `--decimal` on `grid draw`) win over the plan's
-  `display`. In feet and inches a length is written `12'-6"` and a sill `48"`; in millimetres,
+  `display`. ARE-109: a call's `units` may also be `shaku` or `ken` (lengths in them, areas in
+  tsubo), or `tsubo` or `jo` (areas only, `jo` by the plan's `mat`, the plan's own lengths); the
+  plan's own `length` stays one of the four above, as rooms text reads it. An answer writes an
+  area in tsubo or jo with its square metres beside it, as `47.7 jo (78.96 m²)`; a room's label
+  writes `12.3 jo`, and a drawing for people adds the square metres. In feet and inches a length is written `12'-6"` and a sill `48"`; in millimetres,
   `2860`. The drawing's room areas and dimensions, and the figures of `grid_areas`,
   `grid_takeoff`, `grid_schedule`, `grid_measure` and `grid_view`, and the sheet's figures,
   tables and drawings, follow the display. The check's report and the edit answers are still in
