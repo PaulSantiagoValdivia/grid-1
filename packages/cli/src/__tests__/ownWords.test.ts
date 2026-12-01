@@ -409,7 +409,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-51: five more, the finish fields.
   // VEW-80: eight more, the geometry fields' descriptions and the refusals of a test, a group and a sum of coordinates.
   // WRT-90: two more, the site thing's kind and bays fields.
-  'packages/cli/src/quantities/query.ts': [60, 'tools'],
+  // ARE-87: three more, the opening kind, opening type and side fields.
+  'packages/cli/src/quantities/query.ts': [63, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   'packages/cli/src/quantities/seats.ts': [4, 'notYet'],

@@ -15,7 +15,7 @@
  *
  * Pure: a survey in, plain data out.
  */
-import { columnDepth, columnFloorIds, columnRise, columnRoom, compareIds, flatOfRoom, floorOf, indexPlan, itemKindDefinition, itemRoom, phaseReading, planFlats, planFloors, planForFloor, roomColumns, roomShapes, siteThingMeasures, soundColumns, tolerance, wallLength } from '@ongrid/floorplan/geometry'
+import { columnDepth, columnFloorIds, columnRise, columnRoom, compareIds, flatOfRoom, floorOf, indexPlan, itemKindDefinition, itemRoom, phaseReading, planDoorTypes, planFacing, planFlats, planFloors, planForFloor, planWindowTypes, roomColumns, roomShapes, siteThingMeasures, soundColumns, tolerance, wallLength } from '@ongrid/floorplan/geometry'
 import { factKey, factOf, factText, type FloorPlan, type FactValue, type Phase, type Room } from '@ongrid/floorplan/types/floorplan'
 import { say } from '@ongrid/floorplan/messages'
 import { likelyId } from '@ongrid/floorplan/types/nearest'
@@ -141,6 +141,9 @@ export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'centroid', type: 'point', unit: 'm', kinds: GEOMETRY_KINDS, from: 'grid', about: 'The middle of its area [x, y], which may lie outside a room that is not convex.' },
   { name: 'clear width', type: 'number', unit: 'm', kinds: ['door', 'opening'], from: 'grid', about: 'What the open door leaves clear, past its open leaf and any fixture in front of it, as grid_measure what=access measures it; a doorless opening\'s free width.' },
   { name: 'glazed', type: 'yes-no', unit: null, kinds: ['wall', 'door', 'window'], from: 'grid', about: 'yes for glass: a window unless its type says not, a door or wall whose type is glazed or of glass.' },
+  { name: 'opening kind', type: 'text', unit: null, kinds: ['door', 'window'], from: 'grid', about: 'The kind of door or window as the plan states it or its type fills it: single, double, sliding, pocket, folding, roller, garage, fixed or high-level; none when it states none. Asked also as door kind or window kind.' },
+  { name: 'opening type', type: 'text', unit: null, kinds: ['door', 'window'], from: 'grid', about: 'The name of the door or window type it takes (its id when the type has no name); none when it takes none. Asked also as door type or window type.' },
+  { name: 'side', type: 'text', unit: null, kinds: OPENINGS, from: 'grid', about: 'The side of the building it faces, as grid_measure what=facing gives it: north, north-east, east and so on; none for an opening not in an outside wall.' },
   { name: 'door state', type: 'text', unit: null, kinds: ['door'], from: 'grid', about: 'Whether it is normally open, closed, automatic or held open, as the fact door state the person sets with grid_set_facts gives it.' },
 ]
 
@@ -295,6 +298,13 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
     return found
   }
 
+  // ARE-87: the way each opening in an outside wall faces, worked out once and only when asked.
+  let sides: Map<string, string> | null = null
+  const sideOf = (id: string): string | null => {
+    sides ??= new Map(planFacing(plan, planIndex()).openings.map((o) => [o.opening, o.faces] as const))
+    return sides.get(id) ?? null
+  }
+
   const gridValue = (part: Part, name: string): Value => {
     if (name === 'polygon' || name === 'centre' || name === 'centroid') {
       // VEW-80: of the building after the work; a demolished part has none.
@@ -403,6 +413,14 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
     if (name === 'height') return opening.height
     if (name === 'sill') return opening.sill
     if (name === 'wall') return opening.wall
+    if (name === 'opening kind') return opening.kind ?? null
+    if (name === 'opening type') {
+      const id = opening.type === 'door' ? opening.doorType : opening.type === 'window' ? opening.windowType : undefined
+      if (id === undefined) return null
+      const named = opening.type === 'door' ? planDoorTypes(plan).get(id) : planWindowTypes(plan).get(id)
+      return named?.name ?? id
+    }
+    if (name === 'side') return part.phase === 'demolished' ? null : sideOf(opening.id)
     if (name === 'rooms') {
       const state = part.phase === 'demolished' ? beforeWork() : survey
       const sides = state.facts.openings.get(opening.id)?.sides
@@ -495,13 +513,27 @@ function knownNames(asked: Asked): string[] {
   return [...GRID_FIELDS.map((f) => f.name), ...factInfos(asked).map((f) => f.name)]
 }
 
+/** ARE-87: the words a person asks an opening's kind and type by; `type` alone is a room's. */
+const OPENING_WORDS: Readonly<Record<string, string>> = {
+  [factKey('door kind')]: 'opening kind',
+  [factKey('window kind')]: 'opening kind',
+  [factKey('door type')]: 'opening type',
+  [factKey('window type')]: 'opening type',
+}
+
+/** The field an opening word names, unless a fact of the plan has that name. */
+function openingWord(asked: Asked, wanted: string): string | null {
+  const field = OPENING_WORDS[factKey(wanted)]
+  return field === undefined || factInfos(asked).some((f) => factKey(f.name) === factKey(wanted)) ? null : field
+}
+
 /**
  * The field a question names: one Grid works out by its name, `properties.<name>` for a fact, or
  * a fact by its name. Unknown, it is refused with the nearest name the plan has, never the name sent.
  */
 export function fieldOf(asked: Asked, name: string, argument: string): Field {
   const wanted = name.trim()
-  const grid = GRID_FIELDS.find((f) => f.name === wanted.toLowerCase() || factKey(f.name) === factKey(wanted))
+  const grid = GRID_FIELDS.find((f) => f.name === (openingWord(asked, wanted) ?? wanted.toLowerCase()) || factKey(f.name) === factKey(wanted))
   if (wanted.toLowerCase().startsWith('properties.')) return { from: 'yours', name: wanted.slice('properties.'.length) }
   if (grid !== undefined) return { from: 'grid', info: grid }
   const fact = factInfos(asked).find((f) => factKey(f.name) === factKey(wanted))
