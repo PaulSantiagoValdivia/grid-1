@@ -7,7 +7,7 @@
  * daylight or sun a room gets. The north the directions are from comes first, and a plan that
  * states no north is answered with north as the top of the drawing, said before anything else.
  */
-import { planSunTable, type FloorPlan, type SunRoom, type SunWall } from '@ongrid/floorplan/geometry'
+import { planSunTable, type FloorPlan, type SunRoom, type SunRooflight, type SunWall } from '@ongrid/floorplan/geometry'
 import type { Display } from '@ongrid/floorplan/types/units'
 import { northData, northLine } from './facing'
 import { areaText, lengthText } from './units'
@@ -17,6 +17,7 @@ export const SUN_RULE =
   'This is geometry, not a daylight or sunlight result: this table works out no sun path or shade (give a date, with a time or hours, for where the sun is and the shadows the plan casts), no sky, glass or reflection, and checks no rule. '
   + 'A window wall is a stretch of outside wall with a window in it, and it faces the way of its outside face, turned by the plan\'s north. '
   + 'A window\'s area is its hole in the wall, width by height, with no frame taken off; a door counts with the windows only when its type is glazed, and a doorless opening never. '
+  + 'A roof light is a window in the roof\'s slope: its area is its hole on the slope, width by length as stated, it is set against the floor area beside the windows and never added to them, and it faces the way its slope falls. '
   + 'The floor area is the room\'s net area inside its wall faces. '
   + 'The depth from a window wall is the distance, square to that wall, from its inside face to the farthest point of the room\'s floor.'
 
@@ -54,17 +55,27 @@ export function sunAnswer(plan: FloorPlan, display: Display, room?: string): Sun
     const way = stated ? `faces ${w.faces}` : `faces ${w.faces} if the top of the drawing is north`
     return `Geometry, ${label(r)}, window wall ${q(w.wall)}: ${way} (bearing ${deg(w.bearing)}°); windows ${windows}; the room runs ${L(w.depth)} deep from its inside face.`
   }
+  const lightLine = (r: SunRoom, l: SunRooflight): string => {
+    const way = l.faces === null ? 'on a flat roof' : stated ? `its slope falls ${l.faces} (bearing ${deg(l.bearing!)}°)` : `its slope falls ${l.faces} (bearing ${deg(l.bearing!)}°) if the top of the drawing is north`
+    return `Geometry, ${label(r)}, roof light ${q(l.id)}: ${L(l.width)} wide × ${L(l.length)} along the slope, ${A(l.area)}; ${way}.`
+  }
+  const lightsText = (r: SunRoom): string => {
+    const share = r.rooflightToFloor === null ? 'the room has no floor area to set them against' : `${percent(r.rooflightToFloor)} of the floor area`
+    return `${r.rooflights.length === 1 ? '1 roof light' : `${r.rooflights.length} roof lights`} ${A(r.rooflightArea)}, ${share}`
+  }
   const lines = [northLine(table.facing), SUN_TITLE]
   if (rooms.length === 0) lines.push('Geometry: no room has an outline Grid can measure.')
   for (const r of rooms) {
     if (r.walls.length === 0) {
-      lines.push(`Geometry, ${label(r)}: floor ${A(r.floorArea)}, no window in an outside wall.`)
+      lines.push(`Geometry, ${label(r)}: floor ${A(r.floorArea)}, no window in an outside wall${r.rooflights.length === 0 ? '' : `; ${lightsText(r)}`}.`)
+      for (const l of r.rooflights) lines.push(lightLine(r, l))
       continue
     }
     const ratio = r.windowToFloor === null ? 'the room has no floor area to set them against' : `${percent(r.windowToFloor)} of the floor area`
     const walls = r.walls.length === 1 ? '1 window wall' : `${r.walls.length} window walls`
-    lines.push(`Geometry, ${label(r)}: floor ${A(r.floorArea)}, windows ${A(r.windowArea)}, ${ratio}, in ${walls}.`)
+    lines.push(`Geometry, ${label(r)}: floor ${A(r.floorArea)}, windows ${A(r.windowArea)}, ${ratio}, in ${walls}${r.rooflights.length === 0 ? '' : `; ${lightsText(r)}`}.`)
     for (const w of r.walls) lines.push(wallLine(r, w))
+    for (const l of r.rooflights) lines.push(lightLine(r, l))
   }
 
   const data = {
@@ -87,6 +98,9 @@ export function sunAnswer(plan: FloorPlan, display: Display, room?: string): Sun
         windowArea: round(w.windowArea),
         depth: round(w.depth),
       })),
+      rooflightArea: round(r.rooflightArea),
+      rooflightToFloor: r.rooflightToFloor === null ? null : round(r.rooflightToFloor),
+      rooflights: r.rooflights.map((l) => ({ id: l.id, width: round(l.width), length: round(l.length), area: round(l.area), faces: l.faces, bearing: l.bearing === null ? null : deg(l.bearing) })),
     })),
   }
   return { lines, data, missing: room !== undefined && rooms.length === 0 }

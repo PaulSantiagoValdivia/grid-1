@@ -12,12 +12,23 @@ import { bench, type Bench, type Reply } from './replay/harness'
 
 const flat = JSON.parse(readFileSync(resolve(__dirname, '../../../../floorplan/fixtures/two-bed-flat.json'), 'utf8')) as Record<string, unknown>
 
+const gabledWall = (id: string, start: number[], end: number[]) => ({ id, start, end, thickness: 0.3, kind: 'exterior' })
+/** CMD-103: a 8 m by 6 m room under an east-west gable, a window on the south and two roof lights. */
+const gabled = {
+  name: 'Gabled',
+  floors: [{ id: 'ground', name: 'Ground', level: 0, roof: { shape: 'gable', eaves: 1, ridge: 3.6, ridgeRuns: 'east-west', rooflights: [{ id: 'rl-south', at: [2, 1.5], width: 0.78, length: 1.18 }, { id: 'rl-north', at: [6, 4.5], width: 1, length: 1 }] } }],
+  walls: [gabledWall('s', [0, 0], [8, 0]), gabledWall('e', [8, 0], [8, 6]), gabledWall('n', [8, 6], [0, 6]), gabledWall('w', [0, 6], [0, 0])],
+  rooms: [{ id: 'attic', name: 'Attic', boundary: ['s', 'e', 'n', 'w'], use: 'living' }],
+  openings: [{ id: 'win', wall: 's', type: 'window', offset: 1, width: 1, height: 1, sill: 0.9 }],
+}
+
 let b: Bench
 beforeAll(() => {
   b = bench({
     // North 30° counter-clockwise from the top of the drawing: the south wall looks south-west.
     'flat-north.json': { ...flat, north: 30 },
     'flat.json': flat,
+    'gabled.json': gabled,
   })
 })
 afterAll(() => b.close())
@@ -88,5 +99,16 @@ describe('which rooms get the sun, as a table (grid_measure what=sun)', () => {
     expect(stray.text).toContain('what=sun takes room, date, until, time, hours, utc_offset, areas, not wall.')
     const unknown = await b.call('grid_measure', { plan: 'flat-north.json', what: 'sun', room: 'attic' })
     expect(unknown.isError).toBe(true)
+  })
+
+  it('lists the roof lights over a room with their area against the floor, beside its windows (CMD-103)', async () => {
+    const reply = await ok({ plan: 'gabled.json' })
+    const attic = (reply.data!['answer'] as { rooms: { windowArea: number; rooflightArea: number; rooflightToFloor: number; rooflights: { id: string; area: number; faces: string }[] }[] }).rooms[0]!
+    expect(attic.windowArea).toBe(1)
+    expect(attic.rooflights.map((l) => [l.id, l.faces])).toEqual([['rl-south', 'south'], ['rl-north', 'north']])
+    expect(attic.rooflightArea).toBeCloseTo(0.78 * 1.18 + 1, 3)
+    expect(reply.text).toContain('2 roof lights 1.92 m²')
+    expect(reply.text).toContain('Geometry, "Attic" ("attic"), roof light "rl-south": 0.78 m wide × 1.18 m along the slope, 0.92 m²; its slope falls south (bearing 180°) if the top of the drawing is north.')
+    for (const line of reply.text.split('\n')) expect(approvalWords(line), line).toEqual([])
   })
 })

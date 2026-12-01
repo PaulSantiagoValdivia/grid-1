@@ -1351,6 +1351,7 @@ line of the table starts "Geometry,", after the label and the north.
 | Windows | Each window in that stretch, and each glazed door (VEW-78): its hole in the wall, width by height, and that area, with no frame taken off |
 | Window area against floor area | The windows' areas added up for the room, and that as a share of the room's net floor area (`windowToFloor`, a ratio in the data, a percentage in the text) |
 | Depth | The distance, square to the window wall, from its inside face to the farthest point of the room's floor. An L-shaped room is as deep as the leg that runs farthest from the wall |
+| Roof lights | CMD-103: each roof light of the floor's roof whose middle is over the room: its width by its length along the slope as stated, that area, and the way its slope falls (none on a flat roof). Their total is set against the room's net floor area beside the windows' (`rooflightToFloor`, `rooflights` in the data) and never added to them. A roof light across a ridge or outside the roof is left out; `grid_check` names it |
 
 North is read from the plan as `what=facing` reads it. A plan that states no north is answered
 with north as the top of the drawing, and the line after the label says so first; each window

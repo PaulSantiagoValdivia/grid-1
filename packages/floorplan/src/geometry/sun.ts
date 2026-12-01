@@ -18,16 +18,25 @@
  *   farthest point of the room's floor. The farthest point of an outline from a line is one of
  *   its corners, so it is the greatest of the corners' distances.
  *
+ * - CMD-103: a roof light (`rooflights` of a floor's roof, LVL-6) belongs to the room on its floor
+ *   whose floor holds its middle on the plan. Its area is its hole in the roof, width by length
+ *   along the slope as stated, and it is set against the same net floor area, beside the windows
+ *   and never added to them. It faces the way its slope falls; a flat roof's faces none. One
+ *   that lies wholly on no plane of the roof, or over no room, is left out (the check names it).
+ *
  * Pure: no DOM, no network.
  */
 import type { FloorPlan, Opening, PlanIndex } from './plan'
 import { indexPlan } from './plan'
 import { floorOf } from './floors'
-import { planFacing, type CompassPoint, type PlanFacing, type WallFacing } from './orientation'
+import { bearingOf, compassPoint, planFacing, type CompassPoint, type PlanFacing, type WallFacing } from './orientation'
 import { roomFloorArea, tryRoomShape } from './room'
 import { add, dot, scale, sub, type Vec2 } from './vec2'
 import { wallAxis, wallPointAt } from './wall'
 import { openingGlazed } from './partTypes'
+import { planEnvelope } from './envelope'
+import { pointInPolygon } from './innerPoint'
+import { tolerance } from './tolerances'
 
 /** One window in a window wall. */
 export interface SunWindow {
@@ -39,6 +48,19 @@ export interface SunWindow {
   readonly area: number
   /** VEW-78: a glazed door, counted with the windows. Absent for a window. */
   readonly door?: true
+}
+
+/** CMD-103: one roof light over a room. */
+export interface SunRooflight {
+  readonly id: string
+  /** Its size on the slope, in metres, as stated. */
+  readonly width: number
+  readonly length: number
+  /** Width by length, in square metres. */
+  readonly area: number
+  /** The way its slope falls, by the plan's north; null on a flat roof. */
+  readonly bearing: number | null
+  readonly faces: CompassPoint | null
 }
 
 /** One stretch of outside wall with windows in it, behind one room. */
@@ -69,6 +91,12 @@ export interface SunRoom {
   readonly windowToFloor: number | null
   /** Its window walls, clockwise from north. Empty for a room with no window to the outside. */
   readonly walls: readonly SunWall[]
+  /** CMD-103: the roof lights over it, in the order the roof states them. Empty for none. */
+  readonly rooflights: readonly SunRooflight[]
+  /** Their areas added up, in square metres. */
+  readonly rooflightArea: number
+  /** `rooflightArea` over `floorArea`; null for a room with no floor area. */
+  readonly rooflightToFloor: number | null
 }
 
 export interface SunTable {
@@ -91,10 +119,31 @@ function depthFrom(stretch: WallFacing, thickness: number, start: Vec2, outline:
   return outline.reduce((deepest, corner) => Math.max(deepest, dot(sub(corner, face), inward)), 0)
 }
 
+/** CMD-103: every roof light that lies on its roof, with its floor and its middle on the plan. */
+function rooflightsOf(plan: FloorPlan, facing: PlanFacing): { floor: string; at: Vec2; light: SunRooflight }[] {
+  if (!plan.floors?.some((f) => f.roof?.rooflights?.length)) return []
+  return planEnvelope(plan).floors.flatMap((env) =>
+    (env.roof?.rooflights ?? []).map((place) => {
+      const { rooflight, plane } = place
+      const falls = Math.hypot(plane.gx, plane.gy) < tolerance('noSlope') ? null : bearingOf({ x: -plane.gx, y: -plane.gy }, facing.orientation, facing.northUsed)
+      const light: SunRooflight = {
+        id: rooflight.id,
+        width: rooflight.width,
+        length: rooflight.length,
+        area: rooflight.width * rooflight.length,
+        bearing: falls,
+        faces: falls === null ? null : compassPoint(falls)
+      }
+      return { floor: env.floor, at: { x: rooflight.at[0], y: rooflight.at[1] }, light }
+    })
+  )
+}
+
 /** The table of every room with an outline. */
 export function planSunTable(plan: FloorPlan, index: PlanIndex = indexPlan(plan)): SunTable {
   const facing = planFacing(plan, index)
   const rooms: SunRoom[] = []
+  const lights = rooflightsOf(plan, facing)
   for (const room of plan.rooms) {
     const shape = tryRoomShape(room, index)
     if (shape === null || shape.polygon.length < 3) continue
@@ -125,7 +174,9 @@ export function planSunTable(plan: FloorPlan, index: PlanIndex = indexPlan(plan)
     }
     walls.sort((a, b) => a.bearing - b.bearing || (a.wall < b.wall ? -1 : a.wall > b.wall ? 1 : a.from - b.from))
     const windowArea = walls.reduce((sum, w) => sum + w.windowArea, 0)
-    rooms.push({ room: room.id, floor: floorOf(room), floorArea, windowArea, windowToFloor: floorArea > 0 ? windowArea / floorArea : null, walls })
+    const over = lights.filter((l) => l.floor === floorOf(room) && pointInPolygon(l.at, shape.polygon, shape.holes)).map((l) => l.light)
+    const rooflightArea = over.reduce((sum, l) => sum + l.area, 0)
+    rooms.push({ room: room.id, floor: floorOf(room), floorArea, windowArea, windowToFloor: floorArea > 0 ? windowArea / floorArea : null, walls, rooflights: over, rooflightArea, rooflightToFloor: floorArea > 0 ? rooflightArea / floorArea : null })
   }
   return { facing, rooms }
 }

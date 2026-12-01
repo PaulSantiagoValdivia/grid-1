@@ -100,4 +100,56 @@ describe('VEW-78: a glazed door in the sun table', () => {
     const [room] = planSunTable(plan).rooms
     expect(room!.walls.flatMap((w) => w.windows.map((o) => o.id))).toEqual(['patio'])
   })
+
+  describe('roof lights (CMD-103)', () => {
+    /** Two rooms of 4 m by 6 m under one east-west gable, a roof light on each slope over the west room and one over the east. */
+    function gabled(rooflights: Record<string, unknown>[], extra: Record<string, unknown> = {}) {
+      const wall = (id: string, start: number[], end: number[]) => ({ id, start, end, thickness: 0.3, kind: 'exterior' })
+      return parseFloorPlan({
+        floors: [{ id: 'ground', name: 'Ground', level: 0, roof: { shape: 'gable', eaves: 1, ridge: 3.6, ridgeRuns: 'east-west', rooflights } }],
+        walls: [wall('s1', [0, 0], [4, 0]), wall('s2', [4, 0], [8, 0]), wall('e', [8, 0], [8, 6]), wall('n2', [8, 6], [4, 6]), wall('n1', [4, 6], [0, 6]), wall('w', [0, 6], [0, 0]), wall('m', [4, 0], [4, 6])],
+        rooms: [
+          { id: 'west', name: 'West', boundary: ['s1', 'm', 'n1', 'w'], use: 'living' },
+          { id: 'east', name: 'East', boundary: ['s2', 'e', 'n2', 'm'], use: 'bedroom' },
+        ],
+        openings: [{ id: 'win', wall: 's2', type: 'window', offset: 1, width: 1, height: 1, sill: 0.9 }],
+        ...extra,
+      })
+    }
+    const lights = [
+      { id: 'rl-south', at: [2, 1.5], width: 0.78, length: 1.18 },
+      { id: 'rl-north', at: [2, 4.5], width: 0.5, length: 1 },
+      { id: 'rl-east', at: [6, 4.5], width: 0.78, length: 1.18 },
+    ]
+
+    it('gives each room the roof lights over it, their area against its floor, the way each slope falls, and leaves the windows alone', () => {
+      const [west, east] = planSunTable(gabled(lights)).rooms
+      expect(west!.rooflights.map((l) => [l.id, l.area, l.faces])).toEqual([
+        ['rl-south', 0.78 * 1.18, 'south'],
+        ['rl-north', 0.5, 'north'],
+      ])
+      expect(west!.rooflightArea).toBeCloseTo(0.78 * 1.18 + 0.5, 9)
+      expect(west!.rooflightToFloor).toBeCloseTo(west!.rooflightArea / west!.floorArea, 9)
+      expect(west!.walls).toEqual([])
+      expect(west!.windowArea).toBe(0)
+      expect(east!.rooflights.map((l) => l.id)).toEqual(['rl-east'])
+      expect(east!.windowArea).toBe(1)
+      expect(east!.windowToFloor).toBeCloseTo(1 / east!.floorArea, 9)
+    })
+
+    it('turns the way a slope falls by the stated north, and counts none for a plan with no roof light', () => {
+      const [west] = planSunTable(gabled(lights, { north: 90 })).rooms
+      expect(west!.rooflights.map((l) => l.faces)).toEqual(['west', 'east'])
+      const [none] = planSunTable(gabled([])).rooms
+      expect(none!.rooflights).toEqual([])
+      expect(none!.rooflightArea).toBe(0)
+    })
+
+    it('leaves out a roof light that lies across a ridge', () => {
+      const across = { id: 'rl-ridge', at: [2, 3], width: 0.78, length: 1.18 }
+      const [west, east] = planSunTable(gabled([across])).rooms
+      expect(west!.rooflights).toEqual([])
+      expect(east!.rooflights).toEqual([])
+    })
+  })
 })

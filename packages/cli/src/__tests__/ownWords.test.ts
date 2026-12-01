@@ -533,7 +533,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/site.ts': [21, 'notYet'],
   // ARE-106: the sightline's refusals, for the agent.
   'packages/cli/src/quantities/sightline.ts': [4, 'agent'],
-  'packages/cli/src/quantities/sun.ts': [13, 'notYet'],
+  'packages/cli/src/quantities/sun.ts': [20, 'notYet'],
   // CNT-58: the sun's path, the faces it is on, the shares in sun and the shadow plan.
   'packages/cli/src/quantities/sunPath.ts': [36, 'notYet'],
   'packages/cli/src/quantities/takeoff.ts': [11, 'notYet'],
