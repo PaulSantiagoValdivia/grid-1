@@ -22,6 +22,7 @@ import { describeText } from '../describe/card'
 import { planFacts } from '../describe/facts'
 import { projectWithPlace, sitePlace } from '../describe/site'
 import { planAreas, type FloorAreas, type PlanAreas } from '../quantities/areas'
+import { coverGroupsTable } from './coverGroups'
 import { factsText, flatSchedule, openingSchedule, openingTypeSchedule, roomSchedule, scheduleMarkLabels, shownNumber } from '../quantities/schedule'
 import type { AccessMarkLabels, ScheduleMarkLabels } from '@ongrid/floorplan/geometry/drawingMarks'
 import { accessMarkLabels, readAccess, type AccessRead } from '../quantities/accessMarks'
@@ -410,7 +411,9 @@ function clientBodies(loaded: LoadedPlan, words: SheetWords | null, name: string
   const cover: Body = {
     // CNT-50: the site's name and address under the title, or before the words' own paragraphs.
     kind: 'cover', floor: null, topLine: title, title, subtitle: words?.headline ?? place,
-    paragraphs: [...(words?.headline !== undefined && place !== null ? [place] : []), ...(words?.intro ?? [])], figures, table: null, picture: { kind: 'model' },
+    paragraphs: [...(words?.headline !== undefined && place !== null ? [place] : []), ...(words?.intro ?? [])], figures,
+    // ARE-120: a building of mixed use's areas by kind of building or zone, the core apart.
+    table: coverGroupsTable(loaded.plan, areas, units, w), picture: { kind: 'model' },
     notes: [
       ...accessLines(accessNotes, units, w),
       ...(first
