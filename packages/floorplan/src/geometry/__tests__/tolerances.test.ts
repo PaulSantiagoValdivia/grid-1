@@ -97,6 +97,13 @@ describe('the tolerance table', () => {
       usePassageWidth: 0.9,
       useTurningCircle: 1.5,
       useClearSpace: 0.6,
+      // ARE-105: Grid's own modules a room's floor is tiled with to count the places that fit it.
+      capacityPrayerWidth: 0.6,
+      capacityPrayerDepth: 1.2,
+      capacitySeatWidth: 0.5,
+      capacitySeatDepth: 0.9,
+      capacityDeskWidth: 1.6,
+      capacityDeskDepth: 1.8,
       headroomLow: 1.5,
       headroomFull: 2.2,
       layoutHall: 1.1,

@@ -147,6 +147,12 @@ is not asked whether it was typed in feet.
 | `clinicalCotSideClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's clinical cot entry keeps at each side; the person's own figure wins (CNT-66) |
 | `clinicalCotFootClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's clinical cot entry keeps at its foot; the person's own figure wins (CNT-66) |
 | `pendantZoneClear` | limit | 0.6 m | Grid's own size, not a code figure: the clear floor Grid's pendant zone entry keeps at each side and in front, under the pendant; the person's own figure wins (CNT-66) |
+| `capacityPrayerWidth` | limit | 0.6 m | Grid's own size, not a code figure: how wide one place to pray is, side by side in a row, when `grid_measure what=capacity` counts by Grid's prayer module (ARE-105) |
+| `capacityPrayerDepth` | limit | 1.2 m | Grid's own size, not a code figure: how deep one place to pray is, row behind row, in Grid's prayer module |
+| `capacitySeatWidth` | limit | 0.5 m | Grid's own size, not a code figure: how wide one seat in a row, or one place on a pew, is in Grid's seat module |
+| `capacitySeatDepth` | limit | 0.9 m | Grid's own size, not a code figure: how far one row of seats or pews stands behind the one in front in Grid's seat module |
+| `capacityDeskWidth` | limit | 1.6 m | Grid's own size, not a code figure: how wide one desk is, side by side in a row, in Grid's desk module |
+| `capacityDeskDepth` | limit | 1.8 m | Grid's own size, not a code figure: how deep one desk and the floor its chair takes are, row behind row, in Grid's desk module |
 | `useRaster` | tolerance | 0.02 m | The step of the grid the way through a room is measured on: the widest body is found to within about this |
 | `useRasterCells` | limit | 250000 count | The most points one room's way through is measured on; a bigger room is measured on a coarser grid, and the answer says the step |
 | `farthestPointStep` | tolerance | 0.25 m | The step along each side of a room's outline, between its corners, at which the walk to the nearest way is measured when the room's farthest point is sought: the farthest point is found to within about this much |

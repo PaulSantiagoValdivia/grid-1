@@ -1119,6 +1119,62 @@ export const TOLERANCES = {
       'against this, as Grid\'s own indicator, when the person gives none.',
     basis: own
   },
+  // ARE-105: Grid's own modules a room's floor is tiled with to count the places that fit it,
+  // when the person names one instead of giving their own width and depth. Never an occupancy.
+  capacityPrayerWidth: {
+    kind: 'limit',
+    value: 0.6,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How wide one place to pray is, side by side in a row, ' +
+      'when the places that fit a room are counted by Grid\'s prayer module.',
+    basis: own
+  },
+  capacityPrayerDepth: {
+    kind: 'limit',
+    value: 1.2,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How deep one place to pray is, row behind row, when ' +
+      'the places that fit a room are counted by Grid\'s prayer module.',
+    basis: own
+  },
+  capacitySeatWidth: {
+    kind: 'limit',
+    value: 0.5,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How wide one seat in a row, or one place on a pew, is ' +
+      'when the places that fit a room are counted by Grid\'s seat module.',
+    basis: own
+  },
+  capacitySeatDepth: {
+    kind: 'limit',
+    value: 0.9,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How far one row of seats or pews stands behind the one ' +
+      'in front when the places that fit a room are counted by Grid\'s seat module.',
+    basis: own
+  },
+  capacityDeskWidth: {
+    kind: 'limit',
+    value: 1.6,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How wide one desk is, side by side in a row, when the ' +
+      'places that fit a room are counted by Grid\'s desk module.',
+    basis: own
+  },
+  capacityDeskDepth: {
+    kind: 'limit',
+    value: 1.8,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How deep one desk and the floor its chair takes are, ' +
+      'row behind row, when the places that fit a room are counted by Grid\'s desk module.',
+    basis: own
+  },
   // CNT-66: the clear zones Grid's clinical library entries keep, read once into the entries.
   clinicalBedSideClear: {
     kind: 'limit',
