@@ -1689,7 +1689,10 @@ const SITE_THING_LAYERS: Readonly<Record<SiteThingKind, DxfCategory>> = {
   'retaining-wall': 'fences',
   light: 'notes',
   'assembly-point': 'notes',
-  other: 'notes'
+  other: 'notes',
+  // ARE-89: a lane as a path, a marking with the paths' lines.
+  lane: 'paths',
+  marking: 'paths'
 }
 
 /**

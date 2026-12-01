@@ -269,7 +269,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: two more, grid_measure's levels and its refusal.
   // WRT-90: one more, a site thing measured that cannot be drawn.
   // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
-  'packages/cli/src/mcp/readTools.ts': [444, 'tools'],
+  // ARE-89: three more, grid_measure's vehicle and gap and the refusal of from without to for lanes.
+  'packages/cli/src/mcp/readTools.ts': [447, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -319,7 +320,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: seven more, a pond's or lake's arguments in grid_change_site.
   // WRT-90: two more, the rest of the ground's kinds and what measures them.
   // LVL-30: five more, the breaklines and pads arguments, their refusals and the tool's words on them.
-  'packages/cli/src/mcp/siteTools.ts': [76, 'tools'],
+  // ARE-89: two more, a lane's direction and vehicle.
+  'packages/cli/src/mcp/siteTools.ts': [78, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -511,7 +513,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-93: four more, the presentation look's posts, shadow and tilt.
   // LVL-30: one more, what groundSplitsMost decides.
   // WRT-92: one more, roomsFaceSkew now also decides the stated thickness between angled faces.
-  'packages/floorplan/src/geometry/tolerances.ts': [468, 'developer'],
+  // ARE-89: two more, what the lanes' vehicle length and gap decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [470, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -773,6 +776,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and CMD-60 1: grid copy's summary (command/main.ts 1) (odd/tasks/CMD-60.md).
     // and CMD-65 19: buildings, flats or rooms moved (edit/move.ts 9) and grid_move (mcp/moveTool.ts 10)
     // (odd/tasks/CMD-65.md).
+    // and ARE-89 7: grid_measure what=lanes's arguments and refusal (mcp/readTools.ts 3), a lane's
+    // direction and vehicle (mcp/siteTools.ts 2) and what their defaults decide (geometry/tolerances.ts 2),
+    // within the ceiling (odd/tasks/ARE-89.md).
     expect(left).toBeLessThanOrEqual(2825)
   })
 

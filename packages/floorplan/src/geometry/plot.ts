@@ -139,6 +139,9 @@ export const SITE_THING_WORDS: Readonly<Record<SiteThingKind, readonly [string, 
   light: ['lighting point', 'lighting points'],
   'assembly-point': ['assembly point', 'assembly points'],
   other: ['other thing', 'other things'],
+  // ARE-89: a vehicle lane and a marking on the ground.
+  lane: ['vehicle lane', 'vehicle lanes'],
+  marking: ['marking', 'markings'],
 }
 
 const finitePair = (p: readonly [number, number]): boolean => Number.isFinite(p[0]) && Number.isFinite(p[1])

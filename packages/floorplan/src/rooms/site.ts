@@ -40,7 +40,7 @@
  *
  * Pure: words in, the plan's `site` and `north` out.
  */
-import { SITE_THING_KINDS, SITE_THING_SHAPES, SiteSchema, type FloorPlan, type Site, type SiteThing, type SiteThingKind } from '../types/floorplan'
+import { SITE_THING_KINDS, SITE_THING_SHAPES, SiteSchema, type FloorPlan, type LaneDirection, type Site, type SiteThing, type SiteThingKind } from '../types/floorplan'
 import { metres, numberOf, pointOf, isPointWord, RoomsStop, type LineWord, type PlainNumbers, PLAIN_METRES } from './words'
 import { GROUND_LINE_WORD, PLINTH_LINE_WORD, SLOPE_LINE_WORD, fallOfWords, groundLineOfWords, plinthOfWords, slopeLines, type GroundWords } from './ground'
 import { english, said } from '../messages/say'
@@ -256,7 +256,8 @@ export function siteEdges(points: readonly P[], streets: readonly (number | { re
 }
 
 /** The things a `site` line may write, and what each takes. */
-const THING_WORDS = new Set(['at', 'width', 'canopy', 'height', 'id', 'bays'])
+// ARE-89: a lane's direction and the length of the vehicle it queues.
+const THING_WORDS = new Set(['at', 'width', 'canopy', 'height', 'id', 'bays', 'direction', 'vehicle'])
 
 /** WRT-90: how a line of each shape is written. */
 const SHAPE_USAGE: Readonly<Record<string, string>> = {
@@ -295,7 +296,8 @@ export function thingOfWords(kind: SiteThingKind, words: readonly LineWord[], at
         const bays = Number(v.text)
         if (!Number.isInteger(bays) || bays < 0) stop(at, english(said('rooms.site.bays', { word: v.text })))
         thing.bays = bays
-      } else thing[w.text as 'width' | 'canopy' | 'height'] = numberOf(v.text, at, plain)
+      } else if (w.text === 'direction') thing.direction = v.text as LaneDirection
+      else thing[w.text as 'width' | 'canopy' | 'height' | 'vehicle'] = numberOf(v.text, at, plain)
       i += 2
     } else stop(at, `'${w.text}' is not understood on a site ${kind} line. ${usage}`)
   }
@@ -566,6 +568,8 @@ function thingLine(thing: SiteThing): string {
   if (thing.canopy !== undefined) words.push(`canopy ${metres(thing.canopy)}`)
   if (thing.height !== undefined) words.push(`height ${metres(thing.height)}`)
   if (thing.bays !== undefined) words.push(`bays ${thing.bays}`)
+  if (thing.direction !== undefined) words.push(`direction ${thing.direction}`)
+  if (thing.vehicle !== undefined) words.push(`vehicle ${metres(thing.vehicle)}`)
   if (!first) words.push(`id ${quote(thing.id)}`)
   if (thing.label !== undefined) words.push(quote(thing.label))
   return words.join(' ')

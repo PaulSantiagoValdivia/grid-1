@@ -51,16 +51,16 @@ export type SitePaints = ReturnType<typeof sitePaints>
 
 /** The order things are drawn in: the ground first, then what stands on it. */
 const ORDER: Readonly<Record<PlanSiteThing['kind'], number>> = {
-  lawn: 0, planting: 0, courtyard: 0, parking: 0, road: 0, street: 0,
+  lawn: 0, planting: 0, courtyard: 0, parking: 0, road: 0, street: 0, lane: 0,
   paving: 0, deck: 0, steps: 0, 'bike-store': 0, pergola: 0, other: 0,
   path: 1, kerb: 1, edging: 1, pool: 2, pond: 2, hedge: 3, tree: 3,
-  fence: 4, 'retaining-wall': 4, gate: 5, light: 6, 'assembly-point': 6,
+  marking: 2, fence: 4, 'retaining-wall': 4, gate: 5, light: 6, 'assembly-point': 6,
 }
 
 /** WRT-90: the fill each kind's shapes take: water, green, a path's or paving's. */
 type FillPaint = 'pool' | 'tree' | 'path' | 'paving'
 const FILL: Readonly<Partial<Record<PlanSiteThing['kind'], FillPaint>>> = {
-  pool: 'pool', pond: 'pool', lawn: 'tree', planting: 'tree', hedge: 'tree', path: 'path', road: 'path', street: 'path', kerb: 'path', edging: 'path',
+  pool: 'pool', pond: 'pool', lawn: 'tree', planting: 'tree', hedge: 'tree', path: 'path', road: 'path', street: 'path', lane: 'path', kerb: 'path', edging: 'path',
 }
 
 function thingNode(thing: PlanSiteThing, paint: SitePaints, mpp: number, index: number): SvgNode {

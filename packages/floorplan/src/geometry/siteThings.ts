@@ -52,6 +52,9 @@ export const SITE_ESTIMATE_OF: Readonly<Record<SiteThingKind, { readonly group: 
   light: null,
   'assembly-point': null,
   other: null,
+  // ARE-89: a lane is paved as a road is; a marking is measured by its length, as a kerb is.
+  lane: { group: 'roads', by: 'area' },
+  marking: { group: 'kerbs', by: 'length' },
 }
 
 /** The groups whose ground is hard: taken off the plot with the building to leave its soft remainder. */
