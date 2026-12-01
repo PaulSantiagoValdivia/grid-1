@@ -7,6 +7,7 @@
  * is written.
  */
 import { REPEAT_MAX, respacedLines, respaceRoomRow, RESPACE_KEEPS, RowRefused, type RespaceKeep, type RoomRowFigures } from '@ongrid/floorplan/rooms'
+import { english, said } from '@ongrid/floorplan/messages'
 import { describeRooms } from '../command/describe'
 import { RoomsRefused, writeRoomsIntoProject } from '../command/write'
 import { asRefusal, listSchema, NUMBER, objectSchema, PLAN_ARG, readPlan, STRING, ToolRefusal, type GridTool } from './toolkit'
@@ -61,8 +62,18 @@ export const respaceRowTool: GridTool = {
     if (done.result.plan === null) throw new ToolRefusal([...lines, ...done.breaks, 'Nothing was written, and the plan is as it was.'].join('\n'))
     try {
       const written = writeRoomsIntoProject(project, done.text, file, { brief: true, dryRun: args['dry_run'] === true })
+      // The write's own answer in short: what was written, the plan before and after, the doors that
+      // join other rooms, the drawing's new problems and what grid_check lists; the rooms are said above.
+      const t = written.toLookAt
+      const short = [
+        written.lines[0]!,
+        ...(written.verdict === null ? [] : [written.verdict]),
+        ...written.doors,
+        ...written.drawingProblems.new.map((p) => `${p.code} ${p.id}: ${p.message}`),
+        english(said('write.toLookAt', { before: t.before, after: t.after, drawingBefore: written.drawingProblems.before, drawingAfter: written.drawingProblems.after })),
+      ]
       return {
-        text: [...lines, ...done.breaks, ...written.lines].join('\n'),
+        text: [...lines, ...done.breaks, ...short].join('\n'),
         data: {
           written: written.written,
           dryRun: written.dryRun,
