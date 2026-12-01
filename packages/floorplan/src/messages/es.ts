@@ -4606,6 +4606,7 @@ export const es: Messages = {
   'sheet.openingTypes.count': '{types} tipos: {doors} puertas, {windows} ventanas',
   // ── After merging main at 90a933b1: HND-11's survey origin in a GLB file ────────────────────
   'drawing.glb.origin': 'Los puntos se cuentan desde el punto ({x}; {y}) del plano; el nodo {node} lleva el modelo hasta allí. La x del plano es la x de glTF, y la y del plano es la -z de glTF.',
+  'drawing.export.glbContents': 'El GLB pesa {bytes} bytes, en metros, con Y hacia arriba. Guarda {nodes} partes ({kinds}) en {materials} materiales, de {min} a {max}, {size} en total (x, y, z).',
   'drawing.approximated.one': 'Grid escribió la curva de {n} parte del plano como tramos rectos en este archivo, a {off} m de la curva como mucho: este archivo no escribe ningún arco ahí. grid check mide la curva real.',
   'drawing.approximated.many': 'Grid escribió la curva de {n} partes del plano como tramos rectos en este archivo, a {off} m de la curva como mucho: este archivo no escribe ningún arco ahí. grid check mide la curva real.',
   'drawing.approximated.group': '{what} ({n}): {names}',

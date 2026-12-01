@@ -32,6 +32,7 @@ import { GENERAL_GUIDANCE_LABEL } from '../rules/types'
 import { english, name, said } from '../../messages/say'
 import { approximationLines, leftOutLines, leftOutSummary, NO_APPROXIMATIONS, type Approximations, type LeftOutPart } from './leftOut'
 import type { GlbFacts, GlbPartFacts } from './glbFacts'
+import { withContents } from './glbContents'
 import { pieceLabel, wallPieces } from './wallPieces'
 import { NO_SURFACES, floorMaterial, openingPartMaterial, wallMaterial, type PlanMaterial, type StoreySurfaces } from './surfaces'
 import { doorMarker, leafHinge, leafMotion, openAngle, turnAboutUp, type GlbDoorMode, type GlbWallMode, type ViewCamera } from './glbNodes'
@@ -95,6 +96,11 @@ const pad4 = (n: number): number => (n + 3) & ~3
  * zeros. The total length is written after both paddings are known.
  */
 function encodeGlb(document: object, binary: Uint8Array | null): Uint8Array {
+  // VEW-102: the file says what it holds (`asset.extras.gridContents`), its own length included.
+  return packGlb(withContents(document, (made) => packGlb(made, binary).byteLength), binary)
+}
+
+function packGlb(document: object, binary: Uint8Array | null): Uint8Array {
   // VEW-82: the nodes carry the plan's own text (room names, the person's facts). Markup and the
   // characters that turn text round are written as \u escapes: the same strings to any JSON
   // reader, never markup to a tool that reads the file's bytes as text.
