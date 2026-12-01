@@ -435,16 +435,16 @@ class FreeFloor {
         const sideA = this.add({ p: mine.near, zone: this.zoneOfRoom.get(room)! })
         const other = theirs === null ? mine.far : theirs.near
         const gate = this.add({ p: mid(mine.near, other), zone: null })
-        this.link(sideA, gate, w.via)
+        this.connect(sideA, gate, w.via)
         const sides = new Map([[room, sideA]])
         let outside: number | null = null
         if (b !== null) {
           const sideB = this.add({ p: other, zone: this.zoneOfRoom.get(b.facts.id)! })
-          this.link(gate, sideB, w.via)
+          this.connect(gate, sideB, w.via)
           sides.set(b.facts.id, sideB)
         } else if (isDoorway(w.via)) {
           outside = this.add({ p: other, zone: null })
-          this.link(gate, outside, w.via)
+          this.connect(gate, outside, w.via)
         } else {
           // An open side to the outside: walked out of anywhere along it, its middle taken.
           outside = sideA
@@ -464,7 +464,7 @@ class FreeFloor {
     return i
   }
 
-  link(a: number, b: number, via: string): void {
+  connect(a: number, b: number, via: string): void {
     const length = far(this.nodes[a]!.p, this.nodes[b]!.p)
     for (const [x, y] of [[a, b], [b, a]] as const) {
       const list = this.links.get(x) ?? []
