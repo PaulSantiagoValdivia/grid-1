@@ -2,7 +2,7 @@
  * MSG-39: the one line about its language that an answer closes with, for the tool server and for
  * the commands that take `--lang`. A module of its own, importing nothing of either.
  */
-import { DEFAULT_LANGUAGE, hasWording, isLanguage, name, say, type HeardKeys, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, hasWording, isLanguage, languagesGridHas, name, say, type HeardKeys, type Language } from '@ongrid/floorplan/messages'
 
 /**
  * MSG-24: the one line a tool's answer adds when some of Grid's words it printed in a language
@@ -13,7 +13,7 @@ function wordsHint(keys: HeardKeys): string | null {
     const missing = [...said].filter((key) => !hasWording(language, key)).length
     if (missing === 0) continue
     return missing === said.size
-      ? `Grid has no words in ${JSON.stringify(language)} for this plan, so its own words here are in English: grid_words with language ${JSON.stringify(language)} and an output lists them to translate, and writes yours into the plan.`
+      ? `Grid has no words in ${JSON.stringify(language)} for this plan, so its own words here are in English (Grid has words in ${languagesGridHas()}): grid_words with language ${JSON.stringify(language)} and an output lists them to translate, and writes yours into the plan.`
       : `${missing} of the ${said.size} words of Grid's here have no word in ${JSON.stringify(language)} and are in English: grid_words with language ${JSON.stringify(language)} and an output lists them.`
   }
   return null
@@ -29,7 +29,7 @@ const FRAME_KEYS: readonly string[] = ['tool.answer.', 'tool.budget.', 'write.la
  */
 function notInLanguage(language: Language, keys: HeardKeys): string | null {
   if (language === DEFAULT_LANGUAGE || [...(keys.get(language) ?? [])].some((key) => !FRAME_KEYS.some((prefix) => key.startsWith(prefix)))) return null
-  return isLanguage(language) ? say(language, 'tool.answer.inEnglish') : say(language, 'tool.answer.lacked', { language: name(language) })
+  return isLanguage(language) ? say(language, 'tool.answer.inEnglish') : say(language, 'tool.answer.lacked', { language: name(language), languages: languagesGridHas() })
 }
 
 /**
@@ -42,5 +42,5 @@ export function closingLine(language: Language, keys: HeardKeys): string | null 
 
 /** MSG-39: the line for a word that is no language tag: the answer is in English, and the word is named. */
 export function unknownLanguageLine(word: string): string {
-  return say(DEFAULT_LANGUAGE, 'tool.answer.noSuchLanguage', { language: name(word) })
+  return say(DEFAULT_LANGUAGE, 'tool.answer.noSuchLanguage', { language: name(word), languages: languagesGridHas() })
 }

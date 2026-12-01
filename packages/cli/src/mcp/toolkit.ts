@@ -7,7 +7,7 @@
  * what it takes. It never repeats the value it was sent: that is text from the agent, and may
  * be anything (MS-19, T-3).
  */
-import { LANGUAGES, say } from '@ongrid/floorplan/messages'
+import { FILE_LANGUAGES, say } from '@ongrid/floorplan/messages'
 import { GENERAL_GUIDANCE_LABEL, planFloors, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { floorAsked } from '@ongrid/floorplan/geometry/floorAsked'
 import { LengthRefused, readLength } from '@ongrid/floorplan/types/units'
@@ -222,7 +222,7 @@ function argSchema(spec: ArgSpec): Record<string, unknown> {
 /** MSG-30: the text without its first line when that line is the label, in any language Grid words it in. */
 function withoutLabelLine(text: string): string {
   const [first = '', ...rest] = text.split('\n')
-  return LANGUAGES.some((language) => first === say(language, 'label')) ? rest.join('\n') : text
+  return FILE_LANGUAGES.some((language) => first === say(language, 'label')) ? rest.join('\n') : text
 }
 
 /**

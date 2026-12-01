@@ -63,10 +63,10 @@ export function isSaid(value: unknown): value is Said {
   return typeof value === 'object' && value !== null && typeof (value as { key?: unknown }).key === 'string'
 }
 
-const tables: Record<Language, Messages> = { en }
+const tables: Record<Language, Partial<Messages>> = { en }
 
 /** Gives `say` a language's messages: the command loads them when the person asks for the language. */
-export function registerMessages(language: Language, messages: Messages): void {
+export function registerMessages(language: Language, messages: Partial<Messages>): void {
   tables[language] = messages
 }
 
@@ -110,6 +110,7 @@ export function ownWording(language: Language, key: MessageKey): { readonly text
 export async function loadLanguage(language: Language): Promise<void> {
   if (hasMessages(language)) return
   if (language === 'es') registerMessages('es', (await import('./es')).es)
+  if (language === 'zh') registerMessages('zh', (await import('./zh')).zh)
 }
 
 export interface SayOptions {

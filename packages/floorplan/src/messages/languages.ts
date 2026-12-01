@@ -18,6 +18,22 @@ export const LANGUAGES = ['en', 'es'] as const
 export type ShippedLanguage = (typeof LANGUAGES)[number]
 
 /**
+ * MSG-43: the languages Grid ships a partial file for: a first slice of its words (the label, the
+ * drawing's key, the sheet's title block), a draft no person has reviewed. A key the file lacks is
+ * said in English. `LANGUAGES` stays the languages with every key.
+ */
+export const DRAFT_LANGUAGES = ['zh'] as const
+export type DraftLanguage = (typeof DRAFT_LANGUAGES)[number]
+
+/** MSG-43: every language Grid has a file of its words for, whole or in part. */
+export const FILE_LANGUAGES: readonly (ShippedLanguage | DraftLanguage)[] = [...LANGUAGES, ...DRAFT_LANGUAGES]
+
+/** MSG-43: the languages Grid has words for, as a sentence names them: a draft is said to be one. */
+export function languagesGridHas(): string {
+  return [...LANGUAGES, ...DRAFT_LANGUAGES.map((language) => `${language} (a draft, in part)`)].join(', ')
+}
+
+/**
  * MSG-24: a language Grid may write in: the primary subtag of a BCP-47 tag, in lower case (`de`,
  * `pt`, `zh`), as `readLanguage` reads it. The shipped ones have a file; any other is written in
  * the plan's own words for it, else in English.
@@ -33,6 +49,11 @@ export const DEFAULT_LANGUAGE: ShippedLanguage = 'en'
 export const LANGUAGE_STATUS: Readonly<Record<ShippedLanguage, 'source' | 'draft translation, not reviewed' | 'reviewed'>> = {
   en: 'source',
   es: 'draft translation, not reviewed'
+}
+
+/** MSG-43: how far each partial file has been checked: none has been read by a person. */
+export const DRAFT_STATUS: Readonly<Record<DraftLanguage, 'draft translation, not reviewed'>> = {
+  zh: 'draft translation, not reviewed'
 }
 
 /** The decimal mark a shipped language writes when the plan's display does not choose one. */

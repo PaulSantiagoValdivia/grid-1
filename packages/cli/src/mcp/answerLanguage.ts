@@ -8,7 +8,7 @@
  * `ToolContext`, never in the tool's arguments; `readPlan` records the display of the plan the
  * call reads, so a tool that says nothing of language still answers in the plan's.
  */
-import { DEFAULT_LANGUAGE, LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, FILE_LANGUAGES, LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
 import type { ArgSpec, GridTool, ToolContext } from './toolkit'
 
 export const LANGUAGE_ARG_NAME = 'language'
@@ -44,7 +44,7 @@ export function askedAnswerLanguage(value: unknown): Language | null | undefined
 
 /** Every language Grid ships loaded, so a plan's own language can be said with no wait. */
 export async function loadShipped(asked?: Language): Promise<void> {
-  await Promise.all([...LANGUAGES, ...(asked === undefined ? [] : [asked])].map((language) => loadLanguage(language)))
+  await Promise.all([...FILE_LANGUAGES, ...(asked === undefined ? [] : [asked])].map((language) => loadLanguage(language)))
 }
 
 /** Records the display of the plan a call reads (the first it reads). */
