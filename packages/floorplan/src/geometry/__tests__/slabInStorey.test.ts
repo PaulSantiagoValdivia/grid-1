@@ -83,7 +83,7 @@ describe('floors that stand on each other', () => {
 
   it('says nothing for a plan that states no elevation', () => {
     const plan = chalet()
-    const byLevel: FloorPlan = { ...plan, floors: plan.floors!.map(({ elevation: _, ...f }) => f) }
+    const byLevel: FloorPlan = { ...plan, floors: plan.floors!.map((f) => ({ id: f.id, name: f.name, level: f.level })) }
     expect(found(byLevel)).toEqual([])
   })
 })
