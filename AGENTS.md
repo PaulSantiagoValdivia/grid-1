@@ -50,6 +50,9 @@ Notes for agents and people changing this repository.
   their facets or their places along the curve.
   `grids.ts` (WRT-83) writes the structural grids, straight or radial (`grid ... polar`), and
   `columns.ts` sets columns out on their crossings or in a ring once the grids are known.
+  `roomRows.ts` (WRT-96) writes a row of rooms by count (`rooms` lines) as each room's own lines,
+  and `respace.ts` gives a row a new count and says what it breaks (`grid_respace_row`,
+  `packages/cli/src/mcp/roomRowTool.ts`).
 - `packages/floorplan/src/geometry/patterns.ts` (LVL-8): opening patterns (`patterns`, C12 in
   `types/floorplan.ts`) expanded into plain openings (`expandPatterns`, `withPatterns`). Every
   reader expands first (`loadPlan` unless read whole, `inspectPlan`, `exportPlan`, the pictures),
@@ -200,7 +203,7 @@ Notes for agents and people changing this repository.
   `__tests__/toolList.test.ts` holds each list under a ceiling in tokens.
   Every answer goes through `budget.ts` (CMD-39), which keeps it to about 20 KB and adds `whole`
   and, on the reading tools, `page` to every tool's arguments.
-  Each is written once in `readTools.ts`, `writeTools.ts`, `previewTools.ts`, `reportTool.ts`, `seenTool.ts`, `briefTool.ts`, `wordsTool.ts`, `tidyTool.ts`, `fitOutTool.ts`, `copyTool.ts`, `setTool.ts`, `factsTool.ts`, `finishesTool.ts`, `stairTools.ts`, `levelsTool.ts`, `itemTools.ts`, `parkingTools.ts`, `siteTools.ts`, `contextTools.ts`, `planTool.ts`, `traceTool.ts`, `annotateTool.ts`, `versionTools.ts` or `viewTool.ts`; `toolkit.ts` turns its argument list into both the input schema and the
+  Each is written once in `readTools.ts`, `writeTools.ts`, `roomRowTool.ts`, `previewTools.ts`, `reportTool.ts`, `seenTool.ts`, `briefTool.ts`, `wordsTool.ts`, `tidyTool.ts`, `fitOutTool.ts`, `copyTool.ts`, `setTool.ts`, `factsTool.ts`, `finishesTool.ts`, `stairTools.ts`, `levelsTool.ts`, `itemTools.ts`, `parkingTools.ts`, `siteTools.ts`, `contextTools.ts`, `planTool.ts`, `traceTool.ts`, `annotateTool.ts`, `versionTools.ts` or `viewTool.ts`; `toolkit.ts` turns its argument list into both the input schema and the
   check. The measuring is in `src/quantities/` (CNT-9's asking across parts by their fields and
   facts, for `grid_fields`, `grid_find` and `grid_count`, in `query.ts`), the changes in `src/edit/`, the views in
   `src/draw/views.ts`. A 3D picture is taken from one camera record (VEW-3,
