@@ -2382,6 +2382,9 @@ export const en = {
   'tool.schedule.count.bedroom.one': "{count} bedroom",
   'tool.schedule.count.bed': "{count} beds",
   'tool.schedule.count.bed.one': "{count} bed",
+  // ARE-108: a hotel's keys.
+  'tool.schedule.count.key': "{count} keys",
+  'tool.schedule.count.key.one': "{count} key",
   'tool.schedule.count.flat': "{count} flats",
   'tool.schedule.count.flat.one': "{count} flat",
   'tool.schedule.sill': ", sill {sill}",
@@ -2410,6 +2413,10 @@ export const en = {
   'tool.schedule.flats.bedroomsEach': ", {bedrooms} each",
   'tool.schedule.flats.each': ", {area} each on average",
   'tool.schedule.flats.beds': "; {beds}, {area} per bed",
+  // ARE-108: the keys, in all and per type, and the bedrooms left out as staff rooms.
+  'tool.schedule.flats.keys': "Keys: {keys} in {flats}, one per flat unless its type states its keys:",
+  'tool.schedule.flats.keysLine': "{type}: {keys}, {flats} of {each} each, {net} net, {outdoor} outdoor",
+  'tool.schedule.flats.staff': "Not counted as bedrooms, as staff or back-of-house rooms: {rooms}.",
   'tool.schedule.room.noFlat': ", in no flat",
   'tool.schedule.room.flat': ", flat {flat}",
   // CNT-57: a room's room type and tenure in the room schedule.
@@ -5293,6 +5300,8 @@ export const en = {
   // ── SHT-21: a client sheet fitted to the building's kind and size ──────────────────────────────
   'sheet.figure.homes.one': 'home',
   'sheet.figure.homes.many': 'homes',
+  'sheet.figure.keys.one': 'key',
+  'sheet.figure.keys.many': 'keys',
   'sheet.figure.guestRooms.one': 'guest room',
   'sheet.figure.guestRooms.many': 'guest rooms',
   'sheet.figure.beds.one': 'bed',
@@ -5377,6 +5386,7 @@ export const en = {
   'people.per.lettable': 'lettable {area}',
   'people.per.support': 'support {area} (the net of the rooms that hold no bed)',
   'beds.rule': 'Beds are counted from the plan: each bed drawn is one bed, whatever its size, in the room that holds the middle of it, and a bedroom with no bed drawn holds one (each bedroom zone of a room one). Grid\'s own count of what is drawn, not how many people a room may hold.',
+  'keys.rule': 'Keys are counted from the plan\'s flats list: one per flat, or as many as its flat type states (keys), each type with the net area of its flats and the floor of the outdoor spaces they hold. A room used as a staff room, or named or typed as the staff\'s or back of house, is in no count of bedrooms.',
   'people.rule': 'The area per person is each area over the number the person gives for who the building, or the rooms named, is for: their figure, not an occupancy Grid works out. With no figure, the covers and desks counted from the furniture, and the beds counted in the plan once it draws a bed, are used, and said so.',
   'frontage.rest': 'the rest',
   'frontage.rule': 'Frontage zones cut the room\'s floor as drawn by lines parallel to its frontage, every band\'s depth into the room: the bands, then the rest beyond them, add up to the floor. The frontage is the side on the wall named, else on the wall with the most opening width the room opens through, else its longest side on an outside wall. Grid\'s default band depth is {depth} m (20 ft), the depth shops are often zoned by, in {bands} bands; no band is weighted: the bands are measured, not valued. Columns and fixtures are not taken off.',

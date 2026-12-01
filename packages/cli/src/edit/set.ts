@@ -4,8 +4,8 @@
  * stands at 3.4 m" (a floor's `elevation`), "the column is 0.5 m wide". The follow-ups no other
  * edit makes, which agents otherwise made by editing the plan file by hand.
  *
- * The parts are walls, rooms, floors, columns, stairs, ramps, bays and structural grids, named by
- * id; `kind` says which list when an id is in two. A field is one the list's schema names, read
+ * The parts are walls, rooms, floors, columns, stairs, ramps, bays, structural grids and flat types
+ * (ARE-108, a type's keys), named by id; `kind` says which list when an id is in two. A field is one the list's schema names, read
  * from the schema itself, so a field added to the schema can be set with no change here. `set`
  * gives each field its whole value as the file holds it (metres, an object for `arc` or `roof`);
  * `unset` takes fields out. A field another tool sets is refused with that tool, so each change
@@ -21,6 +21,7 @@ import { english, name as sayName, said, type MessageKey } from '@ongrid/floorpl
 import {
   BaySchema,
   ColumnSchema,
+  FlatTypeSchema,
   FloorPlanSchema,
   FloorSchema,
   RampSchema,
@@ -41,7 +42,8 @@ import { EditRefused } from './refused'
 type RawRecord = Record<string, unknown>
 
 /** The kinds of part grid_set changes, by the word the tool takes, with their list in the file. */
-export const SET_KINDS = ['wall', 'room', 'floor', 'column', 'stair', 'ramp', 'bay', 'grid'] as const
+// ARE-108: `flatType`, a flat type's fields (its keys), looked for by its id only when no other part has it or the kind is given.
+export const SET_KINDS = ['wall', 'room', 'floor', 'column', 'stair', 'ramp', 'bay', 'grid', 'flatType'] as const
 export type SetKind = (typeof SET_KINDS)[number]
 
 const LISTS: Readonly<Record<SetKind, 'walls' | 'rooms' | PartList>> = {
@@ -53,6 +55,7 @@ const LISTS: Readonly<Record<SetKind, 'walls' | 'rooms' | PartList>> = {
   ramp: 'ramps',
   bay: 'bays',
   grid: 'grids',
+  flatType: 'flatTypes',
 }
 
 const SCHEMAS: Readonly<Record<SetKind, unknown>> = {
@@ -64,10 +67,11 @@ const SCHEMAS: Readonly<Record<SetKind, unknown>> = {
   ramp: RampSchema,
   bay: BaySchema,
   grid: StructuralGridSchema,
+  flatType: FlatTypeSchema,
 }
 
 /** The words a kind is said with in an answer. */
-const KIND_WORDS: Readonly<Record<SetKind, string>> = { wall: 'wall', room: 'room', floor: 'floor', column: 'column', stair: 'stair', ramp: 'ramp', bay: 'bay', grid: 'structural grid' }
+const KIND_WORDS: Readonly<Record<SetKind, string>> = { wall: 'wall', room: 'room', floor: 'floor', column: 'column', stair: 'stair', ramp: 'ramp', bay: 'bay', grid: 'structural grid', flatType: 'flat type' }
 
 /** The fields another tool sets, by kind (`*` for every kind), and the words that name the tool. */
 const OWN_FIELDS: Readonly<Record<SetKind | '*', Readonly<Record<string, MessageKey>>>> = {
@@ -80,6 +84,7 @@ const OWN_FIELDS: Readonly<Record<SetKind | '*', Readonly<Record<string, Message
   ramp: {},
   bay: {},
   grid: {},
+  flatType: {},
 }
 
 /** The longest value an answer writes out; a longer one is cut short. */
@@ -141,7 +146,10 @@ function recordsOf(plan: FloorPlan, kind: SetKind): RawRecord[] {
 function partsOf(plan: FloorPlan, request: SetRequest): Found[] {
   const found: Found[] = []
   for (const id of new Set(request.parts)) {
-    const hits = SET_KINDS.flatMap((kind) => recordsOf(plan, kind).filter((record) => record['id'] === id).map((read) => ({ kind, id, read })))
+    const hitsOf = (kinds: readonly SetKind[]): Found[] => kinds.flatMap((kind) => recordsOf(plan, kind).filter((record) => record['id'] === id).map((read) => ({ kind, id, read })))
+    // A flat type shares no id space with the parts of the building: it is looked for only when asked, or when nothing else has the id.
+    const parts = hitsOf(SET_KINDS.filter((kind) => kind !== 'flatType'))
+    const hits = request.kind === 'flatType' ? hitsOf(['flatType']) : parts.length === 0 && request.kind === undefined ? hitsOf(['flatType']) : parts
     if (request.kind !== undefined) {
       const hit = hits.find((h) => h.kind === request.kind)
       if (hit !== undefined) {

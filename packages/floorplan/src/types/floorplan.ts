@@ -217,7 +217,8 @@
  *   per flat, the mix by type, the flat's outline on the drawing and the IFC's zones are worked
  *   out from the list (`geometry/flats.ts`), never from the rooms' names. Ids a flat names that
  *   are no room or no type are named and left out of its figures, never refused. Both optional
- *   and never defaulted (version 1).
+ *   and never defaulted (version 1). ARE-108: a type MAY state its `keys`, how many keys a flat
+ *   of it is for a hotel's count; unstated, one.
  *
  * C19 · Walls through floors, and floors that line up (LVL-5, lab VE-9, WR-9)
  *   C5 put every wall on one floor. Reopened: a wall MAY state `through`, the highest floor it rises
@@ -2953,6 +2954,9 @@ export const AccessibleSchema = z.object({
 export const FlatTypeSchema = z.object({
   id: text('id').pipe(z.string().min(1)),
   name: text('name').optional(),
+  // ARE-108: how many keys a flat of the type is (a suite with a lock-off room is two), for a
+  // hotel's or serviced flats' key count; unstated, one. Optional and never defaulted (version 1).
+  keys: z.number().int().min(1).optional(),
 })
 
 /**
