@@ -2239,6 +2239,7 @@ export const es: Messages = {
   'areas.measure.grossExternal.cannotSay': "Un muro compartido con un vecino, o con zonas comunes que el plano no dibuja, cuenta hasta su eje una vez que el plano lo marca como separador; cualquier otro muro cuenta entero, también uno exento.",
   'areas.measure.headroom.name': "Superficie por altura libre",
   'areas.measure.headroom.measures': "La superficie por altura libre es el suelo de cada estancia con al menos {low} m, y con al menos {full} m, de altura sobre él, desde el suelo de la estancia hasta su techo o hasta la cara inferior de la cubierta que indica su planta, lo que quede más bajo.",
+  'areas.measure.headroom.asked': "La superficie por altura libre es el suelo de cada estancia con al menos cada una de estas alturas sobre él: {heights}. La altura se toma desde el suelo de la estancia hasta su techo o hasta la cara inferior de la cubierta que indica su planta, lo que sea más bajo.",
   'areas.measure.headroom.notTakenOff': "Se mide sobre todo el suelo de la estancia: no se descuenta nada de lo que hay en ella, tampoco un pilar, y el suelo bajo una zona de techo rebajado cuenta según la altura de esa zona.",
   'areas.measure.headroom.cannotSay': "El plano no puede decir qué espesor tiene la cubierta ni dónde se cierra una pendiente baja, así que la altura se toma hasta la cara inferior de la cubierta tal como se indica, desde su alero en la línea de los muros exteriores.",
   'areas.measure.outdoor.name': "Superficie exterior",

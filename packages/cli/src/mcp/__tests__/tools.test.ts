@@ -133,8 +133,8 @@ function allowed(property: Record<string, unknown>): boolean {
   if (property['type'] === 'object') return typeof property['properties'] === 'object'
   if (property['type'] === 'array') {
     const items = property['items'] as Record<string, unknown> | undefined
-    // CNT-61: a list of objects says what each holds.
-    return items !== undefined && typeof property['maxItems'] === 'number' && (Array.isArray(items['enum']) || typeof items['pattern'] === 'string' || typeof items['maxLength'] === 'number' || (items['type'] === 'object' && typeof items['properties'] === 'object'))
+    // CNT-61: a list of objects says what each holds; ARE-97: a list of numbers, its range.
+    return items !== undefined && typeof property['maxItems'] === 'number' && (Array.isArray(items['enum']) || typeof items['pattern'] === 'string' || typeof items['maxLength'] === 'number' || (items['type'] === 'object' && typeof items['properties'] === 'object') || (items['type'] === 'number' && typeof items['minimum'] === 'number' && typeof items['maximum'] === 'number'))
   }
   return false
 }

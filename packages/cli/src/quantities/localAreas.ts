@@ -46,8 +46,9 @@ export type LocalAreas =
 /** A room's useful floor: its net, less the floor with under the low headroom band over it. */
 function usefulOf(room: RoomArea): number {
   const net = room.net ?? 0
-  const low = room.headroom?.bands.find((b) => b.height === limit('headroomLow'))
-  return low === undefined ? net : Math.min(net, low.area)
+  // ARE-97: Grid's own low band, whatever bands the call asked for.
+  const low = room.headroom?.bands.find((b) => b.height === limit('headroomLow'))?.area ?? room.headroom?.low
+  return low === undefined ? net : Math.min(net, low)
 }
 
 /** The figures quoted where the plan will be built, or null where Grid has none. */

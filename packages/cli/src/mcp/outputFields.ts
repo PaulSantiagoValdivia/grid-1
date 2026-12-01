@@ -231,6 +231,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   handingSaid: 'What the person said about the handing, as data.',
   heading: 'The heading of the section.',
   headroom: LIST('places short of headroom, each with its height in metres'),
+  headroomHeights: LIST('the heights in metres the area by headroom was given at, lowest first'),
   height: `How tall. ${M}`,
   held: `What was held back. ${COUNT}, or the things.`,
   highlight: LIST('ids to be picked out in the picture'),

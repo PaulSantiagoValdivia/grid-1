@@ -1014,7 +1014,7 @@ export interface RoomHeadroom {
   readonly floor: string
   /** The room's floor area (net, as `roomArea` measures it). */
   readonly area: number
-  /** At least `headroomLow`, then at least `headroomFull`. */
+  /** At least each height asked for, lowest first: `headroomLow`, then `headroomFull`, by default. */
   readonly bands: readonly HeadroomBand[]
   /** The lowest and highest height over its floor. */
   readonly lowest: number
@@ -1023,8 +1023,12 @@ export interface RoomHeadroom {
   readonly underRoof: boolean
 }
 
-/** The headroom bands Grid reports: its own two figures, in metres. */
-export const headroomBands = (): readonly number[] => [limit('headroomLow'), limit('headroomFull')]
+/**
+ * The headroom bands an answer reports, in metres, lowest first: the heights a call asks for (ARE-97),
+ * without repeats, else Grid's own two figures.
+ */
+export const headroomBands = (heights?: readonly number[]): readonly number[] =>
+  heights === undefined || heights.length === 0 ? [limit('headroomLow'), limit('headroomFull')] : [...new Set(heights)].sort((a, b) => a - b)
 
 /**
  * A room's floor by headroom band (LVL-6): how much of it has at least `headroomLow`, and at least
@@ -1033,7 +1037,7 @@ export const headroomBands = (): readonly number[] => [limit('headroomLow'), lim
  * where it states one (then the roof's top, not the storey's, is the most it can be), and under each
  * lowered zone (LVL-4). Null when the room is not in the plan or cannot be drawn.
  */
-export function roomHeadroom(plan: FloorPlan, which: string | Room, index?: PlanIndex): RoomHeadroom | null {
+export function roomHeadroom(plan: FloorPlan, which: string | Room, index?: PlanIndex, bandHeights?: readonly number[]): RoomHeadroom | null {
   const room = typeof which === 'string' ? plan.rooms.find((r) => r.id === which) : which
   if (room === undefined) return null
   const floor = floorOf(room)
@@ -1049,7 +1053,7 @@ export function roomHeadroom(plan: FloorPlan, which: string | Room, index?: Plan
   const zones = loweredZones(room, pieces)
   const area = multiArea(pieces)
 
-  const bands = headroomBands().map((height): HeadroomBand => {
+  const bands = headroomBands(bandHeights).map((height): HeadroomBand => {
     if (cap < height - tolerance('lengthEqual')) return { height, area: 0 }
     let region: MultiPolygon | null = pieces
     if (roof !== null) {

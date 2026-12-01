@@ -2233,6 +2233,7 @@ export const en = {
   'areas.measure.grossExternal.cannotSay': "A wall shared with a neighbour, or with common parts the plan does not draw, counts to its middle once the plan marks it separating; any other wall counts in full, a wall standing apart too.",
   'areas.measure.headroom.name': "Area by headroom",
   'areas.measure.headroom.measures': "Area by headroom is the floor of each room with at least {low} m, and with at least {full} m, of height over it, from the room's floor to its ceiling or to the underside of the roof its floor states, whichever is lower.",
+  'areas.measure.headroom.asked': "Area by headroom is the floor of each room with at least each of these heights over it: {heights}. The height is taken from the room's floor to its ceiling or to the underside of the roof its floor states, whichever is lower.",
   'areas.measure.headroom.notTakenOff': "It is measured on the room's whole floor: nothing standing in the room is taken off, a column neither, and floor under a lowered zone of the ceiling counts by that zone's height.",
   'areas.measure.headroom.cannotSay': "The plan cannot say how deep the roof is built up or where a low slope is boxed in, so the height is taken to the roof's underside as stated, from its eaves on the outside walls' lines.",
   'areas.measure.outdoor.name': "Outdoor area",

@@ -39,6 +39,17 @@ describe('the converted loft by headroom band (VE-5)', () => {
     expect(areas.measures.map((m) => m.measure)).toEqual(['net', 'grossInternal', 'grossExternal', 'headroom'])
   })
 
+  it('gives the bands at the heights asked for, and keeps Grid\'s own low band for the useful area', () => {
+    const areas = planAreas(surveyPlan(plan), { headroom: [2.4, 1.8] })
+    const bed = areas.floors[0]!.rooms.find((r) => r.id === 'bed')!
+    expect(bed.headroom!.bands.map((b) => b.height)).toEqual([1.8, 2.4])
+    expect(bed.headroom!.low!.toFixed(2)).toBe('18.42')
+    expect(areas.headroom!.map((b) => b.height)).toEqual([1.8, 2.4])
+    expect(areas.headroomHeights).toEqual([1.8, 2.4])
+    expect(areas.measures.find((m) => m.measure === 'headroom')!.measures).toContain('1.8 m, 2.4 m')
+    expect(planAreas(surveyPlan(plan)).headroomHeights).toEqual([1.5, 2.2])
+  })
+
   it('gives no bands on a plan that states no roof', () => {
     const areas = planAreas(surveyPlan(parseFloorPlan(JSON.parse(labPlanText(LOFT)))))
     expect(areas.headroom).toBeNull()
@@ -79,6 +90,37 @@ describe('the tools', () => {
     expect(reply.text).toContain('Area by headroom: at least 1.50 m ')
     expect(reply.text).toContain('Area by headroom is the floor of each room with at least 1.5 m, and with at least 2.2 m, of height over it')
     expect((reply.data!['headroom'] as { height: number }[]).map((b) => b.height)).toEqual([1.5, 2.2])
+  })
+
+  // ARE-97: the bands a call asks for, named in the answer.
+  it('grid_areas gives the floor with at least 1.8 m over it when asked, and names the band', async () => {
+    const reply = await b.call('grid_areas', { headroom: [1.8] })
+    expect(reply.isError).toBe(false)
+    const rooms = (reply.data!['floors'] as { rooms: { id: string; headroom?: { bands: { height: number; area: number }[] } }[] }[])[0]!.rooms
+    const bed = rooms.find((r) => r.id === 'bed')!.headroom!.bands
+    expect(bed.map((x) => x.height)).toEqual([1.8])
+    const wide = planAreas(surveyPlan(parseFloorPlan(loftRaw()))).floors[0]!.rooms.find((r) => r.id === 'bed')!.headroom!.bands[0]!.area
+    expect(bed[0]!.area).toBeLessThan(wide)
+    expect(bed[0]!.area).toBeGreaterThan(12.28)
+    expect(reply.data!['headroomHeights']).toEqual([1.8])
+    expect((reply.data!['headroom'] as { height: number }[]).map((x) => x.height)).toEqual([1.8])
+    expect(reply.text).toContain('at least 1.80 m ')
+    expect(reply.text).toContain('each of these heights over it: 1.80 m.')
+    expect(reply.text).not.toContain('at least 2.20 m')
+    expect(reply.text).not.toContain('with at least 1.5 m, and with at least 2.2 m')
+  })
+
+  it('grid_areas sorts the heights and refuses one outside the range', async () => {
+    const reply = await b.call('grid_areas', { headroom: [2.4, 1.8, 1.8] })
+    expect(reply.data!['headroomHeights']).toEqual([1.8, 2.4])
+    const refused = await b.call('grid_areas', { headroom: [0.1] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('headroom takes')
+  })
+
+  it('grid_areas gives the heights Grid reports by default in its data', async () => {
+    const reply = await b.call('grid_areas', {})
+    expect(reply.data!['headroomHeights']).toEqual([1.5, 2.2])
   })
 
   it('grid_takeoff gives the gable roof on plan and on its slope', async () => {
