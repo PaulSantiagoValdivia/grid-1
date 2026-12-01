@@ -265,6 +265,7 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   grid_find: [{ arg: 'plan', call: tool('grid_find', { plan: '@', kind: ['door'] }), given: asIs }],
   grid_count: [{ arg: 'plan', call: tool('grid_count', { plan: '@', kind: ['room'], by: 'use' }), given: asIs }],
   grid_measure: [{ arg: 'plan', call: tool('grid_measure', { plan: '@', what: 'room', room: 'lounge' }), given: asIs }],
+  grid_lots: [{ arg: 'plan', call: tool('grid_lots', { plan: '@' }), given: asIs }],
   grid_view: [
     { arg: 'plan', call: tool('grid_view', { plan: '@', kind: 'plan' }), given: asIs },
     // VEW-62: the picture's own path, written inside the project only.
@@ -525,6 +526,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'out', call: tool('grid_set_datums', { plan: PLAN, datums: ['flood 1 Base flood'], out: '@.json' }), given: (p) => `${p}.json` },
   ],
   // CNT-60: party walls and the buildings round the plan, written into the plan.
+  grid_set_lots: [
+    { arg: 'plan', call: tool('grid_set_lots', { plan: '@', remove: ['L1'] }), given: asIs },
+    { arg: 'out', call: tool('grid_set_lots', { plan: PLAN, rows: [{ prefix: 'L', count: 1, width: 10, depth: 20, at: '0,0' }], out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   grid_set_party_wall: [
     { arg: 'plan', call: tool('grid_set_party_wall', { plan: '@', room: 'kitchen', side: 'east' }), given: asIs },
     { arg: 'out', call: tool('grid_set_party_wall', { plan: PLAN, room: 'kitchen', side: 'east', out: '@.json' }), given: (p) => `${p}.json` },

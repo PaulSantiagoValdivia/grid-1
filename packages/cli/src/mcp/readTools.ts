@@ -183,6 +183,7 @@ import {
   type ToolContext,
   nearestList,
 } from './toolkit'
+import { houseReader } from './houseReader'
 
 const q = (text: string): string => JSON.stringify(text)
 
@@ -1754,8 +1755,8 @@ const kindsOf = (args: Record<string, unknown>): readonly PartKind[] | undefined
 }
 
 function partsWord(kinds: readonly PartKind[] | undefined, n: number): string {
-  const plural: Record<PartKind, string> = { wall: 'walls', door: 'doors', window: 'windows', opening: 'doorless openings', room: 'rooms', floor: 'floors', fixture: 'fixtures', furniture: 'pieces of furniture', point: 'points', column: 'columns', site: 'site things' }
-  const one: Record<PartKind, string> = { wall: 'wall', door: 'door', window: 'window', opening: 'doorless opening', room: 'room', floor: 'floor', fixture: 'fixture', furniture: 'piece of furniture', point: 'point', column: 'column', site: 'site thing' }
+  const plural: Record<PartKind, string> = { wall: 'walls', door: 'doors', window: 'windows', opening: 'doorless openings', room: 'rooms', floor: 'floors', fixture: 'fixtures', furniture: 'pieces of furniture', point: 'points', column: 'columns', site: 'site things', lot: 'lots' }
+  const one: Record<PartKind, string> = { wall: 'wall', door: 'door', window: 'window', opening: 'doorless opening', room: 'room', floor: 'floor', fixture: 'fixture', furniture: 'piece of furniture', point: 'point', column: 'column', site: 'site thing', lot: 'lot' }
   if (kinds !== undefined && kinds.length === 1) return `${n} ${n === 1 ? one[kinds[0]!] : plural[kinds[0]!]}`
   return `${n} part${n === 1 ? '' : 's'}`
 }
@@ -1807,7 +1808,7 @@ const fieldsTool: GridTool = {
   }),
   run(args, context) {
     const { survey } = load(context, args['plan'])
-    const ask = askPlan(survey, { items: true, columns: true, site: true })
+    const ask = askPlan(survey, { items: true, columns: true, site: true, houses: houseReader(context) })
     const kinds = kindsOf(args)
     const counts = PART_KINDS.filter((k) => kinds === undefined || kinds.includes(k)).map((kind) => ({ kind, count: ask.parts.filter((p) => p.kind === kind).length }))
     // CNT-57: the groups the rooms state (room type, tenure, flat type), each with its values.
@@ -1866,7 +1867,7 @@ const findTool: GridTool = {
     // ARE-75: read in a state, it says so, and its view draws that state.
     const state = args['state'] as string | undefined
     return withStateLine(asked(() => {
-      const ask = askPlan(survey, { items: true, columns: true, site: true, stated })
+      const ask = askPlan(survey, { items: true, columns: true, site: true, stated, houses: houseReader(context) })
       const kinds = kindsOf(args)
       const fields = ((args['fields'] as string[] | undefined) ?? []).map((name, i) => fieldOf(ask, name, `fields item ${i + 1}`))
       const found = select(ask, {
@@ -1930,7 +1931,7 @@ const countTool: GridTool = {
     const { survey, stated, floor } = load(context, args['plan'], args['floor'])
     const room = args['room'] === undefined ? undefined : roomArg(stated, args['room'])
     return asked(() => {
-      const ask = askPlan(survey, { items: true, columns: true, site: true, stated })
+      const ask = askPlan(survey, { items: true, columns: true, site: true, stated, houses: houseReader(context) })
       const kinds = kindsOf(args)
       const by = args['by'] === undefined ? null : fieldOf(ask, args['by'] as string, 'by')
       const sums = ((args['sum'] as string[] | undefined) ?? []).map((name, i) => fieldOf(ask, name, `sum item ${i + 1}`))

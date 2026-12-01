@@ -4,6 +4,9 @@
  * its water, a tree its crown and trunk, a fence a fine line and a gate its posts. Never drawn as a
  * wall or a room. Under the rooms, so the building covers what it stands on.
  *
+ * ARE-95: a community's lots, each its outline in a fine line on the ground under everything else,
+ * with its name and its status written in it.
+ *
  * Where each thing is comes from the geometry core (`PlanDrawing.site`); nothing here computes
  * geometry of its own. Colours come from the look (`Look.site`), line widths from its lines
  * (`boundary`, `street`, `site`), so the technical look draws it with its pens.
@@ -43,6 +46,8 @@ export function sitePaints(look: Look, line: LineMetres) {
     shelf: { fill: 'none', stroke: c.poolEdge, 'stroke-width': w('site'), 'stroke-dasharray': line.dash('virtual').map(n).join(' '), 'stroke-linejoin': 'round' } as Attrs,
     tree: { fill: c.treeFill, stroke: c.treeEdge, 'stroke-width': w('site') } as Attrs,
     trunk: { fill: c.treeEdge, stroke: 'none' } as Attrs,
+    // ARE-95: a lot's outline, a fine line in the boundary's colour.
+    lot: { fill: 'none', stroke: c.boundary, 'stroke-width': w('site'), 'stroke-linejoin': 'miter' } as Attrs,
     label: { fill: look.colors.dimensionText, 'font-family': look.colors.font, 'font-size': TEXT_PX.siteLabel, 'text-anchor': 'middle' } as Attrs,
   }
 }
@@ -90,14 +95,16 @@ function thingNode(thing: PlanSiteThing, paint: SitePaints, mpp: number, index: 
 /** The site, as one group: the things, then the street edges and the boundary over them. */
 export function siteNodes(site: PlanSite, paint: SitePaints, mpp: number): SvgNode[] {
   const things = site.things.map((thing, index) => ({ thing, index })).sort((a, b) => ORDER[a.thing.kind] - ORDER[b.thing.kind] || a.index - b.index)
-  // VEW-91: the ponds and lakes first, on the ground: the bank's top, the water, the shelf's edge.
-  const children = (site.water ?? []).map((water) =>
+  // ARE-95: the lots first, the ground the rest stands on.
+  const children = (site.lots ?? []).map((lot) => el('path', { 'data-part': 'site-lot', 'data-id': lot.id, d: closed(lot.ring), ...paint.lot }, [], `lot:${lot.id}`))
+  // VEW-91: the ponds and lakes, on the ground: the bank's top, the water, the shelf's edge.
+  children.push(...(site.water ?? []).map((water) =>
     el('g', { 'data-part': 'site-water', 'data-id': water.id }, [
       ...water.bankTop.map((ring, i) => el('path', { 'data-part': 'water-bank', d: closed(ring), ...paint.bank }, [], `bank:${i}`)),
       el('path', { 'data-part': 'water-surface', d: closed(water.shoreline), ...paint.pool }, [], 'water'),
       ...water.shelfEdge.map((ring, i) => el('path', { 'data-part': 'water-shelf', d: closed(ring), ...paint.shelf }, [], `shelf:${i}`)),
     ], `water:${water.id}`)
-  )
+  ))
   children.push(...things.map(({ thing, index }) => thingNode(thing, paint, mpp, index)))
   site.streets.forEach((edge, i) => children.push(el('path', { 'data-part': 'site-street', d: open(edge), ...paint.street }, [], `street:${i}`)))
   if (site.boundary !== null) children.push(el('path', { 'data-part': 'site-boundary', d: closed(site.boundary), ...paint.boundary }, [], 'boundary'))
@@ -124,5 +131,7 @@ export function siteLabels(site: PlanSite): { readonly id: string; readonly text
     return at === null || thing.label.trim() === '' || SITE_THING_WORDS[thing.kind].includes(thing.label) ? [] : [{ id: thing.id, text: thing.label, at }]
   })
   // VEW-91: a pond's or lake's name, in the middle of its water.
-  return [...(site.water ?? []).filter((w) => w.label.trim() !== '').map((w) => ({ id: w.id, text: w.label, at: w.labelAt })), ...things]
+  // ARE-95: a lot's name, and its status after it when the person gave one.
+  const lots = (site.lots ?? []).map((lot) => ({ id: lot.id, text: lot.status === '' ? lot.label : `${lot.label} · ${lot.status}`, at: lot.labelAt }))
+  return [...lots, ...(site.water ?? []).filter((w) => w.label.trim() !== '').map((w) => ({ id: w.id, text: w.label, at: w.labelAt })), ...things]
 }

@@ -55,8 +55,10 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * ARE-93: edit 100 more, to 27,300, for grid_change_opening's onto_ground and front.
  * LVL-39: edit 100 more, to 27,400, for grid_add_ramp's ends at a stated level or point.
  * CNT-68: edit 100 more, to 27,500, for grid_add_item's shelves and double_sided (shelving runs).
+ * ARE-95: every tool 600 more, to 50,300, and edit 400 more, to 27,900, for grid_set_lots and
+ * grid_lots, the lots of a community.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 49_700, view: 9_000, areas: 7_000, write: 9_000, edit: 27_500 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 50_300, view: 9_000, areas: 7_000, write: 9_000, edit: 27_900 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {

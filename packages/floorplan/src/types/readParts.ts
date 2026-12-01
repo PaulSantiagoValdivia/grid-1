@@ -423,13 +423,13 @@ function readTop(work: Record<string, unknown>, faults: ReadFault<Value>[], mark
     }
     // COD-3: a place Grid does not know is left out alone; the rest of the site is kept. BRF-3:
     // so is any other field of the site, and one street, street name (VEW-88), set-back, thing or
-    // water body (VEW-91), breakline or pad (LVL-30) of its lists.
+    // water body (VEW-91), lot (ARE-95), breakline or pad (LVL-30) of its lists.
     const site = work['site']
     if (field === 'site' && issue.path.length >= 2 && typeof site === 'object' && site !== null && !Array.isArray(site)) {
       const rest = { ...(site as Record<string, unknown>) }
       const [, key, at] = issue.path
       const list = typeof key === 'string' ? rest[key] : undefined
-      if ((key === 'streets' || key === 'streetNames' || key === 'setbacks' || key === 'things' || key === 'water' || key === 'groundEdges' || key === 'breaklines' || key === 'pads') && typeof at === 'number' && Array.isArray(list)) rest[key] = list.filter((_, i) => i !== at)
+      if ((key === 'streets' || key === 'streetNames' || key === 'setbacks' || key === 'things' || key === 'water' || key === 'lots' || key === 'groundEdges' || key === 'breaklines' || key === 'pads') && typeof at === 'number' && Array.isArray(list)) rest[key] = list.filter((_, i) => i !== at)
       else delete rest[String(key)]
       work['site'] = rest
       faults.push({ kind: 'value-left-out', ...said, used: null })
