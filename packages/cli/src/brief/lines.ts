@@ -33,7 +33,9 @@ import { said, say } from '@ongrid/floorplan/messages'
 import { isSiteFigure, siteLimits } from '../quantities/limits'
 import { planSeating, type Seating } from '../quantities/seats'
 import { homeLacks, planHomes, usesInName, type UsualRoom } from '../quantities/homes'
-import { EXACT_FIGURES, FIGURES, FIGURES_HEADING, isSeatingFigure, SEATING_WHATS, type Brief, type FactScope, type FigureWish, type Level, type RoomWish, type SeatingTarget, type SeatingWhat, type Source } from './brief'
+import { EXACT_FIGURES, FIGURES, FIGURES_HEADING, isSeatingFigure, SEATING_WHATS, type Brief, type FactScope, type FigureWish, type Level, type ReachWish, type RoomWish, type SeatingTarget, type SeatingWhat, type Source } from './brief'
+import { routeTable, RouteTableRefused, type RouteTable } from '../quantities/routeTable'
+import { readUse } from '@ongrid/floorplan/types/floorplan'
 
 /** How a line stands: `met`, `missed`, `open` (nothing to measure yet), or `differs` (a size in a room's name). */
 export type BriefState = 'met' | 'missed' | 'open' | 'differs'
@@ -519,6 +521,50 @@ function touchLine(c: Context, wish: Brief['touch'][number]): BriefLine {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// ARE-98: rooms within a walk of others, or of the way out
+
+function reachLines(c: Context, brief: Brief): BriefLine[] {
+  return (brief.reach ?? []).map((wish, i) => ({ ...reachLine(c, wish), where: `reach[${i}]` }))
+}
+
+/** The rooms a reach wish's word means: rooms by name, else the rooms of the use it names. */
+function reachRooms(plan: FloorPlan, word: string): FloorPlan['rooms'] {
+  const named = roomsNamed(plan, word)
+  if (named.length > 0) return named
+  const use = readUse(word)
+  return typeof use === 'string' ? plan.rooms.filter((room) => room.use === use) : []
+}
+
+function reachLine(c: Context, wish: ReachWish): BriefLine {
+  const outside = wish.to.trim().toLowerCase() === 'outside'
+  const words = { from: q(wish.from), to: outside ? say('en', 'route.table.nearestOut') : q(wish.to), within: `${asWritten(wish.within)} m`, asked: askedWord(wish.source) }
+  const figures = { asked: `at most ${asWritten(wish.within)}`, unit: 'm' }
+  if (c.empty) return line('open', wish, 'reach', say('en', 'brief.reach.open', words), figures)
+  const from = reachRooms(c.plan, wish.from).filter((r) => c.survey.byId.has(r.id))
+  const to = outside ? [] : reachRooms(c.plan, wish.to).filter((r) => c.survey.byId.has(r.id))
+  const parts: BriefPart[] = [...from, ...to].map((r) => ({ kind: 'room', id: r.id }))
+  if (from.length === 0 || (!outside && to.length === 0)) {
+    const missing = [from.length === 0 ? q(wish.from) : null, !outside && to.length === 0 ? q(wish.to) : null].filter((x) => x !== null).join(' and ')
+    return line('missed', wish, 'reach', say('en', 'brief.reach.notDrawn', { ...words, missing }), { ...figures, parts })
+  }
+  let table: RouteTable
+  try {
+    table = routeTable(c.survey, { from: { rooms: from.map((r) => r.id) }, to: outside ? { outside: true } : { rooms: to.map((r) => r.id) }, nearest: true, atMost: wish.within })
+  } catch (error) {
+    if (!(error instanceof RouteTableRefused)) throw error
+    return line('open', wish, 'reach', `${say('en', 'brief.reach.open', words)} ${error.message}`, { ...figures, parts })
+  }
+  const measured = table.rows.filter((r) => r.length !== null)
+  const longest = measured[0]
+  const over = table.rows.filter((r) => r.withinYours !== true).map((r) => r.from)
+  const drawn = longest === undefined ? null : n2(longest.length!)
+  const body = longest === undefined
+    ? say('en', 'brief.reach.none', words)
+    : say('en', over.length === 0 ? 'brief.reach.met' : 'brief.reach.missed', { ...words, drawn: drawn!, room: q(roomName(c, longest.from)), count: table.rows.length, over: over.length, rooms: over.slice(0, 12).map((id) => q(roomName(c, id))).join(', ') })
+  return line(longest !== undefined && over.length === 0 ? 'met' : 'missed', wish, 'reach', body, { ...figures, drawn, parts })
+}
+
 interface Via {
   readonly id: string
   /** A door or opening of the plan; false for an open edge (a virtual wall). */
@@ -956,7 +1002,7 @@ export function briefLines(plan: FloorPlan | null, brief: Brief | null): BriefLi
   const c = contextOf(plan ?? { version: '1', units: 'm', walls: [], rooms: [], openings: [] } as unknown as FloorPlan)
   const lines: BriefLine[] = []
   if (brief !== null) {
-    lines.push(...roomLines(c, brief), ...footprintLines(c, brief), ...touchLines(c, brief))
+    lines.push(...roomLines(c, brief), ...footprintLines(c, brief), ...touchLines(c, brief), ...reachLines(c, brief))
     for (const wish of brief.figures) if (!isSiteFigure(wish.figure)) lines.push(...figureLines(c, wish))
     // BRF-4: the person's site limits, measured on the plan as drawn, massing or walls.
     const site = brief.figures.filter((wish) => isSiteFigure(wish.figure))

@@ -331,6 +331,12 @@ export interface Walked {
   readonly through: number
   /** ARE-18: along the stairs on the way, on plan, all of them together; 0 on one floor. */
   readonly onStairs: number
+  /**
+   * ARE-98: the walk's points on the drawing, in order: where it starts, the near and far face of
+   * each doorway (a stair's two ends), and where it ends. Straight between them on the drawing; the
+   * length goes round a room's corners where the straight line would not.
+   */
+  readonly points: readonly Vec2[]
 }
 
 /**
@@ -364,6 +370,8 @@ export function walkRoute(survey: Survey, rooms: readonly string[], vias: readon
   let enter: Vec2 | null = null
   let startPoint: WalkPoint | null = null
   let endPoint: WalkPoint | null = null
+  // ARE-98: each room's way across, from where it comes in to where it leaves.
+  const across: { readonly start: Vec2; readonly leave: Vec2 }[] = []
   const gap = (room: string, reason: WalkGap['reason'], via?: string): WalkAnswer => ({ walked: null, gap: { room, reason, ...(via === undefined ? {} : { via }) } })
   for (let i = 0; i < rooms.length; i++) {
     const room = survey.byId.get(rooms[i]!)
@@ -429,12 +437,17 @@ export function walkRoute(survey: Survey, rooms: readonly string[], vias: readon
     } else if (last && toOutside && enter !== null) {
       endPoint = { point: enter, at: 'outside face of the door' }
     }
-    const across = lengthAcross(room, start, leave)
-    if (across === null) return gap(room.facts.id, 'no line')
-    legs.push({ room: room.facts.id, length: across })
+    const length = lengthAcross(room, start, leave)
+    if (length === null) return gap(room.facts.id, 'no line')
+    legs.push({ room: room.facts.id, length })
+    across.push({ start, leave })
   }
-  return { walked: { start: startPoint!, end: endPoint!, length: legs.reduce((sum, leg) => sum + leg.length, 0) + through + onStairs, legs, through, onStairs }, gap: null }
+  const points: Vec2[] = across.flatMap((a) => [a.start, a.leave])
+  if (endPoint !== null && !samePlace(points.at(-1)!, endPoint.point)) points.push(endPoint.point)
+  return { walked: { start: startPoint!, end: endPoint!, length: legs.reduce((sum, leg) => sum + leg.length, 0) + through + onStairs, legs, through, onStairs, points: points.filter((p, i) => i === 0 || !samePlace(p, points[i - 1]!)) }, gap: null }
 }
+
+const samePlace = (a: Vec2, b: Vec2): boolean => far(a, b) <= tolerance('noLength')
 
 /** `walkRoute`'s length alone: null when it cannot be measured. */
 export function walkedLength(survey: Survey, rooms: readonly string[], vias: readonly string[], toOutside: boolean, stairs: ReadonlyMap<string, StairPassage> = new Map(), ends: RouteEnds = {}): Walked | null {

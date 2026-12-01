@@ -66,6 +66,12 @@ here too, as by every tool, and no brief is written.
   them, and the line names the rooms and gaps that do ("joined through "Reception" by two open
   gaps"). A door anywhere on the way keeps them apart, and the line says so; the outside is never
   a room between.
+- **Rooms within a walk** (`reach`, ARE-98): `from`, a room's name or a use (every room of it),
+  within `within` metres' walk of the nearest room `to` names, by name or use, or of the nearest
+  way out (`"to": "outside"`): "every bedroom within 25 m walk of a staff base". Each room is
+  walked as `grid_measure what=route` walks a route, from its middle; the line says how many are
+  not within the person's figure, the longest walk and from where, and names the rooms over it.
+  It takes `must` or `should`, and is measured after every change like every other wish.
 - **Every wish has a level**: `must`, `should`, or `avoid`, a wish for the drawing not to hold
   it (no garage; the bathroom not next to the kitchen). The footprint and the figures take
   `must` or `should`.
@@ -107,7 +113,7 @@ twice) adds that a total is given by `total_area`.
 
 ## One wish added, removed or changed
 
-ARE-69. Every line names its wish's place in the brief in `where`: `rooms[2]`, `touch[0]`,
+ARE-69. Every line names its wish's place in the brief in `where`: `rooms[2]`, `touch[0]`, `reach[0]`,
 `open[1]`, `footprint`, `figures.door_width` (null on a size read from a room's name). To change
 one wish, `grid_write_brief` takes, in place of `brief` and with no `replace`:
 

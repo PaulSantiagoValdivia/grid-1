@@ -58,8 +58,10 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * ARE-95: every tool 600 more, to 50,300, and edit 400 more, to 27,900, for grid_set_lots and
  * grid_lots, the lots of a community.
  * ARE-97: every tool 100 more, to 50,400, for grid_areas' headroom heights set by the call.
+ * ARE-98: every tool 300 more, to 50,700, for grid_measure's table of routes (many starts to
+ * many targets) and grid_write_brief's reach wish.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 50_400, view: 9_000, areas: 7_000, write: 9_000, edit: 27_900 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 50_700, view: 9_000, areas: 7_000, write: 9_000, edit: 27_900 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {
