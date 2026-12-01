@@ -36,6 +36,7 @@ import { withContents } from './glbContents'
 import { pieceLabel, wallPieces } from './wallPieces'
 import { NO_SURFACES, floorMaterial, openingPartMaterial, wallMaterial, type PlanMaterial, type StoreySurfaces } from './surfaces'
 import { doorMarker, leafMotion, turnAboutUp, type GlbDoorMode, type GlbWallMode, type ViewCamera } from './glbNodes'
+import { colliderBoxes, colliderNodes } from './glbColliders'
 import { doorLeaves } from './doorLeaves'
 import { placementExtras, type Placement } from './placement'
 
@@ -708,6 +709,8 @@ export interface BuildingGlbOptions extends GlbOptions {
   readonly materials?: readonly PlanMaterial[]
   /** VEW-97: where the file's zero is and how big the model is (`resolvePlacement`); left out, the plan's own place and size. */
   readonly placement?: Placement
+  /** VEW-107: true writes each floor's collider boxes (`glbColliders.ts`) as one more group, `colliders_<floor>`. */
+  readonly colliders?: boolean
 }
 
 /**
@@ -844,6 +847,14 @@ export function toBuildingGlb(storeys: readonly GlbStorey[], options: BuildingGl
       if (children.length === 0) continue
       groups.push(at())
       extra.push({ name: nameOf(word, storey.id), children, extras: { gridFloor: storey.id, gridKind: kind } })
+    }
+    // VEW-107: the floor's collider boxes, a group of their own after its kinds', when asked.
+    const boxes = options.colliders === true ? colliderNodes(colliderBoxes(storey.scene, { ...ask, floor: storey.id, ...(storey.facts === undefined ? {} : { facts: storey.facts }) }), nameOf) : []
+    if (boxes.length > 0) {
+      const from = at()
+      extra.push(...boxes)
+      groups.push(at())
+      extra.push({ name: nameOf('colliders', storey.id), children: boxes.map((_, i) => from + i), extras: { gridFloor: storey.id, gridKind: 'collider' } })
     }
     groupsOf.push(groups)
     first += own.length

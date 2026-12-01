@@ -60,6 +60,7 @@ export const EXPORT_OPTIONS: OptionSpecs = {
   // VEW-97: where a GLB's zero is, and how big the model is.
   '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan. A map: the image's lower-left corner as x,y in the plan's metres. Left out, the building's corner less a margin.` },
   '--model-scale': { takesValue: true, help: 'GLB: the size the model is written at, 1:50 or a factor such as 0.02. One root node carries it; the parts keep their true sizes. Left out, 1:1. (--scale is the DXF sheets\' scale.)' },
+  '--colliders': { takesValue: false, help: 'GLB: add a simple box collider for each stretch of wall between its openings and over and under each, each item and each closed door leaf, grouped on each floor as colliders_<floor>.' },
   '--date': { takesValue: true, help: 'IFC: the time stamp to write, a date (2026-01-31) or a time (2026-01-31T09:00:00Z). SOURCE_DATE_EPOCH when left out, else now. The same date gives the same file.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in the format\'s extension. exports/ beside the plan when left out.' },
   // VEW-83: a table as a CSV or XLSX file.
@@ -88,6 +89,8 @@ export interface ExportRequest {
   readonly walls?: string
   /** ARE-117: true writes each floor's walkable floor into a GLB (`--walkable`). */
   readonly walkable?: boolean
+  /** VEW-107: true asks a GLB for its collider boxes (`--colliders`). */
+  readonly colliders?: boolean
   /** CNT-58: a GLB's sun, a moment as `grid_view` takes it ("2026-06-21 18:30"), written as a light named sun. */
   readonly sun?: string
   /** VEW-97: a GLB's origin as given: a word or `x,y`. */
@@ -215,7 +218,7 @@ export function exportShape(request: Pick<ExportRequest, 'roofs' | 'arcSegments'
  * VEW-82: what a GLB is asked to write for its doors and walls. Either is refused for any other
  * format, and a word that is not one of theirs is refused with the ones it may be.
  */
-export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls' | 'walkable'>, format: ExportFormat): { doors?: GlbDoorMode; walls?: GlbWallMode; walkable?: true } {
+export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls' | 'walkable' | 'colliders'>, format: ExportFormat): { doors?: GlbDoorMode; walls?: GlbWallMode; walkable?: true; colliders?: true } {
   const pick = <T extends string>(given: string | undefined, option: string, words: readonly T[]): T | undefined => {
     if (given === undefined) return undefined
     if (format !== 'glb') throw new UsageError(`${option} applies to GLB only: leave it out for this format.`)
@@ -226,7 +229,9 @@ export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls' | 'wal
   const walls = pick(request.walls, '--walls', GLB_WALL_MODES)
   // ARE-117: the walkable floor, for a GLB only.
   if (request.walkable === true && format !== 'glb') throw new UsageError('--walkable applies to GLB only: leave it out for this format.')
-  return { ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(request.walkable === true ? { walkable: true as const } : {}) }
+  // VEW-107: the collider boxes, refused as the doors and walls are for another format.
+  if (request.colliders === true && format !== 'glb') throw new UsageError('--colliders applies to GLB only: leave it out for this format.')
+  return { ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(request.walkable === true ? { walkable: true as const } : {}), ...(request.colliders === true ? { colliders: true as const } : {}) }
 }
 
 /**

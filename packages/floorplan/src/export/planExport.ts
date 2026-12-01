@@ -101,6 +101,8 @@ export interface PlanExportOptions {
   readonly walkable?: boolean
   /** VEW-97: GLB: where the file's zero is and how big the model is, from `resolvePlacement`; the plan's own place and size when left out. */
   readonly placement?: Placement
+  /** VEW-107: GLB: true writes simple collider boxes for the walls between their openings, the items and the closed doors' leaves. */
+  readonly colliders?: boolean
 }
 
 /** CNT-58: the north and place a GLB carries, when the plan states either. */
@@ -269,9 +271,9 @@ function withNorthAndSun(plan: FloorPlan, options: PlanExportOptions): { north?:
 }
 
 /** VEW-82: the GLB's doors, walls and cameras, each only when there is one to say. */
-function glbAsk(plan: FloorPlan, options: PlanExportOptions): { doors?: GlbDoorMode; walls?: GlbWallMode; views?: ReturnType<typeof viewCameras> } {
+function glbAsk(plan: FloorPlan, options: PlanExportOptions): { doors?: GlbDoorMode; walls?: GlbWallMode; views?: ReturnType<typeof viewCameras>; colliders?: true } {
   const views = viewCameras(plan)
-  return { ...(options.doors === undefined ? {} : { doors: options.doors }), ...(options.walls === undefined ? {} : { walls: options.walls }), ...(views.length === 0 ? {} : { views }) }
+  return { ...(options.doors === undefined ? {} : { doors: options.doors }), ...(options.walls === undefined ? {} : { walls: options.walls }), ...(views.length === 0 ? {} : { views }), ...(options.colliders === true ? { colliders: true as const } : {}) }
 }
 
 export function exportPlan(stated: FloorPlan, format: ExportFormat, options: PlanExportOptions): PlanExport {

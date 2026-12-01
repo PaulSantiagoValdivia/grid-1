@@ -98,7 +98,7 @@ export const EXPORT_TOOL_NAME = 'grid_export'
 
 /** The command's messages name its options; a tool names its arguments. */
 function asArguments(message: string): string {
-  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls|walkable|origin)\b/g, '$1').replace(/--model-scale\b/g, 'modelScale')
+  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls|walkable|origin|colliders)\b/g, '$1').replace(/--model-scale\b/g, 'modelScale')
 }
 
 /** What a written file leaves out of the plan, for the agent. */
@@ -145,6 +145,8 @@ const exportTool: GridTool = {
     // VEW-97: where a glb's zero is, and its size.
     origin: { type: 'string', maxLength: 40, description: 'glb only: where the model\'s zero is. plan: the plan\'s own (0, 0), as before; centre or corner: the middle, or the lowest x and y, of the ground floor\'s walls; door: the middle of the widest door in an outside wall of the ground floor; or a point as "x,y" in plan metres. Height 0 is the ground floor\'s level. Written into the root node\'s extras and asset.extras as gridExport. Left out, plan.', examples: ['centre', 'door', '12.5,-3'] },
     modelScale: { type: 'string', maxLength: 12, description: 'glb only: the size the model is written at, "1:50" or a factor such as "0.02": one root node scales it and the parts keep their true sizes (scale is the dxf sheets\' scale, not this). Written into gridExport. Left out, 1:1.', examples: ['1:50', '0.02'] },
+    // VEW-107: simple collider boxes for a game engine or a walk-through.
+    colliders: { type: 'boolean', description: 'glb only: true adds a simple box collider for each stretch of wall between its openings and over and under each, each item and each closed door leaf, grouped on each floor as colliders_<floor>, each box an empty node scaled to its size with gridCollider in its extras. Left out, none.', examples: [true] },
     state: stateArg('is every part with its phase, as each format writes phases', 'as both'),
   },
   outputSchema: objectSchema({
@@ -193,6 +195,7 @@ const exportTool: GridTool = {
     const walkable = args['walkable'] as boolean | undefined
     const origin = args['origin'] as string | undefined
     const modelScale = args['modelScale'] as string | undefined
+    const colliders = args['colliders'] as boolean | undefined
     // ARE-75: before or after the work, the building as it stands then; both, as left out, every part with its phase.
     const state = args['state'] === 'before' || args['state'] === 'after' ? (args['state'] as PlanState) : undefined
     // VEW-83: a table as a csv or xlsx file.
@@ -214,7 +217,7 @@ const exportTool: GridTool = {
       sunOfArg(readPlan(context, plan).loaded.plan, sun)
     }
     try {
-      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(walkable === true ? { walkable } : {}), ...(origin === undefined ? {} : { origin }), ...(modelScale === undefined ? {} : { modelScale }) }
+      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(walkable === true ? { walkable } : {}), ...(origin === undefined ? {} : { origin }), ...(modelScale === undefined ? {} : { modelScale }), ...(colliders === true ? { colliders } : {}) }
       checkExportRequest(request)
       let files: readonly ExportDone[]
       let empty: readonly string[] = []
@@ -288,7 +291,7 @@ const exportTool: GridTool = {
 async function tableAnswer(context: ToolContext, args: Record<string, unknown>, format: TableFormat): Promise<Answer> {
   const what = args['what']
   if (!isTableWhat(what)) throw new ToolRefusal(`Pass what with format ${format}: the table to write, one of ${TABLE_WHATS.join(', ')}.`)
-  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls', 'walkable', 'origin', 'modelScale'].filter((name) => args[name] !== undefined)
+  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls', 'walkable', 'origin', 'modelScale', 'colliders'].filter((name) => args[name] !== undefined)
   if (drawingOnly.length > 0) throw new ToolRefusal(`${drawingOnly.join(' and ')} ${drawingOnly.length === 1 ? 'is' : 'are'} for drawings and models, not a ${format} table: leave ${drawingOnly.length === 1 ? 'it' : 'them'} out.`)
   const project = projectOf(context)
   const plan = args['plan'] as string
