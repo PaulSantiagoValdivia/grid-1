@@ -69,6 +69,7 @@ import { columnIssues } from './columns'
 import { columnClashIssues } from './columnClash'
 import { parkingIssues } from './parking'
 import { moduleIssues } from './modules'
+import { bayPlaceIssues } from './bayChecks'
 import { gridIssues } from './structuralGrid'
 
 /**
@@ -1521,6 +1522,8 @@ function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions):
   issues.push(...parkingIssues(plan, { ramps: options.spaces !== false }))
   // LVL-33 (C23): the volumetric modules' own faults, overlaps and joints.
   issues.push(...moduleIssues(plan))
+  // ARE-118: a bay in a wall, on a column, in front of a doorway, or in no parking room.
+  if (options.spaces !== false) issues.push(...bayPlaceIssues(plan, index, broken))
 
   if (options.spaces !== false) issues.push(...levelIssues(plan, broken, buildingKind(plan)))
   if (options.spaces !== false) validateStairs(plan, broken, issues)

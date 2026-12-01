@@ -11,9 +11,12 @@ import { indexPlan } from '../plan'
 import { roomArea } from '../room'
 import { BASEMENT_RAMP, basementBays, basementCarPark } from '../../test-support/parking'
 
+/** ARE-118: a bay against the walls, columns, doorways and rooms round it is `bayChecks.test.ts`'s. */
+const PLACE = new Set(['plan/bay-in-wall', 'plan/bay-on-column', 'plan/bay-blocks-doorway', 'plan/bay-in-room', 'plan/bay-outside-rooms'])
+
 const codes = (plan: ReturnType<typeof basementCarPark>, prefix: string) =>
   validatePlan(plan)
-    .issues.filter((i) => i.code.startsWith(prefix))
+    .issues.filter((i) => i.code.startsWith(prefix) && !PLACE.has(i.code))
     .map((i) => [i.code, i.id, i.severity])
 
 describe('the basement counts its bays by number (EL-11)', () => {

@@ -1777,6 +1777,27 @@ export const TOLERANCES = {
       'counted, and the warning says the floor holds fewer bays than it counts.',
     basis: own
   },
+  // ARE-118: a bay against a wall, a column or a doorway.
+  bayClash: {
+    kind: 'tolerance',
+    value: 0.02,
+    unit: 'm',
+    decides:
+      'How far a parking bay may reach into the solid of a wall or into a column and still be ' +
+      'drawn against it. Past it, the bay is named with the wall (`plan/bay-in-wall`) or the ' +
+      'column (`plan/bay-on-column`).',
+    basis: own
+  },
+  bayDoorwayDepth: {
+    kind: 'limit',
+    value: 1,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How far in front of a door or a doorless opening a ' +
+      'parking bay counts as standing in it: one within this of the hole, across part of its ' +
+      'width, is named (`plan/bay-blocks-doorway`), as a parked car there shuts it.',
+    basis: own
+  },
   rampSlopeDiffers: {
     kind: 'tolerance',
     value: 0.5,

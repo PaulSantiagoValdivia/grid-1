@@ -113,7 +113,7 @@ function rayHits(origin: Vec2, dir: Vec2, [a, b]: Segment): number | null {
 }
 
 /** The part of a convex polygon inside another convex polygon (Sutherland–Hodgman), or `[]`. */
-function convexOverlap(subject: readonly Vec2[], clip: readonly Vec2[]): Vec2[] {
+export function convexOverlap(subject: readonly Vec2[], clip: readonly Vec2[]): Vec2[] {
   const inward = Math.sign(signedArea(clip))
   let out = [...subject]
   for (let i = 0; i < clip.length && out.length > 0; i++) {

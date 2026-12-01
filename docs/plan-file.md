@@ -25,7 +25,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Opening patterns](#opening-patterns): `pattern/unknown-wall`, `pattern/does-not-fit`, `pattern/unknown-floor`, `pattern/no-wall-above`, `pattern/overlaps-opening`, `pattern/id-clash`
 - [Fixtures](#fixtures): `item/unknown-kind`, `item/too-large`, `item/no-size`, `item/duplicate-id`, `item/unknown-floor`, `item/outside-rooms`, `item/into-wall`, `item/too-tall`, `item/blocks-doorway`, `item/blocks-window`, `opening/door-hits-item`
 - [Columns and a structural grid](#columns-and-a-structural-grid): `plan/column-too-large`, `plan/column-duplicate-id`, `plan/column-unknown-floor`, `plan/column-through-floor`, `plan/grid-unknown-floor`
-- [Parking bays and ramps](#parking-bays-and-ramps): `plan/bay-too-large`, `plan/bay-duplicate-id`, `plan/bay-unknown-floor`, `plan/bay-number-repeated`, `plan/bays-overlap`, `plan/ramp-too-large`, `plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`, `plan/ramp-no-rise`, `plan/ramp-no-run`, `plan/ramp-unknown-point`, `plan/ramp-level-only-floor`, `plan/ramp-slope-differs`
+- [Parking bays and ramps](#parking-bays-and-ramps): `plan/bay-too-large`, `plan/bay-duplicate-id`, `plan/bay-unknown-floor`, `plan/bay-number-repeated`, `plan/bays-overlap`, `plan/bay-in-wall`, `plan/bay-on-column`, `plan/bay-blocks-doorway`, `plan/bay-in-room`, `plan/bay-outside-rooms`, `plan/ramp-too-large`, `plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`, `plan/ramp-no-rise`, `plan/ramp-no-run`, `plan/ramp-unknown-point`, `plan/ramp-level-only-floor`, `plan/ramp-slope-differs`
 - [Volumetric modules](#volumetric-modules): `plan/module-too-large`, `plan/module-duplicate-id`, `plan/module-unknown-floor`, `plan/module-unknown-type`, `plan/module-no-inside`, `plan/modules-overlap`, `plan/module-joint-narrow`
 - [Writing on the drawing, and the sketch layer](#writing-on-the-drawing-and-the-sketch-layer): `floor/sketch-drawn-only`, `plan/note-no-place`
 - [Facts of your own, and room numbers](#facts-of-your-own-and-room-numbers): what a part may carry, and where it goes
@@ -1618,6 +1618,16 @@ is a number.
   counted. A bay with an id another part has, on a floor the plan does not have, or too large to
   build is left out of every view, count and export (`plan/bay-duplicate-id`,
   `plan/bay-unknown-floor`, `plan/bay-too-large`).
+- ARE-118: a bay is held to what stands round it, each a warning naming the other part in
+  `hits`: a bay reaching into the solid of a straight wall past `bayClash` (0.02 m)
+  (`plan/bay-in-wall`; a bay in an opening's hole is not in the wall), standing on a column past
+  the same (`plan/bay-on-column`), standing within `bayDoorwayDepth` (1 m) in front of a door or
+  a doorless opening across part of its hole (`plan/bay-blocks-doorway`; a bay square behind a
+  garage or roller door and within its width is the one the door serves), standing by its middle
+  in a room whose stated use is neither parking nor other (`plan/bay-in-room`), or in no room on
+  a floor that has a parking room and not on a car park of the site (`plan/bay-outside-rooms`).
+  Curved walls and dividing lines are not looked at. `grid_find`, `grid_count` and `grid_fields`
+  ask of bays as `kind=bay`, and `grid_measure what=between` measures from one.
 - A ramp is stated once across the two floors it joins, as a [stair](#stairs-that-join-two-floors)
   is: `from` and `to` are the floors (either may be the higher), `width` its width across its
   middle line, and `run` that middle line from its edge on `from` to its edge on `to`; each point
