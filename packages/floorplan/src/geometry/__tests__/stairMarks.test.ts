@@ -11,7 +11,7 @@ import { brokenOnFloor } from '../validate'
 import { stairHouse, twoFloorHouse } from '../../test-support/plans'
 
 const stairOf = (plan = stairHouse()) => planStairs(plan, brokenOnFloor).stairs[0]!
-const drawn = (floor: string) => buildFloorPlan(planForFloor(stairHouse(), floor), floor).stairs[0]!
+const drawn = (floor: string) => buildFloorPlan(planForFloor(stairHouse(), floor)).stairs[0]!
 
 describe('the stair marks', () => {
   it('writes UP and the risers on the lower floor, with no opening', () => {
@@ -46,6 +46,6 @@ describe('the stair marks', () => {
   it('reaches the drawing of each floor, and a plan with no stair has none', () => {
     expect(drawn('ground').marks.word).toBe('up')
     expect(drawn('first').marks.word).toBe('down')
-    expect(buildFloorPlan(planForFloor(twoFloorHouse(), 'ground'), 'ground').stairs).toEqual([])
+    expect(buildFloorPlan(planForFloor(twoFloorHouse(), 'ground')).stairs).toEqual([])
   })
 })
