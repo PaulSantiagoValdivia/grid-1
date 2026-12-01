@@ -115,9 +115,9 @@ describe('the tolerance table', () => {
       // LVL-35: the shallowest tread a stair is drawn with unquestioned.
       stairGoingLeast: 0.15,
       homeRoomNarrowest: 1.8,
-      homeWetRoomNarrowest: 0.6,,
+      homeWetRoomNarrowest: 0.6,
       // ARE-118: the floor kept clear of bays in front of a doorway.
-      bayDoorwayDepth: 1
+      bayDoorwayDepth: 1,
       // CNT-65: the seat rows' defaults.
       seatRowSpacing: 0.9,
       seatAisle: 1.2,
