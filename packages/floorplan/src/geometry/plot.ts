@@ -24,6 +24,7 @@ import { english, joined, said, sayValue, type Said, type Value } from '../messa
 import { ringProblem } from './ring'
 import { poleOfInaccessibility } from './innerPoint'
 import { waterDrawing } from './water'
+import { planLots } from './lots'
 
 /** Where a set-back an edge takes was asked for: for that edge, for the street edges, or for every edge. */
 export type SetbackFrom = 'edge' | 'street' | 'all'
@@ -101,6 +102,18 @@ export interface PlanSiteWater {
   readonly labelAt: Vec2
 }
 
+/** ARE-95: a lot of a community as a view draws it: its outline, and its name and status where its words go. */
+export interface PlanSiteLot {
+  readonly id: string
+  /** Its name on the drawing: its label, else its id. */
+  readonly label: string
+  /** Its status in the person's words; empty when they gave none. */
+  readonly status: string
+  /** Its corners, closed back to the first by the view. */
+  readonly ring: readonly Vec2[]
+  readonly labelAt: Vec2
+}
+
 /** The site as a view draws it: the boundary, its street edges, and its things. */
 export interface PlanSite {
   /** The boundary's corners, closed back to the first by the view; null when the plan states none. */
@@ -110,6 +123,8 @@ export interface PlanSite {
   readonly things: readonly PlanSiteThing[]
   /** VEW-91: the ponds and lakes; none when left out. */
   readonly water?: readonly PlanSiteWater[]
+  /** ARE-95: the lots of a community; none when left out. */
+  readonly lots?: readonly PlanSiteLot[]
 }
 
 /** The words for each kind of thing, in Grid's own words. */
@@ -256,12 +271,17 @@ export function planSite(plan: Pick<FloorPlan, 'site' | 'north' | 'yAxis'>): Pla
   const boundary = plotBoundary(plan)
   const things = (plan.site?.things ?? []).flatMap((thing) => siteThing(thing) ?? [])
   const water = (plan.site?.water ?? []).map(siteWater)
-  if (boundary === null && things.length === 0 && water.length === 0) return null
+  const lots = planLots(plan).map((lot): PlanSiteLot => {
+    const ring = lot.points.map(fromTuple)
+    return { id: lot.id, label: lot.label ?? lot.id, status: lot.status ?? '', ring, labelAt: lot.crosses ? fromTuple(lot.middle) : poleOfInaccessibility(ring).point }
+  })
+  if (boundary === null && things.length === 0 && water.length === 0 && lots.length === 0) return null
   return {
     boundary: boundary === null ? null : boundary.points,
     streets: boundary === null ? [] : boundary.edges.filter((e) => e.street).map((e) => [e.from, e.to] as const),
     things,
     ...(water.length === 0 ? {} : { water }),
+    ...(lots.length === 0 ? {} : { lots }),
   }
 }
 
@@ -277,6 +297,7 @@ function siteWater(body: NonNullable<NonNullable<FloorPlan['site']>['water']>[nu
 export function siteExtent(site: PlanSite): Vec2[] {
   const points: Vec2[] = [...(site.boundary ?? [])]
   for (const water of site.water ?? []) points.push(...water.shoreline, ...water.bankTop.flat())
+  for (const lot of site.lots ?? []) points.push(...lot.ring)
   for (const thing of site.things) {
     for (const ring of thing.rings) points.push(...ring)
     for (const line of thing.lines) points.push(...line)

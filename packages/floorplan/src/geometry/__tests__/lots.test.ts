@@ -7,6 +7,7 @@ import type { MultiPolygon } from 'polygon-clipping'
 import { describe, expect, it } from 'vitest'
 import { LotSchema, SiteSchema, type Lot } from '../../types/floorplan'
 import { houseTransform, lotOverlaps, placeHouse, planLot, planLots } from '../lots'
+import { planSite, siteExtent } from '../plot'
 
 const LOT: Lot = { id: 'L1', points: [[0, 0], [15, 0], [15, 30], [0, 30]], status: 'available', type: 'standard', view: 'lake' }
 const HOUSE: MultiPolygon = [[[[0, 0], [10, 0], [10, 8], [0, 8], [0, 0]]]]
@@ -84,5 +85,14 @@ describe('ARE-95 a house placed on its lot by reference', () => {
   it('places nothing for a lot with no house or a house with no footprint', () => {
     expect(placeHouse(planLot(LOT), HOUSE)).toBeNull()
     expect(placeHouse(planLot({ ...LOT, house: { plan: 'a.json' } }), [])).toBeNull()
+  })
+})
+
+describe('ARE-95 lots as a view draws them', () => {
+  it('gives each lot its outline, its name and status, and reaches them in the site\'s extent', () => {
+    const site = planSite({ site: { lots: [{ ...LOT, label: 'Lot 1' }] } })!
+    expect(site.lots).toEqual([{ id: 'L1', label: 'Lot 1', status: 'available', ring: [{ x: 0, y: 0 }, { x: 15, y: 0 }, { x: 15, y: 30 }, { x: 0, y: 30 }], labelAt: expect.anything() }])
+    expect(siteExtent(site)).toHaveLength(4)
+    expect(planSite({ site: {} })).toBeNull()
   })
 })
