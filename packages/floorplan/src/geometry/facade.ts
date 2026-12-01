@@ -83,6 +83,7 @@ import { curveFault, wallCurve } from './arc'
 import { outlineKnown, slabOutline } from './outline'
 import { buildingPlan, isOutdoor, outdoorOnlyWalls } from './outdoor'
 import { KEPT_DRAWN, keptIn } from './kept'
+import { facadeDatums, type DatumReference, type PlanDatum } from './datums'
 
 /** The sides a facade is drawn for: the drawing's four (C4). */
 export const FACADE_SIDES = COMPASS_SIDES
@@ -293,6 +294,9 @@ export interface Facade {
   readonly openings: readonly string[]
   /** VEW-90: the columns it shows, by id, in plan order. */
   readonly columns: readonly string[]
+  /** ARE-91: the site's named datums, lowest first, and the person's reference; left out when the plan names none. */
+  readonly datums?: readonly PlanDatum[]
+  readonly datumReference?: DatumReference
 }
 
 type Pair = readonly [number, number]
@@ -1153,7 +1157,9 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
     },
     walls: plan.walls.filter((w) => wallIds.has(w.id)).map((w) => w.id).filter((id, i, all) => all.indexOf(id) === i),
     openings: plan.openings.filter((o) => openingIds.has(o.id)).map((o) => o.id),
-    columns: (plan.columns ?? []).filter((c) => columnIds.has(c.id)).map((c) => c.id)
+    columns: (plan.columns ?? []).filter((c) => columnIds.has(c.id)).map((c) => c.id),
+    // ARE-91: the site's named datums, drawn across the facade at their levels.
+    ...facadeDatums(plan)
   }
 }
 
