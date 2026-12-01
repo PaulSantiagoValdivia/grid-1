@@ -896,6 +896,9 @@ const mirrorTool: GridTool = {
 export const ROOMS_TEXT_MAX = 200_000
 
 /** BRF-6: a first layout's part of the answer, or null when rooms text was written. */
+/** CMD-72: the floors a layout deals its rooms over, a number where other answers list floors. */
+const LAYOUT_FLOORS = { type: 'number', description: 'The floors the rooms are dealt over. A count.' } as const
+
 const LAYOUT_OUTPUT = {
   type: ['object', 'null'],
   properties: {
@@ -908,9 +911,9 @@ const LAYOUT_OUTPUT = {
     touch: objectSchema({ wished: NUMBER, held: NUMBER }),
     // CMD-72: bars along corridors, floors, the rooms Grid added and the options written.
     arrangement: NULLABLE_STRING,
-    floors: NUMBER,
+    floors: LAYOUT_FLOORS,
     addedRooms: listSchema(objectSchema({ id: STRING, name: STRING, kind: STRING })),
-    options: { type: ['array', 'null'], items: objectSchema({ file: STRING, arrangement: STRING, shape: STRING, outline: listSchema(NUMBER), floors: NUMBER, rooms: NUMBER, notKept: NUMBER, met: NUMBER, missed: NUMBER, missedLines: listSchema(STRING) }) },
+    options: { type: ['array', 'null'], items: objectSchema({ file: STRING, arrangement: STRING, shape: STRING, outline: listSchema(NUMBER), floors: LAYOUT_FLOORS, rooms: NUMBER, notKept: { type: 'number', description: 'The rooms of the brief this option could not keep. A count.' }, met: NUMBER, missed: NUMBER, missedLines: listSchema(STRING) }) },
   },
   required: ['shape', 'rooms', 'outline', 'added', 'notKept', 'notPlaced', 'touch', 'arrangement', 'floors', 'addedRooms', 'options'],
 }

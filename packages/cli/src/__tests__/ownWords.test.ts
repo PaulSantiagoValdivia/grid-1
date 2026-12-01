@@ -206,7 +206,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
   // CMD-71: nine more, the fields of the free wall and of a change of use.
   // VEW-96: one more, the preview's selection.
-  'packages/cli/src/mcp/outputFields.ts': [444, 'tools'],
+  // CMD-72: six more, a layout's arrangement, added rooms and the brief's lines met, missed and not printed.
+  'packages/cli/src/mcp/outputFields.ts': [450, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -394,7 +395,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-54: three more, grid_write_rooms's dry_run, its description and its refusal.
   // SHT-27: one more, grid_sheet's layout access.
   // CMD-72: ten more, arrangement, floors and options on grid_write_rooms and layout options on grid_sheet.
-  'packages/cli/src/mcp/writeTools.ts': [194, 'tools'],
+  // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
+  'packages/cli/src/mcp/writeTools.ts': [196, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],
