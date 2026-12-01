@@ -234,7 +234,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-67: three more, a fixture's set-out from the wall faces.
   // ARE-95: three more, the lots of a community and the houses on them.
   // ARE-97: one more, the description of headroomHeights.
-  'packages/cli/src/mcp/outputFields.ts': [475, 'tools'],
+  // ARE-111: one more, the description of a room's frontage in the room schedule.
+  'packages/cli/src/mcp/outputFields.ts': [476, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -315,7 +316,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-106: one more, the refusal of a sightline with no opening.
   // ARE-108: four more, the descriptions of a flat type's keys and of the staff bedrooms.
   // ARE-110: one more, grid_describe's word on the brief's open and assumed lines.
-  'packages/cli/src/mcp/readTools.ts': [470, 'tools'],
+  // ARE-113: one more, grid_measure's pointer to what=exits.
+  'packages/cli/src/mcp/readTools.ts': [471, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -628,7 +630,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-99: five more, what walkProbe and walkSampleStep decide.
   // ARE-105: twelve more, what Grid's own prayer, seat and desk modules decide.
   // ARE-106: three more, what sightlineOverlap decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [552, 'developer'],
+  // ARE-113: two more, what the large hall's area and seats decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [554, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

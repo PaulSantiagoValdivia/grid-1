@@ -2042,6 +2042,20 @@ export const TOLERANCES = {
     decides: 'The gap left between one queued vehicle and the next when a lane\'s capacity is counted and the call states none: Grid\'s own figure, said as Grid\'s own wherever it is used.',
     basis: own
   },
+  largeHallArea: {
+    kind: 'limit',
+    value: 500,
+    unit: 'm²',
+    decides: 'How large a hall (a room whose use is assembly) is drawn before the ways out measure lists it of its own: Grid\'s own round figure, taken from no document, said as Grid\'s own wherever it is used. A call that names the room measures it whatever its size.',
+    basis: own
+  },
+  largeHallSeats: {
+    kind: 'limit',
+    value: 100,
+    unit: 'count',
+    decides: 'How many seats a hall (a room whose use is assembly) holds, as the furniture is drawn, before the ways out measure lists it of its own: Grid\'s own round figure, taken from no document, said as Grid\'s own wherever it is used.',
+    basis: own
+  },
 
   // ── Limits: refused ───────────────────────────────────────────────────────────────────────
   largest: {
