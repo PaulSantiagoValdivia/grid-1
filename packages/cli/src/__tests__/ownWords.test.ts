@@ -391,7 +391,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/closingLine.ts': [2, 'tools'],
   // MSG-33: one more, the head of a refusal that lists every fault of a call.
   // CNT-61: two more, an entry of a list argument refused.
-  'packages/cli/src/mcp/toolkit.ts': [31, 'agent'],
+  'packages/cli/src/mcp/toolkit.ts': [30, 'agent'],
   // CMD-39: the whole and page arguments every tool takes, and left_out in the output schemas.
   'packages/cli/src/mcp/budget.ts': [3, 'agent'],
   // MSG-34: the description of the language every tool takes.

@@ -13,7 +13,7 @@ import { PathRefused } from '../fs/projectFiles'
 import { addItem, moveItem, removeItems, type ItemPlace } from '../edit/items'
 import { addFixtureSet, typicalRoomOf } from '../edit/fixtureSets'
 import { libraryFor } from '../library/office'
-import { FLOOR_ARG, BOOLEAN, DECIMAL_IN_ARG, NUMBER, floorArg, ID_MAX, ID_PATTERN, listSchema, NULLABLE_STRING, objectSchema, PLAN_ARG, planFileOf, projectOf, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool, type ToolContext } from './toolkit'
+import { FLOOR_ARG, roomIdOr, BOOLEAN, DECIMAL_IN_ARG, NUMBER, floorArg, ID_MAX, ID_PATTERN, listSchema, NULLABLE_STRING, objectSchema, PLAN_ARG, planFileOf, projectOf, roomArg, STRING, ToolRefusal, type ArgSpecs, type GridTool, type ToolContext } from './toolkit'
 import { furnishRooms, USUAL_SETS } from '../edit/furnish'
 import { laySeats, SEAT_ROWS_MOST, SEAT_SIDES, SEATS_MOST, type SeatSide } from '../edit/seatRows'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
@@ -168,10 +168,11 @@ export const addItemTool: GridTool = {
       const { library } = libraryFor(project, file, survey.plan)
       // CNT-48: a typical room named with a room and no place: its usual fixtures, each where it fits.
       const set = args['room'] !== undefined && args['against'] === undefined && args['x'] === undefined && args['y'] === undefined ? typicalRoomOf(library, args['name'] as string) : undefined
+      const roomId = args['room'] === undefined ? undefined : roomIdOr(survey.plan, args['room'] as string)
       if (set !== undefined) {
         const own = ['id', 'label', 'facts', 'width', 'depth', 'height', 'elevation', 'clearance', 'clear_back', 'clear_left', 'clear_right', 'end', 'from', 'distance', 'full_width', 'turn', 'floor', 'repeat', 'every', 'rows', 'row_every', 'behind', 'curve', 'curve_centre', 'stools', 'pass'].filter((key) => args[key] !== undefined)
         if (own.length > 0) throw new ToolRefusal(`${JSON.stringify(args['name'])} is a typical room of several items, each set out where it fits, so it takes no ${own.join(', ')}: give name and room alone, or add its items one by one.`)
-        return addFixtureSet(survey, library, { name: args['name'] as string, room: args['room'] as string })
+        return addFixtureSet(survey, library, { name: args['name'] as string, room: roomId as string })
       }
       const floor = floorArg(survey.plan, args['floor'])
       return addItem(survey, library, {
@@ -188,6 +189,7 @@ export const addItemTool: GridTool = {
         ...(args['facts'] === undefined ? {} : { facts: args['facts'] as Record<string, string | number | boolean> }),
         ...shapeOf(args),
         ...placeOf(args),
+        ...(roomId === undefined ? {} : { room: roomId }),
         ...(floor === undefined ? {} : { floor }),
       })
     })
@@ -220,7 +222,7 @@ export const moveItemTool: GridTool = {
     const place = placeOf(args)
     return writeChange(context, args, (survey) => {
       const floor = floorArg(survey.plan, args['floor'])
-      return moveItem(survey, { id: args['id'] as string, ...place, ...(floor === undefined ? {} : { floor }), ...(dx !== undefined && dy !== undefined ? { by: [dx, dy] as const } : {}) })
+      return moveItem(survey, { id: args['id'] as string, ...place, ...(place.room === undefined ? {} : { room: roomIdOr(survey.plan, place.room) }), ...(floor === undefined ? {} : { floor }), ...(dx !== undefined && dy !== undefined ? { by: [dx, dy] as const } : {}) })
     })
   },
 }
@@ -243,7 +245,7 @@ export const removeItemTool: GridTool = {
   run(args, context) {
     outFirst(context, args)
     if (args['ids'] === undefined && args['room'] === undefined) throw new ToolRefusal('Give ids, the items to take out, or room, a room to clear.')
-    return writeChange(context, args, (survey) => removeItems(survey, { ...(args['ids'] === undefined ? {} : { ids: args['ids'] as string[] }), ...(args['room'] === undefined ? {} : { room: args['room'] as string }) }))
+    return writeChange(context, args, (survey) => removeItems(survey, { ...(args['ids'] === undefined ? {} : { ids: args['ids'] as string[] }), ...(args['room'] === undefined ? {} : { room: roomIdOr(survey.plan, args['room'] as string) }) }))
   },
 }
 

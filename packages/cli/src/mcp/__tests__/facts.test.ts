@@ -120,8 +120,8 @@ describe('the facts in the schedules (done when 1)', () => {
     // MSG-3, VEW-83: a CSV's first row is its header and its last the label, in one cell.
     const csv = (await ok('grid_schedule', { plan: 'office.json', of: 'rooms', format: 'csv' })).text.trimEnd().split('\n')
     expect(csv.at(-1)).toBe('"General guidance, not your local rules"')
-    expect(csv[0]).toBe('number,room id,name,use,area m2,area sq ft,height m,floor,state,department,head count,finish')
-    expect(csv[2]).toMatch(/^G\.02,g-office,Open office,other,.*,Sales,8,Carpet$/)
+    expect(csv[0]).toBe('number,count,room id,name,use,area m2,area sq ft,height m,floor,state,department,head count,finish')
+    expect(csv[2]).toMatch(/^G\.02,2,g-office,Open office,other,.*,Sales,8,Carpet$/)
   })
 
   it('gives each door\'s and window\'s facts in the opening schedule', async () => {

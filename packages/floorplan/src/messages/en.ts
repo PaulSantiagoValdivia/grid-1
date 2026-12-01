@@ -2033,6 +2033,8 @@ export const en = {
   'report.rooms.byNone': '; looked at by none: {ids}',
   'tool.check.needed': ' Needed: {needed}.',
   // --- CMD-39: an answer kept to the size an agent's host takes ----------------------------
+  'tool.room.several': 'The {argument} named fits {count} rooms: {rooms}. Name one of them by its id.',
+  'tool.room.notInPlan': 'The {argument} named is not a room of this plan.{nearest} Its nearest rooms: {rooms}.',
   'tool.floor.among': 'More than one floor answers to that: {floors}. Name one of them by its id.',
   'tool.budget.cut': 'This answer is {whole} KB whole, more than the {budget} KB an answer is kept to, so it is shortened: {what}.{how}',
   'tool.budget.lines': '{shown} of its {of} lines of text are shown',

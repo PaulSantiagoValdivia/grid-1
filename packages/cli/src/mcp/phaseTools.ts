@@ -12,7 +12,7 @@ import { refusePlanTarget } from '../command/planFile'
 import { PHASES, phasedPlanFrom, setPhase, startWorks } from '../edit/phaseMarks'
 import { EditRefused } from '../edit/refused'
 import { PATH_MAX, PathRefused } from '../fs/projectFiles'
-import { listSchema, NUMBER, objectSchema, PLAN_ARG, projectOf, readPlan, STRING, ToolRefusal, type GridTool } from './toolkit'
+import { listSchema, NUMBER, objectSchema, PLAN_ARG, projectOf, readPlan, roomIdOr, STRING, ToolRefusal, type GridTool } from './toolkit'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 
 const START_WORKS_TOOL: GridTool = {
@@ -57,7 +57,7 @@ const SET_PHASE_TOOL: GridTool = {
       setPhase(loaded.plan, {
         phase: args['phase'] as (typeof PHASES)[number],
         ...(args['parts'] === undefined ? {} : { parts: args['parts'] as string[] }),
-        ...(args['rooms'] === undefined ? {} : { rooms: args['rooms'] as string[] }),
+        ...(args['rooms'] === undefined ? {} : { rooms: (args['rooms'] as string[]).map((room) => roomIdOr(loaded.plan, room)) }),
       })
     )
   },

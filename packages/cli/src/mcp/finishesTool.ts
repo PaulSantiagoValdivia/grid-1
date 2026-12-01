@@ -10,7 +10,7 @@ import { ROOM_USES } from '@ongrid/floorplan/types/floorplan'
 import { NAME_MAX } from '../command/planText'
 import { setFinishes, WET_USES } from '../edit/finishes'
 import type { FinishSurface } from '../quantities/finishes'
-import { FLOOR_ARG, floorArg, ID_PATTERN, listSchema, NUMBER, objectSchema, PLAN_ARG, STRING, ToolRefusal, type GridTool } from './toolkit'
+import { FLOOR_ARG, floorArg, roomIdOr, ID_PATTERN, listSchema, NUMBER, objectSchema, PLAN_ARG, STRING, ToolRefusal, type GridTool } from './toolkit'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 
 export const SET_FINISHES_TOOL_NAME = 'grid_set_finishes'
@@ -143,7 +143,7 @@ export const setFinishesTool: GridTool = {
         if (args[arg] !== undefined) surfaces[surface] = (args[arg] as string).normalize('NFC')
       }
       return setFinishes(survey, {
-        ...(args['rooms'] === undefined ? {} : { rooms: args['rooms'] as string[] }),
+        ...(args['rooms'] === undefined ? {} : { rooms: (args['rooms'] as string[]).map((room) => roomIdOr(survey.plan, room)) }),
         ...(args['uses'] === undefined ? {} : { uses: args['uses'] as string[] }),
         ...(args['except'] === undefined ? {} : { except: args['except'] as string[] }),
         ...(floor === undefined ? {} : { floor }),
