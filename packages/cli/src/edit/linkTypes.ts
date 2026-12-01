@@ -181,7 +181,7 @@ function ownParts(survey: Survey, request: LinkRequest, own: boolean): Patch {
 }
 
 /** A type forgotten: every part stays as it is. */
-function unlink(survey: Survey, request: LinkRequest): Patch {
+function unlinkParts(survey: Survey, request: LinkRequest): Patch {
   const plan = survey.plan
   const named = typeNamed(plan, request.id)
   const said = [say('edit.link.unlinked', { name: named.type.name ?? named.type.id, id: named.type.id })]
@@ -272,6 +272,6 @@ export function linkTypes(survey: Survey, request: LinkRequest): Patch {
     case 'remove':
       return removeRooms(survey, request)
     case 'unlink':
-      return unlink(survey, request)
+      return unlinkParts(survey, request)
   }
 }

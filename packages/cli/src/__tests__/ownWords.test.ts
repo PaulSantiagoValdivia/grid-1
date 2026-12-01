@@ -479,7 +479,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-52: one more, an item's facts.
   // CNT-59: four more, another tool's identity of a wall, an opening, a room and a floor.
   // LVL-33: two more, the module types and the modules not on the sheet yet.
-  'packages/cli/src/sheet/coverage.ts': [37, 'developer'],
+  // LVL-37: two more, the typical floors and unit types not on the sheet yet.
+  'packages/cli/src/sheet/coverage.ts': [39, 'developer'],
   // SHT-6: the refusal of a floor too large for the paper.
   'packages/cli/src/sheet/drawingSheet.ts': [3, 'command'],
   // CMD-72: the options sheet's own lines.
@@ -617,7 +618,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
   // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
   // ARE-91: one more, a second datum with one id.
-  'packages/floorplan/src/types/floorplan.ts': [83, 'notYet'],
+  // LVL-37: three more, the typical floors' and unit types' refusals.
+  'packages/floorplan/src/types/floorplan.ts': [86, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],

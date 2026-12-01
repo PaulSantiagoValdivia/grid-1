@@ -14,7 +14,7 @@
  */
 import { LinkedParts, type Carry, type CopyPlace, type LinkedList, type PartCopy } from '@ongrid/floorplan/geometry/linked'
 import type { FloorPlan, Item, Opening, Wall } from '@ongrid/floorplan/geometry'
-import { floorOf } from '@ongrid/floorplan/geometry'
+import { floorOf, tolerance } from '@ongrid/floorplan/geometry'
 import { english, said as sentence, type MessageKey, type Value } from '@ongrid/floorplan/messages'
 import { listed, type OpeningChange, type Patch, type RoomChange } from './edits'
 
@@ -126,7 +126,7 @@ export function carriedPatch(plan: FloorPlan, patch: Patch): Carried {
     const probe = added[0]?.point
     if (probe === undefined || probe === null) return null
     const there = copy.point(probe)
-    const within = 1e-6
+    const within = tolerance('joint')
     return placed.find(({ place }) => place.floor === copy.floor && Math.hypot(place.point(probe)[0] - there[0], place.point(probe)[1] - there[1]) <= within)?.fresh ?? null
   }
 
