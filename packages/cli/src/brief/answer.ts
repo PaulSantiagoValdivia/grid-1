@@ -51,15 +51,15 @@ export function briefAnswer(project: Project, planFile: string, plan: FloorPlan,
 const lineKey = (line: BriefLine): string => `${line.wish}\u0000${line.where ?? ''}\u0000${line.state}\u0000${line.text}`
 
 /**
- * CMD-91: the text of a change's brief lines, given the plan before it: only the lines the change
- * moved, and one line counting the rest, with how many of them are met and missed.
+ * CMD-91: the text of a change's brief lines, given the plan before it: the lines the change moved
+ * and every line missed, and one line counting the rest (met or open, as they were).
  */
 function changedText(lines: readonly BriefLine[], beforeLines: readonly BriefLine[], file: string | null): string[] {
   const was = new Set(beforeLines.map(lineKey))
-  const changed = lines.filter((line) => !was.has(lineKey(line)))
-  const same = lines.filter((line) => was.has(lineKey(line)))
+  const changed = lines.filter((line) => !was.has(lineKey(line)) || line.state === 'missed')
+  const same = lines.filter((line) => was.has(lineKey(line)) && line.state !== 'missed')
   if (same.length === 0) return briefText(lines, file, { max: BRIEF_LINES_IN_AN_EDIT })
-  const counts = { count: same.length, met: same.filter((line) => line.state === 'met').length, missed: same.filter((line) => line.state === 'missed').length }
+  const counts = { count: same.length, met: same.filter((line) => line.state === 'met').length }
   if (changed.length === 0) return [file === null ? say('en', 'brief.unchanged.sizes', counts) : say('en', 'brief.unchanged.all', { ...counts, file: sayName(file) })]
   const out = briefText(changed, file, { max: BRIEF_LINES_IN_AN_EDIT })
   const rest = `  ${say('en', 'brief.unchanged.some', counts)}`

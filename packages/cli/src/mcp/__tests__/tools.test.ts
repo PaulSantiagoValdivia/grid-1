@@ -262,7 +262,9 @@ describe('tools/list', () => {
     // but no tool could write, so agents said Grid had none.
     // 88 since VEW-103: a robot map, an occupancy grid, which agents asked for a map never looked
     // for in Grid, taking its exports for drawings and models only.
-    expect((await listed()).length).toBeLessThanOrEqual(88)
+    // 89 since CMD-91: one change over many rooms, which agents made one room a call, or by
+    // writing the whole plan again.
+    expect((await listed()).length).toBeLessThanOrEqual(89)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {

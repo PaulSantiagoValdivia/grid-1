@@ -2850,9 +2850,9 @@ export const en = {
   'edit.batch.patternOpening': 'Opening {opening} is drawn by a pattern of openings: change the pattern with grid_set.',
   'edit.batch.moveOne': 'room and side move one opening to a side of a room, and {count} were picked: move each on its own.',
   // CMD-91: a change's answer lists the brief's lines it moved, and counts the rest.
-  'brief.unchanged.some': 'Lines as they were before the change: {count} ({met} met, {missed} missed); grid_write_brief with no brief lists them all.',
-  'brief.unchanged.all': 'The brief ({file}): every line as it was before the change, {count} in all ({met} met, {missed} missed); grid_write_brief with no brief lists them all.',
-  'brief.unchanged.sizes': 'The sizes in room names: every line as it was before the change, {count} in all ({met} met, {missed} missed).',
+  'brief.unchanged.some': 'Lines met or open as they were before the change, left out: {count} ({met} met); grid_write_brief with no brief lists them all.',
+  'brief.unchanged.all': 'The brief ({file}): every line as it was before the change and none missed, {count} in all ({met} met); grid_write_brief with no brief lists them all.',
+  'brief.unchanged.sizes': 'The sizes in room names: every line as it was before the change and none missed, {count} in all ({met} met).',
   // CMD-91: a floor added on top of a plan with no building record.
   'edit.storey.whole': 'Added floor {id} ({name}) on top of the plan, at level {level} over {top}, laid out like {like}: {walls} walls, {rooms} rooms, {openings} openings and {items} items, each with an id on {id}.',
   'edit.storey.records': 'The floors the plan only implied are written as floors now: {floors}.',

@@ -128,18 +128,19 @@ describe('grid_change_opening over many openings (CMD-91)', () => {
 })
 
 describe('the brief in a change\'s answer (CMD-91)', () => {
-  it('lists only the lines the change moved, and counts the rest', async () => {
+  it('lists the lines the change moved and the lines missed, and counts the rest', async () => {
     b = bench({ 'expo.json': compileRoomsText(BOOTHS).plan })
     b.write('expo.brief.json', { version: '1', rooms: [{ name: 'Booth', area: 9, level: 'must', source: 'given', quote: 'booths of 9 m2' }, { name: 'Hall', area: 20, level: 'must', source: 'given', quote: 'a hall of 20 m2' }] })
     const moved = await b.call('grid_move_room_side', { plan: 'expo.json', room: 'hall', side: 'south', by: 1 })
     expect(moved.isError, moved.text).toBe(false)
     expect(moved.text, moved.text).toMatch(/"Hall"/)
-    expect(moved.text, moved.text).toMatch(/Lines as they were before the change: 4 \(4 met, 0 missed\)/)
+    expect(moved.text, moved.text).toMatch(/Lines met or open as they were before the change, left out: 4 \(4 met\)/)
     expect(moved.text).toMatch(/missed \(must\): "Hall" area asked 20/)
     expect(moved.text).not.toMatch(/"Booth" area/)
     const named = await b.call('grid_rename_room', { plan: 'expo.json', room: 'b4', use: 'office' })
     expect(named.isError, named.text).toBe(false)
-    expect(named.text).toMatch(/every line as it was before the change, 5 in all/)
+    expect(named.text).toMatch(/missed \(must\): "Hall" area asked 20/)
+    expect(named.text).toMatch(/left out: 4 \(4 met\)/)
     expect((named.data!['brief'] as { lines: unknown[] }).lines).toHaveLength(5)
   })
 })

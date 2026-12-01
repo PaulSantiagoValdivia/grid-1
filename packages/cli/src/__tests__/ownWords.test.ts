@@ -272,7 +272,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-98: three more, the reach wish's fields.
   // ARE-106: one more, the in-line wish's openings.
   // ARE-119: ten more, the schema of a room's fixtures, door to a room, people and the window sill.
+  // CMD-91: grid_change_rooms, one change over many rooms.
   'packages/cli/src/mcp/briefTool.ts': [105, 'tools'],
+  'packages/cli/src/mcp/batchTool.ts': [18, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
   'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
@@ -446,7 +448,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/capacityMeasure.ts': [11, 'tools'],
   'packages/cli/src/mcp/colourMap.ts': [6, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
-  'packages/cli/src/mcp/buildingTools.ts': [55, 'tools'],
+  // CMD-91: one more, grid_add_storey on a plan with no building record.
+  'packages/cli/src/mcp/buildingTools.ts': [56, 'tools'],
   // LVL-24: grid_set_levels, its description and arguments.
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
   // ARE-91: grid_set_datums, its description, arguments and refusals.
@@ -530,7 +533,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-102: the descriptions of a GLB's contents' fields in grid_export's answer.
   // VEW-103: three more, grid_export's format map and its refusals.
   // VEW-107: one more, grid_export's colliders.
-  'packages/cli/src/mcp/writeTools.ts': [207, 'tools'],
+  // CMD-91: two more, grid_change_opening's openings and floor.
+  'packages/cli/src/mcp/writeTools.ts': [209, 'tools'],
   'packages/cli/src/mcp/glbContents.ts': [9, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.

@@ -2849,9 +2849,9 @@ export const es: Messages = {
   'edit.batch.patternOpening': 'El hueco {opening} lo dibuja un patrón de huecos: cambia el patrón con grid_set.',
   'edit.batch.moveOne': 'room y side mueven un hueco al lado de una estancia, y se eligieron {count}: mueve cada uno por separado.',
   // CMD-91: la respuesta de un cambio da las líneas del programa que movió, y cuenta las demás.
-  'brief.unchanged.some': 'Líneas como estaban antes del cambio: {count} ({met} cumplidas, {missed} no cumplidas); grid_write_brief sin programa las da todas.',
-  'brief.unchanged.all': 'El programa ({file}): cada línea como estaba antes del cambio, {count} en total ({met} cumplidas, {missed} no cumplidas); grid_write_brief sin programa las da todas.',
-  'brief.unchanged.sizes': 'Las medidas en los nombres de las estancias: cada línea como estaba antes del cambio, {count} en total ({met} cumplidas, {missed} no cumplidas).',
+  'brief.unchanged.some': 'Líneas cumplidas o abiertas como estaban antes del cambio, omitidas: {count} ({met} cumplidas); grid_write_brief sin programa las da todas.',
+  'brief.unchanged.all': 'El programa ({file}): cada línea como estaba antes del cambio y ninguna sin cumplir, {count} en total ({met} cumplidas); grid_write_brief sin programa las da todas.',
+  'brief.unchanged.sizes': 'Las medidas en los nombres de las estancias: cada línea como estaba antes del cambio y ninguna sin cumplir, {count} en total ({met} cumplidas).',
   // CMD-91: una planta añadida encima de un plano sin registro de edificio.
   'edit.storey.whole': 'Se añadió la planta {id} ({name}) encima del plano, en el nivel {level} sobre {top}, distribuida como {like}: {walls} muros, {rooms} estancias, {openings} huecos y {items} elementos, cada uno con un id en {id}.',
   'edit.storey.records': 'Las plantas que el plano solo daba por supuestas se escriben ahora como plantas: {floors}.',

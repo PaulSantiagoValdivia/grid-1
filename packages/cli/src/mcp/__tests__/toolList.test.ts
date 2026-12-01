@@ -87,6 +87,7 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * VEW-109: every tool 100 more, to 54,900 (measured 54,833), and view 100 more, to 9,500 (measured 9,489), for grid_view's minimap and bare looks.
  * VEW-110: view 100 more, to 9,600 (measured 9,521), for the preview's own 3D view; every tool fits (measured 54,866).
  * VEW-113: every tool 100 more, to 55,000 (measured 54,916), for grid_view's kind=elevation and its wall (interior elevations); view fits (measured 9,571).
+ * CMD-91: MEASURE-ME for grid_change_rooms (one change over many rooms or openings).
  */
 const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 55_000, view: 9_600, areas: 7_300, write: 9_100, edit: 30_500 }
 

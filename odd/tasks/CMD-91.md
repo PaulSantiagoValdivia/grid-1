@@ -15,8 +15,10 @@ call per part:
 - `grid_change_opening` takes a list of openings (`openings`) or picks them as `grid_find` does
   (`floor`, `where`), and gives each the same change: "every gate door is 1.2 m and a double
   door" is one call, not twelve.
-- A change's answer lists only the brief's lines the change moved, and says in one line how
-  many are as they were, with how many of them are met and missed. The data keeps every line.
+- A change's answer lists the brief's lines the change moved and every line missed, and counts
+  in one line the rest, met or open as they were. The data keeps every line. (Decided: a missed
+  line stays listed after every change, as the brief's own tests hold it, so a missed wish is
+  never out of sight; the met lines are what repeated.)
 - `grid_add_storey` adds a floor on top of a plan with no building record too, laid out like
   one of its floors (`like`), so "add a floor like the first floor" works on any plan.
 
