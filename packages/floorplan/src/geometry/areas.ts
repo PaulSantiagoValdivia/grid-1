@@ -163,6 +163,16 @@ const INSIDE_FACE: ReadonlySet<string> = new Set([
 ])
 const OUTSIDE_FACE: ReadonlySet<string> = new Set(['US'])
 
+
+/**
+ * ARE-97: the area-by-headroom measure for the heights a call asked for, its rule naming them.
+ * With none, it is `MEASURES.headroom`, Grid's own two.
+ */
+export function headroomMeasure(heights?: readonly number[]): MeasureRule {
+  if (heights === undefined || heights.length === 0) return MEASURES.headroom
+  return { ...MEASURES.headroom, measures: english(said('areas.measure.headroom.asked', { heights: [...new Set(heights)].sort((a, b) => a - b).map((h) => `${h} m`).join(', ') })) }
+}
+
 /** The gross measure usual where the plan will be built, or null when Grid has none for that place. */
 export function usualGross(country: string | undefined): GrossMeasure | null {
   const code = (country ?? '').trim().toUpperCase()

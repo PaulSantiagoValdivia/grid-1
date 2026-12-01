@@ -13,7 +13,7 @@
  * are in no figure.
  */
 import { planPlace } from '@ongrid/rules'
-import { MEASURES, PHASE_WORDS, floorOf, floorRoofShape, headroomBands, roofOverRoom, planMarks, roomHeadroom, wallSureness, type GrossMeasure, type HeadroomBand, type MeasureRule, type ReaderMeasure, type RoomLeftOut } from '@ongrid/floorplan/geometry'
+import { MEASURES, PHASE_WORDS, headroomMeasure, limit, floorOf, floorRoofShape, headroomBands, roofOverRoom, planMarks, roomHeadroom, wallSureness, type GrossMeasure, type HeadroomBand, type MeasureRule, type ReaderMeasure, type RoomLeftOut } from '@ongrid/floorplan/geometry'
 import { english, joined, name, num, said } from '@ongrid/floorplan/messages'
 import { FLAT_AREA_RULE, planAreaFigures, type ApartAreaFigure, type FlatAreaFigure, type OutdoorAreaFigure, type OutdoorWeight, type PlanAreaFigures, type StairShareFigure } from '@ongrid/floorplan/geometry/areas'
 import type { PartyWallArea } from '@ongrid/floorplan/geometry/partyWalls'
@@ -80,7 +80,7 @@ export interface RoomArea {
    * LVL-6, only on a room on a floor that states its roof: its floor with at least each headroom
    * band of height over it, and its lowest and highest height.
    */
-  readonly headroom?: { readonly bands: readonly HeadroomBand[]; readonly lowest: number; readonly highest: number }
+  readonly headroom?: { readonly bands: readonly HeadroomBand[]; readonly lowest: number; readonly highest: number; readonly low?: number }
   /** CNT-8, only on a zone: the room it is part of. Measured, and in no total: its floor is its room's. */
   readonly zoneOf?: string
   /** CNT-7 (C26), only on an outdoor space: its kind and whether a roof covers it. Measured, and in no total. */
@@ -205,6 +205,8 @@ export interface PlanAreas {
   readonly partial?: Readonly<Partial<Record<GrossMeasure, PartialTotal>>>
   /** LVL-6: the floor by headroom band, over the floors that state their roof; null when none does. */
   readonly headroom: readonly HeadroomBand[] | null
+  /** ARE-97: the heights the headroom bands were given at, lowest first: the call's, else Grid's own two. */
+  readonly headroomHeights: readonly number[]
   /** CNT-7 (C26): the outdoor spaces, listed apart from every total; only on a plan that has one. */
   readonly outdoor?: OutdoorAreaFigure
   /** The three measures, each with what it measures, does not take off and cannot say, and area by headroom where a floor states its roof. */
@@ -240,13 +242,15 @@ export interface AreasRequest {
   readonly outdoorWeights?: Readonly<Partial<Record<OutdoorKind, OutdoorWeight>>>
   /** ARE-20: room ids to measure apart, as one building from another built against it. */
   readonly apart?: ReadonlySet<string>
+  /** ARE-97: the heights, in metres, of the headroom bands to give, in place of Grid's own two. */
+  readonly headroom?: readonly number[]
 }
 
 const CIRCULATION = new Set(['corridor', 'stair'])
 
 /** Bands of several rooms or floors added up, band by band. */
-function addBands(lists: readonly (readonly HeadroomBand[])[]): HeadroomBand[] {
-  return headroomBands().map((height) => ({ height, area: lists.reduce((total, bands) => total + (bands.find((b) => b.height === height)?.area ?? 0), 0) }))
+function addBands(lists: readonly (readonly HeadroomBand[])[], heights?: readonly number[]): HeadroomBand[] {
+  return headroomBands(heights).map((height) => ({ height, area: lists.reduce((total, bands) => total + (bands.find((b) => b.height === height)?.area ?? 0), 0) }))
 }
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0)
@@ -367,8 +371,12 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
     if (net === null || floorRoofShape(survey.plan, floor) === null) return {}
     const room = survey.plan.rooms.find((r) => r.id === id && floorOf(r) === floor)
     // LVL-31: a room outside what a roof over part of its floor covers has no band of its own.
-    const found = room === undefined || roofOverRoom(survey.plan, room) === null ? null : roomHeadroom(survey.plan, room)
-    return found === null ? {} : { headroom: { bands: found.bands, lowest: found.lowest, highest: found.highest } }
+    const found = room === undefined || roofOverRoom(survey.plan, room) === null ? null : roomHeadroom(survey.plan, room, undefined, request.headroom)
+    if (found === null || room === undefined) return {}
+    // ARE-97: the Spanish useful area reads Grid's own low band, whatever bands the call asks for.
+    const lowKept = found.bands.some((b) => b.height === limit('headroomLow'))
+    const low = lowKept ? undefined : roomHeadroom(survey.plan, room)?.bands.find((b) => b.height === limit('headroomLow'))?.area
+    return { headroom: { bands: found.bands, lowest: found.lowest, highest: found.highest, ...(low === undefined ? {} : { low }) } }
   }
   const doubts = roomDoubts(survey.plan, figures.floors.map((f) => f.floor))
   // Lab plans repeat room ids from floor to floor, so a room is found by its floor too.
@@ -433,7 +441,7 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
     for (const use of Object.keys(byUseState)) byUse[use] ??= 0
     const byType = groupedBy(inside, (room) => room.roomType)
     const byTenure = groupedBy(inside, (room) => room.tenure)
-    const headroom = inside.some((room) => room.headroom !== undefined) ? addBands(inside.flatMap((room) => (room.headroom ? [room.headroom.bands] : []))) : null
+    const headroom = inside.some((room) => room.headroom !== undefined) ? addBands(inside.flatMap((room) => (room.headroom ? [room.headroom.bands] : [])), request.headroom) : null
     const floorSure = sumSureness(inside, f.net)
     // ARE-14 (lab S-6): the floor the fixtures take from the rooms the net counts, beside the net.
     const fitted = inside.filter((room) => room.fixtures !== undefined)
@@ -587,19 +595,20 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
     reader: figures.reader,
     grossWhy,
     ...(Object.keys(partial).length === 0 ? {} : { partial }),
-    headroom: floorBands.length === 0 ? null : addBands(floorBands),
+    headroom: floorBands.length === 0 ? null : addBands(floorBands, request.headroom),
+    headroomHeights: headroomBands(request.headroom),
     measures: [
       MEASURES.net,
       MEASURES.grossInternal,
       MEASURES.grossExternal,
-      ...(floorBands.length === 0 ? [] : [MEASURES.headroom]),
+      ...(floorBands.length === 0 ? [] : [headroomMeasure(request.headroom)]),
       ...(figures.outdoor === undefined ? [] : [MEASURES.outdoor]),
       // ARE-14: a flat's area to the party walls, on a plan that lists flats, and free floor where fixtures stand.
       ...(hasFlats ? [MEASURES.partyWall] : []),
       ...(taken.size === 0 ? [] : [MEASURES.freeFloor]),
       ...(underAir.shown ? [MEASURES.conditioned, MEASURES.underRoof] : []),
     ],
-    rules: [...Object.values(AREA_RULES), ...(hasFlats ? [FLAT_RULE] : []), ...(taken.size === 0 ? [] : [FIXTURE_RULES.free]), ...(floorBands.length === 0 ? [] : [MEASURES.headroom.measures]), ...(sureness === undefined ? [] : [SURENESS_RULE])],
+    rules: [...Object.values(AREA_RULES), ...(hasFlats ? [FLAT_RULE] : []), ...(taken.size === 0 ? [] : [FIXTURE_RULES.free]), ...(floorBands.length === 0 ? [] : [headroomMeasure(request.headroom).measures]), ...(sureness === undefined ? [] : [SURENESS_RULE])],
     notes,
     ...(figures.outdoor === undefined ? {} : { outdoor: figures.outdoor }),
     ...(sureness === undefined ? {} : { sureness }),

@@ -7,7 +7,7 @@
  * Every answer is short text in Grid's own words, with the same facts as data under the tool's
  * output schema. Names and ids that come from the plan file are quoted.
  */
-import { FACADE_SIDES, MEASURES, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, facadeLeftOut, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
+import { FACADE_SIDES, MEASURES, headroomMeasure, SITE_THING_WORDS, porchWalls, shadowPlan, openingGlazed, floorsWithNoStair, planFlats, planFloors, planHasFinishes, planHasTypes, cameraInsideWall, compassPoint, drawingBearing, findView, floorOf, idsInPhase, phaseCounts, planHasPhases, itemFootprint, itemKindWord, kindWords, limit, oneInText, planOrientation, pointInPolygon, planStoreys, buildingHeights, groundLevel, levelText, facadeGroundLine, facadeLeftOut, type HeightFrom, metresText, slopeText, tolerance, traceFloor, viewSetting, wrapDegrees, type Bounds, type CameraRecord, type FacadeSide, type FloorPlan, type HeadroomBand, type PlanFix, type PlanSun } from '@ongrid/floorplan/geometry'
 import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera, type CameraAsk, type CameraFit } from '../draw/cameraAsk'
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
@@ -432,6 +432,11 @@ const withOptional = (schema: Record<string, unknown>, only: readonly string[]):
   required: (schema['required'] as string[]).filter((key) => !only.includes(key)),
 })
 
+/** ARE-97: the least and most a headroom band's height may be, in metres, and how many bands a call may ask for. */
+const HEADROOM_LEAST = 0.5
+const HEADROOM_MOST = 6
+const HEADROOM_COUNT_MOST = 4
+
 const areasTool: GridTool = {
   name: 'grid_areas',
   title: 'Floor areas',
@@ -458,6 +463,18 @@ const areasTool: GridTool = {
     country: { type: 'string', maxLength: 2, description: 'Where it will be built, as a two-letter country code, in place of the plan\'s site.country: the gross measure usual there is given first. Both when neither is given or when Grid has none for that place.', examples: ['GB', 'US'] },
     gross: { type: 'string', enum: ['internal', 'external', 'both'], description: 'The gross measure to give: internal (to the inside face of the outer walls), external (to the outside face) or both. The usual one for country when left out.', examples: ['both', 'external'] },
     outdoor_rules: OUTDOOR_RULES_ARG,
+    // ARE-97: the bands under a sloped ceiling, as the person counts them.
+    headroom: {
+      type: 'object',
+      description: 'Under a roof the floor states, the heights in metres of the bands to give the floor by: each is the floor of a room with at least that height over it, such as [1.8] for an area that leaves out floor under 1.80 m. Grid\'s own two (1.5 and 2.2) when left out; the answer names the heights it used.',
+      examples: [[1.8], [1.5, 2.2]],
+      schema: { type: 'array', items: { type: 'number', minimum: HEADROOM_LEAST, maximum: HEADROOM_MOST }, minItems: 1, maxItems: HEADROOM_COUNT_MOST },
+      read: (value) => {
+        const ok = Array.isArray(value) && value.length >= 1 && value.length <= HEADROOM_COUNT_MOST && value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= HEADROOM_LEAST && v <= HEADROOM_MOST)
+        if (!ok) throw new ToolRefusal(`headroom takes 1 to ${HEADROOM_COUNT_MOST} heights in metres, each from ${HEADROOM_LEAST} to ${HEADROOM_MOST}, such as [1.8]: got ${JSON.stringify(value)}.`)
+        return [...new Set(value as number[])].sort((x, y) => x - y)
+      },
+    },
     // ARE-20: one building measured apart from another built against it on the same floors.
     apart_rooms: {
       type: 'array',
@@ -501,6 +518,8 @@ const areasTool: GridTool = {
     gross: objectSchema({ measures: listSchema(STRING), chosen: STRING, why: STRING }, ['measures', 'chosen', 'why']),
     // LVL-6: the floor by headroom band over the floors that state their roof, else null.
     headroom: { type: ['array', 'null'] },
+    // ARE-97: the heights the bands were given at.
+    headroomHeights: { type: 'array' },
     measures: listSchema(objectSchema({ measure: STRING, name: STRING, measures: STRING, notTakenOff: STRING, cannotSay: STRING })),
     rules: listSchema(STRING),
     notes: listSchema(STRING),
@@ -552,6 +571,7 @@ const areasTool: GridTool = {
     if (country !== undefined && !/^[A-Za-z]{2}$/.test(country)) throw new ToolRefusal(`country takes a two-letter country code, such as GB or US: got ${q(country)}.`)
     const asked = args['gross'] as 'internal' | 'external' | 'both' | undefined
     const gross = asked === undefined ? undefined : asked === 'both' ? 'both' : asked === 'internal' ? 'grossInternal' : 'grossExternal'
+    const headroomHeights = args['headroom'] as number[] | undefined
     const storeys = planStoreys(survey.plan)
     const heights = new Map(buildingHeights(survey.plan, storeys).map((b) => [b.id, b] as const))
     const grounds = groundLevel(survey.plan).buildings
@@ -563,6 +583,7 @@ const areasTool: GridTool = {
       ...(gross === undefined ? {} : { gross }),
       ...(outdoorRules === undefined ? {} : { outdoorWeights: outdoorRules }),
       ...(apart.length === 0 ? {} : { apart: new Set(apart) }),
+      ...(headroomHeights === undefined ? {} : { headroom: headroomHeights }),
     }
     const areas = planAreas(survey, request)
     // ARE-68: the lettable area, the core, efficiency and the area per person; the brief's people when the call gives none.
@@ -600,6 +621,7 @@ const areasTool: GridTool = {
       leftOut: areas.leftOut,
       gross: { measures: areas.reader.gross, chosen: areas.reader.chosen, why: areas.reader.why },
       headroom: areas.headroom,
+      headroomHeights: areas.headroomHeights,
       measures: areas.measures,
       rules: areas.rules,
       notes: areas.notes,
@@ -763,7 +785,7 @@ const areasTool: GridTool = {
       lines.push(s.say(m === 'grossInternal' ? 'tool.areas.grossInternal' : 'tool.areas.grossExternal', { area: `${value === null ? unknown : areaText(value, units)}${state}`, rule: s.text(AREA_RULES[m]) }))
     }
     if (!areas.underAir.first) lines.push(...airLines)
-    if (areas.headroom !== null) lines.push(s.say('tool.areas.headroom', { bands: bandsText(areas.headroom, units, s), rule: headroomRule(s) }))
+    if (areas.headroom !== null) lines.push(s.say('tool.areas.headroom', { bands: bandsText(areas.headroom, units, s), rule: headroomRule(areas.headroomHeights, headroomHeights !== undefined, units, s) }))
     // ARE-14 (lab S-6): the free floor beside the floor area, each with its label.
     if (areas.free !== undefined) lines.push(s.say('areas.free.total', { free: areaText(areas.free, units), taken: areaText(areas.fixtures!, units), rule: s.say('areas.measure.freeFloor.measures') }))
     if (areas.floors.some((f) => f.massing)) lines.push(storeysText(storeys, s))
@@ -787,7 +809,7 @@ const areasTool: GridTool = {
       if (!gross || areas.reader.gross.includes(rule.measure)) lines.push(`${measureName(rule.measure, s)}: ${s.text(rule.notTakenOff)} ${s.text(rule.cannotSay)}`)
     }
     // Any rule beyond the measures' (ARE-14: free floor is one of them now, said with its figure).
-    const measureRules: readonly string[] = [...Object.values(AREA_RULES), MEASURES.headroom.measures, MEASURES.freeFloor.measures, MEASURES.conditioned.measures, MEASURES.underRoof.measures]
+    const measureRules: readonly string[] = [...Object.values(AREA_RULES), MEASURES.headroom.measures, headroomMeasure(headroomHeights).measures, MEASURES.freeFloor.measures, MEASURES.conditioned.measures, MEASURES.underRoof.measures]
     lines.push(...[...areas.rules.filter((rule) => !measureRules.includes(rule)), ...areas.notes].map((line) => s.text(line)))
     lines.push(...takeoffPointer(survey.plan, floor, args['state'], s))
     return { text: lines.join('\n'), data }
@@ -807,8 +829,9 @@ function readerWhy(reader: ReturnType<typeof planAreas>['reader'], s: Speaker): 
   return reader.country === null ? s.say('tool.areas.why.none') : s.say('tool.areas.why.unknown', { country })
 }
 
-/** MSG-34: the headroom measure's rule, with its two heights, in the speaker's language. */
-function headroomRule(s: Speaker): string {
+/** MSG-34: the headroom measure's rule, with its heights (ARE-97: the call's when it gave them), in the speaker's language. */
+function headroomRule(heights: readonly number[], asked: boolean, units: Display, s: Speaker): string {
+  if (asked) return s.say('areas.measure.headroom.asked', { heights: heights.map((h) => lengthText(h, units)).join(', ') })
   return s.say('areas.measure.headroom.measures', { low: num(String(tolerance('headroomLow'))), full: num(String(tolerance('headroomFull'))) })
 }
 

@@ -229,7 +229,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-76: three more, the types that repeat.
   // CNT-67: three more, a fixture's set-out from the wall faces.
   // ARE-95: three more, the lots of a community and the houses on them.
-  'packages/cli/src/mcp/outputFields.ts': [474, 'tools'],
+  // ARE-97: one more, the description of headroomHeights.
+  'packages/cli/src/mcp/outputFields.ts': [475, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -303,7 +304,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-76: the types schedule's CSV head.
   // CNT-67: five more, grid_schedule's of=setout and of=fixtures words, and grid_view's setout mark and its line.
   // LVL-44: one more, the description of grid_areas' stairs.
-  'packages/cli/src/mcp/readTools.ts': [458, 'tools'],
+  // ARE-97: two more, grid_areas' headroom argument and its refusal.
+  'packages/cli/src/mcp/readTools.ts': [460, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
