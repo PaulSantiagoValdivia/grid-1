@@ -4447,6 +4447,8 @@ export const es: Messages = {
   'drawing.section.roof': '{level} Cubierta',
   'drawing.section.ground': '{level} Terreno',
   'drawing.section.height': '{height} m',
+  // VEW-113: an interior elevation's title: the room, and the way its wall looks out of it.
+  'drawing.interior.title': '{room}, pared {way}: alzado interior',
   'drawing.section.taken.slab': 'El forjado bajo {floor} se toma de {thickness} m de espesor: la planta no indica forjado.',
   'drawing.section.taken.roof.none': 'La cubierta sobre {floor} se toma plana y de {thickness} m de espesor, sobre sus muros: el plano no indica cubierta.',
   'drawing.section.taken.roof.flat': 'La cubierta sobre {floor} se dibuja plana a la altura del alero, como la indica la planta, y se toma de {thickness} m de espesor.',

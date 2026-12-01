@@ -26,8 +26,11 @@ const STUB_PX = 8
 /** The room a chain's figures take past its outermost line, in pixels. */
 const FIGURE_PX = estimateTextWidth('00.00', TEXT_PX.dimension) / 2 + 4
 
+/** VEW-113: what is drawn of a chain, so an interior elevation's chains are drawn the same way. */
+export type DrawnChain = Pick<SectionChain, 'axis'> & { readonly kind: string; readonly dimensions: readonly Dimension[] }
+
 /** The room the chains take, in pixels: past the left level marks, and under the drawing. */
-export function chainBands(chains: readonly SectionChain[]): { readonly left: number; readonly bottom: number } {
+export function chainBands(chains: readonly DrawnChain[]): { readonly left: number; readonly bottom: number } {
   const band = (count: number): number => (count === 0 ? 0 : CHAIN_GAP_PX + (count - 1) * CHAIN_STEP_PX + FIGURE_PX)
   return { left: band(chains.filter((c) => c.axis === 'vertical').length), bottom: band(chains.filter((c) => c.axis === 'horizontal').length) }
 }
@@ -36,7 +39,7 @@ export function chainBands(chains: readonly SectionChain[]): { readonly left: nu
  * The chains as SVG, at `mpp` metres a pixel: the vertical ones `marksPx` past the building's left
  * edge (the room its level marks take), in the look's dimension paint and the units given.
  */
-export function sectionChainNodes(chains: readonly SectionChain[], marksPx: number, mpp: number, look: Look, paperScale: number | undefined, units: Display): SvgNode[] {
+export function sectionChainNodes(chains: readonly DrawnChain[], marksPx: number, mpp: number, look: Look, paperScale: number | undefined, units: Display): SvgNode[] {
   const paint = paints(look, mpp, paperScale)
   const count = { vertical: 0, horizontal: 0 }
   const stub = STUB_PX * mpp
