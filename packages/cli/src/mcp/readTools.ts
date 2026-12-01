@@ -24,7 +24,7 @@ import { ENGLISH_SPEAKER, FILE_LANGUAGES, english, joined, labelOfUse, marked, n
 import { toolLanguage } from './answerLanguage'
 import { readSeen, type SeenState } from '../seen/marks'
 import { firmForCheck } from '../firm/measure'
-import { briefMissedText } from '../brief/answer'
+import { briefMissedText, briefOpenOf, briefOpenText } from '../brief/answer'
 import { describePlan, describeRooms, describeWalk, walkOf, type DescribeOptions } from '../command/describe'
 import { buildingReading } from '../edit/buildingEdits'
 import { EditRefused } from '../edit/refused'
@@ -3847,6 +3847,7 @@ const describeTool: GridTool = {
     'Use this when the person asks what is in the plan, what the rooms are and how they connect, which side a door or window is on, or when you need to read the plan before changing it (to total parking bays or columns, grid_takeoff). '
     + 'It gives the plan in rooms: each room with its inside size and area, the rooms next to it, and each door and window with the side it is on, its distance from the corners and the two rooms it joins. '
     + 'length=line is one line, rooms (the default) each room, walls also every wall. for=person never shows an id; for=agent is terse and gives the ids to edit with. '
+    + 'With a brief beside the plan (plan.brief.json), the reading ends with what the brief still leaves open and the lines assumed, for the person to confirm, so "what is unsure" is answered here too. '
     + 'length=walk is the long form, for "walk me through it" or "what do I see when I come in": the plan walked room by room from its way in, standing in the doorway of each room, with what is ahead, on the left, on the right and in the wall you stand in, and how far; floor walks one floor, and pictures=true adds a picture at eye height from each doorway, looking ahead (at most ' + String(WALK_PICTURES_MAX) + '). '
     + 'as=rooms reads the plan back as rooms text instead (building=<id>: one building of a plan of many, which grid_write_building writes back), the way plans are written: change it and pass it to grid_write_rooms, which writes it back losing nothing, lengths taped on site (taped lines) and walls placed by their face (face on a wall line) included. Do not use for an area table (grid_areas) or a picture (grid_view). Units are metres.',
   args: {
@@ -3861,12 +3862,12 @@ const describeTool: GridTool = {
     language: LANGUAGE_ARG,
     state: stateArg('describes the building before the work and then after it, each headed; with as=rooms or length=walk, as left out', 'the building after the work, with its work counted (as=rooms writes every part with its phase)'),
   },
-  outputSchema: objectSchema({ length: { type: ['string', 'null'] }, for: { type: ['string', 'null'] }, as: { type: ['string', 'null'] }, text: STRING, pictures: { type: 'array' } }, ['length', 'for', 'as', 'text']),
+  outputSchema: objectSchema({ length: { type: ['string', 'null'] }, for: { type: ['string', 'null'] }, as: { type: ['string', 'null'] }, text: STRING, pictures: { type: 'array' }, brief: { type: 'object' } }, ['length', 'for', 'as', 'text']),
   async run(args, context) {
     if (args['as'] !== undefined && (args['length'] !== undefined || args['for'] !== undefined || args['floor'] !== undefined || args['pictures'] !== undefined)) {
       throw new ToolRefusal('as=rooms reads the plan back as rooms text, which has no length or for: leave them out.')
     }
-    const { loaded: asRead } = readPlan(context, args['plan'])
+    const { loaded: asRead, project: briefProject, file: briefPlanFile } = readPlan(context, args['plan'])
     // ARE-75: before or after the work, the plan as it stands then.
     const read = loadedFor(asRead, args['state'])
     // MSG-11: the description in the language asked for, else the plan's own.
@@ -3875,6 +3876,8 @@ const describeTool: GridTool = {
     const loaded = spokenPlan(read, language)
     const s = speakerFor(language, read.plan.display?.decimal ?? 'point')
     const told = <A extends Answer>(answer: A): A => withStateLine(answer, stateLine(asRead.plan, args['state'], s), args['state'])
+    const briefOpenData = briefOpenOf(briefProject, briefPlanFile, read.plan)
+    const briefField = briefOpenData === null ? {} : { brief: briefOpenData }
     if (args['building'] !== undefined && args['as'] !== 'rooms') throw new ToolRefusal('building goes with as=rooms: it reads one building back as rooms text.')
     if (args['as'] === 'rooms') {
       const text = args['building'] === undefined ? describeRooms(loaded, { language }) : describeBuilding(loaded, args['building'] as string, language)
@@ -3907,14 +3910,17 @@ const describeTool: GridTool = {
     // ARE-75: both, on a plan with phases, the building before the work and then after it.
     if (args['state'] === 'both' && planHasPhases(asRead.plan)) {
       const each = (['before', 'after'] as const).map((state) => `${stateLine(asRead.plan, state, s)!}\n${describePlan(spokenPlan(loadedFor(asRead, state), language), length, audience, { language }).trimEnd()}`)
-      const text = each.join('\n\n')
-      return { text, data: { length, for: audience, as: null, text, state: 'both' } }
+      const text = [...each, ...briefOpenText(briefProject, briefPlanFile, read.plan)].join('\n\n')
+      return { text, data: { length, for: audience, as: null, text, state: 'both', ...briefField } }
     }
     const described = describePlan(loaded, length, audience, { language })
     // CMD-63: an agent's reading by room or by wall ends with what the take-off counts; a person's names no tool.
     const pointer = audience === 'agent' && length !== 'line' ? takeoffPointer(read.plan, undefined, args['state'], s) : []
-    const text = pointer.length === 0 ? described : `${described.trimEnd()}\n${pointer.join('\n')}\n`
-    return told({ text, data: { length, for: audience, as: null, text } })
+    // ARE-110: the brief kept beside the plan, what it leaves open and the lines assumed.
+    const open = briefOpenText(briefProject, briefPlanFile, read.plan)
+    const withPointer = pointer.length === 0 ? described : `${described.trimEnd()}\n${pointer.join('\n')}\n`
+    const text = open.length === 0 ? withPointer : `${withPointer.trimEnd()}\n${open.join('\n')}\n`
+    return told({ text, data: { length, for: audience, as: null, text, ...briefField } })
   },
 }
 
@@ -3960,7 +3966,8 @@ const checkTool: GridTool = {
     + 'Every answer carries the label "General guidance, not your local rules". It never says a plan complies or is allowed: "is it allowed" is for the person\'s local authority, and the answer says what was not checked. '
     + 'The answer is short and about this plan: the notes, the figures they used, what each check looked at, and the notes the person set aside as seen (grid_mark_seen), each still listed under Seen; full=true adds the checks run, every figure and what these checks never look at. '
     + 'With a firm\'s standards file beside the plan (firm-standards.json), the firm\'s own figures are set against the plan too, and their notes (firm/…) come under their own heading, apart from the code figures. '
-    + 'With a brief beside the plan (plan.brief.json), the person\'s own figures the drawing misses are listed after the notes, measured as grid_write_brief measures them, theirs and not a code\'s. '
+    + 'With a brief beside the plan (plan.brief.json), the person\'s own figures the drawing misses are listed after the notes, measured as grid_write_brief measures them, theirs and not a code\'s, then what the brief still leaves open and the lines assumed, for the person to confirm. '
+    + 'Do not use to measure (grid_measure) or for areas (grid_areas).',
     + 'Lengths the plan keeps as taped on site (taped lines in rooms text, grid_record_taped) follow, each taped against drawn and whether it agrees. Do not use to measure (grid_measure) or for areas (grid_areas).',
   args: {
     plan: PLAN_ARG,
@@ -4074,6 +4081,9 @@ const checkTool: GridTool = {
       throw asRefusal(error)
     }
     const briefMissed = briefMissedText(project, file, loaded.plan)
+    // ARE-110: the brief kept beside the plan, with what it leaves open and the lines assumed.
+    const briefOpen = briefOpenText(project, file, loaded.plan)
+    const briefData = briefOpenOf(project, file, loaded.plan)
     const roomName = new Map(loaded.plan.rooms.map((r) => [r.id, r.name]))
     const findings = result.report.findings.map((f) => ({
       floor: f.floor,
@@ -4143,7 +4153,7 @@ const checkTool: GridTool = {
       // HND-11 (lab WR-14): each length taped on site against the drawing, after every run.
       lines.push(...tapedTable(record.taped ?? []))
       // ARE-27: the person's own figures from the brief beside the plan that the drawing misses.
-      lines.push(...briefMissed)
+      lines.push(...briefMissed, ...briefOpen)
       if (full) {
         // MSG-2: what each check looked at, beside the count, so an empty list cannot read as a pass.
         const rooms = result.rooms
@@ -4182,6 +4192,7 @@ const checkTool: GridTool = {
           place: record.place,
           ...(record.withoutPlace ? { withoutPlace: record.withoutPlace } : {}),
           taped: record.taped ?? [],
+          ...(briefData === null ? {} : { brief: briefData }),
           ...(record.firm ? { firm: record.firm } : {}),
         },
       }
