@@ -302,7 +302,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-76: one more, grid_areas' by=type argument.
   // CMD-76: the types schedule's CSV head.
   // CNT-67: five more, grid_schedule's of=setout and of=fixtures words, and grid_view's setout mark and its line.
-  'packages/cli/src/mcp/readTools.ts': [457, 'tools'],
+  // LVL-44: one more, the description of grid_areas' stairs.
+  'packages/cli/src/mcp/readTools.ts': [458, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.

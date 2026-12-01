@@ -20,7 +20,7 @@ import { causeText, checkPlan, checkTitle, countsText, coverageSummary, firmHead
 import { keptFor } from '@ongrid/floorplan/geometry/kept'
 import { askedLanguage, languageFor, spokenPlan } from '../command/language'
 import { inLanguage, t, tv } from '../command/words'
-import { ENGLISH_SPEAKER, FILE_LANGUAGES, english, joined, labelOfUse, marked, name, num, said, say, speakerFor, type Language, type MessageKey, type Speaker } from '@ongrid/floorplan/messages'
+import { ENGLISH_SPEAKER, FILE_LANGUAGES, english, joined, labelOfUse, marked, name, num, said, say, speakerFor, type Language, type MessageKey, type Said, type Speaker } from '@ongrid/floorplan/messages'
 import { toolLanguage } from './answerLanguage'
 import { readSeen, type SeenState } from '../seen/marks'
 import { firmForCheck } from '../firm/measure'
@@ -515,6 +515,8 @@ const areasTool: GridTool = {
     flats: listSchema(objectSchema({ id: STRING, name: STRING, type: { type: ['string', 'null'] }, net: NUMBER, floors: listSchema(STRING), rooms: listSchema(STRING), toPartyWalls: { type: ['object', 'null'], properties: { grossInternal: NUMBER, grossExternal: NUMBER } }, free: NUMBER, fixtures: NUMBER, outdoor: { type: 'object' } }, ['id', 'name', 'net', 'toPartyWalls'])),
     notInFlats: NULLABLE_NUMBER,
     notInFlatsToPartyWalls: { type: ['object', 'null'], properties: { grossInternal: NUMBER, grossExternal: NUMBER } },
+    // LVL-44, only on a plan that lists flats and has a stair: each stair room and stated stair, who it is in and where the net counts it.
+    stairs: { type: 'array', description: 'Each stair room and each stair the plan states, on a plan that lists flats: kind (room or flight), id, name, floor, room (a stated stair\'s room it leaves from), flat (its id, null for the common parts), area in square metres (a stated stair\'s footprint) and countedIn (the floor, room and flat the net counts it in, null when no net figure holds it).' },
     // ARE-14 (lab S-6), only on a plan with fixtures: the floor they take from the rooms the net counts, and the net less it.
     fixtures: NUMBER,
     free: NUMBER,
@@ -536,7 +538,7 @@ const areasTool: GridTool = {
     // CMD-76: only with by=type.
     byType: { type: 'array' },
     byTypeRule: STRING,
-  }), ['flats', 'notInFlats', 'notInFlatsToPartyWalls', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local', 'byType', 'byTypeRule']),
+  }), ['flats', 'notInFlats', 'notInFlatsToPartyWalls', 'stairs', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local', 'byType', 'byTypeRule']),
   run(args, context) {
     const { survey, floor, file, stated, asRead } = load(context, args['plan'], args['floor'], args['state'])
     const outside = (args['outside_rooms'] as string[] | undefined) ?? []
@@ -608,6 +610,8 @@ const areasTool: GridTool = {
       storeys: { above: storeys.above, below: storeys.below, storeys: storeys.storeys, empty: storeys.empty },
       // CNT-4: only on a plan that lists flats, so every other answer is as it was.
       ...(areas.notInFlats === null ? {} : { flats: areas.flats, notInFlats: areas.notInFlats, notInFlatsToPartyWalls: areas.notInFlatsToPartyWalls }),
+      // LVL-44: each piece of a stair and who it is in, only on a plan that lists flats and has a stair.
+      ...(areas.stairs.length === 0 ? {} : { stairs: areas.stairs }),
       // ARE-14 and CNT-7: only on a plan with fixtures, or with outdoor space.
       ...(areas.free === undefined ? {} : { fixtures: areas.fixtures, free: areas.free }),
       ...(areas.outdoor === undefined ? {} : { outdoor: areas.outdoor }),
@@ -696,6 +700,23 @@ const areasTool: GridTool = {
         lines.push(`  ${q(flat.name)} (${type}${rooms}): ${areaText(flat.net, units)}${floors}${doubt}${flatExtras(flat, areas.reader.gross, units, s)}`)
       }
       lines.push(`  ${s.say('tool.areas.notInFlats', { area: `${areaText(areas.notInFlats, units)}${toPartyWallsText(areas.notInFlatsToPartyWalls, areas.reader.gross, units, s)}` })}`)
+      // LVL-44: each piece of a stair, the flat or the common parts it is in, and where the net counts it.
+      if (areas.stairs.length > 0) {
+        lines.push(s.say('tool.areas.stairs.heading'))
+        const flatNames = new Map(areas.flats.map((flat) => [flat.id, flat.name] as const))
+        const roomNames = new Map(areas.floors.flatMap((f) => f.rooms.map((r) => [`${f.floor}\u0000${r.id}`, r.name] as const)))
+        const owner = (flat: string | null): Said => (flat === null ? said('areas.owner.common') : said('areas.owner.flat', { flat: name(flatNames.get(flat) ?? flat) }))
+        for (const piece of areas.stairs) {
+          const at = piece.countedIn
+          const own = piece.kind === 'room' ? { floor: piece.floor, room: piece.id } : piece.room === null || piece.room === undefined ? null : { floor: piece.floor, room: piece.room }
+          const counted = at === null
+            ? said('tool.areas.stair.notCounted')
+            : own !== null && at.floor === own.floor && at.room === own.room
+              ? said('tool.areas.stair.countedOn', { floor: name(at.floor) })
+              : said('tool.areas.stair.countedWith', { room: name(roomNames.get(`${at.floor}\u0000${at.room}`) ?? at.room), floor: name(at.floor), owner: owner(at.flat) })
+          lines.push(`  ${s.say(piece.kind === 'room' ? 'tool.areas.stair.room' : 'tool.areas.stair.flight', { stair: name(piece.name), floor: name(piece.floor), owner: owner(piece.flat), area: areaText(piece.area, units), counted })}`)
+        }
+      }
       lines.push(`${s.say('areas.measure.partyWall.name')}: ${s.say('areas.measure.partyWall.measures')}`)
     }
     // CNT-6: each building the plan names, from its own floors.
