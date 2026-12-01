@@ -42,7 +42,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: twenty-one more, a big brief's layout in bars and its options.
   // CNT-66: four more, the bed side and bed foot figures' names and measures.
   // ARE-98: one more, the refusal of a reach wish that is no object.
-  'packages/cli/src/brief/brief.ts': [87, 'agent'],
+  // ARE-106: three more, the in-line wish's refusals.
+  'packages/cli/src/brief/brief.ts': [90, 'agent'],
   'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
@@ -238,7 +239,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
   // ARE-98: three more, the reach wish's fields.
-  'packages/cli/src/mcp/briefTool.ts': [94, 'tools'],
+  // ARE-106: one more, the in-line wish's openings.
+  'packages/cli/src/mcp/briefTool.ts': [95, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
   'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
@@ -310,7 +312,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-44: one more, the description of grid_areas' stairs.
   // ARE-97: two more, grid_areas' headroom argument and its refusal.
   // ARE-98: one more, grid_measure's table of routes.
-  'packages/cli/src/mcp/readTools.ts': [462, 'tools'],
+  // ARE-106: one more, the refusal of a sightline with no opening.
+  'packages/cli/src/mcp/readTools.ts': [463, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -511,6 +514,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-56: one fewer, the face lines now come from the message files.
   // WRT-90: one fewer, the things line now comes from the message files.
   'packages/cli/src/quantities/site.ts': [21, 'notYet'],
+  // ARE-106: the sightline's refusals, for the agent.
+  'packages/cli/src/quantities/sightline.ts': [4, 'agent'],
   'packages/cli/src/quantities/sun.ts': [13, 'notYet'],
   // CNT-58: the sun's path, the faces it is on, the shares in sun and the shadow plan.
   'packages/cli/src/quantities/sunPath.ts': [36, 'notYet'],
@@ -617,7 +622,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-98: one more, routeTableMost.
   // ARE-99: five more, what walkProbe and walkSampleStep decide.
   // ARE-105: twelve more, what Grid's own prayer, seat and desk modules decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [549, 'developer'],
+  // ARE-106: three more, what sightlineOverlap decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [552, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

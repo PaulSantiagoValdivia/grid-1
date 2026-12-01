@@ -29,7 +29,8 @@ import { bedClearances, boundSaid, type BedFigures } from '../quantities/bedClea
 import { fixturesOf } from '../quantities/use'
 import { itemNameSaid } from '@ongrid/floorplan/geometry'
 import { METRES } from '@ongrid/floorplan/types/units'
-import { said, say } from '@ongrid/floorplan/messages'
+import { name, said, say } from '@ongrid/floorplan/messages'
+import { inLineOf } from '../quantities/sightline'
 import { isSiteFigure, siteLimits } from '../quantities/limits'
 import { planSeating, type Seating } from '../quantities/seats'
 import { homeLacks, planHomes, usesInName, type UsualRoom } from '../quantities/homes'
@@ -48,7 +49,7 @@ export interface BriefPart {
 
 export interface BriefLine {
   readonly state: BriefState
-  /** What the line is about: `room`, `rooms`, `footprint`, `touch`, a figure's name, `open` or `name`. */
+  /** What the line is about: `room`, `rooms`, `footprint`, `touch`, `in_line`, a figure's name, `open` or `name`. */
   readonly wish: string
   /** Null on a line no wish gave: a size in a room's name. */
   readonly level: Level | null
@@ -565,6 +566,35 @@ function reachLine(c: Context, wish: ReachWish): BriefLine {
   return line(longest !== undefined && over.length === 0 ? 'met' : 'missed', wish, 'reach', body, { ...figures, drawn, parts })
 }
 
+// ---------------------------------------------------------------------------------------------
+// ARE-106: openings in line, or kept out of line
+
+function inLineLines(c: Context, brief: Brief): BriefLine[] {
+  return (brief.inLine ?? []).map((wish, i) => ({ ...inLineLine(c, wish), where: `in_line[${i}]` }))
+}
+
+function inLineLine(c: Context, wish: NonNullable<Brief['inLine']>[number]): BriefLine {
+  const [first, second] = wish.openings
+  const pair = { first: name(first), second: name(second) }
+  const asked = said(wish.level === 'avoid' ? 'brief.inLine.asked.out' : 'brief.inLine.asked.in', { word: askedWord(wish.source) })
+  const missing = wish.openings.filter((id) => !c.plan.openings.some((o) => o.id === id))
+  const parts: BriefPart[] = wish.openings.filter((id) => !missing.includes(id)).map((id) => ({ kind: 'opening', id }))
+  const found = missing.length > 0 ? null : inLineOf(c.plan, first, second)
+  if (found === null) {
+    const absent = missing.length > 0 ? missing : [first]
+    return line('open', wish, 'in_line', say('en', 'brief.inLine.missing', { ...pair, asked, missing: absent.map((id) => JSON.stringify(id)).join(' and ') }), { parts })
+  }
+  const inLine = found.seen >= tolerance('sightlineOverlap')
+  const drawn = !found.sameFloor
+    ? said('brief.inLine.drawn.floor')
+    : found.side === null
+      ? said('brief.inLine.drawn.wall')
+      : inLine
+        ? said('brief.inLine.drawn.in', { seen: `${n2(found.seen)} m`, along: `${n2(found.along)} m` })
+        : said('brief.inLine.drawn.out', { overlap: `${n2(found.overlap)} m`, seen: `${n2(found.seen)} m` })
+  return line(stateOf(inLine, wish.level), wish, 'in_line', say('en', 'brief.inLine', { ...pair, asked, drawn }), { drawn: n2(found.seen), unit: 'm', parts })
+}
+
 interface Via {
   readonly id: string
   /** A door or opening of the plan; false for an open edge (a virtual wall). */
@@ -1002,7 +1032,7 @@ export function briefLines(plan: FloorPlan | null, brief: Brief | null): BriefLi
   const c = contextOf(plan ?? { version: '1', units: 'm', walls: [], rooms: [], openings: [] } as unknown as FloorPlan)
   const lines: BriefLine[] = []
   if (brief !== null) {
-    lines.push(...roomLines(c, brief), ...footprintLines(c, brief), ...touchLines(c, brief), ...reachLines(c, brief))
+    lines.push(...roomLines(c, brief), ...footprintLines(c, brief), ...touchLines(c, brief), ...inLineLines(c, brief), ...reachLines(c, brief))
     for (const wish of brief.figures) if (!isSiteFigure(wish.figure)) lines.push(...figureLines(c, wish))
     // BRF-4: the person's site limits, measured on the plan as drawn, massing or walls.
     const site = brief.figures.filter((wish) => isSiteFigure(wish.figure))

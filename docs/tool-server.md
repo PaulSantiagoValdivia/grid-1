@@ -1414,6 +1414,24 @@ rooms' volume, the plot left unbuilt before and after, and the least distance fr
 to each edge of the boundary. It takes no other argument. See
 [areas.md](areas.md#the-measures-of-the-work).
 
+## The sightline through an opening
+
+Read this when the person asks whether one door lines up with another, what the front door looks
+straight onto, or how much of the balcony door is seen from the entrance. `grid_measure` with
+`what=sightline` (ARE-106) and `from`, a door, window or opening, gives the straight line through
+the middle of its hole, square to its wall, to each side: which way it runs by the plan's north,
+the rooms, openings, fixtures and furniture its middle line passes, with how far along each is,
+and the wall it ends on, or that it leaves past every wall on the floor. Its band, as wide as the
+hole, reaches doors, windows and openings: for each, how much of its width lies within the band
+seen square to the line (`overlap`), how much of that is seen straight through, clear of the walls
+between (`seen`), and how far its middle is off the line (`offset`); and the walls the band ends
+on, with how much of it each stops. With `to`, another opening, it adds that opening's side,
+distance, offset, overlap and seen width, and `inLine`. It is measured in plan on the walls'
+centre lines: every door, window and opening is taken as open, a dividing line stops nothing, and
+fixtures and furniture are named but stop nothing. An overlap under `sightlineOverlap` is none
+([tolerances.md](tolerances.md)). It judges no line. A brief's `in_line` wish holds two openings
+to it ([brief.md](brief.md)).
+
 ## Floors below the ground: depth, formation level, retained height and dig
 
 Read this when the person asks how deep a basement or a car park under a building is, what its
