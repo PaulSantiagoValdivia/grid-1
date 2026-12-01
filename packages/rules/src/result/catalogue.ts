@@ -559,6 +559,8 @@ export const CODES = {
   'plan/ramp-same-floor': {},
   'plan/ramp-no-rise': {},
   'plan/ramp-no-run': {},
+  'plan/ramp-unknown-point': {},
+  'plan/ramp-level-only-floor': {},
   'plan/ramp-slope-differs': {},
   // --- Volumetric modules (LVL-33) -------------------------------------------------------------
   // A module's own faults leave it out of every view, count and export; two that overlap and two

@@ -85,6 +85,31 @@ export function planFloors(plan: FloorPlan): Floor[] {
 }
 
 /**
+ * LVL-39: the floors written only to hold a level: a floor that states its `elevation`, holds no
+ * wall, room, fixture, column, bay or outline and no stair joins, and that a ramp joins. A ramp's
+ * end states its own level, or the ground, instead; such a floor is questioned and is never taken
+ * as the ground floor.
+ */
+export function floorsHoldingOnlyALevel(plan: FloorPlan): ReadonlySet<string> {
+  const ramps = plan.ramps ?? []
+  const out = new Set<string>()
+  if (ramps.length === 0) return out
+  const joined = new Set<string>(ramps.flatMap((ramp) => [ramp.from, ramp.to]))
+  const holding = new Set<string>()
+  for (const part of [...plan.walls, ...plan.rooms, ...(plan.items ?? []), ...(plan.columns ?? []), ...(plan.bays ?? [])]) holding.add(floorOf(part))
+  for (const stair of plan.stairs ?? []) {
+    holding.add(stair.from)
+    holding.add(stair.to)
+  }
+  for (const floor of plan.floors ?? []) {
+    if (floor.elevation === undefined || !Number.isFinite(floor.elevation)) continue
+    if (floor.outline !== undefined && floor.outline.length > 0) continue
+    if (joined.has(floor.id) && !holding.has(floor.id)) out.add(floor.id)
+  }
+  return out
+}
+
+/**
  * CNT-5: what kind of building a floor is: its own `building`, else the plan's, else undefined
  * (the plan does not say). The first floor entry with the id wins, as in `planFloors`.
  */

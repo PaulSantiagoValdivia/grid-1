@@ -25,7 +25,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [Opening patterns](#opening-patterns): `pattern/unknown-wall`, `pattern/does-not-fit`, `pattern/unknown-floor`, `pattern/no-wall-above`, `pattern/overlaps-opening`, `pattern/id-clash`
 - [Fixtures](#fixtures): `item/unknown-kind`, `item/too-large`, `item/no-size`, `item/duplicate-id`, `item/unknown-floor`, `item/outside-rooms`, `item/into-wall`, `item/too-tall`, `item/blocks-doorway`, `item/blocks-window`, `opening/door-hits-item`
 - [Columns and a structural grid](#columns-and-a-structural-grid): `plan/column-too-large`, `plan/column-duplicate-id`, `plan/column-unknown-floor`, `plan/column-through-floor`, `plan/grid-unknown-floor`
-- [Parking bays and ramps](#parking-bays-and-ramps): `plan/bay-too-large`, `plan/bay-duplicate-id`, `plan/bay-unknown-floor`, `plan/bay-number-repeated`, `plan/bays-overlap`, `plan/ramp-too-large`, `plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`, `plan/ramp-no-rise`, `plan/ramp-no-run`, `plan/ramp-slope-differs`
+- [Parking bays and ramps](#parking-bays-and-ramps): `plan/bay-too-large`, `plan/bay-duplicate-id`, `plan/bay-unknown-floor`, `plan/bay-number-repeated`, `plan/bays-overlap`, `plan/ramp-too-large`, `plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`, `plan/ramp-no-rise`, `plan/ramp-no-run`, `plan/ramp-unknown-point`, `plan/ramp-level-only-floor`, `plan/ramp-slope-differs`
 - [Volumetric modules](#volumetric-modules): `plan/module-too-large`, `plan/module-duplicate-id`, `plan/module-unknown-floor`, `plan/module-unknown-type`, `plan/module-no-inside`, `plan/modules-overlap`, `plan/module-joint-narrow`
 - [Writing on the drawing, and the sketch layer](#writing-on-the-drawing-and-the-sketch-layer): `floor/sketch-drawn-only`, `plan/note-no-place`
 - [Facts of your own, and room numbers](#facts-of-your-own-and-room-numbers): what a part may carry, and where it goes
@@ -1575,6 +1575,17 @@ is a number.
   Grid keeps it beside the worked one and never puts one in place of the other; when the two are
   more than `rampSlopeDiffers` (0.5 percentage points) apart, it says so
   (`plan/ramp-slope-differs`), with the rise and the length.
+- An end of a ramp may state its own level instead of its floor's (LVL-39), so a ramp from a
+  footway or the street needs no floor written to hold that level: `fromLevel` and `toLevel` (metres,
+  from the ground floor's floor level, as a floor's `elevation`), `fromGround` and `toGround` (`true`:
+  the ground's level at that end of the middle line, from the site's `ground`, slope or spot levels),
+  or `fromPoint` and `toPoint` (the `label` of a spot level in `site.spotLevels`, a kerb or a street
+  point). An end states at most one of them. `from` and `to` still name the floor the end is drawn
+  on, and one floor may hold both ends when an end states its level. The rise and the slope come
+  from the stated levels. A point no spot level is labelled so leaves the ramp out
+  (`plan/ramp-unknown-point`). A floor that states its `elevation`, holds nothing and is joined only
+  by a ramp is a floor written to hold a level: Grid questions it (`plan/ramp-level-only-floor`) and
+  never takes it as the ground floor, so the real floors keep their ground and their stairs.
 - A ramp with an id another part has, a floor the plan does not have, the same floor at both
   ends, two floors at one level, a middle line with no length, or a number too large to build is
   left out (`plan/ramp-duplicate-id`, `plan/ramp-unknown-floor`, `plan/ramp-same-floor`,

@@ -6,6 +6,7 @@ import { parseFloorPlan } from '../../types/floorplan'
 import { bayFootprint, baysOnFloor, planBayCounts, planRamps, rampsOnFloor } from '../parking'
 import { validatePlan } from '../validate'
 import { planForFloor } from '../floors'
+import { groundLevel } from '../ground'
 import { indexPlan } from '../plan'
 import { roomArea } from '../room'
 import { BASEMENT_RAMP, basementBays, basementCarPark } from '../../test-support/parking'
@@ -207,5 +208,62 @@ describe('bays by kind (ARE-88)', () => {
       expect(() => basementCarPark({ bays: [bay('1', kind)] })).not.toThrow()
     }
     expect(() => basementCarPark({ bays: [bay('1', 'hover')] })).toThrow()
+
+describe('a ramp end states its own level, the ground or a named point (LVL-39)', () => {
+  // A car park entrance from a footway 0.30 m above the ground floor, down to the basement 3 m below it.
+  const entrance = (ramp: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    basementCarPark({ ramps: [{ id: 'in', from: 'ground', to: 'B1', width: 3.2, run: [[1.8, 45], [1.8, 9]], ...ramp }], ...extra })
+  const only = (plan: ReturnType<typeof basementCarPark>) => planRamps(plan).ramps[0]!
+
+  it('reads the slope from the level the ramp states, not from the ground floor', () => {
+    expect(only(entrance({})).slope).toBeCloseTo(100 * 3 / 36, 9)
+    const ramp = only(entrance({ fromLevel: 0.3 }))
+    expect(ramp.rise).toBeCloseTo(3.3, 9)
+    expect(ramp.slope).toBeCloseTo(100 * 3.3 / 36, 9)
+    expect(ramp.upper).toMatchObject({ floor: 'ground', level: 0.3, source: 'level' })
+    expect(ramp.lower).toMatchObject({ floor: 'B1', level: -3, source: 'floor' })
+  })
+
+  it('reads an end at the ground from the site, and at a named spot level from its label', () => {
+    const ground = entrance({ fromGround: true }, { site: { ground: 0.3 } })
+    expect(only(ground).slope).toBeCloseTo(100 * 3.3 / 36, 9)
+    expect(only(ground).upper.source).toBe('ground')
+    expect(only(entrance({ fromGround: true })).upper.level).toBe(0)
+    const named = entrance({ fromPoint: 'kerb' }, { site: { spotLevels: [{ at: [1.8, 45], level: 0.3, label: 'kerb' }, { at: [20, 45], level: 0.1 }] } })
+    expect(only(named).upper).toMatchObject({ level: 0.3, source: 'point' })
+    expect(codes(named, 'plan/ramp')).toEqual([])
+  })
+
+  it('leaves out a ramp whose point no spot level has, and names the point', () => {
+    const plan = entrance({ toPoint: 'kerb', fromLevel: 0.3 }, { site: { spotLevels: [{ at: [1.8, 45], level: 0.3 }] } })
+    expect(planRamps(plan).ramps).toEqual([])
+    expect(codes(plan, 'plan/ramp')).toEqual([['plan/ramp-unknown-point', 'in', 'error']])
+    expect(validatePlan(plan).issues.find((i) => i.code === 'plan/ramp-unknown-point')!.message).toContain('"kerb"')
+  })
+
+  it('refuses an end stated twice, and lets one floor hold both ends when one states its level', () => {
+    expect(() => entrance({ fromLevel: 0.3, fromGround: true })).toThrow(/states its \\"from\\" end twice/)
+    expect(only(entrance({ from: 'B1', to: 'B1', fromLevel: -3, toLevel: 0.3 })).rise).toBeCloseTo(3.3, 9)
+    expect(codes(entrance({ from: 'B1', to: 'B1' }), 'plan/ramp')).toEqual([['plan/ramp-same-floor', 'in', 'error']])
+  })
+
+  it('questions a floor written only to hold a level, and never takes it as the ground floor', () => {
+    const floors = [
+      { id: 'B1', name: 'Basement', level: -1, elevation: -3 },
+      { id: 'ground', name: 'Ground floor', level: 0, elevation: 0 },
+      { id: 'footway', name: 'Footway', level: 0, elevation: 0.3 },
+    ]
+    const plan = entrance({ from: 'footway' }, { floors })
+    expect(codes(plan, 'plan/ramp')).toEqual([['plan/ramp-level-only-floor', 'in', 'warning']])
+    expect(groundLevel(plan).groundFloors.map((f) => f.id)).toEqual(['ground'])
+    // The same floor with something on it is a floor.
+    const real = entrance({ from: 'footway' }, { floors, rooms: [...basementCarPark().rooms, { id: 'kiosk', name: 'Kiosk', use: 'other', floor: 'footway', boundary: ['b-s1', 'b-core-w', 'b-core-n', 'b-core-e', 'b-s3', 'b-e', 'b-n', 'b-w'] }] })
+    expect(codes(real, 'plan/ramp')).toEqual([])
+  })
+
+  it('reads a ramp that states none of this as before', () => {
+    const plan = basementCarPark()
+    expect(only(plan).upper.source).toBe('floor')
+    expect(groundLevel(plan).groundFloors.map((f) => f.id)).toEqual(['ground'])
   })
 })

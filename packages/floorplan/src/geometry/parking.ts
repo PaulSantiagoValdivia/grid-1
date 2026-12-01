@@ -8,6 +8,9 @@
  * as a stair is (LVL-3): the two levels it joins are its floors' levels in metres (LVL-1,
  * `floorElevations`), its length runs along its middle line, and its slope is the rise over that
  * length, in percent. A slope the plan states is kept beside the worked one and never replaces it.
+ * LVL-39: an end of a ramp may state its own level (`fromLevel`, `toLevel`), the ground there
+ * (`fromGround`, `toGround`) or a named spot level of the site (`fromPoint`, `toPoint`) instead of
+ * reading its floor's, so a ramp from a footway needs no floor written to hold the footway's level.
  * Whether a car can turn into a bay or up a ramp is a swept-path check: these make one possible,
  * and nothing here makes it.
  *
@@ -16,8 +19,9 @@
 
 import { BAY_KINDS_STATED, type Bay, type BayKindStated, type Ramp } from '../types/floorplan'
 import type { FloorPlan } from './plan'
-import { floorOf, planFloors, wholePlan } from './floors'
+import { floorOf, floorsHoldingOnlyALevel, planFloors, wholePlan } from './floors'
 import { floorElevations } from './elevations'
+import { groundSurface } from './groundSurface'
 import { intersectionArea, ringOf } from './polygons'
 import { tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
@@ -166,12 +170,17 @@ export function planBayCounts(plan: FloorPlan): FloorBays[] {
 
 // ── Ramps ────────────────────────────────────────────────────────────────────────────────────
 
-/** Where a ramp starts or ends: the floor, the end of its middle line there, and its level. */
+/** LVL-39: where an end's level comes from: its floor (as before), a level the ramp states, the ground there, or a named spot level. */
+export type RampEndSource = 'floor' | 'level' | 'ground' | 'point'
+
+/** Where a ramp starts or ends: the floor it is drawn on, the end of its middle line there, and its level. */
 export interface RampEnd {
   readonly floor: string
   readonly at: Vec2
-  /** The floor's level, in metres from the ground floor's (LVL-1). */
+  /** The end's level, in metres from the ground floor's (LVL-1): its floor's, unless `source` says the ramp states another. */
   readonly level: number
+  /** LVL-39: where `level` comes from. */
+  readonly source: RampEndSource
 }
 
 export interface RampLayout {
@@ -201,7 +210,7 @@ export interface RampLayout {
   readonly pieces: readonly (readonly Vec2[])[]
 }
 
-type RampFault = 'too-large' | 'duplicate-id' | 'unknown-floor' | 'same-floor' | 'no-rise' | 'no-run'
+type RampFault = 'too-large' | 'duplicate-id' | 'unknown-floor' | 'same-floor' | 'no-rise' | 'no-run' | 'unknown-point'
 
 /** A rectangle along `from`→`to`, `half` either side, counter-clockwise. */
 function band(from: Vec2, to: Vec2, half: number): Vec2[] {
@@ -223,9 +232,12 @@ export function rampSaid(ramp: Pick<Ramp, 'id' | 'name'>): Said {
 }
 
 function soundRamp(ramp: Ramp): boolean {
-  const numbers = [ramp.width, ramp.slope ?? 1, ...ramp.run.flat()]
+  const numbers = [ramp.width, ramp.slope ?? 1, ramp.fromLevel ?? 0, ramp.toLevel ?? 0, ...ramp.run.flat()]
   return numbers.every((value) => Number.isFinite(value) && Math.abs(value) <= tolerance('largest'))
 }
+
+/** LVL-39: whether a ramp states the level of an end itself, by a level, the ground or a named point. */
+const statesEnd = (ramp: Ramp, end: 'from' | 'to'): boolean => ramp[`${end}Level`] !== undefined || ramp[`${end}Ground`] !== undefined || ramp[`${end}Point`] !== undefined
 
 /** The plan's ramps laid out, and why each one that could not be is left out. */
 export interface PlanRamps {
@@ -260,15 +272,46 @@ export function planRamps(plan: FloorPlan): PlanRamps {
   } catch {
     // Levels that cannot be worked out leave every ramp with no rise.
   }
+  let surface: ReturnType<typeof groundSurface> | undefined
+  const groundAt = (p: Vec2): number => {
+    if (surface === undefined) {
+      try {
+        surface = groundSurface(whole)
+      } catch {
+        surface = null
+      }
+    }
+    const site = whole.site?.ground
+    return surface?.at(p) ?? (site !== undefined && Number.isFinite(site) ? site : 0)
+  }
   for (const ramp of ramps) {
     const fault = rampFault(ramp, counts, others, floorIds)
     if (fault !== null) {
       faults.set(ramp, fault)
       continue
     }
-    const fromLevel = levels.get(ramp.from)?.floorLevel ?? 0
-    const toLevel = levels.get(ramp.to)?.floorLevel ?? 0
     const points = ramp.run.map(fromTuple)
+    // LVL-39: an end's level is the one the ramp states, else its floor's.
+    const endLevel = (end: 'from' | 'to', at: Vec2): { level: number; source: RampEndSource } | null => {
+      const floor = levels.get(ramp[end])?.floorLevel ?? 0
+      const level = ramp[`${end}Level`]
+      if (level !== undefined) return { level, source: 'level' }
+      const point = ramp[`${end}Point`]
+      if (point !== undefined) {
+        const named = (whole.site?.spotLevels ?? []).filter((spot) => spot.label?.trim() === point.trim())
+        return named.length === 0 ? null : { level: named.reduce((sum, spot) => sum + spot.level, 0) / named.length, source: 'point' }
+      }
+      if (ramp[`${end}Ground`] !== undefined) return { level: groundAt(at), source: 'ground' }
+      return { level: floor, source: 'floor' }
+    }
+    const fromEnd = endLevel('from', points[0]!)
+    const toEnd = endLevel('to', points[points.length - 1]!)
+    if (fromEnd === null || toEnd === null) {
+      faults.set(ramp, 'unknown-point')
+      continue
+    }
+    const fromLevel = fromEnd.level
+    const toLevel = toEnd.level
     const length = points.slice(1).reduce((sum, p, i) => sum + distance(points[i]!, p), 0)
     const rise = Math.abs(toLevel - fromLevel)
     if (!(rise > tolerance('noLength'))) {
@@ -290,9 +333,9 @@ export function planRamps(plan: FloorPlan): PlanRamps {
       const dir = distance(line[i - 1]!, line[i]!) > tolerance('noLength') ? normalize(sub(line[i]!, line[i - 1]!)) : { x: 1, y: 0 }
       pieces.push(square(line[i]!, dir, half))
     }
-    const end = (floor: string, at: Vec2, level: number): RampEnd => ({ floor, at, level })
-    const lower = up ? end(ramp.from, points[0]!, fromLevel) : end(ramp.to, points[points.length - 1]!, toLevel)
-    const upper = up ? end(ramp.to, points[points.length - 1]!, toLevel) : end(ramp.from, points[0]!, fromLevel)
+    const end = (floor: string, at: Vec2, level: number, source: RampEndSource): RampEnd => ({ floor, at, level, source })
+    const lower = up ? end(ramp.from, points[0]!, fromLevel, fromEnd.source) : end(ramp.to, points[points.length - 1]!, toLevel, toEnd.source)
+    const upper = up ? end(ramp.to, points[points.length - 1]!, toLevel, toEnd.source) : end(ramp.from, points[0]!, fromLevel, fromEnd.source)
     out.push({
       id: ramp.id,
       name: ramp.name === undefined || ramp.name.trim() === '' ? ramp.id : ramp.name,
@@ -319,7 +362,8 @@ function rampFault(ramp: Ramp, counts: ReadonlyMap<string, number>, others: Read
   if (!soundRamp(ramp)) return 'too-large'
   if ((counts.get(ramp.id) ?? 0) > 1 || others.has(ramp.id)) return 'duplicate-id'
   if (!floorIds.has(ramp.from) || !floorIds.has(ramp.to)) return 'unknown-floor'
-  if (ramp.from === ramp.to) return 'same-floor'
+  // LVL-39: one floor at both ends is a ramp when an end states its own level.
+  if (ramp.from === ramp.to && !statesEnd(ramp, 'from') && !statesEnd(ramp, 'to')) return 'same-floor'
   return null
 }
 
@@ -431,10 +475,21 @@ function rampIssues(plan: FloorPlan): Issue[] {
       issues.push(issueOf(ramp.id, code, sentence, 'error'))
     } else if (fault === 'same-floor') {
       issues.push(issueOf(ramp.id, code, said('issue.plan/ramp-same-floor', { ramp: noun, floor: name(ramp.from) }), 'error'))
+    } else if (fault === 'unknown-point') {
+      const point = ramp.fromPoint !== undefined && !(wholePlan(plan).whole.site?.spotLevels ?? []).some((spot) => spot.label?.trim() === ramp.fromPoint!.trim()) ? ramp.fromPoint : ramp.toPoint
+      issues.push(issueOf(ramp.id, code, said('issue.plan/ramp-unknown-point', { ramp: noun, point: name(point ?? '') }), 'error'))
     } else if (fault === 'no-rise') {
       issues.push(issueOf(ramp.id, code, said('issue.plan/ramp-no-rise', { ramp: noun, from: name(ramp.from), to: name(ramp.to) }), 'error'))
     } else {
       issues.push(issueOf(ramp.id, code, said(`issue.plan/ramp-${fault}`, { ramp: noun }), 'error'))
+    }
+  }
+  // LVL-39: a floor written only to hold a level is questioned: the ramp states the level itself.
+  const bare = floorsHoldingOnlyALevel(wholePlan(plan).whole)
+  for (const ramp of plan.ramps ?? []) {
+    if (faults.has(ramp) || !here(ramp.from, ramp.to)) continue
+    for (const floor of new Set([ramp.from, ramp.to])) {
+      if (bare.has(floor)) issues.push(issueOf(ramp.id, 'plan/ramp-level-only-floor', said('issue.plan/ramp-level-only-floor', { ramp: rampSaid(ramp), floor: name(floor) }), 'warning'))
     }
   }
   for (const layout of ramps) {

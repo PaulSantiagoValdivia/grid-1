@@ -160,7 +160,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-67: the trace image's receipts and refusals.
   'packages/cli/src/edit/trace.ts': [21, 'notYet'],
   // CNT-46: the bays' and the ramp's receipts and refusals.
-  'packages/cli/src/edit/parking.ts': [10, 'notYet'],
+  'packages/cli/src/edit/parking.ts': [13, 'notYet'],
   'packages/cli/src/edit/split.ts': [19, 'notYet'],
   // LVL-21: a stair's receipts and refusals.
   // LVL-35: fourteen more, a curved stair's and a stair kind's receipts, summary and refusals.
@@ -340,7 +340,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
-  'packages/cli/src/mcp/parkingTools.ts': [47, 'tools'],
+  'packages/cli/src/mcp/parkingTools.ts': [52, 'tools'],
   'packages/cli/src/mcp/moduleTools.ts': [24, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
@@ -792,7 +792,7 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and CNT-45 68: the item lines in rooms text (rooms/items.ts 45), the items' changes
     // (edit/items.ts 20) and grid write's items placed and moved (command/write.ts 3) (odd/tasks/CNT-45.md).
     // and CNT-46 173: the bay, bays and ramp lines in rooms text (rooms/parking.ts 95), the parking
-    // changes (edit/parking.ts 10), their tools (mcp/parkingTools.ts 46), the grammar's parking topic
+    // changes (edit/parking.ts 10), their tools (mcp/parkingTools.ts 46; LVL-39 adds 3 and 5), the grammar's parking topic
     // (8), the guide's car park (10) and the file's bays and ramps kept by grid write
     // (command/write.ts 4) (odd/tasks/CNT-46.md).
     // and CNT-47 25: the row lines in rooms text (rooms/rows.ts 18), the clear floor at an item's

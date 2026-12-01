@@ -126,6 +126,7 @@ export const addRampTool: GridTool = {
     + 'A ramp people walk up is one too: "the museum\'s spiral ramp, three turns round the atrium", "a 15% ramp down to the garage"; never a stair of a hundred risers, a stair forced round in short chords, or a flat room halfway up. '
     + 'It writes the plan\'s own ramp, which the drawing, the slab openings and the slope check read: never draw a ramp or a helix as a room. '
     + 'Give from and to (floors, or rooms that stand for their floors) and width, then either room, shape straight and runs (Grid lays it from face to face of the room, centred or along a side), shape helix (round at, or the middle of room; radius to its middle line, the largest the room holds when left out; turns; starts at a side or an angle; clockwise), or run, the middle line itself. '
+    + 'A ramp end that is not a floor\'s level (a footway, the street) states fromLevel, toLevel, or fromPoint, toPoint (ground, or a labelled spot level) instead of a floor written to hold it. '
     + 'It answers with the rise, the length along the middle line and the slope Grid works out from the floors\' levels, and refuses a ramp that does not fit its room, naming the room\'s size. '
     + 'Rooms text writes the same: ramp h from b1 to ground in spiral, 3.5 wide, helix, turns 1. Do not use for bays (grid_place_bays) or for a stair (grid_add_stair). It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
   args: {
@@ -147,6 +148,10 @@ export const addRampTool: GridTool = {
     clockwise: { type: 'boolean', description: 'For a helix: it turns clockwise going from the from floor. Counter-clockwise when left out.', examples: [true] },
     run: { type: 'array', items: { maxLength: POINT_MAX }, minItems: 2, maxItems: RAMP_RUN_MAX, description: 'In place of room and shape: the middle line, each point "x,y": its edge on the from floor, each turn, and its edge on the to floor.', examples: [['2,2', '20,2']] },
     slope: { type: 'number', description: 'The slope the design means, in percent, which the check holds the drawn slope to.', examples: [15], minimum: 0.1, maximum: 100 },
+    fromLevel: { type: 'number', length: true, description: 'The from end\'s own level, from the ground floor\'s floor level, when it is not its floor\'s (a footway at 0.3). Not with fromPoint.', examples: [0.3], minimum: -1000, maximum: 1000 },
+    toLevel: { type: 'number', length: true, description: 'The to end\'s own level, as fromLevel. Not with toPoint.', examples: [-3], minimum: -1000, maximum: 1000 },
+    fromPoint: { type: 'string', maxLength: NAME_MAX, description: 'The from end at the ground there (the word ground) or at the spot level the site labels so (a street point); not its floor\'s level.', examples: ['ground', 'kerb'] },
+    toPoint: { type: 'string', maxLength: NAME_MAX, description: 'The to end at the ground there or at a labelled spot level, as fromPoint.', examples: ['ground'] },
     out: OUT_ARG,
   },
   outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), ramp: STRING, rise: NUMBER, length: NUMBER, slope: NUMBER, points: NUMBER } },
@@ -176,6 +181,10 @@ export const addRampTool: GridTool = {
       ...(args['clockwise'] === true ? { clockwise: true } : {}),
       ...(args['run'] === undefined ? {} : { run: (args['run'] as string[]).map((p) => pointArg('run', p)) }),
       ...given<number>(args, 'slope'),
+      ...given<number>(args, 'fromLevel'),
+      ...given<number>(args, 'toLevel'),
+      ...given<string>(args, 'fromPoint'),
+      ...given<string>(args, 'toPoint'),
     }
     return writeChange(context, args, (survey) => addRamp(survey, request))
   },

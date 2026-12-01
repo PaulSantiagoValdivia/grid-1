@@ -11,7 +11,8 @@
  */
 import { baysSummary, layBays, layRamp, numberAfter, ParkingRefused, rampSummary, type BayKind, type BayRows, type BaysMade, type ParkingWay, type RampMade, type RampWords } from '@ongrid/floorplan/rooms'
 import { floorOf } from '@ongrid/floorplan/geometry/floors'
-import type { Bay, FloorPlan } from '@ongrid/floorplan/types/floorplan'
+import { parkingIssues, planRamps, type RampLayout } from '@ongrid/floorplan/geometry/parking'
+import { RampSchema, type Bay, type FloorPlan, type Ramp } from '@ongrid/floorplan/types/floorplan'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type Patch } from './edits'
 import { EditRefused } from './refused'
@@ -38,6 +39,11 @@ export interface BaysRequest {
 /** What a `grid_add_ramp` call says: every field but the floors and the width is left out when not given. */
 export interface RampRequest extends Omit<RampWords, 'id'> {
   readonly id?: string
+  /** LVL-39: an end's own level (metres), the ground there (`'ground'`) or a named spot level, instead of its floor's. */
+  readonly fromLevel?: number
+  readonly toLevel?: number
+  readonly fromPoint?: string
+  readonly toPoint?: string
 }
 
 const M = (v: number): string => `${Math.round(v * 1000) / 1000 + 0} m`
@@ -116,6 +122,19 @@ export function placeBays(survey: Survey, request: BaysRequest): Patch {
   }
 }
 
+const twice = (level: number | undefined, point: string | undefined): boolean => level !== undefined && point !== undefined
+
+/** LVL-39: the ramp laid out with the levels of its own ends, or refused with the check's sentence. */
+function ownEnds(plan: FloorPlan, ramp: Ramp): RampLayout {
+  const checked = RampSchema.safeParse(ramp)
+  if (!checked.success) throw new ParkingRefused(`the ramp would not be read: ${checked.error.issues[0]!.message}.`)
+  const withRamp: FloorPlan = { ...plan, ramps: [...(plan.ramps ?? []).filter((r) => r.id !== ramp.id), ramp] }
+  const error = parkingIssues(withRamp).find((issue) => issue.id === ramp.id && issue.severity === 'error')
+  const layout = planRamps(withRamp).ramps.find((r) => r.id === ramp.id)
+  if (error !== undefined || layout === undefined) throw new ParkingRefused(error === undefined ? `ramp ${ramp.id} could not be laid out.` : `${error.message.charAt(0).toLowerCase()}${error.message.slice(1)}`)
+  return layout
+}
+
 /** A ramp added between two floors: straight in its room, along its middle line, or a helix. */
 export function addRamp(survey: Survey, request: RampRequest): Patch {
   const plan = survey.plan
@@ -127,13 +146,26 @@ export function addRamp(survey: Survey, request: RampRequest): Patch {
     id = `ramp-${n}`
   } else if (ramps.some((r) => r.id === id)) throw new EditRefused(`The plan has a ramp with the id ${id} already: give the new one its own.`)
   else if (otherIds(plan).has(id) || (plan.bays ?? []).some((b) => b.id === id)) throw new EditRefused(`The id ${id} is another part's already: give the ramp its own.`)
-  const words: RampWords = { ...request, id }
+  const { fromLevel, toLevel, fromPoint, toPoint, ...laid } = request
+  const states = (level: number | undefined, point: string | undefined): boolean => level !== undefined || point !== undefined
+  if (twice(fromLevel, fromPoint) || twice(toLevel, toPoint)) throw new EditRefused('Give an end its level or its point (a spot level\'s label, or ground), not both.')
+  const words: RampWords = { ...laid, id }
   const made: RampMade = refusedAs(() => layRamp(plan, words))
+  // The ends' own levels are put on the ramp as it is laid out, and the whole is checked again.
+  const ends = {
+    ...(fromLevel === undefined ? {} : { fromLevel }),
+    ...(toLevel === undefined ? {} : { toLevel }),
+    ...(fromPoint === 'ground' ? { fromGround: true as const } : fromPoint === undefined ? {} : { fromPoint }),
+    ...(toPoint === 'ground' ? { toGround: true as const } : toPoint === undefined ? {} : { toPoint }),
+  }
+  const stated = states(fromLevel, fromPoint) || states(toLevel, toPoint)
+  const ramp: Ramp = stated ? { ...made.ramp, ...ends } : made.ramp
+  const layout = stated ? refusedAs(() => ownEnds(plan, ramp)) : made.layout
   const where = made.room === null ? 'along its middle line' : request.shape === 'helix' ? `a helix in ${made.room}` : `in ${made.room}`
   const helixAt = request.shape === 'helix' && made.room === null ? 'a helix' : where
   return {
-    ...emptyPatch([`Added ramp ${id} from floor ${made.ramp.from} to floor ${made.ramp.to}, ${helixAt}, ${M(made.ramp.width)} wide.`, ...made.guesses.map(sentence), sentence(rampSummary(made.layout))]),
-    plan: { ramps: [...ramps, made.ramp] },
-    extra: { ramp: id, rise: made.layout.rise, length: made.layout.length, slope: made.layout.slope, points: made.ramp.run.length },
+    ...emptyPatch([`Added ramp ${id} from floor ${ramp.from} to floor ${ramp.to}, ${helixAt}, ${M(ramp.width)} wide.`, ...made.guesses.map(sentence), sentence(rampSummary(layout))]),
+    plan: { ramps: [...ramps, ramp] },
+    extra: { ramp: id, rise: layout.rise, length: layout.length, slope: layout.slope, points: ramp.run.length },
   }
 }

@@ -39,7 +39,7 @@
  * Pure, and never throws.
  */
 
-import { floorOf, planFloors, planForFloor } from './floors'
+import { floorOf, floorsHoldingOnlyALevel, planFloors, planForFloor } from './floors'
 import type { BuildingElevations } from './elevations'
 import { floorElevations } from './elevations'
 import type { FloorSlab } from './envelope'
@@ -137,6 +137,7 @@ export function buildingGrounds(plan: FloorPlan, elevations: BuildingElevations 
   const { holder, pads } = buildingsOf(plan)
   const site = statedGround(plan, surface)
   const floors = planFloors(plan)
+  const bare = floorsHoldingOnlyALevel(plan)
   const out = new Map<string, BuildingGround>()
   for (const [id, pad] of pads) {
     if (pad !== null) {
@@ -147,7 +148,10 @@ export function buildingGrounds(plan: FloorPlan, elevations: BuildingElevations 
       out.set(id, { level: site, from: 'site' })
       continue
     }
-    const own = floors.filter((f) => holder.get(f.id) === id && levelOf(f) >= 0)
+    const all = floors.filter((f) => holder.get(f.id) === id && levelOf(f) >= 0)
+    // LVL-39: a floor written only to hold a level is never the ground floor.
+    const real = all.filter((f) => !bare.has(f.id))
+    const own = real.length > 0 ? real : all
     const lowest = Math.min(...own.map(levelOf))
     const at = own.filter((f) => levelOf(f) === lowest).map((f) => elevations.floors.get(f.id)?.floorLevel ?? 0)
     out.set(id, { level: at.length === 0 ? 0 : Math.min(...at), from: 'floor' })
@@ -220,7 +224,11 @@ export function groundLevel(plan: FloorPlan, elevations: BuildingElevations = fl
   }
   const ground = new Set<string>()
   const firstOf = new Map<string, Floor>()
-  for (const [key, group] of groups) {
+  // LVL-39: a floor written only to hold a level is left out of the choice, unless it is all a group has.
+  const bare = floorsHoldingOnlyALevel(plan)
+  for (const [key, all] of groups) {
+    const real = all.filter((f) => !bare.has(f.id))
+    const group = real.length > 0 ? real : all
     let found: Floor[]
     if (stated === null && key === '') {
       found = (group.length === 1 ? group : group.filter((f) => levelOf(f) === 0)).filter((f) => !aboveGround(f.id))
