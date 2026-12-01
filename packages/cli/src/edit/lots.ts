@@ -64,11 +64,19 @@ export function rowEntries(row: LotRow): LotEntry[] {
   const at = (s: number, d: number): Pair => [round(row.at[0] + u[0] * s + v[0] * d), round(row.at[1] + u[1] * s + v[1] * d)]
   // A house plan's front is down its drawing (-y): turned so it faces the row's line unless told.
   const turn = row.house === undefined ? row.turn : row.turn ?? ((row.along + (row.side === 'left' ? 0 : 180)) % 360)
-  const { prefix, start, count, width, depth, along: _along, side: _side, at: _at, ...shared } = row
-  return Array.from({ length: count }, (_, k) => {
+  const shared: Omit<LotEntry, 'id'> = {
+    ...(row.status === undefined ? {} : { status: row.status }),
+    ...(row.type === undefined ? {} : { type: row.type }),
+    ...(row.view === undefined ? {} : { view: row.view }),
+    ...(row.facts === undefined ? {} : { facts: row.facts }),
+    ...(row.house === undefined ? {} : { house: row.house }),
+    ...(row.mirror === undefined ? {} : { mirror: row.mirror }),
+  }
+  const { width, depth } = row
+  return Array.from({ length: row.count }, (_, k) => {
     const s = k * width
     const points = row.side === 'left' ? [at(s, 0), at(s + width, 0), at(s + width, depth), at(s, depth)] : [at(s, 0), at(s, depth), at(s + width, depth), at(s + width, 0)]
-    return { ...shared, ...(turn === undefined ? {} : { turn }), id: `${prefix}${start + k}`, points }
+    return { ...shared, ...(turn === undefined ? {} : { turn }), id: `${row.prefix}${row.start + k}`, points }
   })
 }
 

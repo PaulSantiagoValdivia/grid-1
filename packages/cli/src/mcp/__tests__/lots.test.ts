@@ -92,7 +92,7 @@ describe('grid_set_lots (ARE-95)', () => {
 describe('grid_lots and the query tools read the lots (ARE-95)', () => {
   it('rolls each house\'s figures up per lot and in totals by status and type', async () => {
     const reply = await ok('grid_lots', { plan: 'community.json' })
-    const data = reply.data as LotsData
+    const data = reply.data as unknown as LotsData
     expect(data.lots).toHaveLength(20)
     const l1 = data.lots[0]!
     expect(l1.area).toBe(450)
@@ -133,7 +133,7 @@ describe('grid_lots and the query tools read the lots (ARE-95)', () => {
   it('takes lots off the site', async () => {
     const reply = await ok('grid_set_lots', { plan: 'community.json', remove: ['L20', 'L19'], out: 'fewer.json' })
     expect(reply.text).toContain('Took 2 lots L20, L19 off the site.')
-    expect(((await ok('grid_lots', { plan: 'fewer.json' })).data as LotsData).lots).toHaveLength(18)
+    expect(((await ok('grid_lots', { plan: 'fewer.json' })).data as unknown as LotsData).lots).toHaveLength(18)
   })
 
   it('says a site with no lots has none', async () => {

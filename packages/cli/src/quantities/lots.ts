@@ -18,7 +18,8 @@ import type { FactValue, FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import { english, joined, name, said, type Said } from '@ongrid/floorplan/messages'
 import { planAreas } from './areas'
 import { surveyPlan } from './survey'
-import { areaText, type Display } from './units'
+import type { Display } from '@ongrid/floorplan/types/units'
+import { areaText } from './units'
 import { percentText } from './site'
 
 /** What Grid takes from one house plan. */
