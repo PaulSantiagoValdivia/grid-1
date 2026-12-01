@@ -8,7 +8,7 @@
  *
  * Pure: no DOM, no React. For PNG, see `drawPlan` in the `ongrid` package.
  */
-import { METRES, showArea, statedDisplay, type Display } from '@ongrid/floorplan/types/units'
+import { METRES, showArea, shownAreaUnit, statedDisplay, type Display } from '@ongrid/floorplan/types/units'
 import { say, type Language } from '@ongrid/floorplan/messages'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import type { Bounds, Dimension, DrawingMarks, DrawingMarksAsked, PlanDrawing } from '@ongrid/floorplan/geometry'
@@ -477,10 +477,11 @@ export function displayOfPicture(plan: FloorPlan, options: PictureOptions): Disp
 
 /**
  * VEW-76: the other units a picture for people writes its sizes and areas in, after the drawing's
- * own: metres for a drawing in feet and inches, feet and inches for any other.
+ * own: metres for a drawing in feet and inches, or in tsubo or jo (ARE-109), feet and inches for any other.
  */
 export function secondDisplay(display: Display | undefined, language: Language): Display {
-  return (display ?? METRES).length === 'ft-in' ? statedDisplay({ length: 'm', area: 'm2', language }) : statedDisplay({ length: 'ft-in', area: 'ft2', language })
+  const own = display ?? METRES
+  return own.length === 'ft-in' || shownAreaUnit(own) === 'jo' || shownAreaUnit(own) === 'tsubo' ? statedDisplay({ length: 'm', area: 'm2', language }) : statedDisplay({ length: 'ft-in', area: 'ft2', language })
 }
 
 /** VEW-76: the label style of a look for people: each room's sizes, both units, large print. */

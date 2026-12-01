@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { displayOf, LengthRefused, readLength, showArea, showLength } from '../units'
+import { areaIn, displayOf, LengthRefused, matArea, readLength, readMat, showArea, showLength, shownAreaUnit, statedDisplay } from '../units'
+import { parseFloorPlan } from '../floorplan'
 
 describe('reading a length (WRT-7)', () => {
   it('stores 12\'6", 3810 mm, 381 cm and 3,81 with the decimal comma as 3.81 m', () => {
@@ -57,5 +58,58 @@ describe('showing a length (WRT-7)', () => {
     expect(showArea(12.4)).toBe('12.40 m²')
     expect(showArea(12.4, displayOf('m', 'comma'))).toBe('12,40 m²')
     expect(showArea(10, displayOf('ft-in'))).toBe('107.6 sq ft')
+  })
+})
+
+describe('Japanese measures (ARE-109)', () => {
+  const shaku = 10 / 33
+  it('reads shaku and ken, in words or characters, with or without a space', () => {
+    for (const text of ['9 shaku', '9shaku', '9 Shaku', '9尺', '1.5 ken', '1.5ken', '1.5間']) expect(readLength(text), text).toBeCloseTo(9 * shaku, 9)
+    expect(readLength('3 ken')).toBeCloseTo(18 * shaku, 9)
+    expect(readLength('1,5 ken', 'comma')).toBeCloseTo(9 * shaku, 9)
+    expect(() => readLength('9 shakus')).toThrow(/9 shaku, 3 ken/)
+  })
+
+  it('shows lengths in shaku and ken, with areas in tsubo unless another is given', () => {
+    expect(showLength(2.73, displayOf('shaku'))).toBe('9.0 shaku')
+    expect(showLength(5.46, displayOf('ken'))).toBe('3.00 ken')
+    expect(showLength(5.46, displayOf('ken', 'comma'), { unit: false })).toBe('3,00')
+    expect(displayOf('ken').area).toBe('tsubo')
+    expect(displayOf('shaku', 'point', 'm2').area).toBe('m2')
+  })
+
+  it('shows areas in tsubo, a ken square, and in jo by the mat', () => {
+    const tsubo = (18 * shaku) ** 2 / 9
+    expect(showArea(tsubo * 4, displayOf('m', 'point', 'tsubo'))).toBe('4.00 tsubo')
+    expect(showArea(6 * 1.82 * 0.91, displayOf('m', 'point', 'jo', undefined, 'chukyoma'))).toBe('6.0 jo')
+    expect(showArea(6 * 1.62, displayOf('m', 'comma', 'jo', undefined, 'listing'))).toBe('6,0 jo')
+    expect(showArea(4.5 * 1.5, displayOf('m', 'point', 'jo', undefined, 1.5))).toBe('4.5 jo')
+    expect(matArea('kyoma')).toBeCloseTo(1.91 * 0.955, 9)
+    expect(matArea('edoma')).toBeCloseTo(1.76 * 0.88, 9)
+    expect(matArea('danchi')).toBeCloseTo(1.7 * 0.85, 9)
+    expect(areaIn(6 * 1.62, { area: 'jo', mat: 'listing' })).toBeCloseTo(6, 9)
+  })
+
+  it('reads a mat by its kind or its square metres, and nothing else', () => {
+    expect(readMat('Edoma')).toBe('edoma')
+    expect(readMat('1.62')).toBe(1.62)
+    expect(readMat('1.62 m²')).toBe(1.62)
+    expect(readMat(1.5)).toBe(1.5)
+    for (const bad of ['tatami', '0', '-1', '', 'kyoma mat', 0]) expect(readMat(bad), String(bad)).toBeNull()
+  })
+
+  it('writes a jo with no mat in square metres, as it cannot be counted', () => {
+    expect(shownAreaUnit({ area: 'jo' })).toBe('m2')
+    expect(statedDisplay({ area: 'jo' }).area).toBe('m2')
+    expect(statedDisplay({ area: 'jo', mat: 'edoma' })).toMatchObject({ area: 'jo', mat: 'edoma' })
+    expect(showArea(10, { length: 'm', area: 'jo', decimal: 'point' })).toBe('10.00 m²')
+  })
+
+  it('reads a plan display in tsubo or jo with its mat, and drops a mat the reader cannot take', () => {
+    const base = { version: '1', units: 'm', walls: [], openings: [], rooms: [] }
+    expect(parseFloorPlan({ ...base, display: { area: 'jo', mat: 'chukyoma' } }).display).toEqual({ area: 'jo', mat: 'chukyoma' })
+    expect(parseFloorPlan({ ...base, display: { area: 'jo', mat: 1.62 } }).display).toEqual({ area: 'jo', mat: 1.62 })
+    expect(parseFloorPlan({ ...base, display: { area: 'tsubo' } }).display).toEqual({ area: 'tsubo' })
+    expect(parseFloorPlan({ ...base, display: { area: 'jo', mat: -1 } }).display).toBeUndefined()
   })
 })

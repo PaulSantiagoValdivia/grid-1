@@ -86,3 +86,38 @@ describe('the site\'s address and name', () => {
     expect((await ok('grid_describe', { plan: 'described.json', as: 'rooms' })).text).toContain('site name "Harbour House"\nsite address "12 Harbour Road, Bristol"')
   })
 })
+
+describe('Japanese measures (ARE-109)', () => {
+  it('shows areas in jo by a stated mat, and refuses jo with no mat', async () => {
+    const set = await ok('grid_set_plan', { plan: 'house.json', area: 'jo', mat: 'chukyoma', out: 'jo.json' })
+    expect(file('jo.json')['display']).toEqual({ area: 'jo', mat: 'chukyoma' })
+    expect(set.text).toContain('Areas are shown in jo now.')
+    expect(set.text).toContain('A jo is counted by a chukyoma mat now, 1.656 m² a mat.')
+    expect(set.data!['settings']).toMatchObject({ area: 'jo', mat: 'chukyoma' })
+    // 8.4 x 9.4 is 78.96 m², 47.7 mats of 1.82 x 0.91.
+    const areas = await ok('grid_areas', { plan: 'jo.json' })
+    expect(areas.text).toContain('47.7 jo (78.96 m²)')
+    expect(await refused('grid_set_plan', { plan: 'house.json', area: 'jo', out: 'nomat.json' })).toContain('Areas in jo need the mat a jo is counted by')
+    expect(await refused('grid_set_plan', { plan: 'house.json', area: 'jo', mat: 'tatami', out: 'nomat.json' })).toContain('kyoma, chukyoma, edoma, danchi or listing')
+    expect(await refused('grid_set_plan', { plan: 'jo.json', remove: ['mat'], out: 'nomat.json' })).toContain('Areas in jo need the mat')
+    await ok('grid_set_plan', { plan: 'house.json', area: 'jo', mat: '1.62', out: 'listing.json' })
+    expect(file('listing.json')['display']).toEqual({ area: 'jo', mat: 1.62 })
+  })
+
+  it('shows areas in tsubo, and one call in tsubo or ken, the plan unchanged', async () => {
+    await ok('grid_set_plan', { plan: 'house.json', area: 'tsubo', out: 'tsubo.json' })
+    // 78.96 m² is 23.89 tsubo of 400/121 m².
+    expect((await ok('grid_areas', { plan: 'tsubo.json' })).text).toContain('23.89 tsubo (78.96 m²)')
+    expect((await ok('grid_areas', { plan: 'house.json', units: 'tsubo' })).text).toContain('23.89 tsubo (78.96 m²)')
+    expect((await ok('grid_areas', { plan: 'house.json', units: 'ken' })).text).toContain('23.89 tsubo (78.96 m²)')
+    expect((await ok('grid_areas', { plan: 'jo.json', units: 'jo' })).text).toContain('47.7 jo (78.96 m²)')
+    expect((await ok('grid_areas', { plan: 'house.json' })).text).not.toMatch(/tsubo| jo/)
+  })
+
+  it('reads a length typed in shaku or ken', async () => {
+    await ok('grid_add_opening', { plan: 'house.json', type: 'window', room: 'living', side: 'east', width: '3 shaku', height: '0.5ken', out: 'shaku.json' })
+    const window = (file('shaku.json')['openings'] as Array<Record<string, unknown>>).find((o) => o['type'] === 'window')!
+    expect(window['width']).toBeCloseTo(30 / 33, 3)
+    expect(window['height']).toBeCloseTo(30 / 33, 3)
+  })
+})

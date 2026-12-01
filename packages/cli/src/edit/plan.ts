@@ -15,6 +15,7 @@
 import { planFloors } from '@ongrid/floorplan/geometry'
 import { english, hasMessages, joined, name as sayName, num, said, type MessageKey, type Values } from '@ongrid/floorplan/messages'
 import { textProblem, type FloorPlan } from '@ongrid/floorplan/types/floorplan'
+import { matArea, type Mat } from '@ongrid/floorplan/types/units'
 import type { Survey } from '../quantities/survey'
 import { emptyPatch, type PartList, type Patch } from './edits'
 import { EditRefused } from './refused'
@@ -22,15 +23,18 @@ import { setSite, type SiteField, type SiteRequest } from './site'
 
 /** The units lengths and areas may be shown in (`display`), as the plan file holds them. */
 export const LENGTH_UNITS = ['m', 'cm', 'mm', 'ft-in'] as const
-export const AREA_UNITS = ['m2', 'ft2'] as const
+export const AREA_UNITS = ['m2', 'ft2', 'jo', 'tsubo'] as const
 export const DECIMAL_MARKS = ['point', 'comma'] as const
 
+/** How the receipt names each area unit. */
+const AREA_WORDS: Readonly<Record<(typeof AREA_UNITS)[number], string>> = { m2: 'm²', ft2: 'ft²', jo: 'jo', tsubo: 'tsubo' }
+
 /** The plan-wide fields `grid_set_plan` can take out, beside the site's. */
-export const PLAN_FIELDS = ['name', 'language', 'units', 'area', 'decimal', 'precision'] as const
+export const PLAN_FIELDS = ['name', 'language', 'units', 'area', 'decimal', 'precision', 'mat'] as const
 export type PlanField = (typeof PLAN_FIELDS)[number]
 
 /** Where each plan-wide field lives in `display`; `name` is the plan's own. */
-const DISPLAY_KEY: Readonly<Record<Exclude<PlanField, 'name'>, string>> = { language: 'language', units: 'length', area: 'area', decimal: 'decimal', precision: 'precision' }
+const DISPLAY_KEY: Readonly<Record<Exclude<PlanField, 'name'>, string>> = { language: 'language', units: 'length', area: 'area', decimal: 'decimal', precision: 'precision', mat: 'mat' }
 
 export interface PlanRequest {
   readonly name?: string
@@ -40,6 +44,8 @@ export interface PlanRequest {
   readonly area?: (typeof AREA_UNITS)[number]
   readonly decimal?: (typeof DECIMAL_MARKS)[number]
   readonly precision?: number
+  /** ARE-109: the mat a jo is counted by. */
+  readonly mat?: Mat
   /** New floor names, by floor id. */
   readonly floors?: Readonly<Record<string, string>>
   /** The site's fields, as `grid_set_site` takes them. */
@@ -67,7 +73,7 @@ export function setPlan(survey: Survey, request: PlanRequest): Patch {
   const siteRemove = remove.flatMap((field): SiteField[] => (field === 'site name' ? ['name'] : field === 'address' || field === 'country' || field === 'north' ? [field] : []))
   const siteGiven = Object.values(request.site ?? {}).some((v) => v !== undefined)
   const floors = Object.entries(request.floors ?? {})
-  const given = [request.name, request.language, request.units, request.area, request.decimal, request.precision].some((v) => v !== undefined) || floors.length > 0 || siteGiven
+  const given = [request.name, request.language, request.units, request.area, request.decimal, request.precision, request.mat].some((v) => v !== undefined) || floors.length > 0 || siteGiven
   if (!given && remove.length === 0) refuse('edit.plan.refused.nothing')
 
   const said_: string[] = []
@@ -95,7 +101,8 @@ export function setPlan(survey: Survey, request: PlanRequest): Patch {
     setDisplay('language', request.language, line(hasMessages(request.language) || request.language === 'en' ? 'edit.plan.language' : 'edit.plan.language.own', { language: request.language }))
   }
   if (request.units !== undefined) setDisplay('units', request.units, line('edit.plan.units', { unit: request.units }))
-  if (request.area !== undefined) setDisplay('area', request.area, line('edit.plan.area', { unit: request.area === 'm2' ? 'm²' : 'ft²' }))
+  if (request.area !== undefined) setDisplay('area', request.area, line('edit.plan.area', { unit: AREA_WORDS[request.area] }))
+  if (request.mat !== undefined) setDisplay('mat', request.mat, line('edit.plan.mat', { mat: typeof request.mat === 'number' ? num(String(request.mat)) : request.mat, area: num(matArea(request.mat).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')) }))
   if (request.decimal !== undefined) setDisplay('decimal', request.decimal, line(request.decimal === 'comma' ? 'edit.plan.decimal.comma' : 'edit.plan.decimal.point'))
   if (request.precision !== undefined) setDisplay('precision', request.precision, line('edit.plan.precision', { count: num(String(request.precision)) }))
   for (const field of remove) {
@@ -104,6 +111,8 @@ export function setPlan(survey: Survey, request: PlanRequest): Patch {
     displayChanged = true
     said_.push(line('edit.plan.removed', { field: sayName(field) }))
   }
+  // ARE-109: a jo is counted by a mat, so areas in jo with none are refused.
+  if (display['area'] === 'jo' && display['mat'] === undefined) refuse('edit.plan.refused.mat')
   if (displayChanged) top['display'] = Object.keys(display).length === 0 ? null : display
 
   // The floors' names, by id.
@@ -155,6 +164,7 @@ export function planSettings(plan: FloorPlan): Record<string, unknown> {
     area: plan.display?.area ?? null,
     decimal: plan.display?.decimal ?? null,
     precision: plan.display?.precision ?? null,
+    mat: plan.display?.mat ?? null,
     floors: planFloors(plan).map((f) => ({ id: f.id, name: f.name })),
   }
 }

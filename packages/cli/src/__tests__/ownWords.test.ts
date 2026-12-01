@@ -382,7 +382,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
-  'packages/cli/src/mcp/planTool.ts': [21, 'tools'],
+  'packages/cli/src/mcp/planTool.ts': [22, 'tools'],
   // LVL-21: grid_add_stair and grid_change_stair, their descriptions, arguments and refusals.
   // LVL-35: four more, the kind, centre and sweep arguments and the descriptions' words for them.
   // WRT-97: grid_record_taped, its description, arguments and refusals.

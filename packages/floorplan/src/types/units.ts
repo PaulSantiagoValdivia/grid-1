@@ -7,21 +7,37 @@
  * the decimal comma chosen, `3,81`. It goes out in the person's display: metres, centimetres,
  * millimetres or feet and inches, with a decimal point or comma.
  *
+ * ARE-109: Japanese measures too. A length may be typed in shaku or ken (`9 shaku`, `3ken`, `9尺`,
+ * `3間`) and shown in them; an area may be shown in tsubo, a ken square, or in jo, the floor one
+ * mat covers, of a stated kind or size.
+ *
  * Pure: text and numbers in, text and numbers out.
  */
 import { limit, tolerance } from '../geometry/tolerances'
 import { languageDecimal, type Language } from '../messages/languages'
 
+/** The length units a plan file's display and rooms text name. */
 export const LENGTH_UNITS = ['m', 'cm', 'mm', 'ft-in'] as const
 export type LengthUnit = (typeof LENGTH_UNITS)[number]
-export const AREA_UNITS = ['m2', 'ft2'] as const
+/** ARE-109: the length units a figure may be shown in: those, and shaku and ken, which a call asks for. */
+export const DISPLAY_LENGTHS = [...LENGTH_UNITS, 'shaku', 'ken'] as const
+export type DisplayLength = (typeof DISPLAY_LENGTHS)[number]
+export const AREA_UNITS = ['m2', 'ft2', 'jo', 'tsubo'] as const
 export type AreaUnit = (typeof AREA_UNITS)[number]
+/**
+ * ARE-109: the kinds of mat a jo is counted by, each with its two sides in metres, and `listing`,
+ * the floor a jo is counted at in Japanese property listings, in square metres.
+ */
+export const MAT_KINDS = ['kyoma', 'chukyoma', 'edoma', 'danchi', 'listing'] as const
+export type MatKind = (typeof MAT_KINDS)[number]
+/** A jo's mat: one of the kinds, or the square metres one mat covers. */
+export type Mat = MatKind | number
 export const DECIMAL_MARKS = ['point', 'comma'] as const
 export type DecimalMark = (typeof DECIMAL_MARKS)[number]
 
 /** How the person reads lengths and areas. Never stored in the geometry: the file is in metres. */
 export interface Display {
-  readonly length: LengthUnit
+  readonly length: DisplayLength
   readonly area: AreaUnit
   readonly decimal: DecimalMark
   /**
@@ -31,6 +47,8 @@ export interface Display {
   readonly precision?: number
   /** MSG-11: the language Grid's words are written in; English when not given. */
   readonly language?: Language
+  /** ARE-109: the mat a jo is counted by, needed when `area` is `jo`. */
+  readonly mat?: Mat
 }
 
 export const METRES: Display = { length: 'm', area: 'm2', decimal: 'point' }
@@ -38,7 +56,42 @@ export const METRES: Display = { length: 'm', area: 'm2', decimal: 'point' }
 /** Exact by definition: 25.4 mm, and twelve of them. */
 const INCH = 254 / 10_000
 const FOOT = 12 * INCH
-const PER_METRE: Record<Exclude<LengthUnit, 'ft-in'>, number> = { m: 1, cm: 100, mm: 1000 }
+/** ARE-109: a shaku is 10/33 m by definition, a ken six of them, a tsubo a ken square. */
+const SHAKU = 10 / 33
+const KEN = 6 * SHAKU
+const TSUBO = KEN * KEN
+const PER_METRE: Record<Exclude<DisplayLength, 'ft-in'>, number> = { m: 1, cm: 100, mm: 1000, shaku: 1 / SHAKU, ken: 1 / KEN }
+/** Each length unit's decimals when the display states none. */
+const DECIMALS: Record<Exclude<DisplayLength, 'ft-in'>, number> = { m: 2, cm: 1, mm: 0, shaku: 1, ken: 2 }
+
+/** ARE-109: each mat kind's sides in metres; `listing` is an area. */
+const MAT_SIDES: Readonly<Record<Exclude<MatKind, 'listing'>, readonly [number, number]>> = {
+  kyoma: [1.91, 0.955],
+  chukyoma: [1.82, 0.91],
+  edoma: [1.76, 0.88],
+  danchi: [1.7, 0.85],
+}
+const LISTING_JO = 1.62
+
+/** ARE-109: the square metres one mat covers. */
+export function matArea(mat: Mat): number {
+  if (typeof mat === 'number') return mat
+  if (mat === 'listing') return LISTING_JO
+  const [long, short] = MAT_SIDES[mat]
+  return long * short
+}
+
+/** ARE-109: a mat named in words: its kind, or its square metres (`1.62`, `1.62 m2`, `1.62 m²`); null for anything else. */
+export function readMat(value: unknown): Mat | null {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null
+  if (typeof value !== 'string') return null
+  const t = value.trim().toLowerCase()
+  if ((MAT_KINDS as readonly string[]).includes(t)) return t as MatKind
+  const area = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:m2|m²|sq m)?$/.exec(t)
+  if (area === null) return null
+  const m2 = Number(area[1])
+  return m2 > 0 ? m2 : null
+}
 
 /** Why a length could not be read, in words, naming what was meant. Never the text sent. */
 export class LengthRefused extends Error {
@@ -86,7 +139,12 @@ export function readLength(value: unknown, decimal: DecimalMark = 'point'): numb
     const feetInches = /^([-+]?\d+(?:[.,]\d+)?)\s*(?:'|ft|feet|foot)\s*-?\s*(?:([\d./ ,]+?)\s*(?:"|in|inch|inches))?$/.exec(t)
     const inchesOnly = /^([-+]?[\d./ ,]+?)\s*(?:"|in|inch|inches)$/.exec(t)
     const withUnit = /^([-+]?[\d.,]+)\s*(mm|cm|km|m|millimetres?|centimetres?|kilometres?|metres?|millimeters?|centimeters?|kilometers?|meters?)$/.exec(t)
-    if (feetInches) {
+    // ARE-109: shaku and ken, in their words or their characters.
+    const japanese = /^([-+]?[\d.,]+)\s*(shaku|ken|尺|間)$/.exec(t)
+    if (japanese) {
+      const n = numberOf(japanese[1]!, decimal)
+      if (n !== null) metres = n * (japanese[2] === 'shaku' || japanese[2] === '尺' ? SHAKU : KEN)
+    } else if (feetInches) {
       const feet = numberOf(feetInches[1]!, decimal)
       const inches = feetInches[2] === undefined ? 0 : inchesOf(feetInches[2], decimal)
       if (feet !== null && inches !== null) {
@@ -104,7 +162,7 @@ export function readLength(value: unknown, decimal: DecimalMark = 'point'): numb
     } else {
       metres = numberOf(t, decimal)
     }
-    if (metres === null) throw new LengthRefused('is not a length Grid reads: write metres (3.81), or a number with its unit: 381 cm, 3810 mm, 12\'6", 150"')
+    if (metres === null) throw new LengthRefused('is not a length Grid reads: write metres (3.81), or a number with its unit: 381 cm, 3810 mm, 12\'6", 150", 9 shaku, 3 ken')
   } else {
     throw new LengthRefused('takes a length: a number in metres, or text with its unit')
   }
@@ -149,7 +207,7 @@ export function showLength(metres: number, display: Display = METRES, options: {
     return `${sign}${feet}'-${inchText(total - feet * 12)}"`
   }
   const per = PER_METRE[display.length]
-  const decimals = display.precision ?? (display.length === 'm' ? 2 : display.length === 'cm' ? 1 : 0)
+  const decimals = display.precision ?? DECIMALS[display.length]
   const text = marked(((metres + Math.sign(metres) * tolerance('lengthEqual')) * per).toFixed(decimals), display.decimal)
   return unit ? `${text} ${display.length}` : text
 }
@@ -171,25 +229,44 @@ export function plainMetres(display: Display): boolean {
   return display.length === 'm' && display.area === 'm2' && display.decimal === 'point' && display.precision === undefined
 }
 
-/** An area for a person: `12.40 m²` or `133.5 sq ft`. */
+/** An area for a person: `12.40 m²`, `133.5 sq ft`, `3.75 tsubo` or `7.5 jo`. A jo with no mat is written in square metres. */
 export function showArea(squareMetres: number, display: Display = METRES, decimals?: number): string {
   if (display.area === 'ft2') return `${marked((squareMetres / (FOOT * FOOT)).toFixed(decimals ?? 1), display.decimal)} sq ft`
+  if (display.area === 'tsubo') return `${marked((squareMetres / TSUBO).toFixed(decimals ?? 2), display.decimal)} tsubo`
+  if (display.area === 'jo' && display.mat !== undefined) return `${marked((squareMetres / matArea(display.mat)).toFixed(decimals ?? 1), display.decimal)} jo`
   return `${marked(squareMetres.toFixed(decimals ?? 2), display.decimal)} m²`
 }
 
-/** The display a word names, for an option or an argument: `m`, `cm`, `mm`, `ft-in`, each with `comma` for the decimal comma. */
-export function displayOf(length: LengthUnit, decimal: DecimalMark = 'point', area?: AreaUnit, precision?: number): Display {
-  return { length, area: area ?? (length === 'ft-in' ? 'ft2' : 'm2'), decimal, ...(precision !== undefined ? { precision } : {}) }
+/** ARE-109: the area unit a display writes in: square metres for a jo with no mat. */
+export function shownAreaUnit(display: Pick<Display, 'area' | 'mat'>): AreaUnit {
+  return display.area === 'jo' && display.mat === undefined ? 'm2' : display.area
+}
+
+/** ARE-109: an area in the display's own unit, as a number: square metres, square feet, tsubo or jo. */
+export function areaIn(squareMetres: number, display: Pick<Display, 'area' | 'mat'>): number {
+  const unit = shownAreaUnit(display)
+  if (unit === 'ft2') return squareMetres / (FOOT * FOOT)
+  if (unit === 'tsubo') return squareMetres / TSUBO
+  if (unit === 'jo') return squareMetres / matArea(display.mat!)
+  return squareMetres
+}
+
+/** The display a word names, for an option or an argument: `m`, `cm`, `mm`, `ft-in`, `shaku`, `ken`, each with `comma` for the decimal comma. */
+export function displayOf(length: DisplayLength, decimal: DecimalMark = 'point', area?: AreaUnit, precision?: number, mat?: Mat): Display {
+  const otherwise: AreaUnit = length === 'ft-in' ? 'ft2' : length === 'shaku' || length === 'ken' ? 'tsubo' : 'm2'
+  return { length, area: area ?? otherwise, decimal, ...(precision !== undefined ? { precision } : {}), ...(mat !== undefined ? { mat } : {}) }
 }
 
 /**
  * MSG-11: the display a plan's own `display` states: metres when it names no length unit, and a
  * language's own decimal mark (a comma for Spanish) unless it names one.
  */
-export function statedDisplay(stated: { readonly length?: LengthUnit | undefined; readonly area?: AreaUnit | undefined; readonly decimal?: DecimalMark | undefined; readonly precision?: number | undefined; readonly language?: Language | undefined }): Display {
+export function statedDisplay(stated: { readonly length?: DisplayLength | undefined; readonly area?: AreaUnit | undefined; readonly decimal?: DecimalMark | undefined; readonly precision?: number | undefined; readonly language?: Language | undefined; readonly mat?: Mat | undefined }): Display {
   const length = stated.length ?? 'm'
   const decimal = stated.decimal ?? languageDecimal(stated.language ?? 'en')
-  const display = displayOf(length, decimal, stated.area, stated.precision)
+  // ARE-109: a jo with no mat cannot be counted, and is read as square metres.
+  const area = stated.area === 'jo' && stated.mat === undefined ? 'm2' : stated.area
+  const display = displayOf(length, decimal, area, stated.precision, area === 'jo' ? stated.mat : undefined)
   return stated.language === undefined ? display : { ...display, language: stated.language }
 }
 

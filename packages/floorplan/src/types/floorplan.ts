@@ -452,6 +452,7 @@ import { readLanguage } from '../messages/languages'
 import { roomUseOfLabel } from '../messages/uses'
 import { english, name as saidName, said } from '../messages/say'
 import { ringProblem } from '../geometry/ring'
+import { MAT_KINDS } from './units'
 import { builtInItem } from '../library/builtIn'
 
 export * from './planText'
@@ -3603,12 +3604,15 @@ export const FloorPlanFieldsSchema = z.object({
   // `length` may be left out: then lengths are in metres. MSG-22: a language with a region
   // (`es-MX`, `es-ES`) is read as its language. MSG-24 (C32): any language, and `words`, the plan's
   // own words for Grid's keys in a language (`messages/words.ts`), each word checked by the reader.
+  // ARE-109: areas in `tsubo` or `jo`; `mat` is the mat a jo is counted by, a kind (`MAT_KINDS`)
+  // or the square metres one covers. A jo with no mat is read as square metres (`statedDisplay`).
   display: z
     .object({
       length: z.enum(['m', 'cm', 'mm', 'ft-in']).optional(),
       language: z.preprocess((value) => readLanguage(value) ?? value, z.string().regex(LANGUAGE_TAG)).optional(),
       words: z.record(z.string(), z.record(z.string(), z.string())).optional().catch(undefined),
-      area: z.enum(['m2', 'ft2']).optional(),
+      area: z.enum(['m2', 'ft2', 'jo', 'tsubo']).optional(),
+      mat: z.union([z.enum(MAT_KINDS), z.number().positive()]).optional(),
       decimal: z.enum(['point', 'comma']).optional(),
       precision: z.number().int().min(0).max(5).optional(),
     })

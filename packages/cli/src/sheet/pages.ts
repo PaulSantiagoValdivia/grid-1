@@ -35,7 +35,7 @@ import { sideDrawings, type PlacedDrawing } from './sideDrawings'
 import { scaleText } from './drawingPapers'
 import type { NamedSectionLine } from '@ongrid/floorplan/geometry/drawingMarks'
 import { displayFor, sqFt } from '../quantities/units'
-import { showLength, type Display } from '@ongrid/floorplan/types/units'
+import { areaIn, showLength, shownAreaUnit, type Display } from '@ongrid/floorplan/types/units'
 
 /** SHT-27: `access` is the access sheet: the access measurements drawn on each floor, then their tables. */
 export type SheetLayout = 'client' | 'check' | 'access'
@@ -315,15 +315,17 @@ function sheetUnits(plan: LoadedPlan['plan'], w: Words): SheetUnits {
     }
   }
   const feet = display.area === 'ft2'
-  const decimals = feet ? 0 : 1
+  // ARE-109: tsubo to two decimals, jo (by the plan's mat) to one, as the answers write them.
+  const unit = shownAreaUnit(display)
+  const decimals = feet ? 0 : unit === 'tsubo' ? 2 : 1
   const mark = (text: string): string => fm(display.decimal === 'comma' ? text.replace('.', ',') : text)
-  const inUnit = (a: number): number => (feet ? sqFt(a) : a)
+  const inUnit = (a: number): number => (feet ? sqFt(a) : areaIn(a, display))
   return {
     metric,
     feet,
     lengthWord,
     centimetres,
-    areaUnit: feet ? w.say('sheet.unit.sqft') : 'm²',
+    areaUnit: feet ? w.say('sheet.unit.sqft') : unit === 'm2' ? 'm²' : unit,
     mark: fm,
     length: (m, kind = 'length') => fm(showLength(m, display, { kind })),
     area: (a) => mark(areaText(inUnit(a), decimals)),
