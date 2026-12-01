@@ -440,7 +440,7 @@ import { inRoofFrame, roofFrame, roofTop, type RoofFrame } from './roofFrame'
 import { en } from '../messages/en'
 import { readLanguage } from '../messages/languages'
 import { roomUseOfLabel } from '../messages/uses'
-import { english, said } from '../messages/say'
+import { english, name as saidName, said } from '../messages/say'
 import { ringProblem } from '../geometry/ring'
 import { builtInItem } from '../library/builtIn'
 
@@ -2451,7 +2451,7 @@ export const GroundFallSchema = z.object({ slope: finite().min(0).max(1000), tow
 export const GroundEdgeSchema = z.object({ edge: z.number().int().min(1), start: finite(), end: finite().optional() })
 
 /** VEW-86 (C7): the ground's level at a point of the plan, a spot level. */
-export const SpotLevelSchema = z.object({ at: Vec2, level: finite() })
+export const SpotLevelSchema = z.object({ at: Vec2, level: finite(), label: text('name').optional() })
 
 /**
  * LVL-30 (C7): a breakline, a line along the ground with its level at each point (`[x, y, level]`,
@@ -3244,6 +3244,21 @@ export const RampSchema = z.preprocess(withRunFromEnds, z.object({
       })
     }),
   slope: finite().positive().optional(),
+  // LVL-39: an end that is not its floor's level. `fromLevel` and `toLevel` are in metres from the
+  // ground floor's floor level (as a floor's `elevation`); `fromGround` and `toGround` are the
+  // ground's level at that end of the middle line; `fromPoint` and `toPoint` name a spot level of
+  // the site (its `label`). The end's `from` or `to` still names the floor it is drawn on.
+  fromLevel: finite().optional(),
+  toLevel: finite().optional(),
+  fromGround: z.literal(true).optional(),
+  toGround: z.literal(true).optional(),
+  fromPoint: text('name').pipe(z.string().min(1)).optional(),
+  toPoint: text('name').pipe(z.string().min(1)).optional(),
+}).superRefine((ramp, ctx) => {
+  for (const end of ['from', 'to'] as const) {
+    const stated = [`${end}Level`, `${end}Ground`, `${end}Point`].filter((key) => (ramp as Record<string, unknown>)[key] !== undefined)
+    if (stated.length > 1) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [stated[1]!], message: english(said('read.ramp.endTwice', { end: saidName(end), first: saidName(stated[0]!), second: saidName(stated[1]!) })) })
+  }
 }))
 
 /**

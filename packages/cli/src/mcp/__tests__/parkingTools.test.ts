@@ -89,6 +89,16 @@ describe('grid_add_ramp', () => {
     expect(field('free.json', 'ramps')).toEqual([{ id: 'free', from: 'b1', to: 'g', width: 3, run: [[2, 2], [20, 2]] }])
   })
 
+  it('states an end\'s own level or the ground instead of its floor\'s (LVL-39)', async () => {
+    const level = await ok('grid_add_ramp', { plan: 'park.json', id: 'in', from: 'g', to: 'b1', width: 3, run: ['2,2', '20,2'], fromLevel: 0.3, out: 'level.json' })
+    expect(field('level.json', 'ramps')).toEqual([{ id: 'in', from: 'g', to: 'b1', width: 3, run: [[2, 2], [20, 2]], fromLevel: 0.3 }])
+    expect(level.data).toMatchObject({ rise: 3.55 })
+    await ok('grid_add_ramp', { plan: 'park.json', id: 'gr', from: 'g', to: 'b1', width: 3, run: ['2,2', '20,2'], fromPoint: 'ground', out: 'ground.json' })
+    expect(field('ground.json', 'ramps')).toMatchObject([{ id: 'gr', fromGround: true }])
+    expect(await refused('grid_add_ramp', { plan: 'park.json', id: 'no', from: 'g', to: 'b1', width: 3, run: ['2,2', '20,2'], fromLevel: 0.3, fromPoint: 'kerb', out: 'no.json' })).toMatch(/not both/)
+    expect(await refused('grid_add_ramp', { plan: 'park.json', id: 'no', from: 'g', to: 'b1', width: 3, run: ['2,2', '20,2'], toPoint: 'kerb', out: 'no.json' })).toMatch(/kerb/)
+  })
+
   it('refuses a ramp it cannot lay out, with nothing written', async () => {
     expect(await refused('grid_add_ramp', { plan: 'park.json', from: 'b1', to: 'b1', room: 'deck', width: 4, runs: 'east', out: 'no.json' })).toMatch(/both floor b1.*Nothing was written\./)
     expect(await refused('grid_add_ramp', { plan: 'park.json', from: 'b1', to: 'g', room: 'spiral', width: 3, shape: 'helix', radius: 9, out: 'no.json' })).toMatch(/past the walls of room/)
