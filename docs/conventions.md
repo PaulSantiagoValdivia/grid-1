@@ -105,6 +105,7 @@ as before. The plan file's page says what each holds and what its checks mean.
 | C31 | A trace image under the plan | [A trace image under the plan](plan-file.md#a-trace-image-under-the-plan) |
 | C32 | Grid's words in any language, kept in the plan | [Grid's words in another language](plan-file.md#grids-words-in-another-language) |
 | C33 | A tenancy's door into the host building's circulation | [Part of a larger building](plan-file.md#part-of-a-larger-building) |
+| C34 | Typical floors and unit types, kept linked | [Typical floors and unit types, kept linked](plan-file.md#typical-floors-and-unit-types-kept-linked) |
 
 The plan's whole structure, every field each part may hold, is the JSON Schema the build writes
 beside the command (`plan.schema.json`), which the tool server serves as `grid://schema/plan`
