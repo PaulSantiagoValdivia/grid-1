@@ -3037,6 +3037,8 @@ class Compiler {
     const ctx: PlaceCtx = { local: new Map(), mx, my, inst: new Map(), ...(floors > 1 ? { storey: { k, of: floors, rises: new Map(upper?.rises) } } : {}) }
     for (const r of upper?.risen ?? []) this.addRoom({ ...r, poly: [...r.poly], through: null, risenFrom: r.risenFrom ?? upper!.below, number: null }, ctx)
     const pending: OpeningLine[] = []
+    // WRT-95: the openings of the units placed inside it are the floor's from here on.
+    const openedFrom = fl.openings.length
     const { lines, rename } = this.expand(name, label, params, mx, my, at, k, nest?.rename ?? null)
     // WRT-41: the unit's own dividing lines, wherever they are in it, place its rooms against each other.
     for (const { words } of lines) {
@@ -3114,7 +3116,7 @@ class Compiler {
       if (labels.has(inner)) this.stop('rooms/duplicate-id', at, `line ${at}: the label '${inner}' is already used on this floor.`)
       labels.set(inner, ids)
     }
-    if (nest === null && written !== null && hasLevelMark(written.written)) fl.labels.set(label, { ...written, openings: pending.map((o) => o.words[1]!) })
+    if (nest === null && written !== null && hasLevelMark(written.written)) fl.labels.set(label, { ...written, openings: [...fl.openings.slice(openedFrom), ...pending].map((o) => o.words[1]!) })
     // CNT-4: a placement of a flat type is a flat, mirrored when it is placed mirrored (WRT-4).
     // WRT-94: a storey above adds its rooms to the flat its lowest storey made.
     let flat = upper?.flat ?? null
@@ -3675,6 +3677,8 @@ class Compiler {
       fl.labels.set(fresh, { ...spec, openings: spec.openings.map(swap) })
       if (fresh === label) continue
       labels.set(label, fresh)
+      // WRT-95: the units placed inside it, whose labels end in its own.
+      for (const inner of src.inst.keys()) if (inner !== label && inner.endsWith(`-${label}`)) labels.set(inner, swap(inner))
       for (const id of src.inst.get(label) ?? []) {
         const room = fl.rooms.get(id)
         if (room === undefined || room.risenFrom !== null) continue

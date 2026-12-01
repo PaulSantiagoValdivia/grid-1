@@ -236,6 +236,29 @@ describe('units inside units', () => {
     expect(plan.openings.map((o) => o.id)).toEqual(expect.arrayContaining(['e-B1-1', 'e-B2-1']))
   })
 
+  it('numbers the units inside a placement by the level of the floor it is copied to', () => {
+    const result = write(
+      'walls outside 0.3 inside 0.1',
+      'unit bed',
+      '  room r "Bedroom {n}" bedroom 3 x 4 at 0,0',
+      '  door e between r and hall, 0.4 from west, 0.9 wide',
+      'end',
+      'unit household',
+      '  room hall "Hall {n}" corridor 9.2 x 2 at 0,0',
+      '  repeat bed 3 east as A north of hall align west',
+      'end',
+      'floor f1 "First" level 1 elevation 3',
+      'place household as {level}01 at 0,0',
+      'floor f2 "Second" level 2 elevation 6 copy f1 with openings',
+      'room deck "Deck" - 3 x 2 north of A2-201 align west outdoor balcony',
+    )
+    expect(result.problems).toEqual([])
+    expect(result.warnings.map((w) => w.code)).not.toContain('rooms/id-changed')
+    const plan = result.plan! as unknown as FloorPlan
+    expect(plan.openings.map((o) => o.id)).toEqual(['e-A1-101', 'e-A2-101', 'e-A3-101', 'e-A1-201', 'e-A2-201', 'e-A3-201'])
+    expect(box(room(plan, 'deck'), plan)[0]).toBeCloseTo(box(room(plan, 'r-A2-201'), plan)[0]!, 6)
+  })
+
   it('turns a unit with units inside it as one', () => {
     const plan = written(
       'walls outside 0.2 inside 0.1',
