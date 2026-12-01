@@ -183,6 +183,8 @@ export interface Route {
   /** ARE-30: the points the route is walked from and to, on the drawing, and which kind each is; null with `length`. */
   readonly startPoint: WalkPoint | null
   readonly endPoint: WalkPoint | null
+  /** ARE-98: the walk's points on the drawing, in order (`Walked.points`); empty with `length` null. */
+  readonly points: readonly Vec2[]
   /** ARE-21, a route to `outside` only: the way out it takes, the nearest by walked length. */
   readonly exit?: string
   /** ARE-21: the other ways out, nearest first, each with the length of its own route (null when it cannot be measured). */
@@ -502,6 +504,7 @@ function routeSearch(survey: Survey, from: string, to: string, acrossFloors: boo
     gap: walked.gap,
     startPoint: walked.walked?.start ?? null,
     endPoint: walked.walked?.end ?? null,
+    points: walked.walked?.points ?? [],
     ...(common ? { onto: COMMON_PARTS } : {}),
   }
 }

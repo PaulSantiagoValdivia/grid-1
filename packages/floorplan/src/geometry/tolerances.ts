@@ -1885,6 +1885,13 @@ export const TOLERANCES = {
     decides: 'How thick a retaining wall on the site that states no width is taken to be: the ground on each of its sides runs up to its face, so the ground steps down across it (ARE-90). It is drawn only, never measured.',
     basis: own
   },
+  routeTableMost: {
+    kind: 'limit',
+    value: 2000,
+    unit: 'count',
+    decides: 'The most routes one table of routes may walk, every start against every target; more is refused, with how many were asked (ARE-98).',
+    basis: own
+  },
 
   // ── The presentation look of a 3D still (VEW-93) ──────────────────────────────────────────
   porchPostSize: {
