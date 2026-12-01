@@ -107,12 +107,34 @@ export const DXF_UNITS = ['mm', 'cm', 'm', 'in', 'ft-in'] as const
 
 export type DxfUnit = (typeof DXF_UNITS)[number]
 
+/**
+ * VEW-115: what the blocks and their attributes are called. `prefix` starts every block Grid names
+ * (`GRID-DOOR-900x2100-W200`, `GRID-BED-1400x2000`); `roomTag` is the room tag's block, and the
+ * attribute tags are the ones a CAD program reads the room's and the opening's values by.
+ */
+export interface DxfBlockNames {
+  readonly prefix: string
+  readonly roomTag: string
+  readonly roomTagAttributes: { readonly number: string; readonly name: string; readonly area: string }
+  readonly openingAttributes: { readonly mark: string; readonly type: string; readonly width: string; readonly height: string; readonly sill: string }
+}
+
+/** Grid's own block and attribute names, the ones a file has always had. */
+export const NEUTRAL_DXF_BLOCKS: DxfBlockNames = {
+  prefix: 'GRID-',
+  roomTag: 'GRID-ROOM-TAG',
+  roomTagAttributes: { number: 'NUMBER', name: 'NAME', area: 'AREA' },
+  openingAttributes: { mark: 'MARK', type: 'TYPE', width: 'WIDTH', height: 'HEIGHT', sill: 'SILL' }
+}
+
 export interface DxfProfile {
   /** CMD-70: the unit the file is written in; left out, the plan's display unit, else metres. */
   readonly units?: DxfUnit
   /** The scale the paper layout shows the plan at, and the text is sized for: 100 is 1:100. */
   readonly scale: number
   readonly pens: Readonly<Record<DxfCategory, DxfPen>>
+  /** VEW-115: the block and attribute names; left out, `NEUTRAL_DXF_BLOCKS`. */
+  readonly blocks?: DxfBlockNames
 }
 
 const pen = (layer: string, lineweight: number, colour = 7, linetype: DxfLinetype = 'continuous'): DxfPen => ({ layer, colour, lineweight, linetype })
@@ -189,6 +211,18 @@ export const NEUTRAL_DXF_PROFILE: DxfProfile = {
   }
 }
 
+/**
+ * VEW-115: the naming styles a profile may start from, `"preset"` in the file. Each is Grid's own
+ * style, named by how it looks and not after any standard: `grid` (the layers and blocks as Grid
+ * names them), `plain` (the same names without the `GRID-` start) and `discipline` (the same
+ * names starting `A-`). A preset sets every layer's name and the blocks' prefix, never a pen.
+ */
+export const DXF_PRESETS = { grid: 'GRID-', plain: '', discipline: 'A-' } as const
+
+export type DxfPreset = keyof typeof DXF_PRESETS
+
+const presetName = (name: string, start: string): string => start + name.replace(/^GRID-/, '')
+
 /** The scales a profile may state: 1:1 to 1:1000. */
 export const DXF_SCALE_RANGE = { min: 1, max: 1000 } as const
 
@@ -212,7 +246,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export function readDxfProfile(value: unknown): DxfProfileReading {
   const problems: string[] = []
   if (!isRecord(value)) return { problems: ['the profile must be an object with "scale" and "layers"'] }
-  for (const key of Object.keys(value)) if (key !== 'scale' && key !== 'layers' && key !== 'units') problems.push(`"${keyName(key)}" is not a part of a profile: use "scale", "units" and "layers"`)
+  for (const key of Object.keys(value)) if (!['scale', 'layers', 'units', 'preset', 'blocks'].includes(key)) problems.push(`"${keyName(key)}" is not a part of a profile: use "scale", "units", "preset", "layers" and "blocks"`)
 
   let scale = NEUTRAL_DXF_PROFILE.scale
   if (value['scale'] !== undefined) {
@@ -229,7 +263,17 @@ export function readDxfProfile(value: unknown): DxfProfileReading {
     else units = given as DxfUnit
   }
 
-  const pens: Record<DxfCategory, DxfPen> = { ...NEUTRAL_DXF_PROFILE.pens }
+  let preset: DxfPreset | undefined
+  if (value['preset'] !== undefined) {
+    const given = value['preset']
+    if (typeof given !== 'string' || !Object.hasOwn(DXF_PRESETS, given)) problems.push(`preset must be one of ${Object.keys(DXF_PRESETS).join(', ')}`)
+    else preset = given as DxfPreset
+  }
+  const start = preset === undefined ? NEUTRAL_DXF_BLOCKS.prefix : DXF_PRESETS[preset]
+  // A preset renames every layer, keeping Grid's pens; the file's own layers then win.
+  const base: Record<DxfCategory, DxfPen> = { ...NEUTRAL_DXF_PROFILE.pens }
+  if (preset !== undefined) for (const category of DXF_CATEGORIES) base[category] = { ...base[category], layer: presetName(base[category].layer, start) }
+  const pens: Record<DxfCategory, DxfPen> = { ...base }
   const layers = value['layers']
   if (layers !== undefined && !isRecord(layers)) problems.push('layers must be an object, one entry per category')
   if (isRecord(layers)) {
@@ -238,7 +282,7 @@ export function readDxfProfile(value: unknown): DxfProfileReading {
         problems.push(`layers."${keyName(category)}" is not one of Grid's categories: ${DXF_CATEGORIES.join(', ')}`)
         continue
       }
-      const read = readPen(`layers.${category}`, given, NEUTRAL_DXF_PROFILE.pens[category as DxfCategory], problems)
+      const read = readPen(`layers.${category}`, given, base[category as DxfCategory], problems)
       if (read !== null) pens[category as DxfCategory] = read
     }
   }
@@ -251,7 +295,66 @@ export function readDxfProfile(value: unknown): DxfProfileReading {
     if (first === undefined) byLayer.set(name, category)
     else if (!samePen(pens[first], pens[category])) problems.push(`layers.${first} and layers.${category} name the same layer with different pens: give them one pen, or a layer each`)
   }
-  return problems.length > 0 ? { problems } : { profile: { scale, pens, ...(units === undefined ? {} : { units }) } }
+  const blocks = readBlocks(value['blocks'], start, problems)
+  if (problems.length > 0) return { problems }
+  const stated = preset !== undefined || value['blocks'] !== undefined
+  return { profile: { scale, pens, ...(units === undefined ? {} : { units }), ...(stated ? { blocks } : {}) } }
+}
+
+/** What a block or attribute name may not hold: as a layer's, and a space, which a tag cannot hold. */
+const TAG_REFUSED = /[<>/\\":;?*|=,`\s\p{Cc}\p{Cf}]/u
+
+const ROOM_TAG_PARTS = ['number', 'name', 'area'] as const
+const OPENING_PARTS = ['mark', 'type', 'width', 'height', 'sill'] as const
+
+/**
+ * VEW-115: the file's `blocks`: `prefix` (empty is allowed), `roomTag`, `roomTagAttributes` and
+ * `openingAttributes`. What is left out is Grid's name, with the prefix the preset gives; a
+ * `roomTag` left out is the prefix and `ROOM-TAG`.
+ */
+function readBlocks(given: unknown, start: string, problems: string[]): DxfBlockNames {
+  let prefix = start
+  let roomTag: string | undefined
+  const tags = { ...NEUTRAL_DXF_BLOCKS.roomTagAttributes }
+  const marks = { ...NEUTRAL_DXF_BLOCKS.openingAttributes }
+  if (given !== undefined) {
+    if (!isRecord(given)) problems.push('blocks must be an object with "prefix", "roomTag", "roomTagAttributes" or "openingAttributes"')
+    else {
+      for (const key of Object.keys(given)) {
+        if (!['prefix', 'roomTag', 'roomTagAttributes', 'openingAttributes'].includes(key)) problems.push(`blocks."${keyName(key)}" is not a part of blocks: use "prefix", "roomTag", "roomTagAttributes" or "openingAttributes"`)
+      }
+      const nameOk = (where: string, name: unknown, empty: boolean): name is string => {
+        const ok = typeof name === 'string' && (empty || name.length > 0) && [...name].length <= DXF_LAYER_NAME_MAX && !LAYER_NAME_REFUSED.test(name) && !name.startsWith('*') && name.trim() === name
+        if (!ok) problems.push(`${where} must be a name of ${empty ? 0 : 1} to ${DXF_LAYER_NAME_MAX} characters, with no space at either end, no * at the start and none of < > / \\ " : ; ? * | = , \` or a control character`)
+        return ok
+      }
+      if (given['prefix'] !== undefined && nameOk('blocks.prefix', given['prefix'], true)) prefix = given['prefix'] as string
+      if (given['roomTag'] !== undefined && nameOk('blocks.roomTag', given['roomTag'], false)) roomTag = given['roomTag'] as string
+      const attributes = <K extends string>(key: string, parts: readonly K[], into: Record<K, string>): void => {
+        const stated = given[key]
+        if (stated === undefined) return
+        if (!isRecord(stated)) return void problems.push(`blocks.${key} must be an object with ${parts.map((part) => `"${part}"`).join(', ')} (each optional)`)
+        for (const part of Object.keys(stated)) {
+          if (!(parts as readonly string[]).includes(part)) problems.push(`blocks.${key}."${keyName(part)}" is not an attribute: use ${parts.map((p) => `"${p}"`).join(', ')}`)
+        }
+        for (const part of parts) {
+          const tag = stated[part]
+          if (tag === undefined) continue
+          if (typeof tag !== 'string' || tag.length === 0 || [...tag].length > DXF_LAYER_NAME_MAX || TAG_REFUSED.test(tag)) problems.push(`blocks.${key}.${part} must be a tag of 1 to ${DXF_LAYER_NAME_MAX} characters with no space and none of < > / \\ " : ; ? * | = , \` or a control character`)
+          else into[part] = tag
+        }
+        const seen = new Map<string, K>()
+        for (const part of parts) {
+          const first = seen.get(into[part].toUpperCase())
+          if (first !== undefined) problems.push(`blocks.${key}.${first} and blocks.${key}.${part} give the same tag: each attribute needs a tag of its own`)
+          else seen.set(into[part].toUpperCase(), part)
+        }
+      }
+      attributes('roomTagAttributes', ROOM_TAG_PARTS, tags)
+      attributes('openingAttributes', OPENING_PARTS, marks)
+    }
+  }
+  return { prefix, roomTag: roomTag ?? `${prefix}ROOM-TAG`, roomTagAttributes: tags, openingAttributes: marks }
 }
 
 /** A key as a problem names it: cut short, and without what could break the line. */
