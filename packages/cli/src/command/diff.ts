@@ -24,6 +24,7 @@ export const DIFF_OPTIONS: OptionSpecs = {
   '--since': { takesValue: true, help: `What to compare with: a marker's name, git for the version last committed in the project's .git, or phase for the plan before its work (CNT-10). The marker ${DEFAULT_MARKER} when the plan has one, else git.` },
   // CMD-44: the later version, named as --since is.
   '--to': { takesValue: true, help: 'The later version, named as --since is (a marker, git~1, last, a revision or a date): compares two earlier versions. The plan as it is now when left out.' },
+  '--against': { takesValue: true, help: 'Another plan file in the project to compare the plan with, as a marker would be: a survey file against a proposal file. It is the earlier side. Give it instead of --since and --to.' },
   '--rooms': { takesValue: true, help: 'The rooms meant to be edited, by id, separated by commas: every change outside them is named.' },
   '--show': { takesValue: true, help: `What to print: ${DIFF_SHOWS.join(', ')}. all when left out.` },
   '--picture': { takesValue: true, help: 'Write the comparison as a PNG to this file: removed in red, added in green, what changed in amber, the rest pale.' },
@@ -45,6 +46,7 @@ export const MARK_OPTIONS: OptionSpecs = {
 export interface DiffRequest {
   readonly since?: string
   readonly to?: string
+  readonly against?: string
   readonly rooms?: string
   readonly show?: string
   readonly picture?: string
@@ -78,7 +80,7 @@ export async function runDiff(project: Project, planFile: string, request: DiffR
   const { show, rooms } = checkDiffRequest(request)
   // CMD-15: the picture's path is checked before the plans are read.
   if (request.picture !== undefined) project.writable(request.picture)
-  const run = diffSince(project, planFile, request.since, rooms, request.to)
+  const run = diffSince(project, planFile, request.since, rooms, request.to, request.against)
   // CMD-32: a floor the plan does not have is refused by name, never drawn as another.
   const asked = floorOption(run.later.plan, request.floor)
   const data = diffData(run, show, asked)

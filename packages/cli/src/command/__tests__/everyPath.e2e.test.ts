@@ -147,6 +147,8 @@ const COMMAND_SLOTS: Readonly<Record<string, readonly CommandSlot[]>> = {
   mark: [{ label: '--plan', args: (p) => ['mark', 'start', '--plan', p], given: asIs }],
   diff: [
     { label: 'the plan', args: (p) => ['diff', p], given: asIs },
+    // CMD-84: another plan file is the earlier side.
+    { label: '--against', args: (p) => ['diff', PLAN, '--against', p], given: asIs },
     { label: '--picture', args: (p) => ['diff', PLAN, '--since', 'start', '--picture', `${p}.png`], given: (p) => `${p}.png` },
     { label: '--out', args: (p) => ['diff', PLAN, '--since', 'start', '--out', `${p}.png`], given: (p) => `${p}.png` },
   ],
@@ -255,6 +257,7 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   grid_diff: [
     { arg: 'plan', call: tool('grid_diff', { plan: '@' }), given: asIs },
     { arg: 'rates', call: tool('grid_diff', { plan: PLAN, rates: '@' }), given: asIs },
+    { arg: 'against', call: tool('grid_diff', { plan: PLAN, against: '@' }), given: asIs },
   ],
   grid_areas: [{ arg: 'plan', call: tool('grid_areas', { plan: '@' }), given: asIs }],
   grid_takeoff: [
@@ -689,7 +692,7 @@ describe('the slots this file lists', () => {
   it('cover every tool argument that is a path, and no other', async () => {
     const PATH_ARGS = ['plan', 'plans', 'out', 'rates', 'scan', 'roomsFile', 'before', 'after', 'image', 'base']
     // CMD-43: from is a drawing's path in grid_write_rooms; elsewhere it is a part or a point.
-    const isPath = (tool: string, arg: string): boolean => PATH_ARGS.includes(arg) || (tool === 'grid_write_rooms' && arg === 'from') || (tool === 'grid_takeoff' && arg === 'since')
+    const isPath = (tool: string, arg: string): boolean => PATH_ARGS.includes(arg) || (tool === 'grid_write_rooms' && arg === 'from') || (tool === 'grid_takeoff' && arg === 'since') || (tool === 'grid_diff' && arg === 'against')
     const [reply] = await rpc([{ method: 'tools/list' }]) as Array<{ result: { tools: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }> } }>
     const pathArgs = reply!.result.tools.flatMap((t) => Object.keys(t.inputSchema.properties)
       .filter((arg) => isPath(t.name, arg))

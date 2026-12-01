@@ -640,3 +640,65 @@ describe('like changes on many floors (MSG-36)', () => {
     expect(data.verdict).toContain(`${data.renamed.count} of them by one pattern, "b-" added`)
   })
 })
+
+describe('a plan against another plan file (CMD-84)', () => {
+  /** The survey as it was, and a proposal made from it by splitting a bedroom. */
+  async function twoFiles(): Promise<string> {
+    const dir = project({ 'survey.json': flat, 'plan.json': flat })
+    const split = await grid(dir, 'edit', 'split', '--room', 'bed1', '--side', 'west', '--size', '1.45', '--new-room', 'store', '--new-name', 'Store', '--new-use', 'storage')
+    expect(split.status, split.err).toBe(0)
+    return dir
+  }
+
+  it('gives the answer a marker gives, pairing by place', async () => {
+    const dir = project({ 'survey.json': flat, 'plan.json': flat })
+    expect((await grid(dir, 'mark', 'start')).status).toBe(0)
+    const split = await grid(dir, 'edit', 'split', '--room', 'bed1', '--side', 'west', '--size', '1.45', '--new-room', 'store', '--new-name', 'Store', '--new-use', 'storage')
+    expect(split.status, split.err).toBe(0)
+    const markedRun = await grid(dir, 'diff', '--since', 'start', '--json')
+    expect(markedRun.status, markedRun.err).toBe(0)
+    const marked = JSON.parse(markedRun.out) as Record<string, unknown>
+    const filed = await grid(dir, 'diff', '--against', 'survey.json', '--json')
+    expect(filed.status, filed.err).toBe(0)
+    const file = JSON.parse(filed.out) as Record<string, unknown>
+    expect(file['since']).toMatchObject({ kind: 'file', name: 'survey.json' })
+    for (const key of ['verdict', 'sameBuilding', 'rooms', 'changes', 'issues', 'renamed']) expect(file[key]).toEqual(marked[key])
+    expect(file['sameBuilding']).toBe(false)
+    const text = await grid(dir, 'diff', '--against', 'survey.json')
+    expect(text.out).toContain('Room added: "Store"')
+    expect(text.out).toContain('the plan in survey.json')
+  })
+
+  it('says the same for a plan against itself as no change, and answers through the tool with a picture', async () => {
+    const b = bench({ 'survey.json': JSON.parse(flat) as unknown, 'plan.json': JSON.parse(flat) as unknown })
+    try {
+      const same = await b.call('grid_diff', { against: 'survey.json', picture: false })
+      expect(same.isError, same.text).toBe(false)
+      expect(same.data).toMatchObject({ sameBuilding: true, since: { kind: 'file', name: 'survey.json' } })
+      const edit = await b.call('grid_split_room', { room: 'bed1', side: 'west', size: 1.45, new_room: 'store', new_name: 'Store', new_use: 'storage' })
+      expect(edit.isError, edit.text).toBe(false)
+      const reply = await b.call('grid_diff', { against: 'survey.json', show: 'summary' })
+      expect(reply.isError, reply.text).toBe(false)
+      expect(reply.image).toBe(true)
+      expect(reply.data).toMatchObject({ sameBuilding: false })
+    } finally {
+      b.close()
+    }
+  })
+
+  it('refuses a second version, a file that is not there and one outside the project', async () => {
+    const dir = await twoFiles()
+    const both = await grid(dir, 'diff', '--against', 'survey.json', '--since', 'git')
+    expect(both.status).not.toBe(0)
+    expect(both.err).toContain('give one or the other')
+    expect((await grid(dir, 'diff', '--against', 'missing.json')).status).not.toBe(0)
+    expect((await grid(dir, 'diff', '--against', '../survey.json')).status).not.toBe(0)
+    const b = bench({ 'plan.json': JSON.parse(flat) as unknown })
+    try {
+      const out = await b.call('grid_diff', { against: '../outside.json' })
+      expect(out.isError).toBe(true)
+    } finally {
+      b.close()
+    }
+  })
+})

@@ -55,6 +55,7 @@ export const diffTool: GridTool = {
     rates: CHANGE_RATES_ARG,
     since: { type: 'string', maxLength: 40, description: `What to compare with: a marker's name, git for the version last committed (git~1 the one before, or a commit by 7 to 40 hex digits), last for the plan before the last change, a revision of 12 hex digits as planRevision gives it, a date (2026-11-26, its start) or date and time (2026-11-26T10:00, UTC unless a zone is given) for the plan as it stood then, or phase for a plan with existing, demolished and new parts as it stands before its work (removed is to be demolished, added is new). The marker ${DEFAULT_MARKER} when the plan has one, else git, when left out.`, examples: [DEFAULT_MARKER, 'git', 'phase', 'last', '2026-11-26'] },
     to: { type: 'string', maxLength: 40, description: 'The later version, named as since is (not phase): to compare two earlier versions with each other. The plan as it is now when left out.', examples: ['after-review', '3f9a0c12be47'] },
+    against: { type: 'string', maxLength: 200, description: 'Another plan file in the project to compare the plan with, as a marker would be: a survey file against a proposal file. The file is the earlier side (removed is what only it has, added what only the plan has), read as the plan is, and rooms pair by place as for a marker. Give it instead of since and to. Left out, the plan is compared with an earlier version of itself.', examples: ['survey.json'] },
     rooms: {
       type: 'array',
       description: 'The rooms you meant to edit, by id, for the scope check: every change outside them is named. Nothing is checked when left out.',
@@ -118,6 +119,7 @@ export const diffTool: GridTool = {
         stage = staged.read
         run = diffByPhase(staged.loaded, args['rooms'] as string[] | undefined)
       } else run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined)
+      run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined, args['against'] as string | undefined)
     } catch (error) {
       throw refused(error)
     }
@@ -132,6 +134,7 @@ export const diffTool: GridTool = {
         if (one.kind === 'marker') return one.name
         if (one.kind === 'git') return one.ref ?? one.commit
         if (one.kind === 'revision') return one.asked
+        if (one.kind === 'file') return one.file
         return one.kind === 'now' ? file : 'phase'
       }
       const earlier = run.since.kind === 'phase' ? surveyBeforeWork(run.earlier.plan) : surveyPlan(run.earlier.plan)
