@@ -2125,6 +2125,12 @@ What Grid does with each state:
 - **Exports.** The DXF puts each wall on its phase's layer, `GRID-WALLS-EXISTING`,
   `GRID-WALLS-NEW` (its fill on `GRID-WALLS-FILL-NEW`) or `GRID-WALLS-DEMOLISHED` (dashed), and
   each opening to be demolished, as its outline, on `GRID-OPENINGS-DEMOLISHED` (dashed). Each new
+  may rename them (`walls-existing`, `walls-new`, `walls-demolished`, `wall-fill-new`,
+  `openings-demolished`). The IFC writes every wall and opening, the demolished ones as they stood
+  before the work, and every room, a demolished one as a space too (VEW-114), each element with a
+  property set, `Grid_Phase`, whose `Phase` is `existing`, `demolished` or `new`, and `Status`
+  (`NEW`, `EXISTING` or `DEMOLISH`) in its `Pset_WallCommon`, `Pset_DoorCommon`, `Pset_WindowCommon`
+  or `Pset_SpaceCommon`, which BIM tools filter by. Room numbers count the rooms after the work.
   door, window or opening goes on `GRID-DOORS-NEW`, `GRID-WINDOWS-NEW` or `GRID-OPENINGS-NEW`,
   and the stretch of an existing wall taken out for a new opening is its outline on
   `GRID-WALLS-DEMOLISHED` (VEW-104). A profile may rename them (`walls-existing`, `walls-new`,
