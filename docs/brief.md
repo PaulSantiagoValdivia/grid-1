@@ -144,7 +144,7 @@ the plan with the marker, and `grid_diff` since that marker lists the brief's ch
 
 The figures under `figures` are the person's, not a code's or a standard's. The file holds them
 under the heading "The person's own figures: theirs, not from any code or standard.", and every
-answer lists them under it. Grid knows five sizes, all in metres, four site limits (BRF-4) and three counts of the furniture (ARE-67), and the whole plan's efficiency, homes and storeys (ARE-69):
+answer lists them under it. Grid knows five sizes, all in metres, four site limits (BRF-4) and three counts of the furniture (ARE-67), the whole plan's efficiency, homes and storeys (ARE-69), and the clear floor round the beds (CNT-66):
 
 | Figure | Measured as | Short of it |
 |---|---|---|
@@ -161,9 +161,10 @@ answer lists them under it. Grid knows five sizes, all in metres, four site limi
 | `efficiency` | ARE-69: a percentage, the whole plan's lettable area over its gross internal area, as `grid_areas` gives it ([areas.md](areas.md)) | less |
 | `homes` | ARE-69: a whole number, the flats the plan lists (`flats`), else the homes its floors state | fewer |
 | `storeys` | ARE-69: a whole number, exactly: the floors at or above the ground floor | other than asked |
+| `bed_side_clear`, `bed_foot_clear` | CNT-66: metres, the clear floor square out from each side (left and right) or the foot of every bed, over its whole length, to the nearest wall face, room edge, column or standing item, as `grid_measure what=beds` gives it; a line for each side short of it, naming the bed, its room and what bounds it | less |
 
 **A figure for some rooms, uses, a fact or a way** (ARE-69): `door_width`, `corridor_width`,
-`turning_circle`, `step` and `ceiling_height` take `rooms` (by name), `uses`, `fact` (as on a room
+`turning_circle`, `step`, `ceiling_height`, `bed_side_clear` and `bed_foot_clear` take `rooms` (by name), `uses`, `fact` (as on a room
 wish) and `routes`, each `{ "from": "Ward", "to": "Theatre" }`, from the entrance when `from` is
 left out. A room is measured when it is named, of a use, carries the fact or is on a way; a door
 when it opens into a room named, of a use or carrying the fact, or is on a way. A way is the one

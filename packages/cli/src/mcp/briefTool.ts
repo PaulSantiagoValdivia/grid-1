@@ -32,6 +32,8 @@ const VALUE_SAYS: Readonly<Record<FigureName, string>> = {
   efficiency: 'The least efficiency of the whole plan, lettable over gross internal, as a percentage (80 for 80%).',
   homes: 'The fewest homes: the flats the plan lists, else the homes its floors state.',
   storeys: 'Exactly how many storeys: the floors at or above the ground floor.',
+  bed_side_clear: 'The least clear floor at each side of every bed, metres, square out over its whole length.',
+  bed_foot_clear: 'The least clear floor at the foot of every bed, metres, square out over its whole width.',
 }
 import type { FloorPlan } from '@ongrid/floorplan/geometry'
 import { loadPlan } from '../command/plan'

@@ -11,6 +11,7 @@
  * same bed in every version. A new size is a new name. Pure data.
  */
 import type { LibraryItem, RoomUse } from '../types/floorplan'
+import { TOLERANCES } from '../geometry/tolerances'
 
 /** What every built-in entry says of where its size comes from. */
 export const BUILT_IN_SOURCE = "Grid's own size, not a code figure"
@@ -25,6 +26,11 @@ const entry = (name: string, kind: string, label: string, size: readonly [number
   ...(clearance === undefined ? {} : { clearance }),
   source: BUILT_IN_SOURCE,
 })
+
+/** CNT-66: an entry that keeps clear floor at both its sides (`clearSides`) and at its front (`clearance`). */
+function clinical(name: string, kind: string, label: string, size: readonly [number, number], height: number, sides: number, foot: number, elevation?: number): LibraryItem {
+  return { ...entry(name, kind, label, size, height, foot, elevation), clearSides: { left: sides, right: sides } }
+}
 
 /**
  * The built-in items, by kind. `size` is the width along the back and the depth to the front; a
@@ -132,6 +138,17 @@ export const BUILT_IN_ITEMS: readonly LibraryItem[] = [
   entry('exit', 'exit', 'Exit', [0.4, 0.4], 2.2),
   entry('refuge', 'refuge', 'Refuge', [0.5, 0.5], 1.2),
   entry('assembly-point', 'assembly-point', 'Assembly point', [0.6, 0.6], 2),
+  // CNT-66: a ward's, an intensive care unit's and an emergency department's beds, each keeping
+  // clear floor at both sides and at its foot (its front), at Grid's own figures from the tolerance
+  // table (read as the table states them, so a loosened table never resizes an entry). A pendant
+  // zone hangs from the ceiling beside a bed's head, so it stands in no bed's clear floor; its own
+  // is at its sides and in front of it. `hospital-bed` and `pendant-zone` are the clinical bed and
+  // the pendant by the other names they are asked for.
+  clinical('clinical-bed', 'bed', 'Clinical bed', [1, 2.2], 0.7, TOLERANCES.clinicalBedSideClear.value, TOLERANCES.clinicalBedFootClear.value),
+  clinical('hospital-bed', 'bed', 'Clinical bed', [1, 2.2], 0.7, TOLERANCES.clinicalBedSideClear.value, TOLERANCES.clinicalBedFootClear.value),
+  clinical('pendant', 'pendant', 'Pendant', [0.6, 0.6], 0.6, TOLERANCES.pendantZoneClear.value, TOLERANCES.pendantZoneClear.value, 1.6),
+  clinical('pendant-zone', 'pendant', 'Pendant', [0.6, 0.6], 0.6, TOLERANCES.pendantZoneClear.value, TOLERANCES.pendantZoneClear.value, 1.6),
+  clinical('clinical-cot', 'bed', 'Clinical cot', [0.5, 0.9], 0.9, TOLERANCES.clinicalCotSideClear.value, TOLERANCES.clinicalCotFootClear.value),
 ]
 
 /** One item of a typical room: a library item by name, where it stands in the room and its turn. */

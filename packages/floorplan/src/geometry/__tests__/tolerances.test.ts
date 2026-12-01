@@ -112,7 +112,13 @@ describe('the tolerance table', () => {
       // CNT-65: the seat rows' defaults.
       seatRowSpacing: 0.9,
       seatAisle: 1.2,
-      seatFrontClear: 2
+      seatFrontClear: 2,
+      // CNT-66: the clear zones of Grid's clinical library entries.
+      clinicalBedSideClear: 1.2,
+      clinicalBedFootClear: 1.2,
+      clinicalCotSideClear: 0.6,
+      clinicalCotFootClear: 0.6,
+      pendantZoneClear: 0.6
     } as const
     // ARE-72: a home's smallest rooms, in square metres, say it too.
     const areas = { homeRoomSmallest: 4, homeWetRoomSmallest: 0.8 } as const

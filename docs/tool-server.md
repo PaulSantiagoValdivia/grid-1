@@ -1149,6 +1149,27 @@ as wide as its width figure, the width shared either side of the centre line.
   data lists each zone's `items`, `room`, `figure`, `measured`, `ways`, `short`, `standing`,
   `doors` and `overlaps`.
 
+### The clear floor round every bed
+
+`grid_measure what=beds` (CNT-66) answers "how much floor is there at each side and at the foot of
+every bed in the ICU?" in one call: every side of every bed (its head, its own left and right, and
+its foot), bay by bay (the room it stands in, or the zone of it its middle is in), on every floor.
+
+- Measured: square out from each side over its whole length, exactly, to the nearest face of its
+  room's outline (a wall's face, or the room's edge where no wall stands, its holes too), a
+  column or another item standing on the floor; items hung above the cut (a pendant), rugs and
+  points bound nothing, and a zone is measured as part of its room. Each side says what bounds it
+  and the way it faces by the plan's north. A side bounded by another bed is measured to that bed:
+  the gap is for both, and the line names it.
+- Set against: the person's own `bed_side_clear` (left and right) and `bed_foot_clear` from the
+  brief, for the rooms, uses, fact or ways they name, else the clear floor the bed keeps there
+  (`clearSides`, `clearance`: stated on it, or from its library entry, where the clinical entries'
+  are Grid's own figures), else nothing. The head is set against a figure only when the bed keeps
+  one behind it.
+- `room` gives one bay or room only. The data lists each bed's `id`, `library`, `bay`, `room`,
+  `floor` and `sides` (each `side`, `way`, `clear`, `bound`, `figure`, `from`, `short`), the
+  `short` sides in all, the beds in no room (`noRoom`) and the brief file read.
+
 The way through a room is measured on a grid of points `useRaster` (2 cm) apart, so a width is
 found to within a few centimetres; where the way starts or ends it may start anywhere in the
 room. A room bigger than `useRasterCells` points is measured on a coarser grid. `grid_check`
