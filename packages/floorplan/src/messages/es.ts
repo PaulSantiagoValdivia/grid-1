@@ -689,6 +689,18 @@ export const es: Messages = {
   'route.commonParts.onward': 'Esta salida termina en las zonas comunes del edificio, que el plano no dibuja: el camino desde allí (el rellano, la escalera) no se sigue ni se mide. grid_check también la toma como salida (way_out_through_common_parts).',
   'route.doorOutAboveGround': '{kind} {via} de {room} da al exterior a {height} m sobre el terreno, así que no se toma como salida. Si es la puerta de entrada al rellano común del edificio, marque su muro {wall} como separating (medianero o hacia las zonas comunes) o beyond common, con tantos muros como haga falta en una sola llamada a grid_set: entonces es la salida.',
   'route.blockedDoorway': '{kind} {via} entre {rooms} está cerrado: {items} no deja nada libre.',
+  // ARE-104: el estado de una puerta.
+  'doorState.locked': 'cerrada con llave',
+  'doorState.out-of-use': 'fuera de uso',
+  'doorState.exit-only': 'solo de salida',
+  'route.doorState.closed': '{kind} {via} entre {rooms} está {state}: ninguna ruta pasa por ahí.',
+  'route.doorState.exitOnly': '{kind} {via} entre {rooms} es solo de salida: solo una salida pasa por ahí.',
+  'edit.doorState.closed': '{kind} {via} está ahora {state}: ninguna ruta, recorrido ni salida pasa por ahí.',
+  'edit.doorState.exitOnly': '{kind} {via} es ahora solo de salida: una salida pasa por ahí, una entrada o un paso entre dos estancias no.',
+  'edit.doorState.cleared': '{kind} {via} vuelve a estar en uso; estaba {was}.',
+  'edit.doorState.already': 'Ya estaban así: {doors}.',
+  'edit.doorState.unchanged': 'Cada puerta nombrada ya está así, así que no se cambió nada: {doors}.',
+  'edit.doorState.window': '{via} es una ventana, que nunca es un paso, así que no tiene estado: nombre una puerta o un hueco sin puerta.',
   'route.otherWays': 'Otros caminos entre las plantas: {ways}.',
   'route.byLift': 'Ninguna escalera une estas plantas en el camino, así que va por el ascensor: el trayecto en él no entra en la longitud recorrida, y un ascensor nunca es una salida.',
   // ARE-81: a route from a room's or a floor's farthest point.

@@ -110,6 +110,7 @@ import { PER_KIND_ARG } from './activityArg'
 import { FIGURES_HEADING, readBrief } from '../brief/brief'
 import { roomCalled, roomCalledById, surveyPlan, sideNames, type Survey, type SurveyRoom } from '../quantities/survey'
 import { FREE_WALK_ARGS, freeWalkAnswer, isFreeWalkCall, ROUTE_VIEW_ARG, routeOnPlan } from './freeWalkAnswer'
+import { doorsLeftOut, doorsLeftOutLines } from '../quantities/doorStates'
 import { planEstimate, WHOLE_BUILDING_KEY, type Estimate, type EstimateLine, type QuantityUnit } from '../quantities/estimate'
 import { CHANGE_RATES_ARG, ESTIMATE_CHANGE_PROPERTIES, ESTIMATE_CHANGE_SCHEMA, estimateChangeAnswer, ratesForTool } from './estimateChangeAnswer'
 import { GitUnread } from '../versions/git'
@@ -2597,7 +2598,9 @@ const measureTool: GridTool = {
         const notChecked = to === 'outside' && noStair === undefined ? notCheckedOf(survey, room.facts.floor) : null
         const unchecked = notChecked === null ? [] : [say('en', 'route.notChecked.none', { floor: { name: floorNameOf(survey, notChecked.floor) } })]
         const upLines = to === 'outside' ? doorsOutAboveGround(survey, room.facts.floor) : []
-        return { text: [...said, `There is no way from ${q(roomCalled(room.facts))} to ${to === 'outside' ? 'the outside' : q(roomCalledById(survey, to))} through the plan's doors and openings.`, ...shutLines, ...why, ...upLines, ...unchecked, EMPTY_ROOM_RULE].join('\n'), data: { what, answer: { found: false, ...(noStair === undefined ? {} : { noStair }), ...(notChecked === null ? {} : { notChecked }), ...(shut.length === 0 ? {} : { blocked: shut }), ...zones }, rule: EMPTY_ROOM_RULE } }
+        // ARE-104: the doors left out for their state, on every floor.
+        const stated = doorsLeftOut(survey, planFloors(survey.plan).map((f) => f.id), to === 'outside')
+        return { text: [...said, `There is no way from ${q(roomCalled(room.facts))} to ${to === 'outside' ? 'the outside' : q(roomCalledById(survey, to))} through the plan's doors and openings.`, ...shutLines, ...doorsLeftOutLines(survey, stated), ...why, ...upLines, ...unchecked, EMPTY_ROOM_RULE].join('\n'), data: { what, answer: { found: false, ...(noStair === undefined ? {} : { noStair }), ...(notChecked === null ? {} : { notChecked }), ...(shut.length === 0 ? {} : { blocked: shut }), ...(stated.length === 0 ? {} : { doorStates: stated }), ...zones }, rule: EMPTY_ROOM_RULE } }
       }
       const name = (id: string): string => (id === 'outside' ? 'outside' : id === COMMON_PARTS ? say('en', 'route.commonParts') : q(roomCalledById(survey, id)))
       // ARE-63: a way out from a floor the way-out check does not follow is said as such.
@@ -2622,6 +2625,7 @@ const measureTool: GridTool = {
         : floorFarthest !== null
           ? { floor: floorFarthest.floor, farthest: floorFarthest.found.rooms.map((f) => ({ room: f.room, point: f.point, length: f.route.length })), ...(floorFarthest.found.unreached.length === 0 ? {} : { unreached: floorFarthest.found.unreached }) }
           : { farthest: [{ room: farthest.room, point: farthest.point, length: farthest.route.length }] }
+      const stated = doorsLeftOut(survey, route.floors, to === 'outside')
       const lines = [
         ...said,
         ...farthestLines,
@@ -2635,6 +2639,8 @@ const measureTool: GridTool = {
         // ARE-78: between rooms on different floors, the other stairs or lifts off its floor, and a way by a lift.
         ...(route.otherWays === undefined || route.otherWays.length === 0 ? [] : [say('en', 'route.otherWays', { ways: route.otherWays.map((w) => `${w.type} ${q(w.via)} ${w.length === null ? 'not measured' : L(w.length)}`).join(', ') })]),
         ...(route.steps.some((s) => s.type === 'lift') ? [say('en', 'route.byLift')] : []),
+        // ARE-104: the doors on its floors it left out for their state.
+        ...doorsLeftOutLines(survey, stated),
         ...(notChecked === null ? [] : [say('en', 'route.notChecked.found', { floor: { name: floorNameOf(survey, notChecked.floor) } })]),
         ...(route.startPoint === null || route.endPoint === null ? [] : [`Walked from ${L(route.startPoint.point.x)}, ${L(route.startPoint.point.y)} (${route.startPoint.at}) to ${L(route.endPoint.point.x)}, ${L(route.endPoint.point.y)} (${route.endPoint.at}).`]),
         // ARE-78: a way that is only a stair or a lift passes no door and no open side.
@@ -2656,7 +2662,7 @@ const measureTool: GridTool = {
         ? { code: 'use/passage-width', figure, width: figure.value, through: null, way: null, shortest: null, narrower: [] }
         : { code: 'use/passage-width', figure, ...wide }
       const bodyLines = wide === null ? [`A body or trolley ${L(figure.value)} wide (${figure.from === 'person' ? 'the width you gave' : 'Grid\'s own indicator'}) is not set against this way: it goes up or down ${route.steps.some((s) => s.type === 'lift') ? 'by a lift, and its width is' : 'stairs, and their widths are'} not measured here.`] : [...wideRouteLines(survey, wide, figure, L), USE_RULE]
-      return { text: [...lines, ...bodyLines].join('\n'), data: { what, answer: { found: true, ...route, ...farthestData, ...(notChecked === null ? {} : { notChecked }), ...body, ...zones }, rule: EMPTY_ROOM_RULE } }
+      return { text: [...lines, ...bodyLines].join('\n'), data: { what, answer: { found: true, ...route, ...farthestData, ...(notChecked === null ? {} : { notChecked }), ...(stated.length === 0 ? {} : { doorStates: stated }), ...body, ...zones }, rule: EMPTY_ROOM_RULE } }
     }
     if (args['under'] === undefined) throw new ToolRefusal('what=narrow needs under: the person\'s figure in metres.')
     const under = args['under'] as number

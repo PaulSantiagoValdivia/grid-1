@@ -1672,6 +1672,15 @@ export const OpeningPartSchema = z.object({
   height: finite().positive().optional(),
 })
 
+/**
+ * ARE-104: the states a door or doorless opening may be in, when it is not simply in use.
+ * `locked` and `out-of-use` (closed for a time: works, a stair shut for repairs) are passed by
+ * nobody, either way; `exit-only` is passed on a way out only, never on a way in or between two
+ * rooms. A window's state is read as nothing.
+ */
+export const DOOR_STATES = ['locked', 'out-of-use', 'exit-only'] as const
+export type DoorState = (typeof DOOR_STATES)[number]
+
 /** CNT-15 (C24): an opening's own `typed` from what `withTypes` marked; a file's own is not read. */
 function withOpeningTyped(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw
@@ -1728,6 +1737,9 @@ export const OpeningFieldsSchema = z.object({
   // each fills what the opening leaves out. Optional and never defaulted (version 1).
   doorType: text('id').pipe(z.string().min(1)).optional(),
   windowType: text('id').pipe(z.string().min(1)).optional(),
+  // ARE-104: whether a door or doorless opening can be passed (DOOR_STATES). Read by the route
+  // graph alone (`floorGraph`). Optional and never defaulted (version 1): unstated, it is in use.
+  state: z.enum(DOOR_STATES).optional(),
   // CNT-15: what its type filled in (`withTypes`). Grid's reading only, never written back.
   typed: z.array(z.enum(TYPED_VALUES)).optional(),
 })

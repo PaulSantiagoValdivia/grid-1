@@ -395,8 +395,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
   // ARE-92: grid_shape_outline, its description and arguments.
+  // ARE-104: grid_set_door_state, its description and arguments.
   'packages/cli/src/mcp/roomRowTool.ts': [15, 'tools'],
   'packages/cli/src/mcp/outlineTool.ts': [11, 'tools'],
+  'packages/cli/src/mcp/doorStateTool.ts': [7, 'tools'],
   // CNT-45: the item tools' help and refusals. CNT-47: twelve more, the row and side-clearance arguments. CNT-48: two more, a typical room's usual fixtures.
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.
@@ -916,6 +918,7 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // within the ceiling (odd/tasks/ARE-99.md).
     // and ARE-100 18: a height limit per building from its datum (quantities/heightLimits.ts 19, quantities/limits.ts -1)
     // (odd/tasks/ARE-100.md).
+    // and ARE-104 7: grid_set_door_state (mcp/doorStateTool.ts 7), within the ceiling (odd/tasks/ARE-104.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

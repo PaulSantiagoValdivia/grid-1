@@ -168,7 +168,9 @@ export function openingProps(before: Opening, after: Opening, epsilon: number): 
     number('height', before.height, after.height, epsilon),
     // WRT-86: the door or window type it takes (C24).
     optionalText('doorType', before.doorType, after.doorType),
-    optionalText('windowType', before.windowType, after.windowType)
+    optionalText('windowType', before.windowType, after.windowType),
+    // ARE-104: locked, out of use or exit only.
+    optionalText('state', before.state, after.state)
   ])
 }
 
