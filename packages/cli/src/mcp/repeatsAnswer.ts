@@ -69,12 +69,12 @@ export function typesSchedule(survey: Survey, stated: FloorPlan, floor: string |
     return { text: csv(['type', 'of', 'count', 'net m2 each', 'net m2 in all', 'use', 'holds', 'count per floor', 'where'], cells), data }
   }
   if (rows.length === 0) return { text: [s.say('tool.schedule.types.none'), s.say('tool.schedule.types.rule')].join('\n'), data }
-  const useWord = (use: string | null): string => (use === null || s.language === 'en' ? use ?? '' : labelOfUse(s.language, use as RoomUse))
+  const wordOfUse = (use: string | null): string => (use === null || s.language === 'en' ? use ?? '' : labelOfUse(s.language, use as RoomUse))
   // A room type is named after its use, in English: said in the answer's language, its letter kept.
   const said = (name: string): string => {
     if (s.language === 'en') return name
     const [first, ...rest] = name.split(' ')
-    const word = first === undefined ? '' : useWord(first)
+    const word = first === undefined ? '' : wordOfUse(first)
     return word === '' || word === first ? name : [word, ...rest].join(' ')
   }
   const lines = [s.say('tool.schedule.types.heading', { types: rows.length, members: rows.reduce((sum, t) => sum + t.count, 0) })]

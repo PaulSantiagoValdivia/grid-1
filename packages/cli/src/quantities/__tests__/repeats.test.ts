@@ -19,9 +19,9 @@ function written(text: string): FloorPlan {
 }
 
 const plain = (text: string): FloorPlan => {
-  const plan = written(text)
-  const { written: _, ...rest } = plan
-  return rest as FloorPlan
+  const plan: FloorPlan = { ...written(text) }
+  delete plan.written
+  return plan
 }
 
 const STUDIOS = `plan "Studios"
