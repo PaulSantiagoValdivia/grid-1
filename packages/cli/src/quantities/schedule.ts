@@ -610,11 +610,14 @@ export function roomScheduleCsv(schedule: RoomSchedule, display?: Pick<Display, 
   const tenures = schedule.rows.some((r) => r.tenure !== undefined)
   // CNT-27: a column for the rows in no total only when there is one, so every other schedule is as it was.
   const left = schedule.rows.some((r) => r.notCounted !== undefined)
+  // CMD-77: where a room states its number, `number` holds the stated numbers alone and Grid's running count has a column of its own.
+  const stated = schedule.rows.some((r) => r.roomNumber !== null)
   const rows: Cell[][] = schedule.rows.map((r, i) => {
     const n = i + 1
     const area = numberCell(name, n, 'area', r.area, r.state === 'not-looked-at')
+    const count = numberCell(name, n, 'number', r.number, false)
     return [
-      r.roomNumber ?? numberCell(name, n, 'number', r.number, false), textCell(name, n, 'room id', r.id), textCell(name, n, 'name', r.name), r.use,
+      ...(stated ? [r.roomNumber, count] : [r.roomNumber ?? count]), textCell(name, n, 'room id', r.id), textCell(name, n, 'name', r.name), r.use,
       area, area === null ? null : sqFt(area), csvLengths(display, [numberCell(name, n, 'height', r.height, true)])[0]!, textCell(name, n, 'floor', r.floorName), r.state,
       ...(flats ? [r.flat ?? null] : []),
       ...(types ? [r.roomType ?? null] : []),
@@ -625,9 +628,9 @@ export function roomScheduleCsv(schedule: RoomSchedule, display?: Pick<Display, 
   })
   const totals = [...schedule.floors, schedule.total].map((t): Cell[] => {
     const area = numberCell(name, rows.length + 1, 'total area', t.area, false)!
-    return [null, '', t.floor === null ? 'Total, all floors' : `Total, ${t.floorName}`, null, area, sqFt(area), null, t.floorName ?? 'all', t.state.state, ...(flats ? [null] : []), ...(types ? [null] : []), ...(tenures ? [null] : []), ...(left ? [null] : []), ...columns.map(() => null)]
+    return [null, ...(stated ? [null] : []), '', t.floor === null ? 'Total, all floors' : `Total, ${t.floorName}`, null, area, sqFt(area), null, t.floorName ?? 'all', t.state.state, ...(flats ? [null] : []), ...(types ? [null] : []), ...(tenures ? [null] : []), ...(left ? [null] : []), ...columns.map(() => null)]
   })
-  return csv(['number', 'room id', 'name', 'use', 'area m2', 'area sq ft', `height ${csvLengthUnit(display)}`, 'floor', 'state', ...(flats ? ['flat'] : []), ...(types ? ['room type'] : []), ...(tenures ? ['tenure'] : []), ...(left ? ['not in totals'] : []), ...columns], [...rows, ...totals])
+  return csv(['number', ...(stated ? ['count'] : []), 'room id', 'name', 'use', 'area m2', 'area sq ft', `height ${csvLengthUnit(display)}`, 'floor', 'state', ...(flats ? ['flat'] : []), ...(types ? ['room type'] : []), ...(tenures ? ['tenure'] : []), ...(left ? ['not in totals'] : []), ...columns], [...rows, ...totals])
 }
 
 /** The opening schedule as CSV: one row per opening, each listed once. */

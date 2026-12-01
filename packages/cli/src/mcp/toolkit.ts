@@ -562,13 +562,59 @@ export function nearestList(sent: unknown, known: readonly { id: string; note: s
   return `${shown.join(', ')}${ids.length > near.length ? ` and ${ids.length - near.length} more` : ''}`
 }
 
-/** A room the call named, checked against the plan, with the nearest ids when it is not there. */
+/** CMD-77: a room as a person reads it in a list: its stated number, its name and its id, or its id and name when it states no number. */
+function roomListed(r: FloorPlan['rooms'][number]): string {
+  return r.number === undefined || r.number.trim() === '' ? `${quoted(r.id)} (${quoted(r.name)})` : `${r.number} ${r.name.trim() === '' ? '(no name)' : r.name} (${r.id})`
+}
+
+/**
+ * CMD-77: the rooms a call's word names, by id, else by the number the plan states for the room,
+ * else by its name (capitals and the ends' spaces do not count). Empty when none fits; more than
+ * one when a number or a name is shared.
+ */
+function roomsNamed(plan: FloorPlan, sent: unknown): FloorPlan['rooms'] {
+  if (typeof sent !== 'string') return []
+  const byId = idInPlan(plan.rooms.map((r) => r.id), sent)
+  if (byId !== undefined) return plan.rooms.filter((r) => r.id === byId).slice(0, 1)
+  const wanted = sent.trim().toLowerCase()
+  if (wanted === '') return []
+  const byNumber = plan.rooms.filter((r) => r.number !== undefined && r.number.trim().toLowerCase() === wanted)
+  if (byNumber.length > 0) return byNumber
+  return plan.rooms.filter((r) => r.name.trim().toLowerCase() === wanted)
+}
+
+/**
+ * CMD-77: the id of the one room a word names (its id, its stated number or its unique name), or
+ * undefined when none or several do; for a place that hands the id on to a command which refuses
+ * in its own words.
+ */
+export function roomIdIn(plan: FloorPlan, sent: unknown): string | undefined {
+  const named = roomsNamed(plan, sent)
+  return named.length === 1 ? named[0]!.id : undefined
+}
+
+/** CMD-77: a room's word, turned into its id when one room answers to it; else as sent. */
+export function roomIdOr<T>(plan: FloorPlan, sent: T): T | string {
+  return roomIdIn(plan, sent) ?? sent
+}
+
+/**
+ * A room the call named (its id, the number the plan states for it, or its unique name), checked
+ * against the plan. Refused with the nearest rooms when none fits, and with the rooms that fit
+ * when several do (CMD-77).
+ */
 export function roomArg(plan: FloorPlan, room: unknown, argument = 'room'): string {
-  const found = idInPlan(plan.rooms.map((r) => r.id), room)
-  if (found !== undefined) return found
+  const named = roomsNamed(plan, room)
+  if (named.length === 1) return named[0]!.id
+  if (named.length > 1) throw new ToolRefusal(say('en', 'tool.room.several', { argument, count: named.length, rooms: named.map(roomListed).join(', ') }), { code: NOT_IN_PLAN })
+  // Rooms are ranked by their ids and by their numbers, whichever is nearer the word sent.
+  const keys = plan.rooms.flatMap((r) => [r.id, ...(r.number === undefined ? [] : [r.number])])
+  const nearKeys = typeof room === 'string' ? nearestIds(room, [...new Set(keys)], 5) : keys.slice(0, 5)
+  const rank = (r: FloorPlan['rooms'][number]): number => Math.min(...[r.id, r.number].map((k) => (k === undefined ? -1 : nearKeys.indexOf(k))).filter((i) => i >= 0), Infinity)
+  const near = plan.rooms.filter((r) => rank(r) < Infinity).sort((a, b) => rank(a) - rank(b)).slice(0, 5)
+  const list = plan.rooms.length === 0 ? 'none' : `${near.map(roomListed).join(', ')}${plan.rooms.length > near.length ? ` and ${plan.rooms.length - near.length} more` : ''}`
   const nearest = nearestIdText(room, plan.rooms.map((r) => r.id))
-  const list = plan.rooms.length === 0 ? 'none' : nearestList(room, plan.rooms.map((r) => ({ id: r.id, note: ` (${quoted(r.name)})` })))
-  throw new ToolRefusal(`The ${argument} named is not a room of this plan.${nearest} Its nearest rooms: ${list}.`, { code: NOT_IN_PLAN })
+  throw new ToolRefusal(say('en', 'tool.room.notInPlan', { argument, nearest, rooms: list }), { code: NOT_IN_PLAN })
 }
 
 /** An opening the call named, checked against the plan, with the nearest ids when it is not there. */
@@ -605,6 +651,9 @@ export function thingArg(plan: FloorPlan, thing: unknown, argument: string): { k
     const found = idInPlan(ids, thing)
     if (found !== undefined) return { kind, id: found }
   }
+  // CMD-77: a room by its stated number or its unique name.
+  const room = roomIdIn(plan, thing)
+  if (room !== undefined) return { kind: 'room', id: room }
   const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id), ...(plan.site?.things ?? []).map((t) => t.id)]
   throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'} or site thing of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`, { code: NOT_IN_PLAN })
 }

@@ -2696,8 +2696,10 @@ function cropTerm(plan: FloorPlan, survey: Survey, floor: string, term: string, 
   const byId = parts.find((p) => p.id === term)
   if (byId) return { parts: [byId], words: `${byId.kind} ${q(byId.id)}` }
   const wanted = term.trim().toLowerCase()
-  const named = plan.rooms.filter((r) => floorOf(r) === floor && r.name.trim().toLowerCase() === wanted)
-  if (named.length > 1) throw new ToolRefusal(`${named.length} rooms on that floor are named so: crop by id, one of ${named.map((r) => q(r.id)).join(', ')}.`)
+  // CMD-77: a room by the number the plan states for it, before its name.
+  const numbered = plan.rooms.filter((r) => floorOf(r) === floor && r.number !== undefined && r.number.trim().toLowerCase() === wanted)
+  const named = numbered.length > 0 ? numbered : plan.rooms.filter((r) => floorOf(r) === floor && r.name.trim().toLowerCase() === wanted)
+  if (named.length > 1) throw new ToolRefusal(`${named.length} rooms on that floor answer to that: crop by id, one of ${named.map((r) => q(r.id)).join(', ')}.`)
   const room = named[0] && parts.find((p) => p.id === named[0]!.id)
   if (room) return { parts: [room], words: `${room.kind} ${q(room.id)}` }
   // A flat, by its id or its name: its rooms on this floor.

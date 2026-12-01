@@ -16,7 +16,7 @@ import { LengthRefused, readLength } from '@ongrid/floorplan/types/units'
 import { addRamp, placeBays, type BaysRequest, type RampRequest } from '../edit/parking'
 import { NAME_MAX } from '../command/planText'
 import { PathRefused } from '../fs/projectFiles'
-import { FLOOR_ARG, DECIMAL_IN_ARG, floorArg, PLAN_ARG, projectOf, STRING, ToolRefusal, type GridTool, type ToolContext } from './toolkit'
+import { FLOOR_ARG, DECIMAL_IN_ARG, floorArg, roomIdOr, PLAN_ARG, projectOf, STRING, ToolRefusal, type GridTool, type ToolContext } from './toolkit'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 
 type Pair = [number, number]
@@ -111,7 +111,8 @@ export const placeBaysTool: GridTool = {
     }
     return writeChange(context, args, (survey) => {
       const floor = floorArg(survey.plan, args['floor'])
-      return placeBays(survey, floor === undefined ? request : { ...request, floor })
+      const asked = { ...request, room: roomIdOr(survey.plan, request.room) }
+      return placeBays(survey, floor === undefined ? asked : { ...asked, floor })
     })
   },
 }
