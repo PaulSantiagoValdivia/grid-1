@@ -155,7 +155,7 @@ import {
 } from '../quantities/query'
 import { checkRouteTableArgs, ROUTE_TABLE_ARG_SPECS, routeTableAnswer, routeTableAsked } from './routeTableAnswer'
 import { areaText, csv, csvLengths, csvLengthUnit, DISPLAY_UNITS, displayFor, lengthText, ownLengthText, sqFt } from '../quantities/units'
-import { LengthRefused, readLength, type Display } from '@ongrid/floorplan/types/units'
+import { LengthRefused, readLength, shownAreaUnit, type Display } from '@ongrid/floorplan/types/units'
 import { PLACE_TEXT_MAX } from '@ongrid/floorplan/types/places'
 import { PHASE_COLOURS } from '@ongrid/viewer/src/picture/phaseColour'
 import { GROUP_COLOURS, HIGHLIGHT_COLOUR } from '@ongrid/viewer/src/picture/look'
@@ -233,7 +233,7 @@ const FIT_CLEAR_RULE = 'What is fitted keeps clear of the room\'s fixtures: each
 export const UNITS_ARG: ArgSpec = {
   type: 'string',
   enum: DISPLAY_UNITS,
-  description: 'How figures are written: m (metres), cm, mm, or ft-in (feet and inches, square feet beside square metres; ft is the same). The plan\'s own display, or m, when left out. Grid measures in metres either way.',
+  description: 'How figures are written: m (metres), cm, mm, ft-in (feet and inches, square feet beside square metres; ft is the same), shaku or ken (areas in tsubo), or tsubo or jo for areas alone (jo by the plan\'s mat, grid_set_plan). The plan\'s own display, or m, when left out. Grid measures in metres either way.',
   examples: ['m', 'ft-in', 'mm'],
 }
 
@@ -1854,7 +1854,7 @@ function valueText(field: Field, value: Value, units?: Display): string {
   if (typeof value !== 'number') return (value as readonly string[]).map(q).join(', ')
   const unit = unitOf(field)
   // CNT-57: an area in the plan's area unit, as grid_areas prints it.
-  if (unit === 'm²' && units?.area === 'ft2') return areaText(value, units)
+  if (unit === 'm²' && units !== undefined && shownAreaUnit(units) !== 'm2') return areaText(value, units)
   return unit === 'm' ? `${value.toFixed(3)} m` : unit === 'm²' ? `${value.toFixed(2)} m²` : String(shown(value))
 }
 

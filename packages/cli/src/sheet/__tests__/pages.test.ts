@@ -603,6 +603,19 @@ describe("the person's units on the sheet (WRT-7)", () => {
     expect(floor.table!.total!.area).toBe(shown.total)
   })
 
+  it('writes the area table in jo by the plan\'s mat, and in tsubo (ARE-109)', () => {
+    const inJo: LoadedPlan = { ...house, plan: { ...house.plan, display: { area: 'jo', mat: 'listing' } } }
+    const jo = sheetPages(inJo, words, 'client', { name: 'two-floor-house', date })
+    expect(jo.pages[1]!.table!.heading).toBe('Rooms / jo')
+    const mats = sumText(areas.floors[0]!.rooms.filter((r) => r.zoneOf === undefined && r.countedWith === undefined).map((r) => (r.net ?? 0) / 1.62), areas.floors[0]!.net / 1.62, 1)
+    expect(jo.pages[1]!.table!.total!.area).toBe(mats.total)
+    expect(jo.pages[0]!.figures.find((f) => f.label === 'gross internal area')!.value).toBe(`${areaText(areas.grossInternal! / 1.62, 1)} jo`)
+    const inTsubo: LoadedPlan = { ...house, plan: { ...house.plan, display: { area: 'tsubo' } } }
+    const tsubo = sheetPages(inTsubo, words, 'client', { name: 'two-floor-house', date })
+    expect(tsubo.pages[1]!.table!.heading).toBe('Rooms / tsubo')
+    expect(tsubo.pages[0]!.figures.find((f) => f.label === 'gross internal area')!.value).toMatch(/^\d+\.\d\d tsubo$/)
+  })
+
   it('keeps metres for a plan with no display, as before', () => {
     const sheet = sheetPages(house, words, 'client', { name: 'two-floor-house', date })
     expect(sheet.pages[1]!.table!.heading).toBe('Rooms / m²')

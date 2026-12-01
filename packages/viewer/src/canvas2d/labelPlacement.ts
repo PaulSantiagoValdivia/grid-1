@@ -19,7 +19,7 @@
 import type { Dimension, PlanOpening, Rect, Vec2 } from '@ongrid/floorplan/geometry'
 import { areaText, doorSwing, metresText, openingSymbol, RADIUS_MARK, rectOf, rectTouchesPolygon, spotsInside, symbolPoints, tolerance } from '@ongrid/floorplan/geometry'
 import { TEXT_PX } from '../picture/look'
-import { METRES, showArea, showLength, type Display } from '@ongrid/floorplan/types/units'
+import { METRES, showArea, showLength, shownAreaUnit, type Display } from '@ongrid/floorplan/types/units'
 import type { DoorHanding } from './doorHanding'
 import { ENGLISH_WORDS, wordsOf, type DrawingWords } from '../picture/words'
 
@@ -111,25 +111,29 @@ export function drawingWords(): DrawingWords {
 
 /** A room's area as its tag prints it, rounded the core's one way (ARE-7), in the drawing's display. */
 export function formatArea(area: number, decimals: 0 | 1 | 2 = 2): string {
-  if (drawingDisplay !== null) return showArea(area, drawingDisplay, drawingDisplay.area === 'ft2' ? Math.min(decimals, 1) : decimals)
+  // ARE-109: a jo, like a square foot, to one decimal at most.
+  if (drawingDisplay !== null) return showArea(area, drawingDisplay, drawingDisplay.area === 'ft2' || shownAreaUnit(drawingDisplay) === 'jo' ? Math.min(decimals, 1) : decimals)
   return `${areaText(area, decimals)} m²`
 }
 
 /** An area figure without its unit, for "before → after" tags, in the drawing's display. */
 export function areaNumber(area: number, decimals: 0 | 1 | 2 = 2): string {
-  if (drawingDisplay !== null) return formatArea(area, decimals).replace(/ (m²|sq ft)$/, '')
+  if (drawingDisplay !== null) return formatArea(area, decimals).replace(/ (m²|sq ft|jo|tsubo)$/, '')
   return areaText(area, decimals)
 }
 
 /** The unit an area tag ends with. */
 export function areaUnit(): string {
-  return drawingDisplay?.area === 'ft2' ? 'sq ft' : 'm²'
+  if (drawingDisplay === null) return 'm²'
+  const unit = shownAreaUnit(drawingDisplay)
+  return unit === 'ft2' ? 'sq ft' : unit === 'm2' ? 'm²' : unit
 }
 
 /** A dimension's number as it is drawn: metres to the millimetre, then to the centimetre (ARE-7); else in the drawing's display, as 12'-6" or 2860. */
 export function dimensionText(value: number, kind?: Dimension['kind']): string {
   // VEW-76: a drawing for people writes its overall sizes with their unit, then in the second display.
-  if (drawingAlso !== null && kind === 'overall') return `${showLength(value, drawingDisplay ?? METRES)} (${showLength(value, drawingAlso)})`
+  // ARE-109: a second display in the same length unit (a plan in jo or tsubo) is not written twice.
+  if (drawingAlso !== null && kind === 'overall' && drawingAlso.length !== (drawingDisplay ?? METRES).length) return `${showLength(value, drawingDisplay ?? METRES)} (${showLength(value, drawingAlso)})`
   // VEW-79: a radius is written after the drafting mark for one.
   const mark = kind === 'radius' ? RADIUS_MARK : ''
   if (drawingDisplay !== null) return `${mark}${showLength(value, drawingDisplay, { unit: false })}`
@@ -144,7 +148,7 @@ export function dimensionText(value: number, kind?: Dimension['kind']): string {
 export function sizeText(width: number, depth: number, also?: Display): string {
   const unit = drawingDisplay === null ? ' m' : drawingDisplay.length === 'ft-in' ? '' : ` ${drawingDisplay.length}`
   const own = `${dimensionText(width)} × ${dimensionText(depth)}${unit}`
-  if (also === undefined) return own
+  if (also === undefined || also.length === (drawingDisplay ?? METRES).length) return own
   return `${own} (${showLength(width, also, { unit: false })} × ${showLength(depth, also)})`
 }
 

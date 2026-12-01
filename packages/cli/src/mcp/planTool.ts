@@ -6,8 +6,9 @@
  * wall, room or opening, and answers with the settings as the plan now holds them. The change is
  * `edit/plan.ts`; the site's fields go through `setSite`, as `grid_set_site` sets them.
  */
-import { readLanguage } from '@ongrid/floorplan/messages'
+import { english, readLanguage, said } from '@ongrid/floorplan/messages'
 import { NORTH_WAYS } from '@ongrid/floorplan/rooms'
+import { MAT_KINDS, readMat } from '@ongrid/floorplan/types/units'
 import { NAME_MAX } from '../command/planText'
 import { AREA_UNITS, DECIMAL_MARKS, LENGTH_UNITS, PLAN_FIELDS, planSettings, setPlan, type PlanRequest } from '../edit/plan'
 import { PLAN_ARG, readPlan, ToolRefusal, type GridTool } from './toolkit'
@@ -38,7 +39,8 @@ export const setPlanTool: GridTool = {
     north_points: { type: 'string', enum: Object.keys(NORTH_WAYS), description: 'Where the north arrow points on the drawing, in place of north.', examples: ['right', 'up-left'] },
     language: { type: 'string', maxLength: 35, description: 'The language Grid writes in for this plan, as a language tag: en, es, de, pt-BR. Grid ships English and Spanish, and drafts in part of Chinese, German and French; for another, grid_words lists the words to write. Pass the language the person speaks: never ask for another in its place (not es for fr).', examples: ['es', 'de'] },
     units: { type: 'string', enum: LENGTH_UNITS, description: 'How lengths are shown: m, cm, mm or ft-in (feet and inches).', examples: ['ft-in', 'mm'] },
-    area: { type: 'string', enum: AREA_UNITS, description: 'How areas are shown: m2 or ft2.', examples: ['ft2'] },
+    area: { type: 'string', enum: AREA_UNITS, description: 'How areas are shown: m2, ft2, tsubo, or jo (by the mat given in mat).', examples: ['ft2', 'jo'] },
+    mat: { type: 'string', maxLength: 20, description: `The mat a jo is counted by, needed for area jo: ${MAT_KINDS.join(', ')} (listing is 1.62 m² a jo), or the square metres one mat covers.`, examples: ['chukyoma', '1.62'] },
     decimal_mark: { type: 'string', enum: DECIMAL_MARKS, description: 'The decimal mark numbers are shown with. A language with a decimal comma shows one unless this says otherwise.', examples: ['comma'] },
     precision: { type: 'number', length: false, description: 'How many decimal places lengths are shown to, 0 to 5.', examples: [2], minimum: 0, maximum: 5 },
     floor_names: { type: 'array', items: { maxLength: NAME_MAX + 70 }, minItems: 1, maxItems: FLOORS_MAX, description: 'Floor names, each "<floor id>=<name>".', examples: [['ground=Planta baja', 'first=Primera planta']] },
@@ -63,6 +65,12 @@ export const setPlanTool: GridTool = {
       if (Object.hasOwn(floors, id)) throw new ToolRefusal(`floor_names names floor ${JSON.stringify(id)} twice.`)
       floors[id] = entry.slice(at + 1)
     }
+    // ARE-109: a mat kind, or the square metres one mat covers.
+    let mat: PlanRequest['mat']
+    if (given('mat')) {
+      mat = readMat(args['mat']) ?? undefined
+      if (mat === undefined) throw new ToolRefusal(english(said('edit.plan.refused.mat')))
+    }
     const north = given('north_points') ? NORTH_WAYS[args['north_points'] as string]! : (args['north'] as number | undefined)
     const site = {
       ...(given('site_name') ? { name: args['site_name'] as string } : {}),
@@ -77,6 +85,7 @@ export const setPlanTool: GridTool = {
       ...(given('area') ? { area: args['area'] as PlanRequest['area'] } : {}),
       ...(given('decimal_mark') ? { decimal: args['decimal_mark'] as PlanRequest['decimal'] } : {}),
       ...(given('precision') ? { precision: args['precision'] as number } : {}),
+      ...(mat === undefined ? {} : { mat }),
       ...(Object.keys(floors).length === 0 ? {} : { floors }),
       ...(Object.keys(site).length === 0 ? {} : { site }),
       ...(given('remove') ? { remove: args['remove'] as PlanRequest['remove'] } : {}),

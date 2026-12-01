@@ -1,15 +1,20 @@
 /**
- * How a figure is written: in the person's display (metres, centimetres, millimetres, or feet
- * and inches, with a decimal point or comma), and CSV for a spreadsheet. Grid's figures are
+ * How a figure is written: in the person's display (metres, centimetres, millimetres, feet
+ * and inches, or shaku and ken with areas in tsubo or jo (ARE-109), with a decimal point or
+ * comma), and CSV for a spreadsheet. Grid's figures are
  * always metres; the display is only a way of writing them (WRT-7).
  */
 import { GENERAL_GUIDANCE_LABEL, tolerance } from '@ongrid/floorplan/geometry'
 
 import { languageDecimal, type Language } from '@ongrid/floorplan/messages'
-import { displayOf, METRES, plainMetres, showArea, showLength, showThickness, statedDisplay, type DecimalMark, type Display, type LengthKind } from '@ongrid/floorplan/types/units'
+import { displayOf, METRES, plainMetres, shownAreaUnit, showArea, showLength, showThickness, statedDisplay, type DecimalMark, type Display, type DisplayLength, type LengthKind } from '@ongrid/floorplan/types/units'
 
-/** The units a call may ask for: metres, centimetres, millimetres, feet and inches (`ft` is the same). */
-export const DISPLAY_UNITS = ['m', 'cm', 'mm', 'ft-in', 'ft'] as const
+/**
+ * The units a call may ask for: metres, centimetres, millimetres, feet and inches (`ft` is the
+ * same), shaku or ken (with areas in tsubo), and ARE-109's area units: `tsubo`, and `jo` by the
+ * plan's mat, each with the plan's own lengths.
+ */
+export const DISPLAY_UNITS = ['m', 'cm', 'mm', 'ft-in', 'ft', 'shaku', 'ken', 'tsubo', 'jo'] as const
 export type DisplayUnits = (typeof DISPLAY_UNITS)[number]
 
 const FOOT_M = 0.3048
@@ -33,7 +38,13 @@ export function displayFor(units: unknown, decimal: unknown, plan?: { readonly d
   const mark = (decimal as DecimalMark | undefined) ?? own?.decimal ?? languageDecimal(tongue ?? 'en')
   const withLanguage = (display: Display): Display => (tongue === undefined ? display : { ...display, language: tongue })
   if (units === undefined) return withLanguage(own === undefined ? { ...METRES, decimal: mark } : { ...own, decimal: mark })
-  const length = units === 'ft' ? 'ft-in' : (units as Exclude<DisplayUnits, 'ft'>)
+  // ARE-109: an area unit keeps the plan's lengths; a jo needs the plan's mat, else square metres.
+  if (units === 'tsubo' || units === 'jo') {
+    const base = own ?? METRES
+    const mat = units === 'jo' ? stated?.mat : undefined
+    return withLanguage({ ...base, decimal: mark, area: units === 'jo' && mat === undefined ? 'm2' : units, ...(mat === undefined ? {} : { mat }) })
+  }
+  const length = units === 'ft' ? 'ft-in' : (units as DisplayLength)
   return withLanguage(displayOf(length, mark, undefined, own?.length === length ? own.precision : undefined))
 }
 
@@ -61,7 +72,7 @@ export function lengthText(metres: number, display: Display, kind: LengthKind = 
  * figure has (up to four), never rounded to the display's usual precision.
  */
 export function ownLengthText(metres: number, display: Display, kind: LengthKind = 'length'): string {
-  if (display.length === 'ft-in' || display.precision !== undefined) return showLength(metres, display, { kind })
+  if (display.length === 'ft-in' || display.length === 'shaku' || display.length === 'ken' || display.precision !== undefined) return showLength(metres, display, { kind })
   const per = { m: 1, cm: 100, mm: 1000 }[display.length]
   const least = { m: 2, cm: 1, mm: 0 }[display.length]
   const value = Math.round(metres * per * 1e4) / 1e4
@@ -94,9 +105,10 @@ export function areaOr(m2: number, display: Display): string {
   return plainMetres(display) ? `${m2.toFixed(2)} m²` : areaText(m2, display)
 }
 
-/** An area as the person reads it: square feet keep the square metres beside them, as before. */
+/** An area as the person reads it: square feet, tsubo and jo keep the square metres beside them. */
 export function areaText(m2: number, display: Display): string {
   if (display.area === 'ft2') return `${Math.round(sqFt(m2))} sq ft (${showArea(m2, { ...display, area: 'm2' })})`
+  if (shownAreaUnit(display) !== 'm2') return `${showArea(m2, display)} (${showArea(m2, { ...display, area: 'm2' })})`
   return showArea(m2, display)
 }
 
@@ -104,11 +116,12 @@ export function areaText(m2: number, display: Display): string {
  * MSG-34: the length unit a CSV table's lengths are written in, named in its column heads: the
  * display's (m, cm, mm), feet for feet and inches (a spreadsheet adds decimal feet, not 8'-6").
  */
-export function csvLengthUnit(display: Pick<Display, 'length'> = METRES): 'm' | 'cm' | 'mm' | 'ft' {
+export function csvLengthUnit(display: Pick<Display, 'length'> = METRES): 'm' | 'cm' | 'mm' | 'ft' | 'shaku' | 'ken' {
   return display.length === 'ft-in' ? 'ft' : display.length
 }
 
-const PER_METRE: Readonly<Record<'m' | 'cm' | 'mm' | 'ft', number>> = { m: 1, cm: 100, mm: 1000, ft: 1 / 0.3048 }
+/** ARE-109: a shaku is 10/33 m, a ken six of them. */
+const PER_METRE: Readonly<Record<'m' | 'cm' | 'mm' | 'ft' | 'shaku' | 'ken', number>> = { m: 1, cm: 100, mm: 1000, ft: 1 / 0.3048, shaku: 33 / 10, ken: 33 / 60 }
 
 /** MSG-34: lengths in metres as a CSV table writes them, in `csvLengthUnit`; a missing one stays missing. A cell's decimal mark is always a point. */
 export function csvLengths(display: Pick<Display, 'length'> = METRES, metres: readonly (number | null)[]): (number | null)[] {

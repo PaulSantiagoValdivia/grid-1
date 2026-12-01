@@ -91,6 +91,24 @@ describe('the simple look (VEW-76)', () => {
   })
 })
 
+describe('a plan read in jo or tsubo (ARE-109)', () => {
+  it('writes each room\'s area in jo by the plan\'s mat, then in square metres, its sizes once', () => {
+    const svg = planToSvg(home({ display: { area: 'jo', mat: 'listing' } }), { look: 'simple' })
+    const areas = [...svg.matchAll(/<text [^>]*data-part="area"[^>]*>(.*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''))
+    // 20 m² is 12.3 mats of 1.62 m².
+    expect(areas).toContain('12.3 jo (20.0 m²)')
+    expect(texts(svg, 'size').map(unescape)).toContain('5.00 × 4.00 m')
+    expect(texts(svg, 'total')[0]).toMatch(/^Floor area \d+\.\d jo \(\d+\.\d m²\)/)
+  })
+
+  it('writes a room\'s area in tsubo on the working drawing', () => {
+    const svg = planToSvg(home({ display: { area: 'tsubo' } }), { look: 'working' })
+    const areas = [...svg.matchAll(/<text [^>]*data-part="area"[^>]*>(.*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''))
+    // 20 m² is 6.05 tsubo of 400/121 m².
+    expect(areas).toContain('6.05 tsubo')
+  })
+})
+
 describe('the large-print look (VEW-76)', () => {
   it('draws no dimensions and the names larger than the working look\'s', () => {
     const svg = planToSvg(home(), { look: 'large' })

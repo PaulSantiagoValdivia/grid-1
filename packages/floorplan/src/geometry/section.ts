@@ -1716,8 +1716,9 @@ function outsideAt(frame: Frame, wall: Wall, sides: ReturnType<typeof planWallSi
  * one, millimetres none, feet and inches are `31'-9"`; the display's decimal mark is used.
  */
 export function levelText(level: number, display: Display = METRES): string {
+  // ARE-109: shaku and ken keep their own decimals.
   const decimals = display.precision ?? (display.length === 'm' ? 3 : display.length === 'cm' ? 1 : 0)
-  const shown = display.length === 'ft-in' ? display : { ...display, precision: decimals }
+  const shown = display.length === 'ft-in' || display.length === 'shaku' || display.length === 'ken' ? display : { ...display, precision: decimals }
   const figure = showLength(Math.abs(level), shown, { unit: false })
   if (!/[1-9]/.test(figure)) return `±${figure}`
   return `${level < 0 ? '−' : '+'}${figure}`
