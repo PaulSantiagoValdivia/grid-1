@@ -20,7 +20,7 @@ export const shapeOutlineTool: GridTool = {
   args: {
     plan: PLAN_ARG,
     decimal: DECIMAL_IN_ARG,
-    ids: { type: 'array', description: 'Buildings or floors whose outlines change, by id. Every floor with an outline when left out.', examples: [['block-c'], ['l0', 'l1']], items: { id: true }, maxItems: 500 },
+    ids: { type: 'array', description: 'Buildings or floors whose outlines change, by id. Every floor with an outline when left out.', examples: [['block-c'], ['l0', 'l1']], items: { id: true }, minItems: 1, maxItems: 500 },
     dx: { type: 'number', length: true, description: 'How far east (west when negative).', examples: [4], minimum: -LIMIT, maximum: LIMIT },
     dy: { type: 'number', length: true, description: 'How far north (south when negative).', examples: [-2.5], minimum: -LIMIT, maximum: LIMIT },
     turn: { type: 'number', minimum: -360, maximum: 360, description: 'Degrees counter-clockwise about the centre.', examples: [15, -90] },
