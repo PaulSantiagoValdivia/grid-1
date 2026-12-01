@@ -3,7 +3,7 @@
 ## For people
 
 - The library holds a clinical bed (`clinical-bed`, also `hospital-bed`), a pendant or boom zone
-  (`pendant-zone`) and a clinical cot (`clinical-cot`), each keeping clear floor at both its
+  (`pendant`, also `pendant-zone`) and a clinical cot (`clinical-cot`), each keeping clear floor at both its
   sides and at its foot at Grid's own figures, so a ward or an intensive care unit is furnished
   by name and the check names whatever stands in a bed's clear floor (CNT-66).
 - `grid_measure what=beds` gives every side of every bed in every bay in one call: the clear
@@ -16,7 +16,7 @@
   item does, and fills an item placed from it; `fromLibrary` may list `clearSides`. Optional and
   never defaulted; version 1.
 - Grid's library: `clinical-bed` and `hospital-bed` 1.00 × 2.20 m, `clinical-cot` 0.50 × 0.90 m
-  and `pendant-zone` 0.60 × 0.60 m (kind `equipment`, hung 1.60 m up), each with `clearance` and
+  and `pendant` (also `pendant-zone`) 0.60 × 0.60 m (a new kind, `pendant`, a fixture, hung 1.60 m up), each with `clearance` and
   `clearSides.left`/`right` from the tolerance table's `clinicalBedSideClear`,
   `clinicalBedFootClear`, `clinicalCotSideClear`, `clinicalCotFootClear` and `pendantZoneClear`.
   `grid_measure what=library` lists the side zones (`clearSides` in its data), and

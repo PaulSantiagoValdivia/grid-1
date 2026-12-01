@@ -1918,10 +1918,10 @@ export const FURNITURE_KINDS = ['bed', 'table', 'chair', 'sofa', 'storage', 'arm
 /**
  * CNT-47 (C30): the equipment an item may be: a server rack, a generator, a pump, a tank, a fixed
  * seat, a pew, an altar, a fume cupboard, a lab bench, a safety shower, a kennel, an exam table, a
- * clinical sink, and `equipment`, any other thing, drawn as a plain box at the size and height it
+ * clinical sink, a pendant (CNT-66: a ceiling pendant or boom beside a bed's head), and `equipment`, any other thing, drawn as a plain box at the size and height it
  * is given and called by its label. Equipment is a fixture: it takes the floor it stands on.
  */
-export const EQUIPMENT_KINDS = ['rack', 'generator', 'pump', 'tank', 'seat', 'pew', 'altar', 'fume-cupboard', 'lab-bench', 'safety-shower', 'kennel', 'exam-table', 'clinical-sink', 'equipment'] as const
+export const EQUIPMENT_KINDS = ['rack', 'generator', 'pump', 'tank', 'seat', 'pew', 'altar', 'fume-cupboard', 'lab-bench', 'safety-shower', 'kennel', 'exam-table', 'clinical-sink', 'pendant', 'equipment'] as const
 
 /**
  * The kinds Grid holds itself, fixtures first. Another kind is added through the kinds registry

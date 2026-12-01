@@ -57,7 +57,7 @@ that works to its own figures keeps its own entries, or states them on the item,
 `bed_side_clear` and `bed_foot_clear` win in `grid_measure what=beds`. `clinical-bed` 1.00 × 2.20
 (0.70 high, 1.20 clear at each side and at the foot), `hospital-bed` the same bed by the other name
 it is asked for, `clinical-cot` 0.50 × 0.90 (0.90 high, 0.60 at each side and at the foot), and
-`pendant-zone` 0.60 × 0.60, a pendant or boom of the kind `equipment` hung 1.60 up (0.60 high),
+`pendant` 0.60 × 0.60 (also `pendant-zone`), a ceiling pendant or boom of its own kind, `pendant`, hung 1.60 up (0.60 high),
 with 0.60 clear at each side and in front of it. Being hung, the pendant stands in no bed's clear
 floor: place it beside a bed's head, its own side zone clear of the bed.
 

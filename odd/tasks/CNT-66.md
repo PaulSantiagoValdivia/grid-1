@@ -6,7 +6,7 @@ An agent laying out a ward, an intensive care unit or an emergency department pl
 from the library by name, and asks once how much clear floor each bed has round it:
 
 - The library holds a clinical bed (`clinical-bed`, also found as `hospital-bed`), a pendant or
-  boom zone (`pendant-zone`, hung from the ceiling) and a clinical cot (`clinical-cot`). Each keeps
+  boom zone (`pendant`, also found as `pendant-zone`, a new fixture kind `pendant` hung from the ceiling) and a clinical cot (`clinical-cot`). Each keeps
   clear floor at both its sides and at its foot (its front), so the drawing's check names whatever
   stands in that floor, and `grid_measure what=fit name=clinical-bed` tries the bed with its zones.
   Their sizes are Grid's own, and the clear zones' default figures are Grid's own figures in the
@@ -47,6 +47,9 @@ from the library by name, and asks once how much clear floor each bed has round 
 
 Decisions taken alone:
 
+- The pendant is a kind of its own (`pendant`, an equipment fixture, with its words in the message
+  files): as `equipment` it would have become what `item x equipment` places, which must stay
+  sizeless. Its entry is named `pendant`, as every equipment kind's is, and `pendant-zone` too.
 - A pendant zone is hung (its underside above the plan's cut), so it never stands in a bed's
   clear floor; its own zones are at its sides and front, and it is placed beside a bed's head.
 - The head of a bed is measured and listed, set against a figure only when the bed keeps one there.

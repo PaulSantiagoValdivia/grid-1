@@ -48,6 +48,7 @@ const sink = (p: SymbolPen): ItemSymbol => ({ rings: [outline(p), p.roundedBox(-
  * - kennel: its outline and the bars of its front;
  * - exam table: its outline and the head rest at its back;
  * - clinical sink: as a basin, wider;
+ * - pendant (CNT-66): its outline and the column it hangs by, a circle in its middle;
  * - equipment: its outline and one diagonal, a box of the size and height it is given.
  *
  * In 3D, a seat and a pew are a back and a lower seat, an altar and an exam table a top on a
@@ -174,6 +175,13 @@ export const EQUIPMENT_KIND_DEFINITIONS: readonly ItemKindDefinition[] = [
     word: 'clinical sink',
     about: about('clinical-sink'),
     symbol: sink,
+  },
+  {
+    kind: 'pendant',
+    group: 'fixture',
+    word: 'pendant',
+    about: about('pendant'),
+    symbol: (p) => ({ rings: [outline(p), p.circle(0, 0, short(p) / 6)], lines: [] }),
   },
   {
     kind: 'equipment',

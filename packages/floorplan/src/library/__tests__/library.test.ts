@@ -169,17 +169,19 @@ describe('Grid\'s built-in library', () => {
       // CNT-66: the clinical beds, the pendant zone and the cot, each with clear floor at its sides too.
       'clinical-bed': ['bed', 1, 2.2, 0.7, 1.2],
       'hospital-bed': ['bed', 1, 2.2, 0.7, 1.2],
-      'pendant-zone': ['equipment', 0.6, 0.6, 0.6, 0.6],
+      pendant: ['pendant', 0.6, 0.6, 0.6, 0.6],
+      'pendant-zone': ['pendant', 0.6, 0.6, 0.6, 0.6],
       'clinical-cot': ['bed', 0.5, 0.9, 0.9, 0.6],
     })
     expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.clearSides !== undefined).map((e) => [e.name, e.clearSides]))).toEqual({
       'clinical-bed': { left: 1.2, right: 1.2 },
       'hospital-bed': { left: 1.2, right: 1.2 },
+      pendant: { left: 0.6, right: 0.6 },
       'pendant-zone': { left: 0.6, right: 0.6 },
       'clinical-cot': { left: 0.6, right: 0.6 },
     })
     // CNT-55: what hangs, by its underside above the floor; every other entry stands on the floor.
-    expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.elevation !== undefined).map((e) => [e.name, e.elevation]))).toEqual({ 'wall-hung-wc': 0.2, urinal: 0.35, 'towel-radiator': 0.15, sink: 0.7, hob: 0.88, 'wall-unit': 1.45, hood: 2, 'pendant-zone': 1.6 })
+    expect(Object.fromEntries(BUILT_IN_ITEMS.filter((e) => e.elevation !== undefined).map((e) => [e.name, e.elevation]))).toEqual({ 'wall-hung-wc': 0.2, urinal: 0.35, 'towel-radiator': 0.15, sink: 0.7, hob: 0.88, 'wall-unit': 1.45, hood: 2, pendant: 1.6, 'pendant-zone': 1.6 })
   })
 
   it('holds the starter furniture, each counted by its own kind (CNT-42)', () => {
@@ -317,7 +319,7 @@ describe('CNT-66: clinical beds and the clear floor at their sides', () => {
       ...flat(),
       items: [
         { id: 'bed', library: 'clinical-bed', kind: 'bed', at: [6.5, 1.3], size: [1, 2.2], height: 0.7, clearance: 1.2, clearSides: { left: 1.2, right: 1.2 } },
-        { id: 'p', kind: 'equipment', at: [7.5, 1.2], size: [0.6, 0.6], height: 0.6, elevation: 1.6 },
+        { id: 'p', kind: 'pendant', at: [7.5, 1.2], size: [0.6, 0.6], height: 0.6, elevation: 1.6 },
         { id: 't', kind: 'table', at: [8.2, 1.3], size: [0.6, 0.6], height: 0.75 },
       ],
     }).issues.filter((i) => i.entity === 'item' && i.id === 'bed')
@@ -327,7 +329,7 @@ describe('CNT-66: clinical beds and the clear floor at their sides', () => {
 
   it('places the clinical entries by name, the cot and the pendant zone among them', () => {
     const library = planLibrary({})
-    for (const name of ['clinical-bed', 'hospital-bed', 'pendant-zone', 'clinical-cot']) {
+    for (const name of ['clinical-bed', 'hospital-bed', 'pendant', 'pendant-zone', 'clinical-cot']) {
       const placed = placeFromLibrary(library, { name, at: [3, 3] }, new Set())
       expect(placed.items).toEqual([{ id: name, library: name, at: [3, 3] }])
       const item = parseFloorPlan({ items: placed.items }).items![0]!

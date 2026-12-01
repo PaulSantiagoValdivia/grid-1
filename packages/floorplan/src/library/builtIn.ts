@@ -142,11 +142,12 @@ export const BUILT_IN_ITEMS: readonly LibraryItem[] = [
   // clear floor at both sides and at its foot (its front), at Grid's own figures from the tolerance
   // table (read as the table states them, so a loosened table never resizes an entry). A pendant
   // zone hangs from the ceiling beside a bed's head, so it stands in no bed's clear floor; its own
-  // is at its sides and in front of it. `hospital-bed` is the clinical bed by the other name it is
-  // asked for.
+  // is at its sides and in front of it. `hospital-bed` and `pendant-zone` are the clinical bed and
+  // the pendant by the other names they are asked for.
   clinical('clinical-bed', 'bed', 'Clinical bed', [1, 2.2], 0.7, TOLERANCES.clinicalBedSideClear.value, TOLERANCES.clinicalBedFootClear.value),
   clinical('hospital-bed', 'bed', 'Clinical bed', [1, 2.2], 0.7, TOLERANCES.clinicalBedSideClear.value, TOLERANCES.clinicalBedFootClear.value),
-  clinical('pendant-zone', 'equipment', 'Pendant', [0.6, 0.6], 0.6, TOLERANCES.pendantZoneClear.value, TOLERANCES.pendantZoneClear.value, 1.6),
+  clinical('pendant', 'pendant', 'Pendant', [0.6, 0.6], 0.6, TOLERANCES.pendantZoneClear.value, TOLERANCES.pendantZoneClear.value, 1.6),
+  clinical('pendant-zone', 'pendant', 'Pendant', [0.6, 0.6], 0.6, TOLERANCES.pendantZoneClear.value, TOLERANCES.pendantZoneClear.value, 1.6),
   clinical('clinical-cot', 'bed', 'Clinical cot', [0.5, 0.9], 0.9, TOLERANCES.clinicalCotSideClear.value, TOLERANCES.clinicalCotFootClear.value),
 ]
 
