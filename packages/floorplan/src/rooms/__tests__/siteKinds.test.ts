@@ -72,4 +72,14 @@ describe('more kinds of site thing in rooms text', () => {
     expect(again.problems).toEqual([])
     expect(again.plan!.site).toEqual(plan.site)
   })
+
+  it('writes a lane\'s direction and vehicle length back, and reads them again (ARE-89)', () => {
+    const result = write('site lane l1 0,-15 20,-15 width 3 direction one-way vehicle 16.5')
+    expect(result.problems).toEqual([])
+    const plan = safeParseFloorPlan(result.plan)!
+    expect(plan.site!.things![0]).toMatchObject({ kind: 'lane', direction: 'one-way', vehicle: 16.5 })
+    const back = readRoomsText(plan)
+    expect(back.text).toContain('site lane l1 0,-15 20,-15 width 3 direction one-way vehicle 16.5')
+    expect(compileRoomsText(back.text).plan!.site).toEqual(plan.site)
+  })
 })
