@@ -1572,6 +1572,16 @@ export const TOLERANCES = {
       'the two never share a plane and flicker in a viewer. It only draws the model.',
     basis: own
   },
+  // ARE-117: the walkable floor written into a GLB.
+  walkableLift: {
+    kind: 'limit',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'How far the walkable floor a GLB is asked for is raised above the room floor under it, so ' +
+      'the two never share a plane and flicker in a viewer. It only draws the model.',
+    basis: own
+  },
   // VEW-82: a GLB made for a game engine or a renderer.
   wallPieceShortest: {
     kind: 'limit',

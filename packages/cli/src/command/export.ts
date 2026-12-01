@@ -52,6 +52,7 @@ export const EXPORT_OPTIONS: OptionSpecs = {
   '--arc-segments': { takesValue: true, help: `GLB and OBJ: the straight pieces a whole circle of curved wall is written with, a whole number from ${ARC_SEGMENTS_RANGE.min} to ${ARC_SEGMENTS_RANGE.max}, such as 32 for a light model. Left out, as finely as the plan is measured.` },
   '--doors': { takesValue: true, help: `GLB: what each door is in the file: ${GLB_DOOR_MODES.join(', ')}. closed has each leaf shut on its hinge, open turns the swinging leaves open, gaps leaves the leaves out and keeps the frames, markers writes an empty node in each door's place. Left out, closed.` },
   '--walls': { takesValue: true, help: `GLB: ${GLB_WALL_MODES.join(' or ')}. rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by them. Left out, whole.` },
+  '--walkable': { takesValue: false, help: 'GLB: write each floor\'s walkable floor as a mesh of its own, navmesh_<floor> under walkable_<floor>, for an engine\'s navigation.' },
   '--date': { takesValue: true, help: 'IFC: the time stamp to write, a date (2026-01-31) or a time (2026-01-31T09:00:00Z). SOURCE_DATE_EPOCH when left out, else now. The same date gives the same file.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in the format\'s extension. exports/ beside the plan when left out.' },
   // VEW-83: a table as a CSV or XLSX file.
@@ -78,6 +79,8 @@ export interface ExportRequest {
   readonly doors?: string
   /** VEW-82: whether a GLB writes each straight wall whole or in pieces at its rooms, as given. */
   readonly walls?: string
+  /** ARE-117: true writes each floor's walkable floor into a GLB (`--walkable`). */
+  readonly walkable?: boolean
   /** CNT-58: a GLB's sun, a moment as `grid_view` takes it ("2026-06-21 18:30"), written as a light named sun. */
   readonly sun?: string
 }
@@ -173,7 +176,7 @@ export function exportShape(request: Pick<ExportRequest, 'roofs' | 'arcSegments'
  * VEW-82: what a GLB is asked to write for its doors and walls. Either is refused for any other
  * format, and a word that is not one of theirs is refused with the ones it may be.
  */
-export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls'>, format: ExportFormat): { doors?: GlbDoorMode; walls?: GlbWallMode } {
+export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls' | 'walkable'>, format: ExportFormat): { doors?: GlbDoorMode; walls?: GlbWallMode; walkable?: true } {
   const pick = <T extends string>(given: string | undefined, option: string, words: readonly T[]): T | undefined => {
     if (given === undefined) return undefined
     if (format !== 'glb') throw new UsageError(`${option} applies to GLB only: leave it out for this format.`)
@@ -182,7 +185,9 @@ export function exportGame(request: Pick<ExportRequest, 'doors' | 'walls'>, form
   }
   const doors = pick(request.doors, '--doors', GLB_DOOR_MODES)
   const walls = pick(request.walls, '--walls', GLB_WALL_MODES)
-  return { ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }) }
+  // ARE-117: the walkable floor, for a GLB only.
+  if (request.walkable === true && format !== 'glb') throw new UsageError('--walkable applies to GLB only: leave it out for this format.')
+  return { ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(request.walkable === true ? { walkable: true as const } : {}) }
 }
 
 /**

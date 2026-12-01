@@ -19,6 +19,7 @@ import type { SceneGround } from '../groundPlane'
 import type { SiteBlock, SiteBlockKind } from '../siteScene'
 import type { SceneColumn, SceneItem, SceneOpening, SceneSlab, SceneSolid, SceneStair, SceneWall, Vec3, WallBasis, WallElevation } from '../scene3d'
 import type { OpeningPartKind } from '../openingParts'
+import type { WalkablePatch } from '../walkable'
 import { alongFace } from '../scene3d'
 import { triangulate } from '../triangulate'
 import { planeAt } from '../roofs'
@@ -180,6 +181,33 @@ function elevationMesh(elevation: WallElevation, basis: WallBasis): Mesh | null 
  * the floor is laid in `pieces` (open over a stair, a lift shaft or a void), each piece is laid so,
  * and a void, with none, has no floor.
  */
+/**
+ * ARE-117: a storey's walkable floor as one surface facing up, each patch at its level above the
+ * storey's floor and `walkableLift` over the room floor under it, so the two never share a plane.
+ * Null when nothing of it can be drawn.
+ */
+export function walkableMesh(patches: readonly WalkablePatch[]): Mesh | null {
+  const points: Vec3[] = []
+  const faces: Face[] = []
+  const lift = tolerance('walkableLift')
+  const ring = (pairs: readonly (readonly [number, number])[]): Vec2[] => {
+    const last = pairs.length - 1
+    const open = last > 0 && pairs[0]![0] === pairs[last]![0] && pairs[0]![1] === pairs[last]![1] ? pairs.slice(0, last) : pairs
+    return open.map(([x, y]) => ({ x, y }))
+  }
+  for (const patch of patches) {
+    for (const polygon of patch.pieces) {
+      const { vertices, triangles } = triangulate(ring(polygon[0]!), polygon.slice(1).map(ring))
+      if (triangles.length === 0) continue
+      const first = points.length
+      points.push(...vertices.map((v) => ({ x: v.x, y: v.y, z: patch.level + lift })))
+      faces.push(...triangles.map(([a, b, c]): Face => [a + first, b + first, c + first]))
+    }
+  }
+  if (faces.length === 0) return null
+  return storable({ points, faces })
+}
+
 export function floorMesh(floor: SceneSlab): Mesh | null {
   const pieces = floor.pieces ?? [{ outline: floor.polygon, holes: floor.holes }]
   // VEW-73: lifted off the slab under it, so the two never share a plane and flicker.

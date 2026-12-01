@@ -1551,6 +1551,26 @@ that is outdoor space, a void or a zone is refused by name, as it is in no figur
 in the four parts an area measure's does, in the data's `measure`; [areas.md](areas.md#volumes)
 holds it and the data's fields.
 
+## The walkable floor as polygons (ARE-117)
+
+Read this when an agent builds a walk-through, a robot's map, a game level or a crowd model and
+needs the floor a person can walk on. `grid_measure` with `what=walkable` gives it for every floor,
+or for `floor` alone, as polygons in plan metres, so it is never built by hand from room outlines
+and item sizes. Each room's floor, inside its walls' faces, is joined to the next room through each
+door, doorless opening or dividing line a person passes, read as a route reads them: a door too
+narrow, too low, blocked by an item, between two levels or between two homes joins nothing. The
+solid walls are cut from it (a room inside a room keeps its own walls), and so is the footprint of
+every fixture, piece of furniture and column standing on the floor; a rug, a point (an
+extinguisher, an exit sign) and an item hung above the floor (`elevation` at or over `itemRaised`)
+take nothing. No clearance is kept from walls or items, no door leaf or swing is taken, and the
+floors are not joined by their stairs. The data holds `floors`, each with `floor`, `area`,
+`pieces` (each connected piece, largest first: `area`, `rooms` it reaches, `outline` and `holes` as
+`[x, y]` points, the outline counter-clockwise and each hole clockwise), `joins` (the doors,
+openings and dividing lines it is joined through), `takenOff` (`items`, `columns` and the `area`
+they take), `roomsLeftOut` (rooms whose outline cannot be drawn) and `failed`, and `units` `m`.
+`grid_export format=glb walkable=true` writes the same floor into the model
+([3D files](3d-files.md#the-walkable-floor-are-117)).
+
 ## The plot: distances to the boundary, and the coverage
 
 Read this when the person asks how far the house is from the boundary, whether it keeps the

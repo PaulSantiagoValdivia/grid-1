@@ -95,7 +95,7 @@ export const EXPORT_TOOL_NAME = 'grid_export'
 
 /** The command's messages name its options; a tool names its arguments. */
 function asArguments(message: string): string {
-  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls)\b/g, '$1')
+  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls|walkable)\b/g, '$1')
 }
 
 /** What a written file leaves out of the plan, for the agent. */
@@ -135,6 +135,8 @@ const exportTool: GridTool = {
     // VEW-82: a glb for a game engine or a renderer.
     doors: { type: 'string', enum: GLB_DOOR_MODES, description: 'glb only: closed keeps each leaf shut on its hinge; open turns every swinging leaf open, for renders and walk-throughs; gaps leaves the leaves out and keeps the frames, a level to walk through; markers writes no door, an empty node in each door\'s place with its width, height and kind, for an engine\'s own door. Left out, closed.', examples: ['open', 'markers'] },
     walls: { type: 'string', enum: GLB_WALL_MODES, description: 'glb only: rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by its wall and those rooms, never cut through a door or window; whole keeps a wall one mesh. Left out, whole.', examples: ['rooms'] },
+    // ARE-117: the walkable floor, for an engine's navigation.
+    walkable: { type: 'boolean', description: 'glb only: true writes each floor\'s walkable floor (the rooms joined through the doors a person passes, less the walls, fixtures, furniture and columns, as grid_measure what=walkable gives it) as one mesh, navmesh_<floor>, under a node walkable_<floor>, in a see-through material walkable, its extras gridArea and gridRooms, for an engine to build its navigation from. Left out, none.', examples: [true] },
     state: stateArg('is every part with its phase, as each format writes phases', 'as both'),
   },
   outputSchema: objectSchema({
@@ -176,6 +178,7 @@ const exportTool: GridTool = {
     const sun = args['sun'] as string | undefined
     const doors = args['doors'] as string | undefined
     const walls = args['walls'] as string | undefined
+    const walkable = args['walkable'] as boolean | undefined
     // ARE-75: before or after the work, the building as it stands then; both, as left out, every part with its phase.
     const state = args['state'] === 'before' || args['state'] === 'after' ? (args['state'] as PlanState) : undefined
     // VEW-83: a table as a csv or xlsx file.
@@ -195,7 +198,7 @@ const exportTool: GridTool = {
       sunOfArg(readPlan(context, plan).loaded.plan, sun)
     }
     try {
-      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }) }
+      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(walkable === true ? { walkable } : {}) }
       checkExportRequest(request)
       let files: readonly ExportDone[]
       let empty: readonly string[] = []
@@ -266,7 +269,7 @@ const exportTool: GridTool = {
 async function tableAnswer(context: ToolContext, args: Record<string, unknown>, format: TableFormat): Promise<Answer> {
   const what = args['what']
   if (!isTableWhat(what)) throw new ToolRefusal(`Pass what with format ${format}: the table to write, one of ${TABLE_WHATS.join(', ')}.`)
-  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls'].filter((name) => args[name] !== undefined)
+  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls', 'walkable'].filter((name) => args[name] !== undefined)
   if (drawingOnly.length > 0) throw new ToolRefusal(`${drawingOnly.join(' and ')} ${drawingOnly.length === 1 ? 'is' : 'are'} for drawings and models, not a ${format} table: leave ${drawingOnly.length === 1 ? 'it' : 'them'} out.`)
   const project = projectOf(context)
   const plan = args['plan'] as string
