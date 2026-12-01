@@ -108,6 +108,27 @@ function selectionData(plan: FloorPlan, selected: PreviewSelection | null): Reco
   return part === undefined ? null : { id: part.id, kind: part.kind, name: part.name, floor: part.floor }
 }
 
+/** VEW-96: every part selected, each with its id, kind, name and floor; a part the plan no longer has is left out. */
+function selectionList(plan: FloorPlan, record: PreviewRecord): Array<Record<string, unknown>> {
+  const parts = planParts(plan)
+  return record.selection.flatMap((s) => {
+    const part = parts.get(s.id)
+    return part === undefined ? [] : [{ id: part.id, kind: part.kind, name: part.name, floor: part.floor }]
+  })
+}
+
+/** The selection in words: the one part as before, or each part of several. */
+function selectionWords(plan: FloorPlan, record: PreviewRecord): string {
+  if (record.selection.length <= 1) return selectionLine(plan, record.selected)
+  const parts = planParts(plan)
+  const lines = record.selection.map((s) => {
+    const part = parts.get(s.id)
+    return part === undefined ? `- ${q(s.id)}, which the plan no longer has` : `- ${part.kind} ${q(part.id)}${part.name ? ` (${q(part.name)})` : ''} on floor ${q(part.floor)}`
+  })
+  return [`The person has selected ${record.selection.length} parts in the preview:`, ...lines].join('\n')
+}
+
+const SELECTION_SCHEMA = { type: 'array', items: { type: 'object', properties: { id: STRING, kind: STRING, name: NULLABLE_STRING, floor: STRING } } }
 const SELECTED_SCHEMA = { type: ['object', 'null'], properties: { id: STRING, kind: STRING, name: NULLABLE_STRING, floor: STRING } }
 const RECORD_SCHEMA = {
   type: 'object',
@@ -118,6 +139,7 @@ const RECORD_SCHEMA = {
     floor: NULLABLE_STRING,
     camera: { ...CAMERA_SCHEMA, type: ['object', 'null'] },
     selected: SELECTED_SCHEMA,
+    selection: SELECTION_SCHEMA,
     highlight: listSchema(STRING),
     frame: NULLABLE_STRING,
     note: NULLABLE_STRING,
@@ -169,7 +191,7 @@ export const previewTool: GridTool = {
   ui: { resourceUri: PREVIEW_RESOURCE_URI },
   description:
     'Use this when you have changed the plan, once, to point the person at the change in Grid\'s preview, or when they ask to see a floor, a room or some parts there: the floor you changed, the view that shows it best (3d for heights and volumes, 2d for layout), a room to frame, the parts to pick out (highlight, by id) and a short note in your own words saying what to look at. '
-    + 'Call it with no argument but plan to read what the person selected by clicking a picture of the preview, when they say "this", "here" or "the one I clicked". '
+    + 'Call it with no argument but plan to read what the person selected by clicking (or shift-clicking, for several) in the preview, as selection with each part\'s id, kind, name and floor, when they say "this", "here" or "the one I clicked". '
     + 'The preview is a page beside the chat in a host that shows MCP Apps, and a browser page that grid preview opens elsewhere; both show the same record, kept beside the plan in <plan>.preview.json, and every answer also carries the picture the preview shows, so a host without the page loses nothing. '
     + 'It changes nothing in the plan. The floor, room and ids are checked against the plan. Do not use to get a picture for yourself (grid_view) or to save a view (grid_save_view).',
   args: {
@@ -188,6 +210,7 @@ export const previewTool: GridTool = {
     note: NULLABLE_STRING,
     highlight: listSchema(STRING),
     selected: SELECTED_SCHEMA,
+    selection: SELECTION_SCHEMA,
     camera: { ...CAMERA_SCHEMA, type: ['object', 'null'] },
     revision: NUMBER,
     planFile: STRING,
@@ -206,6 +229,7 @@ export const previewTool: GridTool = {
       note: record.note,
       highlight: [...record.highlight],
       selected: selectionData(plan, record.selected),
+      selection: selectionList(plan, record),
       camera,
       revision: record.revision,
       planFile: file,
@@ -217,7 +241,7 @@ export const previewTool: GridTool = {
       // A read: what the person sees and selected. Nothing is written.
       const record = read.record
       const lines = [
-        selectionLine(plan, record.selected),
+        selectionWords(plan, record),
         `The preview shows floor ${q(shownFloor(record))} in ${record.view}${record.frame ? `, room ${q(record.frame)} framed` : ''}${record.highlight.length > 0 ? `, ${record.highlight.length} part${record.highlight.length === 1 ? '' : 's'} picked out` : ''}${record.changedBy === 'person' ? ', as the person last set it' : ''}.`,
       ]
       if (read.problem !== null) lines.push(`${read.problem}; it is taken as empty, and written afresh on the next change.`)
@@ -264,7 +288,7 @@ export const previewTool: GridTool = {
     const picked = record.highlight.length
     const lines = [
       `Showing floor ${q(shownFloor(record))}${record.frame ? `, room ${q(record.frame)} framed` : ''} in ${record.view}${picked > 0 ? `, ${picked} part${picked === 1 ? '' : 's'} picked out` : ''}${note ? ', with your note' : ''}. The picture is what the preview shows.`,
-      selectionLine(plan, record.selected),
+      selectionWords(plan, record),
       ...picture.text.split('\n'),
     ]
     return { text: lines.join('\n'), data: dataOf(record, shownCamera, true), ...(picture.image ? { image: picture.image } : {}) }
@@ -287,13 +311,19 @@ const PICK_ARG = {
   },
 } as const
 
+/** The selection after a click: the part alone, or (shift-click) added to those selected, or taken out again. */
+function chosen(record: PreviewRecord, part: PreviewSelection, add: boolean): Pick<PreviewRecord, 'selected' | 'selection'> {
+  const selection = !add ? [part] : record.selection.some((s) => s.id === part.id) ? record.selection.filter((s) => s.id !== part.id) : [...record.selection, part].slice(-HIGHLIGHT_MAX)
+  return { selection, selected: selection.length > 0 ? selection[selection.length - 1]! : null }
+}
+
 export const previewSyncTool: GridTool = {
   name: PREVIEW_SYNC_TOOL,
   title: 'Preview page',
   hint: 'write-file',
   ui: { resourceUri: PREVIEW_RESOURCE_URI, visibility: ['app'] },
   description:
-    'Use this when you are Grid\'s preview page: it reads the plan\'s drawing and the record the page shares with the agent, and writes what the person did there (the floor and view chosen, a 3D camera turned, a part clicked: select, clear, or pick on the 3D picture). '
+    'Use this when you are Grid\'s preview page: it reads the plan\'s drawing and the record the page shares with the agent, and writes what the person did there (the floor and view chosen, a 3D camera turned, a part clicked: select, clear, or pick on the 3D picture, with add for a shift-click that adds to the selection). '
     + 'Pass since, the revision of the last answer, to be told only that nothing changed when nothing did; a drawing comes back when the plan, the view or the 3D camera changed, as the viewer\'s SVG with each part\'s box for 2d and always as a PNG picture. '
     + 'Do not use as an agent: grid_preview shows the person something and reads what they selected, and grid_view gives you a picture.',
   args: {
@@ -303,6 +333,7 @@ export const previewSyncTool: GridTool = {
     floor: { ...FLOOR_ARG, description: 'The floor the person chose.' },
     view: { type: 'string', enum: ['2d', '3d'], description: 'The view the person chose.', examples: ['3d'] },
     select: { type: 'string', id: true, description: 'The id of the part the person clicked on the 2D drawing.', examples: ['kitchen', 'd1'] },
+    add: { type: 'boolean', description: 'true when the person shift-clicked: select or pick adds the part to the selection, or takes it out when it is already in, instead of replacing the selection.', examples: [true] },
     clear: { type: 'boolean', description: 'true when the person clicked where there is no part: the selection is cleared.', examples: [true] },
     pick: PICK_ARG,
     camera: { ...CAMERA_ARG, description: 'The camera the person turned the 3D view to, as the last answer gave it with bearing, tilt or distance changed.' },
@@ -313,6 +344,7 @@ export const previewSyncTool: GridTool = {
     planFile: STRING,
     record: RECORD_SCHEMA,
     selected: SELECTED_SCHEMA,
+    selection: SELECTION_SCHEMA,
     picked: { type: ['object', 'null'] },
     floors: { type: 'array' },
     parts: { type: 'array' },
@@ -337,19 +369,20 @@ export const previewSyncTool: GridTool = {
       }
     }
     let picked: Record<string, unknown> | null = null
+    const add = args['add'] === true
     const select = args['select'] as string | undefined
     if (select !== undefined) {
       const part = parts.get(select)
       if (part === undefined) throw new ToolRefusal(`select names an id the plan has no part for.${nearestIdText(select, [...parts.keys()])}`)
-      Object.assign(change, { selected: { id: part.id, kind: part.kind, floor: part.floor } })
+      Object.assign(change, chosen(read.record, { id: part.id, kind: part.kind, floor: part.floor }, add))
     }
-    if (args['clear'] === true) Object.assign(change, { selected: null })
+    if (args['clear'] === true) Object.assign(change, { selected: null, selection: [] })
     if (args['pick'] !== undefined) {
       const point = args['pick'] as { x: number; y: number }
       const hit = pickInModel(plan, cameraOf(plan, survey, { ...read.record, ...change }), point.x, point.y)
       const part = hit === null ? undefined : parts.get(hit.id)
       picked = hit === null ? null : { id: hit.id, kind: hit.kind, floor: hit.floor, at: hit.at }
-      Object.assign(change, { selected: part === undefined ? null : { id: part.id, kind: part.kind, floor: part.floor } })
+      Object.assign(change, part === undefined ? (add ? {} : { selected: null, selection: [] }) : chosen(read.record, { id: part.id, kind: part.kind, floor: part.floor }, add))
     }
     const changed = Object.keys(change).length > 0
     const record = changed ? writeOf(project, file, read, { ...change, changedBy: 'person' }) : read.record
@@ -358,8 +391,8 @@ export const previewSyncTool: GridTool = {
     const camera = record.view === '3d' ? cameraOf(plan, survey, record) : null
     const key = hashOf(JSON.stringify(plan), record.view, shown, look, camera === null ? '' : JSON.stringify(camera))
     const revision = `${key}.${record.revision}`
-    const base = { revision, planFile: file, record: { ...record, highlight: [...record.highlight] }, selected: selectionData(plan, record.selected), picked }
-    const said = [selectionLine(plan, record.selected)]
+    const base = { revision, planFile: file, record: { ...record, highlight: [...record.highlight] }, selected: selectionData(plan, record.selected), selection: selectionList(plan, record), picked }
+    const said = [selectionWords(plan, record)]
     if (picked === null && args['pick'] !== undefined) said.unshift('The click on the 3D picture met no part of the model.')
     if (args['since'] === revision) return { text: ['Nothing changed.', ...said].join('\n'), data: { changed: false, ...base } }
     if (typeof args['since'] === 'string' && args['since'].startsWith(`${key}.`)) {

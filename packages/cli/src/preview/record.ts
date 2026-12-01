@@ -60,8 +60,10 @@ export interface PreviewRecord {
   readonly floor: string | null
   /** In 3d, the camera the preview looks through (VEW-3), or null for the opening view. */
   readonly camera: CameraRecord | null
-  /** What the person clicked last on a picture, or null. */
+  /** What the person clicked last on a picture, or null: the last of `selection`. */
   readonly selected: PreviewSelection | null
+  /** VEW-96: every part the person selected (shift-click adds), in the order picked. */
+  readonly selection: readonly PreviewSelection[]
   /** The parts the agent asked to pick out, by id. */
   readonly highlight: readonly string[]
   /** The room the agent asked to frame, or null. */
@@ -77,6 +79,7 @@ export const EMPTY_PREVIEW: PreviewRecord = {
   floor: null,
   camera: null,
   selected: null,
+  selection: [],
   highlight: [],
   frame: null,
   note: null,
@@ -112,9 +115,14 @@ const idOrNull = (value: unknown): string | null => (planIdText(value) ? value :
 /** The record's fields, each one kept only when it has the shape it should; the rest are their empty values. */
 export function recordOf(raw: unknown): PreviewRecord {
   if (!isObject(raw)) return EMPTY_PREVIEW
-  const selected = isObject(raw['selected']) && idOrNull(raw['selected']['id']) !== null && KINDS.includes(raw['selected']['kind'] as PickedKind) && idOrNull(raw['selected']['floor']) !== null
-    ? { id: raw['selected']['id'] as string, kind: raw['selected']['kind'] as PickedKind, floor: raw['selected']['floor'] as string }
+  const selectionOf = (value: unknown): PreviewSelection | null => isObject(value) && idOrNull(value['id']) !== null && KINDS.includes(value['kind'] as PickedKind) && idOrNull(value['floor']) !== null
+    ? { id: value['id'] as string, kind: value['kind'] as PickedKind, floor: value['floor'] as string }
     : null
+  const listed = Array.isArray(raw['selection']) ? raw['selection'].map(selectionOf).filter((part): part is PreviewSelection => part !== null) : []
+  // A record from before the list holds one part in `selected`; it is read as a selection of one.
+  const one = selectionOf(raw['selected'])
+  const selection = (listed.length > 0 ? listed.filter((part, at) => listed.findIndex((other) => other.id === part.id) === at) : one !== null ? [one] : []).slice(0, HIGHLIGHT_MAX)
+  const selected = selection.length > 0 ? selection[selection.length - 1]! : null
   const revision = raw['revision']
   const note = raw['note']
   return {
@@ -125,6 +133,7 @@ export function recordOf(raw: unknown): PreviewRecord {
     // Read field by field again where it is used (`settingOfCamera`); only its shape is kept here.
     camera: isObject(raw['camera']) && isObject(raw['camera']['target']) ? (raw['camera'] as unknown as CameraRecord) : null,
     selected,
+    selection,
     highlight: Array.isArray(raw['highlight']) ? raw['highlight'].filter((id): id is string => planIdText(id)).slice(0, HIGHLIGHT_MAX) : [],
     frame: idOrNull(raw['frame']),
     note: typeof note === 'string' ? note.slice(0, PREVIEW_NOTE_MAX) : null,

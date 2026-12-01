@@ -67,7 +67,7 @@ describe('the preview page (VEW-4)', { timeout: 20_000 }, () => {
   it('opens as a local page and draws the plan', async () => {
     await until('the 2D drawing', () => svg() !== null)
     expect(part('kitchen')).toBeTruthy()
-    expect(doc().getElementById('status')!.textContent).toBe('Click a part to select it.')
+    expect(doc().getElementById('status')!.textContent).toBe('Click a part to select it; shift-click adds more.')
   })
 
   it('returns the id a click hits, and the agent reads it', async () => {
@@ -82,6 +82,24 @@ describe('the preview page (VEW-4)', { timeout: 20_000 }, () => {
     door.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     await until('the door in the record', () => (record()['selected'] as { id?: string } | null)?.id === 'door-bath')
     expect(record()['selected']).toMatchObject({ kind: 'door' })
+  })
+
+  it('adds a shift-clicked part to the selection, takes it out on a second shift-click, and tells the agent every part', async () => {
+    const click = (id: string, shiftKey: boolean) => part(id).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, shiftKey }))
+    click('kitchen', false)
+    await until('the first part', () => (record()['selection'] as unknown[] | undefined)?.length === 1)
+    click('bed1', true)
+    await until('the second part', () => (record()['selection'] as unknown[] | undefined)?.length === 2)
+    await until('both drawn', () => part('kitchen').classList.contains('grid-sel') && part('bed1').classList.contains('grid-sel'))
+    expect(doc().getElementById('status')!.textContent).toBe('Selected: 2 parts')
+    const read = await agent('grid_preview', {})
+    expect((read['structuredContent'] as Record<string, unknown>)['selection']).toEqual([
+      { id: 'kitchen', kind: 'room', name: 'Kitchen', floor: 'ground' },
+      { id: 'bed1', kind: 'room', name: 'Bedroom 1', floor: 'ground' },
+    ])
+    click('kitchen', true)
+    await until('one taken out', () => (record()['selection'] as unknown[] | undefined)?.length === 1)
+    expect(record()['selected']).toMatchObject({ id: 'bed1' })
   })
 
   it('shows the parts the agent picks out and frames the room it names', async () => {

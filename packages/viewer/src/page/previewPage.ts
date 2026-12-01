@@ -53,7 +53,7 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
   type Box = { id: string; x: number; y: number; width: number; height: number }
   type Args = { [key: string]: unknown }
   type Camera = Args & { bearing: number; tilt: number; distance: number }
-  type Shared = { view: string; floor: string | null; selected: { id: string; kind: string; floor: string } | null; highlight: string[]; frame: string | null; note: string | null; changedBy: string | null; revision: number }
+  type Shared = { view: string; floor: string | null; selected: { id: string; kind: string; floor: string } | null; selection?: Array<{ id: string; kind: string; floor: string }>; highlight: string[]; frame: string | null; note: string | null; changedBy: string | null; revision: number }
 
   const $ = (id: string): HTMLElement => doc.getElementById(id) as HTMLElement
   const stage2d = $('plan2d')
@@ -102,10 +102,18 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     return image ? `data:${image.mimeType ?? 'image/png'};base64,${image.data}` : null
   }
 
+  /** The selection in one sentence for the host: every part, by id, kind and name. */
+  const selectionText = (where: string): string => {
+    const list = record?.selection ?? (record?.selected ? [record.selected] : [])
+    if (list.length === 0) return `In Grid's preview${where} the person cleared the selection.`
+    const each = list.map((s) => { const p = parts.get(s.id); return `${p?.kind ?? s.kind} "${s.id}"${p?.name ? ` (${p.name})` : ''}` })
+    return `In Grid's preview${where} the person selected ${each.join(', ')}.`
+  }
+
   /** Tells the host what the person selected, so the agent knows on its next turn. */
-  const tellHost = (text: string, selected: unknown): void => {
+  const tellHost = (text: string, selected: unknown, selection: unknown): void => {
     if (local || given) return
-    request('ui/update-model-context', { content: [{ type: 'text', text }], structuredContent: { selected } }).catch(() => undefined)
+    request('ui/update-model-context', { content: [{ type: 'text', text }], structuredContent: { selected, selection } }).catch(() => undefined)
   }
 
   // -- drawing -----------------------------------------------------------------------------------
@@ -116,13 +124,13 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     const svg = svgOf()
     if (!svg || !record) return
     const highlight = new Set(record.highlight)
-    const selected = record.selected?.id ?? null
+    const selected = new Set((record.selection ?? (record.selected ? [record.selected] : [])).map((part) => part.id))
     svg.querySelectorAll('[data-id]').forEach((node) => {
       const id = node.getAttribute('data-id') ?? ''
       const part = node.getAttribute('data-part')
       if (part === 'dimension') return
       node.classList.toggle('grid-hl', highlight.has(id))
-      node.classList.toggle('grid-sel', id === selected)
+      node.classList.toggle('grid-sel', selected.has(id))
     })
   }
 
@@ -142,7 +150,8 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
   const words = (): void => {
     const selected = record?.selected
     const part = selected ? parts.get(selected.id) : undefined
-    status.textContent = selected ? `Selected: ${selected.kind} ${part?.name ? `${part.name} (${selected.id})` : selected.id}` : 'Click a part to select it.'
+    const count = record?.selection?.length ?? (selected ? 1 : 0)
+    status.textContent = count > 1 ? `Selected: ${count} parts` : selected ? `Selected: ${selected.kind} ${part?.name ? `${part.name} (${selected.id})` : selected.id}` : 'Click a part to select it; shift-click adds more.'
     noteLine.textContent = record?.note ?? ''
     noteLine.hidden = !record?.note
     for (const view of ['2d', '3d'] as const) buttons[view].setAttribute('aria-pressed', String(record?.view === view))
@@ -268,14 +277,17 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     const hit = (event.target as Element | null)?.closest?.('[data-id]')
     const id = hit && hit.getAttribute('data-part') !== 'dimension' ? hit.getAttribute('data-id') : null
     if (id) {
-      if (record) record = { ...record, selected: { id, kind: parts.get(id)?.kind ?? 'room', floor: record.floor ?? '' } }
+      const add = event.shiftKey
+      if (record) {
+        const one = { id, kind: parts.get(id)?.kind ?? 'room', floor: record.floor ?? '' }
+        const now = record.selection ?? (record.selected ? [record.selected] : [])
+        const selection = !add ? [one] : now.some((s) => s.id === id) ? now.filter((s) => s.id !== id) : [...now, one]
+        record = { ...record, selection, selected: selection.length > 0 ? selection[selection.length - 1]! : null }
+      }
       mark()
       words()
-      void change({ select: id }).then(() => {
-        const part = parts.get(id)
-        tellHost(`In Grid's preview the person selected ${part?.kind ?? 'part'} "${id}"${part?.name ? ` (${part.name})` : ''}.`, record?.selected ?? null)
-      })
-    } else void change({ clear: true })
+      void change({ select: id, ...(add ? { add: true } : {}) }).then(() => tellHost(selectionText(''), record?.selected ?? null, record?.selection ?? []))
+    } else if (!event.shiftKey) void change({ clear: true })
   })
   stage2d.addEventListener('wheel', (event) => {
     const svg = svgOf()
@@ -313,8 +325,8 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
       const x = (event.clientX - left) / (natural.width * fit)
       const y = (event.clientY - top) / (natural.height * fit)
       if (x < 0 || x > 1 || y < 0 || y > 1) return
-      void change({ pick: { x, y } }).then(() => {
-        if (record?.selected) tellHost(`In Grid's preview the person selected ${record.selected.kind} "${record.selected.id}" on the 3D model.`, record.selected)
+      void change({ pick: { x, y }, ...(event.shiftKey ? { add: true } : {}) }).then(() => {
+        if (record?.selected) tellHost(selectionText(' on the 3D model'), record.selected, record.selection ?? [])
       })
       return
     }

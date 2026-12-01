@@ -113,6 +113,37 @@ describe('grid_preview_sync, the page\'s side (VEW-4)', () => {
     expect(record()['selected']).toBeNull()
   })
 
+  it('keeps several selected parts, says each one, and never touches the plan', async () => {
+    const before = readFileSync(join(folder, 'plan.json'), 'utf8')
+    await call('grid_preview_sync', { select: 'bed1' })
+    await call('grid_preview_sync', { select: 'door-bath', add: true })
+    await call('grid_preview_sync', { select: 'kitchen', add: true })
+    expect(record()['selection']).toMatchObject([{ id: 'bed1' }, { id: 'door-bath', kind: 'door' }, { id: 'kitchen' }])
+    expect(record()['selected']).toMatchObject({ id: 'kitchen' })
+    const read = await call('grid_preview')
+    expect(text(read)).toContain('The person has selected 3 parts in the preview:')
+    expect(text(read)).toContain('- door "door-bath"')
+    expect(read.structuredContent!['selection']).toEqual([
+      { id: 'bed1', kind: 'room', name: 'Bedroom 1', floor: 'ground' },
+      { id: 'door-bath', kind: 'door', name: null, floor: 'ground' },
+      { id: 'kitchen', kind: 'room', name: 'Kitchen', floor: 'ground' },
+    ])
+    // Adding a part already in takes it out; a click without add replaces the lot; clear empties it.
+    await call('grid_preview_sync', { select: 'door-bath', add: true })
+    expect((record()['selection'] as Array<{ id: string }>).map((s) => s.id)).toEqual(['bed1', 'kitchen'])
+    await call('grid_preview_sync', { select: 'bed1' })
+    expect((record()['selection'] as Array<{ id: string }>).map((s) => s.id)).toEqual(['bed1'])
+    await call('grid_preview_sync', { clear: true })
+    expect(record()).toMatchObject({ selected: null, selection: [] })
+    expect(readFileSync(join(folder, 'plan.json'), 'utf8')).toBe(before)
+  })
+
+  it('reads a record from before the list as a selection of one', async () => {
+    writeFileSync(join(folder, 'plan.preview.json'), JSON.stringify({ version: '1', revision: 3, selected: { id: 'bed1', kind: 'room', floor: 'ground' } }))
+    const read = await call('grid_preview')
+    expect(read.structuredContent!['selection']).toEqual([{ id: 'bed1', kind: 'room', name: 'Bedroom 1', floor: 'ground' }])
+  })
+
   it('sends only the record when the agent picked parts out and the drawing stayed the same', async () => {
     const first = await call('grid_preview_sync')
     await call('grid_preview', { highlight: ['door-bath'] })

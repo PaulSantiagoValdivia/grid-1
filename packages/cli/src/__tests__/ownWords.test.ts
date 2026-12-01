@@ -198,7 +198,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/eyeAnswer.ts': [27, 'tools'],
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
   // CMD-71: nine more, the fields of the free wall and of a change of use.
-  'packages/cli/src/mcp/outputFields.ts': [443, 'tools'],
+  // VEW-96: one more, the preview's selection.
+  'packages/cli/src/mcp/outputFields.ts': [444, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -228,7 +229,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/setTool.ts': [27, 'tools'],
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
   'packages/cli/src/mcp/outdoorRulesArg.ts': [12, 'tools'],
-  'packages/cli/src/mcp/previewTools.ts': [39, 'tools'],
+  'packages/cli/src/mcp/previewTools.ts': [42, 'tools'],
   // CMD-7: its instructions' paragraphs are in guide/paragraphs.ts now.
   'packages/cli/src/mcp/protocol.ts': [14, 'agent'],
   // ARE-14: one more, grid_areas' description of the party walls, free floor and outdoor_rules.
