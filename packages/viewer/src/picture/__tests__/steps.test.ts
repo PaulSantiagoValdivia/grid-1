@@ -32,4 +32,26 @@ describe('a step in the 2D picture', () => {
   it('is not drawn when every room stands on its storey\'s floor', () => {
     expect(parts(planToSvg(genkanFlat(0)), 'step')).toEqual([])
   })
+
+  // VEW-112: the level mark beside the step, in the room further off its storey.
+  it('marks a sunken genkan\'s level beside its step: a triangle and the figure', () => {
+    const svg = planToSvg(genkanFlat(-0.15))
+    const marks = parts(svg, 'step-level')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]).toContain('data-room="genkan"')
+    expect(marks[0]).toContain('data-other="hall"')
+    expect(svg).toMatch(/data-part="step-level"[^>]*>(<path [^>]*\/>|<path [^>]*><\/path>)<text [^>]*>\u22120\.15<\/text>/)
+  })
+
+  it('marks a raised stage once, with a plus', () => {
+    const svg = planToSvg(ballroomWithStage())
+    const marks = parts(svg, 'step-level')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]).toContain('data-room="stage"')
+    expect(svg).toContain('>+0.60</text>')
+  })
+
+  it('writes no level mark when every room stands on its storey\'s floor', () => {
+    expect(parts(planToSvg(genkanFlat(0)), 'step-level')).toEqual([])
+  })
 })
