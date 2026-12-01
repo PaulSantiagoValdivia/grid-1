@@ -240,6 +240,8 @@ is not asked whether it was typed in feet.
 | `siteThingPast` | tolerance | 0.1 m | How far one of the site's things must reach past the plot's boundary before it is said to (WRT-90) |
 | `laneVehicleLength` | limit | 5 m | The length of a vehicle a lane's capacity is counted by when neither the call nor the lane states one; Grid's own round figure for a car, said so (ARE-89) |
 | `laneVehicleGap` | limit | 1 m | The gap between queued vehicles when a lane's capacity is counted and the call states none; Grid's own, said so (ARE-89) |
+| `largeHallArea` | limit | 500 m² | How large a hall (a room used as assembly) is drawn before the ways out measure lists it of its own; Grid's own round figure, taken from no document, said so (ARE-113) |
+| `largeHallSeats` | limit | 100 count | How many seats a hall holds, as the furniture is drawn, before the ways out measure lists it of its own; Grid's own round figure, taken from no document, said so (ARE-113) |
 | `groundSplitsMost` | limit | 2000 count | How many points the ground's triangles may add on the middles of the breaklines and pad edges they miss, so each is an edge of a triangle (LVL-30) |
 | `retainingWallDrawn` | limit | 0.25 m | How thick a retaining wall on the site that states no width is taken to be, so the ground on each side runs up to its face and steps down across it; drawn only (ARE-90) |
 | `routeTableMost` | limit | 2000 count | The most routes one table of routes may walk, every start against every target; more is refused, with how many were asked (ARE-98) |

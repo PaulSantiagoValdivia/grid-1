@@ -1500,6 +1500,23 @@ stands in is still a way, and the answer names the item. The measure is one way 
 with `from` and `to` swapped for the way back. Grid applies no rule and does not say whether the
 separation is enough.
 
+## Ways out of an assembly building or a large hall
+
+Read this when the person draws a hall, a theatre, a place of worship or any building for people
+to gather in and asks how many ways out it has and how far people walk to them. `grid_measure`
+with `what=exits` lists every floor of a building the plan states as an assembly building
+(`building assembly` on the plan or on the floor) and every hall: a room whose use is `assembly`
+that is at least Grid's own `largeHallArea` (500 m²) or holds at least `largeHallSeats` (100)
+seats as the furniture is drawn (`what=seats`). Both figures are Grid's own round figures in the
+tolerances table, not from any code. With `room`, that one room is measured whatever its use or
+size. Each subject gives `waysOut`, the doors out reached from it, counted once however many rooms
+lead to them (over the floor and down any stairs), with their kind and id in `ways`, and
+`farthest`: the room and point the walk to the nearest way out is longest from, its `length`, and
+the `walks` from that point by each way. `oneWayOut` is true when there is exactly one, and the
+text then asks the person to check the number of ways out against the code that applies where the
+building stands. Grid states no number of ways out a building needs and no longest walk it may
+have, and applies no rule: it measures.
+
 ## Vehicle lanes: length, vehicles held and the way along them
 
 Read this when the person plans a ferry's marshalling yard, a lorry park, a drive-through or any
