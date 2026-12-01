@@ -472,6 +472,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_furnish_rooms', { plan: '@' }), given: asIs },
     { arg: 'out', call: tool('grid_furnish_rooms', { plan: PLAN, out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  // CNT-65: seat rows laid out along a room's edge.
+  grid_lay_seats: [
+    { arg: 'plan', call: tool('grid_lay_seats', { plan: '@', room: 'lounge', front: 'north', side_clear: 0, front_clear: 0, rows: 1 }), given: asIs },
+    { arg: 'out', call: tool('grid_lay_seats', { plan: PLAN, room: 'lounge', front: 'north', side_clear: 0, front_clear: 0, rows: 1, out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // CNT-46: parking bays placed and a ramp added, written into the plan.
   grid_place_bays: [
     { arg: 'plan', call: tool('grid_place_bays', { plan: '@', group: 'p', room: 'lounge', along: 'south', kind: 'motorcycle', count: 1 }), given: asIs },

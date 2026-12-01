@@ -108,7 +108,11 @@ describe('the tolerance table', () => {
       // LVL-35: the shallowest tread a stair is drawn with unquestioned.
       stairGoingLeast: 0.15,
       homeRoomNarrowest: 1.8,
-      homeWetRoomNarrowest: 0.6
+      homeWetRoomNarrowest: 0.6,
+      // CNT-65: the seat rows' defaults.
+      seatRowSpacing: 0.9,
+      seatAisle: 1.2,
+      seatFrontClear: 2
     } as const
     // ARE-72: a home's smallest rooms, in square metres, say it too.
     const areas = { homeRoomSmallest: 4, homeWetRoomSmallest: 0.8 } as const

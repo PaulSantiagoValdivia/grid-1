@@ -957,6 +957,34 @@ export const TOLERANCES = {
       'as seats; they take no floor and no check measures them.',
     basis: own
   },
+  // CNT-65: seat rows laid out along a room's edge (`grid_lay_seats`), when the call gives none.
+  seatRowSpacing: {
+    kind: 'limit',
+    value: 0.9,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How far apart seat rows are laid, from one row\'s back ' +
+      'to the next row\'s back, when the person gives no spacing.',
+    basis: own
+  },
+  seatAisle: {
+    kind: 'limit',
+    value: 1.2,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How wide each aisle cut across seat rows is, and the ' +
+      'floor kept clear between the seats and the walls, when the person gives none.',
+    basis: own
+  },
+  seatFrontClear: {
+    kind: 'limit',
+    value: 2,
+    unit: 'm',
+    decides:
+      'Grid\'s own size, not a code figure. How far the first seat row\'s front stands from the ' +
+      'edge the rows follow, when the person gives no distance.',
+    basis: own
+  },
 
   // ── Use indicators round the fixtures (CNT-13) ────────────────────────────────────────────
   // Measured on the plan, never a rule: each answer says what it measured and the width it set

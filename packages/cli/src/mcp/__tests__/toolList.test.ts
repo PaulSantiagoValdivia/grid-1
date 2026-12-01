@@ -44,8 +44,10 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * the site's named datums.
  * LVL-35: edit 100 more, to 24,700, for the stair tools' kind, centre and sweep (a ladder, an
  * escalator and a curved or spiral stair), each listed in both grid_add_stair and grid_change_stair.
+ * CNT-65: edit 700 more, to 25,400, for grid_lay_seats (seat rows along an edge, its seat
+ * sizes, spacing, aisles and clearances), and every tool 1,000 more, to 48,000.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 47_000, view: 9_000, areas: 7_000, write: 8_500, edit: 24_700 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 48_000, view: 9_000, areas: 7_000, write: 8_500, edit: 25_400 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {
