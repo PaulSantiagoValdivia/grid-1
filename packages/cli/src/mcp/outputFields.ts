@@ -30,6 +30,7 @@ const FIG = 'A figure of the plan: a count, in metres or in square metres, as th
 export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   about: 'What the answer is about, in words.',
   above: `The figure for the floors above ground. ${FIG}`,
+  across: 'A room field or fact read across the door: the field, the room it opens from and the room it opens into with their values, and the value into less from, in the unit of the field; null for a door that states no swing.',
   acrossRows: `The space left across the rows. ${M}`,
   added: 'What the change added, in words.',
   addedRooms: LIST('the rooms Grid added that the brief did not name (a corridor, hall, spare room or court), each by id, name and kind'),

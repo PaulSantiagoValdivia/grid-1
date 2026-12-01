@@ -207,7 +207,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-71: nine more, the fields of the free wall and of a change of use.
   // VEW-96: one more, the preview's selection.
   // CMD-72: six more, a layout's arrangement, added rooms and the brief's lines met, missed and not printed.
-  'packages/cli/src/mcp/outputFields.ts': [450, 'tools'],
+  // CMD-74: one more, a door's across.
+  'packages/cli/src/mcp/outputFields.ts': [451, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
