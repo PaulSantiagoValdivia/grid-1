@@ -1539,6 +1539,18 @@ holds `lanes` (each with `length`, `width`, `area`, `direction`, `vehicle`, `veh
 `asked`, `lane` or `grid`, `gap`, `gapFrom`, `holds`, `queue` and `spare`), `length`, `holds`,
 `markings` and, with `from` and `to`, `route`.
 
+## Volumes: each room, each floor and the building
+
+Read this when the person asks how much air a room, a hall, a floor or the building holds, such
+as a concert hall's volume or its volume per seat. `grid_measure` with `what=volume` (ARE-114)
+gives each room's floor, its clear height and its volume, from its own floor, raised or sunk, up
+to its ceiling or the underside of a flat or sloped roof, less what a lowered ceiling takes; each
+floor's rooms together, with the solid under a raised floor (a stage drawn as a room inside a
+hall) taken off and said; and the building's. `room` gives one room and `floor` one floor; a room
+that is outdoor space, a void or a zone is refused by name, as it is in no figure. The rule comes
+in the four parts an area measure's does, in the data's `measure`; [areas.md](areas.md#volumes)
+holds it and the data's fields.
+
 ## The plot: distances to the boundary, and the coverage
 
 Read this when the person asks how far the house is from the boundary, whether it keeps the

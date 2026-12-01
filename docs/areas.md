@@ -403,6 +403,27 @@ with none stated is free floor all over. The kinds of fixture are CNT-11's, none
 until shop kinds are decided, a counter or a run of shelving fixed to the floor is drawn as a
 `kitchen-run` with its own label, and its footprint is taken off as any fixture's is.
 
+## Volumes
+
+`grid_measure` with `what=volume` (ARE-114) gives the air inside each room, each floor and the
+building, so a hall's or a building's volume is never worked out by hand from areas and floor
+offsets. Each room's line gives its floor, its clear height (from the least to the most under a
+sloped roof) and its volume; a room whose floor stands above its storey's, such as a stage drawn
+as a room inside a hall, says the solid under it, and each floor's line takes those solids off.
+`room` gives one room and `floor` one floor. Outdoor space, voids and zones are named as in no
+figure. The data holds `measure` (this rule, in the four parts an area measure has), `floors`
+(each with `area`, `volume`, `solids` and its `rooms`, each with `area`, `lowest`, `highest`,
+`volume`, `raised`, `solid`, `loweredOff`, `underRoof` and `inside`), the building's `area`,
+`volume` and `solids`, and `left`. Volumes are in cubic metres, or cubic feet on a plan shown in
+feet. The rule, in Grid's own words:
+
+| Measure | What it measures | Not taken off | What the plan cannot say |
+|---|---|---|---|
+| Volume | A room's volume is the air inside it: its floor, measured to the faces of its walls less any hole in it and any room drawn inside it, times the clear height over it, from its own floor, raised or sunk, up to its ceiling (its own height, else its storey's), or to the underside of the roof its floor states where that is lower, flat or sloped, plane by plane, and down to each lowered zone of its ceiling; a floor's volume is its rooms' together, so the solid under a raised floor, such as a stage or a platform drawn as a room inside another, is taken off and only the air over it counts. | Nothing standing in a room is taken off: columns, fixtures, furniture, seating and a stair drawn in it all count as air, and no wall is in any room. | The plan cannot say how deep a ceiling or a roof is built up, so the height is taken to the ceiling or the roof's underside as stated; a curved roof or a vault cannot be stated, so a room under one counts to the height it states; a dormer adds no air; outdoor space, a void and a zone are in no figure, and a room open to a void above counts to its own height. |
+
+A curved roof or a vault is not one of the roof shapes a plan states yet (flat, mono-pitch, gable
+and hip), so a hall under one is measured to the height its room states.
+
 ## Schedules
 
 Two schedules are built on these areas (ARE-12), as data first: the text of `grid_schedule`,

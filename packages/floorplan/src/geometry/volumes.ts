@@ -68,6 +68,7 @@ export interface FloorVolume {
 export interface VolumeLeftOut {
   readonly room: string
   readonly name: string
+  readonly floor: string
   readonly why: 'outdoor' | 'void' | 'zone' | 'shape'
 }
 
@@ -105,12 +106,12 @@ export function planVolumes(plan: FloorPlan): PlanVolumes {
     for (const room of onFloor) {
       const why = leftOutWhy(room)
       if (why !== null) {
-        left.push({ room: room.id, name: nameOf(room), why })
+        left.push({ room: room.id, name: nameOf(room), floor: floor.id, why })
         continue
       }
       const shape = tryRoomShape(room, index)
       if (shape === null || shape.polygon.length < 3) {
-        left.push({ room: room.id, name: nameOf(room), why: 'shape' })
+        left.push({ room: room.id, name: nameOf(room), floor: floor.id, why: 'shape' })
         continue
       }
       const pieces: MultiPolygon = nesting.hosts.get(room.id)?.region ?? [[ringOf(shape.polygon), ...shape.holes.map(ringOf)]]
