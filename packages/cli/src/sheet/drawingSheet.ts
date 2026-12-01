@@ -75,6 +75,8 @@ export interface DrawingSheetOptions {
   readonly date: Date
   readonly language?: Language
   readonly measure: MeasureText
+  /** SHT-28: the person's own words for each floor (the sheet words' `floors`), by floor id. */
+  readonly floorWords?: Readonly<Record<string, readonly string[]>>
 }
 
 /** What the sheet says, as text, for an answer and for a test reading the PDF back. */
@@ -255,20 +257,24 @@ interface Foot {
   readonly sideWidth: number
   readonly side: boolean
   readonly height: number
+  /** SHT-28: the key, drawn in the foot under the notes. */
+  readonly key: FootKey | null
 }
 
 const BAR_ROW = 2 * NORTH_RADIUS + 4
 
-function footOf(measure: MeasureText, words: DrawingWords, innerWidth: number, language: Language): Foot {
+function footOf(measure: MeasureText, words: DrawingWords, innerWidth: number, language: Language, keyAt?: (widthMm: number) => FootKey | null): Foot {
   const side = innerWidth - TITLE_BLOCK_WIDTH - GAP >= SIDE_MIN
   const blockWidth = side ? TITLE_BLOCK_WIDTH : innerWidth
   const block = titleBlock(measure, words, blockWidth, language)
   const sideWidth = (side ? innerWidth - TITLE_BLOCK_WIDTH - GAP : innerWidth) - PAD
   const captionLines = wrap(measure, words.caption, TEXT_MM.caption, sideWidth)
   const noteLines = words.notes.flatMap((note) => wrap(measure, note, TEXT_MM.note, sideWidth))
-  const text = captionLines.length * lead(TEXT_MM.caption) + 1 + noteLines.length * lead(TEXT_MM.note) + 2 + BAR_ROW + 3
+  const key = keyAt?.(sideWidth) ?? null
+  const keyHeight = key === null ? 0 : key.height + 2
+  const text = captionLines.length * lead(TEXT_MM.caption) + 1 + noteLines.length * lead(TEXT_MM.note) + 2 + keyHeight + BAR_ROW + 3
   const height = side ? Math.max(block.height, text) : block.height + GAP + text
-  return { block, captionLines, noteLines, sideWidth, side, height }
+  return { block, captionLines, noteLines, sideWidth, side, height, key }
 }
 
 function layoutOf(name: PaperName, orientation: 'portrait' | 'landscape', foot: (innerWidth: number) => Foot): Layout & { foot: Foot } {
@@ -332,7 +338,7 @@ function doesNotFit(framed: Bounds, request: DrawingRequest, foot: (innerWidth: 
 }
 
 /** The floor's picture, sized so that its view is the framed floor and the space round it. */
-function floorPicture(plan: FloorPlan, options: PictureOptions, framed: Bounds, scale: number): Picture {
+function floorPicture(plan: FloorPlan, options: PictureOptions, framed: Bounds, scale: number, widthPx?: number): Picture {
   const pad = (PAD * scale) / 1000
   const want = { width: framed.width + 2 * pad, height: framed.height + 2 * pad }
   const cx = (framed.min.x + framed.max.x) / 2
@@ -343,8 +349,8 @@ function floorPicture(plan: FloorPlan, options: PictureOptions, framed: Bounds, 
   const half = { x: want.width / grow / 2, y: want.height / grow / 2 }
   const frame = computeBounds([{ x: cx - half.x, y: cy - half.y }, { x: cx + half.x, y: cy + half.y }])
   const metresPerPixel = (PIXEL_MM * scale) / 1000
-  const width = Math.max(1, Math.round(want.width / metresPerPixel))
-  const height = Math.max(1, Math.round(want.height / metresPerPixel))
+  const width = widthPx ?? Math.max(1, Math.round(want.width / metresPerPixel))
+  const height = widthPx === undefined ? Math.max(1, Math.round(want.height / metresPerPixel)) : Math.max(1, Math.round((widthPx * want.height) / want.width))
   return planPicture(plan, { ...options, frame, width, height, paperScale: scale })
 }
 
@@ -356,7 +362,12 @@ interface FloorToDraw {
   readonly north: { readonly turn: number } | null
   readonly pictureOptions: PictureOptions
   readonly wordsAt: (scale: number, paper: PaperName, part?: SheetPart) => DrawingWords
+  /** SHT-28: the key the floor's picture carries, wrapped to a width in millimetres; null when it has none or the floor is not the one asked for. */
+  readonly keyAt: (scale: number, widthMm: number) => FootKey | null
 }
+
+/** SHT-28: a key as the picture makes it (pixel units), and the height it takes on the paper. */
+interface FootKey { readonly height: number; readonly nodes: readonly SvgNode[] }
 
 /** SHT-20: which part of a floor split over pages a sheet is, counted from 1, and how many. */
 export interface SheetPart { readonly index: number; readonly count: number }
@@ -367,6 +378,7 @@ function floorToDraw(loaded: LoadedPlan, floorId: string, request: DrawingReques
   const floors = planFloors(plan)
   const floorIndex = floors.findIndex((floor) => floor.id === floorId)
   const floor = floors[floorIndex] ?? { id: floorId, name: floorId }
+  const map = request.floor !== undefined
   const pictureOptions: PictureOptions = {
     floor: floorId,
     look: SHEET_LOOK,
@@ -385,6 +397,7 @@ function floorToDraw(loaded: LoadedPlan, floorId: string, request: DrawingReques
       ? say(language, 'sheet.drawing.caption.many', { floor: floor.name, number: floorIndex + 1, count: floors.length, scale: scaleText(scale), paper })
       : say(language, 'sheet.drawing.caption.one', { floor: floor.name, scale: scaleText(scale), paper })
     const notes = [
+      ...(map ? options.floorWords?.[floorId] ?? [] : []),
       ...(part === undefined ? [] : [say(language, 'sheet.drawing.part', { part: part.index, parts: part.count })]),
       notShownNote(plan, floorId, facts.connections.stairs.length > 0, language),
       ...(undecided ? [say(language, 'sheet.undecided')] : []),
@@ -402,7 +415,13 @@ function floorToDraw(loaded: LoadedPlan, floorId: string, request: DrawingReques
       notes,
     }
   }
-  return { id: floorId, name: floor.name, framed, north, pictureOptions, wordsAt }
+  // SHT-28: the one floor asked for carries the key its picture would, in the foot.
+  const keyAt = (scale: number, widthMm: number): FootKey | null => {
+    if (!map) return null
+    const picture = floorPicture(plan, { ...pictureOptions, show: { title: false } }, framed, scale, Math.max(1, Math.round(widthMm / PIXEL_MM)))
+    return picture.key === null ? null : { height: picture.key.height * PIXEL_MM, nodes: picture.key.nodes }
+  }
+  return { id: floorId, name: floor.name, framed, north, pictureOptions, wordsAt, keyAt }
 }
 
 type Laid = Layout & { foot: Foot }
@@ -411,7 +430,7 @@ type Laid = Layout & { foot: Foot }
 const footFor = (floor: FloorToDraw, scale: number, paper: PaperName, options: DrawingSheetOptions, part?: SheetPart) => {
   const language = options.language ?? DEFAULT_LANGUAGE
   const words = floor.wordsAt(scale, paper, part)
-  return (innerWidth: number): Foot => footOf(options.measure, words, innerWidth, language)
+  return (innerWidth: number): Foot => footOf(options.measure, words, innerWidth, language, (widthMm) => floor.keyAt(scale, widthMm))
 }
 
 /**
@@ -449,7 +468,7 @@ interface PartCut { readonly part: SheetPart; readonly frame: Bounds; readonly c
 function pageOf(loaded: LoadedPlan, floor: FloorToDraw, scale: number, paperName: PaperName, orientation: 'portrait' | 'landscape', options: DrawingSheetOptions, request: DrawingRequest, cut?: PartCut): DrawingSheet {
   const language = options.language ?? DEFAULT_LANGUAGE
   const words = floor.wordsAt(scale, paperName, cut?.part)
-  const laid = layoutOf(paperName, orientation, (innerWidth) => footOf(options.measure, words, innerWidth, language))
+  const laid = layoutOf(paperName, orientation, (innerWidth) => footOf(options.measure, words, innerWidth, language, (widthMm) => floor.keyAt(scale, widthMm)))
   const { paper, area, foot } = laid
   const framed = cut?.frame ?? floor.framed
 
@@ -487,7 +506,9 @@ function pageOf(loaded: LoadedPlan, floor: FloorToDraw, scale: number, paperName
   const caption = foot.captionLines.map((line, i) => textNode(sideX, sideTop + (i + 1) * lead(TEXT_MM.caption) - 0.3 * TEXT_MM.caption, TEXT_MM.caption, line, { 'data-part': 'caption', 'font-weight': 600 }))
   const notesTop = sideTop + foot.captionLines.length * lead(TEXT_MM.caption) + 1
   const notes = foot.noteLines.map((line, i) => textNode(sideX, notesTop + (i + 1) * lead(TEXT_MM.note) - 0.3 * TEXT_MM.note, TEXT_MM.note, line, { 'data-part': 'note', fill: QUIET }))
-  const barRowTop = notesTop + foot.noteLines.length * lead(TEXT_MM.note) + 2
+  const keyTop = notesTop + foot.noteLines.length * lead(TEXT_MM.note) + 1
+  const key = foot.key === null ? [] : [el('g', { 'data-part': 'key', transform: `translate(${n(sideX)} ${n(keyTop)}) scale(${n(PIXEL_MM)})` }, foot.key.nodes as SvgChild[])]
+  const barRowTop = keyTop + (foot.key === null ? 1 : foot.key.height + 1)
   const bar = scaleBarNodes(scale, sideX + 2, barRowTop + NORTH_RADIUS - BAR_HEIGHT, language)
   const northAt = { x: sideX + Math.min(foot.sideWidth - NORTH_RADIUS - 1, bar.length + 22 + NORTH_RADIUS), y: barRowTop + NORTH_RADIUS + 1.5 }
   const { north } = floor
@@ -498,6 +519,7 @@ function pageOf(loaded: LoadedPlan, floor: FloorToDraw, scale: number, paperName
     ...matchLines,
     ...caption,
     ...notes,
+    ...key,
     ...bar.nodes,
     ...(north === null ? [] : [northNodes(northAt.x, northAt.y, north.turn, language)]),
     ...foot.block.nodes(blockX, blockY),

@@ -205,6 +205,27 @@ describe('a sheet at a true scale (SHT-6)', () => {
   })
 })
 
+describe('one floor on one page, with its words and its key (SHT-28)', () => {
+  const worked = parseFloorPlan({ ...box(), walls: box().walls.map((wall, i) => (i === 0 ? { ...wall, phase: 'new' } : { ...wall, phase: 'existing' })) })
+  const asked = (request: DrawingRequest) =>
+    drawingSheet(loaded(worked), request, { project: 'Test house', date, measure, floorWords: { ground: ['The studio faces the garden.'] } })
+  const texts = (nodes: readonly SvgChild[]): string[] => [...walk(nodes)].flatMap((node) => node.children.filter((child): child is string => typeof child === 'string'))
+
+  it('puts the floor\'s own words and the key in the foot of the floor asked for', () => {
+    const sheet = asked({ floor: 'ground' })
+    expect(sheet.words.notes[0]).toBe('The studio faces the garden.')
+    const key = sheet.nodes.find((node) => node.attrs['data-part'] === 'key')
+    expect(key).toBeDefined()
+    expect(texts(key!.children).length).toBeGreaterThan(0)
+  })
+
+  it('keeps the page at its scale with the key on it', () => {
+    const sheet = asked({ floor: 'ground', scale: 100 })
+    expect(sheet.scale).toBe(100)
+    expect(sheet.drawing.width).toBeGreaterThan(100)
+  })
+})
+
 describe('the vector walker (SHT-6)', () => {
   it('handles every element and attribute the lab\'s buildings are drawn with, in the technical look', () => {
     const dir = resolve(__dirname, '../../../../floorplan/fixtures/rooms')
