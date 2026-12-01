@@ -61,8 +61,7 @@ describe('VEW-106: a swinging leaf says where its hinge is and how it turns', ()
 
   it('says the room on the other face for a door that swings right, and none for a door that does not say', () => {
     expect(leavesOf(glbOf(twoRooms({ swing: 'right' })))[0]!.extras!['gridOpensInto']).toEqual(['hall'])
-    const { swing: _, ...unsaid } = twoRooms({}).openings[0]!
-    const plan = { ...twoRooms({}), openings: [unsaid as Opening] }
+    const plan = twoRooms({ swing: undefined })
     expect(leavesOf(glbOf(plan))[0]!.extras!['gridOpensInto']).toBeUndefined()
   })
 
