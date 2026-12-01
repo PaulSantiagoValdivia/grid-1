@@ -225,7 +225,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-75: two more, a zone and its desks and covers.
   // ARE-92: one more, the outlines' centre.
   // CMD-76: three more, the types that repeat.
-  'packages/cli/src/mcp/outputFields.ts': [468, 'tools'],
+  // CNT-67: three more, a fixture's set-out from the wall faces.
+  'packages/cli/src/mcp/outputFields.ts': [471, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -884,6 +885,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // geometry/tolerances.ts 3), within the ceiling (odd/tasks/CMD-76.md).
     // and CNT-68 4: grid_add_item's shelves and double_sided (mcp/itemTools.ts 4), within the ceiling
     // (odd/tasks/CNT-68.md).
+    // and CNT-67 10: grid_schedule of=setout and grid_view's setout mark (mcp/readTools.ts 5), what
+    // setOutBacksOnto decides (geometry/tolerances.ts 2) and the set-out's output fields
+    // (mcp/outputFields.ts 3), within the ceiling (odd/tasks/CNT-67.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 
