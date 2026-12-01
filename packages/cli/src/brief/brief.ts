@@ -34,7 +34,8 @@
  * A refusal names the place and never repeats the text.
  */
 import path from 'path'
-import { MARK_SOURCES, ROOM_USES, readUse, type MarkSource } from '@ongrid/floorplan/types/floorplan'
+import { MARK_SOURCES, ROOM_USES, readItemKind, readUse, type MarkSource } from '@ongrid/floorplan/types/floorplan'
+import { isItemKind, itemKinds } from '@ongrid/floorplan/geometry'
 import { PathRefused, quoted, type Project } from '../fs/projectFiles'
 import { TextNotDecoded } from '../fs/textEncoding'
 import { NAME_MAX } from '../command/planText'
@@ -98,6 +99,8 @@ export const FIGURES = {
   // CNT-66: the clear floor the person wants at each side and at the foot of every bed (`quantities/bedClear.ts`).
   bed_side_clear: { what: 'bed side clear', most: false, unit: 'm', least: 0, top: 100, site: false, measures: 'the clear floor square out from each side of each bed, over its whole length, as grid_measure what=beds gives it' },
   bed_foot_clear: { what: 'bed foot clear', most: false, unit: 'm', least: 0, top: 100, site: false, measures: 'the clear floor square out from the foot of each bed, over its whole width, as grid_measure what=beds gives it' },
+  // ARE-119: the highest window sill, room by room.
+  window_sill: { what: 'window sill', most: true, unit: 'm', least: 0, top: 100, site: false, measures: 'the sill of every window above its floor' },
 } as const
 export type FigureName = keyof typeof FIGURES
 export const FIGURE_NAMES = Object.keys(FIGURES) as FigureName[]
@@ -112,7 +115,10 @@ export const COUNTED_FIGURES: readonly FigureName[] = ['homes', 'storeys']
 export const EXACT_FIGURES: readonly FigureName[] = ['storeys']
 
 /** ARE-69: the figures measured room by room or door by door, which may be scoped to some rooms, uses, a fact or routes. */
-export const SCOPED_FIGURES: readonly FigureName[] = ['door_width', 'corridor_width', 'turning_circle', 'step', 'ceiling_height', 'bed_side_clear', 'bed_foot_clear']
+export const SCOPED_FIGURES: readonly FigureName[] = ['door_width', 'corridor_width', 'turning_circle', 'step', 'ceiling_height', 'window_sill', 'bed_side_clear', 'bed_foot_clear']
+
+/** ARE-119: the figures a value of 0 is a wish for: no step at a door, no parking, a window down to the floor. */
+const ZERO_FIGURES: readonly FigureName[] = ['step', 'parking_per_home', 'window_sill']
 
 /** ARE-69: a fact of the person's own a wish is for: the rooms carrying it (`department`, `ward`), with this value when given. */
 export interface FactScope {
@@ -179,7 +185,30 @@ export interface RoomWish extends Said {
   readonly withInner: boolean
   /** ARE-69: about this diameter, m: the widest circle the room holds. */
   readonly diameter: number | null
+  /** ARE-119: the fixtures each room holds, or one per so many of its people. */
+  readonly items: readonly ItemWish[]
+  /** ARE-119: a room, by name or id, each room has a door straight into (an outdoor space). */
+  readonly doorTo: string | null
+  /** ARE-119: how many people each room is for. */
+  readonly occupants: number | null
+  /** ARE-119: at least this net area per person in each room, m². */
+  readonly areaPerOccupant: number | null
 }
+
+/** ARE-119: a fixture a room wish asks for, by kind: a count in each room, or one per so many people. */
+export interface ItemWish {
+  /** A kind Grid holds, as the plan reads one (`WC` is a toilet). */
+  readonly kind: string
+  readonly count: number | null
+  readonly atLeast: number | null
+  readonly atMost: number | null
+  /** One of the kind in the whole plan for at most this many of the people the wish's rooms are for. */
+  readonly perOccupants: number | null
+}
+
+/** ARE-119: the most fixtures of one kind a room wish may ask for, and the most people a room may be for. */
+export const ITEMS_MAX = 1000
+export const OCCUPANTS_MAX = 100_000
 
 /** ARE-69: a footprint measured to the outside face of the walls (gross external) or inside them (gross internal). */
 export const FOOTPRINT_MEASURES = ['outside', 'inside'] as const
@@ -378,6 +407,7 @@ const ROOM_KEYS = [
   'name', 'use', 'count', 'count_at_least', 'count_at_most', 'area', 'at_least', 'at_most', 'inside',
   ...SEATING_WHATS.flatMap((what) => [what, `${what}_at_least`, `${what}_at_most`]),
   'total_area', 'total_at_least', 'total_at_most', 'floor', 'fact', 'with_inner', 'diameter',
+  'items', 'door_to', 'occupants', 'area_per_occupant',
   'level', 'source', 'quote',
 ] as const
 
@@ -407,6 +437,37 @@ function usesOf(value: unknown, where: string): string[] {
     const read = readUse(raw)
     if (typeof read !== 'string' || !ROOM_USES.includes(read as never)) throw new BriefRefused(`${where}[${i}] must be one of the room uses`)
     return read
+  })
+}
+
+/** ARE-119: the fixtures a room wish asks for, each `{ "kind": "WC", "count": 3 }` or `{ "kind": "WC", "per_occupants": 10 }`. */
+function itemWishes(value: unknown, where: string): ItemWish[] {
+  return list(value, where).map((raw, i) => {
+    const at = `${where}[${i}]`
+    if (!isObject(raw)) throw new BriefRefused(`${at} must be an object with kind and count, at_least, at_most or per_occupants`)
+    const faults = new Faults()
+    faults.take(() => onlyKeys(raw, ['kind', 'count', 'at_least', 'at_most', 'per_occupants'], at))
+    const kind = faults.take(() => {
+      const read = readItemKind(raw['kind'])
+      if (typeof read !== 'string' || !isItemKind(read)) throw new BriefRefused(`${at}.kind must be a kind of fixture Grid holds: ${itemKinds('fixture').join(', ')}`)
+      return read
+    })
+    const whole = (key: string, least: number, max: number) => faults.take(() => optional(raw, key, (v) => {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < least || v > max) throw new BriefRefused(`${at}.${key} must be a whole number from ${least} to ${max.toLocaleString('en-US')}`)
+      return v
+    }))
+    const count = whole('count', 0, ITEMS_MAX)
+    const atLeast = whole('at_least', 0, ITEMS_MAX)
+    const atMost = whole('at_most', 0, ITEMS_MAX)
+    const perOccupants = whole('per_occupants', 1, OCCUPANTS_MAX)
+    faults.take(() => {
+      const counted = count !== null || atLeast !== null || atMost !== null
+      if (counted === (perOccupants !== null)) throw new BriefRefused(`${at} gives count, at_least or at_most, how many in each room, or per_occupants, one for so many people: one of the two`)
+      if (count !== null && (atLeast !== null || atMost !== null)) throw new BriefRefused(`${at} gives count, exactly how many, or at_least and at_most: not both`)
+      if (atLeast !== null && atMost !== null && atLeast > atMost) throw new BriefRefused(`${at}.at_least is more than its at_most`)
+    })
+    faults.done()
+    return { kind: kind!, count, atLeast, atMost, perOccupants }
   })
 }
 
@@ -483,8 +544,17 @@ function roomWish(raw: unknown, where: string): RoomWish {
     return value
   })) ?? false
   const diameter = faults.take(() => optional(raw, 'diameter', (value) => size(value, `${where}.diameter`, 'm', 10_000)))
+  // ARE-119: the fixtures, a door to a named room, and the people each room is for.
+  const items = faults.take(() => itemWishes(raw['items'], `${where}.items`)) ?? []
+  const doorTo = faults.take(() => optional(raw, 'door_to', (value) => words(value, `${where}.door_to`, NAME_MAX)))
+  const occupants = whole('occupants', OCCUPANTS_MAX)
+  const areaPerOccupant = faults.take(() => optional(raw, 'area_per_occupant', (value) => size(value, `${where}.area_per_occupant`, 'm²', 10_000)))
+  check(() => {
+    if (occupants === 0) throw new BriefRefused(`${where}.occupants must be a whole number from 1 to ${OCCUPANTS_MAX.toLocaleString('en-US')}`)
+    if (occupants === null && (areaPerOccupant !== null || items.some((item) => item.perOccupants !== null))) throw new BriefRefused(`${where} gives area_per_occupant or an item per_occupants, so it gives occupants, how many people each room is for`)
+  })
   const saying = said(raw, where, LEVELS, faults)
-  return { name, use, count, countAtLeast, countAtMost, area, atLeast, atMost, inside, seats, desks, covers, totalArea, totalAtLeast, totalAtMost, floor, fact, withInner, diameter, ...saying }
+  return { name, use, count, countAtLeast, countAtMost, area, atLeast, atMost, inside, seats, desks, covers, totalArea, totalAtLeast, totalAtMost, floor, fact, withInner, diameter, items, doorTo, occupants, areaPerOccupant, ...saying }
 }
 
 function footprintWish(raw: unknown): FootprintWish {
@@ -578,7 +648,7 @@ function figureWishes(raw: unknown): FigureWish[] {
     faults.take(() => {
       if ((isSeatingFigure(figure) || COUNTED_FIGURES.includes(figure)) && (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > top)) throw new BriefRefused(`${where}.value must be a whole number of ${unit} from 1 to ${top.toLocaleString('en-US')}`)
       // A step may be none at all, no sill, and so may the parking a home needs.
-      const zero = figure === 'step' || figure === 'parking_per_home'
+      const zero = ZERO_FIGURES.includes(figure)
       if (typeof v !== 'number' || !Number.isFinite(v) || v < least || v > top || (v === least && !zero)) {
         const of = unit === 'm' ? 'a number of metres' : unit === '%' ? 'a percentage of the plot' : unit === '' ? 'a ratio, the floor area over the plot area,' : `a number of ${unit}`
         throw new BriefRefused(`${where}.value must be ${of}${zero ? ` from ${least}` : ` above ${least}`} to ${top.toLocaleString('en-US')}`)
@@ -785,6 +855,8 @@ export function briefJson(brief: Brief): Record<string, unknown> {
       })),
       ...some('total_area', w.totalArea), ...some('total_at_least', w.totalAtLeast), ...some('total_at_most', w.totalAtMost),
       ...some('floor', w.floor), ...some('fact', w.fact === null ? null : factJson(w.fact)), ...(w.withInner ? { with_inner: true } : {}), ...some('diameter', w.diameter),
+      ...(w.items.length > 0 ? { items: w.items.map((i) => ({ kind: i.kind, ...some('count', i.count), ...some('at_least', i.atLeast), ...some('at_most', i.atMost), ...some('per_occupants', i.perOccupants) })) } : {}),
+      ...some('door_to', w.doorTo), ...some('occupants', w.occupants), ...some('area_per_occupant', w.areaPerOccupant),
       ...s(w),
     }))
   }

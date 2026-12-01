@@ -43,7 +43,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-66: four more, the bed side and bed foot figures' names and measures.
   // ARE-98: one more, the refusal of a reach wish that is no object.
   // ARE-106: three more, the in-line wish's refusals.
-  'packages/cli/src/brief/brief.ts': [90, 'agent'],
+  // ARE-119: nine more, the refusals of a room's fixtures, its door, its people and their ratios.
+  'packages/cli/src/brief/brief.ts': [99, 'agent'],
   'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
@@ -243,7 +244,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-66: two more, what the bed side and bed foot figures' values are.
   // ARE-98: three more, the reach wish's fields.
   // ARE-106: one more, the in-line wish's openings.
-  'packages/cli/src/mcp/briefTool.ts': [95, 'tools'],
+  // ARE-119: ten more, the schema of a room's fixtures, door to a room, people and the window sill.
+  'packages/cli/src/mcp/briefTool.ts': [105, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
   'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
