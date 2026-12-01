@@ -898,6 +898,17 @@ camera record and meets the nearest wall, door or window in its wall, or room fl
 Dragging the 3D picture turns the camera and the wheel moves it nearer or further; both are
 written as `camera`.
 
+VEW-110: where the page has WebGL it draws the model itself, from the model `grid_preview_sync`
+sends it once (`model: true`), so the 3D view answers at once: drag to turn it, the wheel to zoom,
+right-drag (or ctrl-drag) to move it across, and **Walk** to stand in it at eye height (1.6 m, as
+`grid_describe length=walk` stands) and walk with the arrow keys or W, A, S and D, dragging to
+look round. The floor list cuts the model at a floor, showing it and those under it with its roof
+left off, as `grid_view`'s `cut` does; **All floors** at its head shows the whole building. A click
+on the model selects the part it meets by its plan id, the id the 2D drawing selects by, at once,
+with no ray worked out on the server. The camera the person leaves it at is written as `camera` on
+release, as before, so `grid_preview` reads where they looked. Without WebGL the page shows the
+stills as before.
+
 `grid_preview_sync` is the page's call (`_meta.ui.visibility` `app`). It takes `plan`, `since`
 (the revision the page has), `look` (`working` or `dark`), and what the person did: `floor`,
 `view`, `select` (an id), `clear`, `pick` (`x` and `y` on the 3D picture, 0 to 1 from its
@@ -906,7 +917,54 @@ record's revision), `planFile`, `record`, `selected` and `picked`; when the draw
 `floors`, `parts` and `drawing` (2d: `svg` and each part's `box` in the SVG's frame; 3d: its
 `camera`) with the picture as a PNG; when only the record changed, `drawing` is null; when
 nothing changed, `changed` is false. Where the canvas a PNG needs is not installed, both tools
-say so and still move the preview.
+say so and still move the preview. With `model: true` (VEW-110) a 3d drawing is instead its
+`camera`, `eyeHeight` and `model`, and no PNG: the floors lowest first (`id`, `name`, `elevation`
+and `shows`, the floors a cut there shows) and the parts, each with `id` (the plan's, or a floor's
+for its slab, roof and parapet, or null for the site), `kind`, `floor`, `material` (a place in
+`materials`, each a `colour` and an `opacity`), `points` (x, y and z in whole millimetres, Z up,
+each floor at its height) and `faces` (three points' places per triangle). Its revision leaves
+the camera, the floor and the look out, so turning the model draws nothing again, and the answer
+carries the record's `camera` at the top.
+
+### Hosting the preview page yourself
+
+Read this when you build a host, or an app that is not one, and want Grid's preview in it without
+reading the MCP Apps standard. The page is the resource `ui://grid/preview`
+(`resources/read`; its `text` is the whole page, which loads nothing). Put it in an `iframe`
+(`srcdoc`) and answer what it posts to its parent, each a JSON-RPC 2.0 message:
+
+| The page sends | What it is | Answer |
+|---|---|---|
+| `ui/initialize` | Its first request, with `protocolVersion` and `appInfo` | `{ protocolVersion, hostInfo, hostCapabilities: {}, hostContext: { theme: 'light' or 'dark' } }` |
+| `ui/notifications/initialized` | It is ready | nothing |
+| `ui/notifications/size-changed` | The `width` and `height` it would like | nothing; size the frame if you can |
+| `tools/call` | `grid_preview_sync` and its arguments, every 1.5 s and on each thing the person does | the tool server's `result` for the same call, as it is |
+| `ui/update-model-context` | What the person selected, in a sentence (`content`) and as data (`structuredContent`: `selected`, `selection`) | `{}`; give the sentence to the agent's next turn |
+
+It reads from its parent `ui/notifications/tool-input` (`arguments.plan`, the plan to show),
+`ui/notifications/tool-result`, `ui/notifications/host-context-changed` (`theme`),
+`ui/resource-teardown` (it stops, and answers `{}`) and `ping` (it answers `{}`). A message from
+anything but its parent window is not read. A bridge to any MCP client is a few lines:
+
+```js
+const frame = document.querySelector('iframe')
+frame.srcdoc = (await client.readResource({ uri: 'ui://grid/preview' })).contents[0].text
+window.addEventListener('message', async (event) => {
+  if (event.source !== frame.contentWindow) return
+  const { id, method, params } = event.data ?? {}
+  const answer = (result) => frame.contentWindow.postMessage({ jsonrpc: '2.0', id, result }, '*')
+  if (method === 'ui/initialize') answer({ protocolVersion: params.protocolVersion, hostInfo: { name: 'my-host', version: '1' }, hostCapabilities: {}, hostContext: { theme: 'light' } })
+  else if (method === 'tools/call') answer(await client.callTool(params))
+  else if (method === 'ui/update-model-context') { remember(params.content[0].text); answer({}) }
+  else if (method === 'ping') answer({})
+})
+// Once it has started, name the plan it shows.
+frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { plan: 'plan.json' } } }, '*')
+```
+
+`client` is your MCP client connected to `grid mcp`, and `remember` whatever passes a line to the
+agent. With no host at all, `grid preview` serves the same page on 127.0.0.1, and the library's
+`planViewer` writes a page that needs no server ([from-code.md](from-code.md#grids-viewer-in-your-own-page)).
 
 Which hosts show an MCP App from a local tool server is not settled here: Grid follows the
 MCP Apps standard of 2026-01-26 and has been tried against a stand-in host, not a real one.

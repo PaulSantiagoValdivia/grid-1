@@ -275,6 +275,10 @@ Notes for agents and people changing this repository.
   Page and agent share one record beside the plan, `<plan>.preview.json` (`src/preview/record.ts`):
   what is shown, the camera, what the person selected, the ids picked out and the room framed. A
   click on the 3D picture is met in the core (`pickInModel`, `geometry/pick.ts`).
+  VEW-110: with WebGL the page draws the 3D itself (`page/live3d.ts`, a renderer of its own, no
+  Three) from the core's `liveModel` (`geometry/export/live.ts`, the export meshes by plan id),
+  sent once by `grid_preview_sync` with `model: true`; the library's `planViewer`
+  (`packages/cli/src/api/viewer.ts`) writes the same page whole for a developer to embed.
 - The library (CMD-73, `packages/cli/src/api/`): `import { compileRooms, checkPlan } from 'ongrid'`,
   each call in memory with no project folder (`loadPlanText` given no project) and a refusal
   returned as its error record. A change runs `writeChange`'s steps without the file
