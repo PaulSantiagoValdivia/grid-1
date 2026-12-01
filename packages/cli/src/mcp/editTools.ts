@@ -182,7 +182,7 @@ const addRoomTool: GridTool = {
     door_width: { type: 'number', length: true, description: 'A door in the far side, to the outside, centred, in metres. Not with outdoor.', examples: [2.2], minimum: 0, maximum: limit('openingWidest') },
     outdoor: { type: 'string', enum: OUTDOOR_KINDS, description: 'Outdoor space of this kind: a veranda is porch, a patio terrace.', examples: ['porch', 'terrace'] },
     roofed: { type: 'string', enum: ['yes', 'no'], description: 'With outdoor: yes if roofed. Left out, a porch or carport is roofed, other kinds not.', examples: ['yes', 'no'] },
-    edge: { type: 'string', enum: OUTDOOR_EDGES, description: 'With outdoor: its far sides. open (the default), railing (give railing_height) or posts (open, with square columns).', examples: ['posts', 'railing'] },
+    edge: { type: 'string', enum: OUTDOOR_EDGES, description: 'With outdoor: its far sides. open by default, railing (give railing_height) or posts (open, with square columns).', examples: ['posts', 'railing'] },
     railing_height: { type: 'number', length: true, description: 'With edge railing: its height. In metres.', examples: [1], minimum: 0.1, maximum: 3 },
     correction: CORRECTION_ARG,
     out: OUT_ARG,
