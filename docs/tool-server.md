@@ -1410,6 +1410,44 @@ the plan states no depth, retaining wall or dig. It takes no other argument. A p
 below the ground says so. `grid describe` says the same depth on each such floor's line (for an
 agent, `below-ground 3.2`, or `0-2.1` on a slope).
 
+## Two zones kept apart except through a named room
+
+Read this when the person asks whether a dirty side and a clean side (a decontamination lobby, an
+airlock, a gowning room, a sterile core) are kept apart, or which doors join two zones.
+`grid_measure` with `what=separation` (ARE-103), `from` and `to` two zones and `through` the room
+or rooms every way between them must pass, answers in one call:
+
+```json
+{ "what": "separation", "from": "dirty", "to": "clean", "through": ["decon"] }
+```
+
+A room is in a zone by its fact `zone`: `facts zone=dirty` on its rooms text line, or
+`grid_set_facts` with `{"zone": "dirty"}`. `from` and `to` match the zone with its capitals,
+spaces, dashes and underscores folded, so `clean-zone` finds `Clean zone`. A zone no room is in
+is refused with the zones the plan has. The answer gives:
+
+- every door, doorless opening and open side between a room of the one zone and a room of the
+  other, and the way it is passed (`passed`: `both`, `forward` from the first zone to the
+  second, or `back`);
+- `kept`: true when no way from a room of the first zone reaches a room of the second without
+  entering `through`; this is a search over every room, never cut short. When it is true and
+  `joined` is false, no way leads from the one zone to the other at all, through `through` or not,
+  and the answer says so instead of calling them kept apart;
+- `ways`: when they are not kept apart, the ways round, fewest doors first, at most twenty, each
+  from the last room of the first zone it leaves to the first room of the second it enters,
+  never back through the first zone, with `found` how many there are (`cut` when the search for
+  them stopped at its own bound, and `found` is then the least there are).
+
+The ways are the route's: doors, doorless openings and open sides on each floor (a window is
+none), the doors out on a floor that does not stand above the ground, with outside one place, so
+a way out of one door and in by another is a way between the zones, and the stairs and lifts
+between floors. A door with the fact `one way`, the id of the room it is passed into (`outside`
+for a door out, set with `grid_set_facts`), is passed in that direction only; a value naming
+neither place beside the door is said, and the door read as passed both ways. A doorway an item
+stands in is still a way, and the answer names the item. The measure is one way round: ask again
+with `from` and `to` swapped for the way back. Grid applies no rule and does not say whether the
+separation is enough.
+
 ## Vehicle lanes: length, vehicles held and the way along them
 
 Read this when the person plans a ferry's marshalling yard, a lorry park, a drive-through or any
