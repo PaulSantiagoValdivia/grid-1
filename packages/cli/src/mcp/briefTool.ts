@@ -9,6 +9,7 @@
  */
 import { ROOM_USES } from '@ongrid/floorplan/types/floorplan'
 import { BriefRefused, REACH_MAX, SEATING_MAX, SEATING_WHATS, FIGURE_NAMES, FIGURES, FIGURES_HEADING, FOOTPRINT_MEASURES, RATIO_MEASURES, SCOPED_FIGURES, type FigureName, LEVELS, changeBrief, briefJson, parseBriefLines, QUOTE_MAX, briefFileOf, readBrief, SOURCES, writeBrief, type Brief, type BriefChange, type BriefParts, type RefusedLine } from '../brief/brief'
+import { BriefRefused, SEATING_MAX, SEATING_WHATS, FIGURE_NAMES, FIGURES, FIGURES_HEADING, FOOTPRINT_MEASURES, HEIGHT_DATUMS, DATUM_LEVEL_TOP, RATIO_MEASURES, SCOPED_FIGURES, type FigureName, LEVELS, changeBrief, briefJson, parseBriefLines, QUOTE_MAX, briefFileOf, readBrief, SOURCES, writeBrief, type Brief, type BriefChange, type BriefParts, type RefusedLine } from '../brief/brief'
 import { briefLines, briefText, MAT } from '../brief/lines'
 import { DOOR_MEASURES } from '../quantities/doorWidth'
 import { PEOPLE_SCHEMA } from './lettableArgs'
@@ -144,6 +145,14 @@ const BRIEF_SCHEMA = {
             routes: ROUTES,
           } : {}),
           ...(figure === 'door_width' ? { measure: { type: 'string', enum: DOOR_MEASURES, description: 'The width the figure is for: clear (what the open door leaves, leaf by leaf), leaf (the leaf it opens by) or hole (the hole in the wall). Left out, clear.' } } : {}),
+          // ARE-100: what a height limit is measured from.
+          ...(figure === 'building_height' ? { datum: {
+            type: 'object',
+            description: 'What the height is measured from, kept apart from the site\'s ground: ground (each building\'s own ground, as when left out), level (a level you state), road (the road crown, at a level you state) or grade (the average of the finished ground round each building, as the plan states it). A level is metres from the plan\'s 0, the ground floor\'s floor level. Every building is measured against the limit on its own.',
+            properties: { from: { type: 'string', enum: HEIGHT_DATUMS }, level: { type: 'number', minimum: -DATUM_LEVEL_TOP, maximum: DATUM_LEVEL_TOP } },
+            required: ['from'],
+            additionalProperties: false,
+          } } : {}),
           ...(figure === 'floor_area_ratio' ? { measure: { type: 'string', enum: RATIO_MEASURES, description: 'The gross measure the ratio is set by. Left out, the usual one for the plan\'s place, else gross external, said as assumed.' } } : {}),
           level: { type: 'string', enum: ['must', 'should'] },
           source: SAID.source,

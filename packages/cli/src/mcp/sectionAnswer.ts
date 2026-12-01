@@ -13,7 +13,8 @@ import { ENGLISH_WORDS } from '@ongrid/viewer/src/picture/words'
 import { checkPaperFits } from './paperScale'
 import { drawingLook, type LookName } from '../draw/viewNames'
 import { m, type Answer } from './toolkit'
-import type { Display } from '@ongrid/floorplan/types/units'
+import { METRES, type Display } from '@ongrid/floorplan/types/units'
+import { limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
 import { DEFAULT_LANGUAGE, say, type Language } from '@ongrid/floorplan/messages'
 
 const q = (text: string): string => JSON.stringify(text)
@@ -40,12 +41,12 @@ function chainLines(chains: readonly SectionChain[]): string[] {
 }
 
 /** MSG-11: the picture's own words are in `language`; the answer's text stays the tool's English, as a facade's does. */
-export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: LookName, language?: Language, display?: Display, size?: PictureSize, dimensions = true): Promise<Answer & { readonly image: NonNullable<Answer['image']>; readonly picture: { readonly svg?: () => string; readonly bounds: null; readonly pixelToMetres?: PixelTransform } }> {
+export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: LookName, language?: Language, display?: Display, size?: PictureSize, dimensions = true, limits: readonly HeightLimitLine[] = []): Promise<Answer & { readonly image: NonNullable<Answer['image']>; readonly picture: { readonly svg?: () => string; readonly bounds: null; readonly pixelToMetres?: PixelTransform } }> {
   const look = asked === drawingLook(asked) ? asked : `${drawingLook(asked)} (asked as ${asked})`
   // VEW-92: refused before it is drawn when it would be too large at the paper scale asked.
   const paper = size?.paperScale
-  if (paper !== undefined) checkPaperFits(paper, (scale) => sectionPaperPixels(plan, line, scale, { ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), dimensions }), size?.scale)
-  const view = await sectionView(plan, line, asked, language, display, size, dimensions)
+  if (paper !== undefined) checkPaperFits(paper, (scale) => sectionPaperPixels(plan, line, scale, { ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), dimensions, limits }), size?.scale)
+  const view = await sectionView(plan, line, asked, language, display, size, dimensions, limits)
   const { section, chains } = view
   const walls = section.parts.filter((p) => p.kind === 'wall').length
   const stairs = section.parts.filter((p) => p.kind === 'stair').length
@@ -61,6 +62,8 @@ export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: L
     `Levels: ${section.levels.map((l) => `${q(l.name || l.floor)} ${levelText(l.level, display)}${l.source === 'worked-out' ? ' (worked out)' : ''}`).join(', ')}${section.roofs.length === 0 ? '' : `; roof ${section.roofs.map((r) => levelText(r.level, display)).join(', ')}`}; ground ${section.ground.profile !== undefined ? profileWords(section, display) : section.ground.fall === undefined ? levelText(section.ground.level, display) : `from ${levelText(section.ground.fall.at, display)} to ${levelText(section.ground.fall.at + section.ground.fall.perMetre * section.length, display)} along the line, on the slope the site states`}${section.ground.stated ? '' : ' (not stated)'}.`,
     ...(section.rooms.length === 0 ? [] : [`Rooms cut, floor to ceiling: ${section.rooms.map((r) => `${q(r.name || r.room)} ${m(r.height)} m${r.heightStated ? '' : ' (not stated)'}`).join(', ')}.`]),
     ...chainLines(chains),
+    // ARE-100: the person's height limit, drawn dashed.
+    ...limitDrawnText(limits, display ?? METRES),
     ...(section.assumed.length === 0 ? [] : ['Taken by Grid, not stated in the plan (dashed on the drawing where marked so, and listed under it):', ...section.assumed.map((a) => `  ${a.hatched ? 'dashed' : 'listed'}: ${a.words}${a.kind === 'ground' ? ` ${say(DEFAULT_LANGUAGE, 'site.ground.how')}` : ''}`)]),
   ]
   return {
@@ -81,6 +84,8 @@ export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: L
         assumed: section.assumed.map((a) => ({ kind: a.kind, ids: a.ids, words: a.words, hatched: a.hatched })),
         // VEW-89: the chains drawn, each figure from and to (a level up the side, an x along the cut) with what each end is at.
         openings: section.openings,
+        // ARE-100: the person's height limit lines drawn, each its level, words and the floors it is over.
+        heightLimits: limits,
         dimensions: chains.map((c) => ({ kind: c.kind, axis: c.axis, figures: c.dimensions.map((d) => (c.axis === 'vertical' ? { value: d.value, from: d.from.y, to: d.to.y, ends: d.ends } : { value: d.value, from: d.from.x, to: d.to.x, ends: d.ends })) })),
       },
     },

@@ -97,6 +97,7 @@ import { WORK_RULE, workAnswer } from '../quantities/work'
 import { DEPTH_RULE, depthAnswer } from '../quantities/depth'
 import { localAreaData, localAreaLines, localAreas } from '../quantities/localAreas'
 import { LIMITS_RULE, massingLines, siteLimits, storeysText } from '../quantities/limits'
+import { heightLimitLines, heightLimitRows, limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
 import { figureOf, roomIndicators, USE_RULE, wideRoute, wideRouteLines } from '../quantities/use'
 import { ACCESS_RULE, accessAnswer } from '../quantities/access'
 import { activityLines, activityZones, zoneData, zoneFindings } from '../quantities/activity'
@@ -3174,7 +3175,7 @@ function peopleLook(look: ReturnType<typeof pictureLook>): string | null {
   return null
 }
 
-async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, language: Language = 'en', display?: Display, size?: PictureSize): Promise<ViewAnswer> {
+async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, language: Language = 'en', display?: Display, size?: PictureSize, limits: readonly HeightLimitLine[] = []): Promise<ViewAnswer> {
   if (args['side'] === undefined) throw new ToolRefusal(`kind=facade needs side: the side of the drawing to draw, one of ${FACADE_SIDES.join(', ')} (north is the top of the drawing).`)
   const side = args['side'] as FacadeSide
   const asked = (args['look'] as LookName | undefined) ?? 'working'
@@ -3183,8 +3184,9 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
   const { elevationTitle } = await import('@ongrid/viewer/src/picture/sideTitle')
   const { ENGLISH_WORDS } = await import('@ongrid/viewer/src/picture/words')
   // VEW-92: refused before it is drawn when it would be too large at the paper scale asked.
-  if (size?.paperScale !== undefined) checkPaperFits(size.paperScale, (scale) => facadePaperPixels(plan, side, scale), size.scale)
-  const view = await facadeView(plan, { side, look: asked, language, ...(display ? { display } : {}), ...(size === undefined ? {} : { size }) })
+  if (size?.paperScale !== undefined) checkPaperFits(size.paperScale, (scale) => facadePaperPixels(plan, side, scale, limits), size.scale)
+  // ARE-100: the person's height limit from the brief, drawn dashed over the buildings it is for.
+  const view = await facadeView(plan, { side, look: asked, language, ...(display ? { display } : {}), ...(size === undefined ? {} : { size }), limits })
   const { facade } = view
   const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
   const units = display ?? displayFor(undefined, undefined, plan, language)
@@ -3214,6 +3216,7 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
         facadeRoofLine(plan),
         // VEW-95: what the plan states and this drawing leaves out, so the picture is not called complete.
         ...leftOut.map((entry) => entry.words),
+        ...limitDrawnText(limits, units),
         'The ground is the heaviest line, the outline against the sky the next; faces set back from the front are drawn lighter. Look at the picture before you describe it.',
       ]
   const data = {
@@ -3237,9 +3240,22 @@ async function facadeAnswer(plan: FloorPlan, args: Record<string, unknown>, lang
       extent: facade.extent,
       // VEW-95: the stated parts it does not draw.
       leftOut: leftOut.map((entry) => ({ kind: entry.kind, ids: entry.ids, words: entry.words })),
+      // ARE-100: the person's height limit lines drawn, each its level, words and the floors it is over.
+      heightLimits: limits,
     },
   }
   return { text: lines.join('\n'), data, image: { data: view.png, mimeType: 'image/png' }, picture: { svg: view.svg, bounds: null, pixelToMetres: view.pixelToMetres } }
+}
+
+/** ARE-100: the person's height limit in the brief beside the plan, as the lines an elevation or a section draws; none without one, or when the brief cannot be read. */
+function briefHeightLimitLines(project: Parameters<typeof readBrief>[0], planFile: string, plan: FloorPlan, display: Display): HeightLimitLine[] {
+  let wish
+  try {
+    wish = readBrief(project, planFile).brief?.figures.find((f) => f.figure === 'building_height')
+  } catch {
+    return []
+  }
+  return wish === undefined ? [] : heightLimitLines(heightLimitRows(plan, wish, display), display)
 }
 
 /** VEW-62: what a view hands back besides the answer: its SVG, made when asked for, and the plan's metres the picture covers. */
@@ -3426,7 +3442,7 @@ const viewTool: GridTool = {
 
 async function drawView(args: Record<string, unknown>, context: ToolContext, size?: PictureSize): Promise<ViewAnswer> {
   {
-    const { project, loaded: asRead } = readPlan(context, args['plan'])
+    const { project, loaded: asRead, file: planFile } = readPlan(context, args['plan'])
     // ARE-75: the building in the state asked, or the demolition or proposed plan, and the state its measures read.
     const { drawn: read, measured } = viewLoadedFor(asRead, args['state'])
     // MSG-11: the drawing's own words in the language asked for, else the plan's own. MSG-22: the
@@ -3461,7 +3477,9 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const inTongue = { language }
     // VEW-20: a section or a facade writes its levels in the units asked for, else the plan's display.
     const levelDisplay = args['units'] === undefined && args['decimal'] === undefined ? undefined : displayFor(args['units'], args['decimal'], plan, language)
-    if (kind === 'facade') return facadeAnswer(plan, args, language, levelDisplay, size)
+    // ARE-100: an elevation or a section draws the person's height limit from the brief beside the plan.
+    const limits = kind === 'facade' || kind === 'section' ? briefHeightLimitLines(project, planFile, plan, levelDisplay ?? displayFor(undefined, undefined, plan, language)) : []
+    if (kind === 'facade') return facadeAnswer(plan, args, language, levelDisplay, size, limits)
     // VEW-85: the site plan: the plot and every building on it. Loaded only for a site plan.
     if (kind === 'site') {
       const { siteAnswer } = await import('./siteAnswer')
@@ -3473,7 +3491,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const line = asToolArg(() => sectionLineOf(cut.from, cut.to, towardOf(args['toward'] as string | undefined, 'toward'), 'cut'))
       // Loaded only for a section: the drawing and the words that go with it.
       const { sectionAnswer } = await import('./sectionAnswer')
-      return sectionAnswer(plan, line, (args['look'] as LookName | undefined) ?? 'technical', language, levelDisplay, size, args['dimensions'] !== false)
+      return sectionAnswer(plan, line, (args['look'] as LookName | undefined) ?? 'technical', language, levelDisplay, size, args['dimensions'] !== false, limits)
     }
     // LVL-9: the marks for the plan's other drawings; cut and toward only for a section's line on it.
     const markWords = args['marks'] === undefined ? null : asToolArg(() => readMarks(args['marks'] as string[], 'marks'))

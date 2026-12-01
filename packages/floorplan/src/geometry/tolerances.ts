@@ -2282,6 +2282,13 @@ export const TOLERANCES = {
     decides: 'The bearing taken at each end of a lintel over a new opening cut through a wall that stays, when the work is costed: the plan holds no lintels, so the line is marked assumed (ARE-71).',
     basis: own
   },
+  gradeStep: {
+    kind: 'limit',
+    value: 0.5,
+    unit: 'm',
+    decides: 'How far apart the ground is read along each outside face of a building when a height limit is measured from the average finished ground round it; a face shorter than this is read at its middle (ARE-100).',
+    basis: own
+  },
 
   // ── Arithmetic: rounding noise, not adjustable ────────────────────────────────────────────
   noLength: {
