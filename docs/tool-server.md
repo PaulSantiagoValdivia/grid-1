@@ -1006,6 +1006,43 @@ the one over it, the ride left out, and the answer says so. A lift is never part
 A route between two rooms of one floor keeps to that floor, and a body or trolley is not set
 against a way up or down (`through` is null).
 
+### A route on the free floor
+
+ARE-99: `grid_measure what=route walk="free floor"` walks one floor on the floor that is free,
+for a robot's path, an evacuation line round the racks or a walk across an open-plan hall. The
+default route (`walk` left out, or `rooms`) is unchanged.
+
+- Ends: `from` (or `room`) a room, a door or an opening, or the point `x`, `y`; `to` a room, a
+  door or an opening, `outside`, or the point `to_x`, `to_y`. A room's end is the middle of the
+  widest circle its floor holds clear of its fixtures; a door's is the middle of its hole.
+- In the way: the fixtures that take floor (racks, counters, beds), the columns, and every wall
+  standing in a room without being one of its sides, cut round its own openings. A wall across a
+  room is crossed only by its doorways. Each is kept half the body's width clear of (`width`,
+  else Grid's own `passableWidth`, 0.4 m); a doorway narrower than the body is not used. Rooms
+  joined by an open side are one floor, crossed anywhere along the side.
+- The shortest line: one search over every corner a line can turn at and every doorway's middle,
+  so `to=outside` takes the nearest way out by the walk, however many rooms it passes, and lists
+  the others with their own shortest walks (`others`).
+- `step_limit` (metres): a doorway whose sill or change of floor level is higher is not used.
+  Every doorway left out is in `unused` with why (`step`, `narrow`, `blocked`).
+- The answer: `length`, `path` (the line walked, every corner), `legs` (each room's share),
+  `through` (through the walls), `doorways` in order, `steps` (`kind` sill or level, `at`,
+  `height`, `up`), `around` (what it turned round), `exit` and `others` to outside, `clearance`.
+  A walk that cannot be made answers `found: false` with `why`.
+- It keeps to one floor; a route that needs a stair is answered by the default route.
+
+`along_walls` (metres) with a `room` and no `to` walks the room round its walls at that offset,
+kept as far from its fixtures and columns: `loops`, each with its corners (`path`) and `length`,
+longest first; a room narrower than twice the offset somewhere is walked in pieces.
+
+`grid_measure what=graph` (with `floor`, one floor) gives every room (`rooms`: `id`, `name`,
+`use`, `floor`, `middle`), every door, doorless opening and open side between two rooms or to the
+outside (`doorways`: `via`, `type`, `floor`, `rooms`, `width`, `sill`, `step`, `blockedBy`) and
+every stair and lift between floors (`joins`) in one call, as the way-out check reads them.
+
+`grid_view kind=plan route=[from, to]` draws that free-floor walk on its floor as a route line
+with an arrow at its end, and picks out the doorways it passes.
+
 `grid_describe length=walk` is the long form of the description: the plan walked room by room.
 Each floor starts at its way in: the front door the plan names, else the widest door from outside
 into a corridor, else the widest door from outside; a floor with no door from outside starts in

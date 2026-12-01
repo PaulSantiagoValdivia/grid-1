@@ -1195,6 +1195,26 @@ export const TOLERANCES = {
       'is found to within about this much.',
     basis: own
   },
+  // ARE-99: a route walked on the free floor.
+  walkProbe: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'How far to each side of a walked line Grid looks for what is in the way: a line with a fixture, ' +
+      'a column or a wall within this on both sides runs through it, or along the seam where two meet, ' +
+      'and is not walked.',
+    basis: own
+  },
+  walkSampleStep: {
+    kind: 'tolerance',
+    value: 0.5,
+    unit: 'm',
+    decides:
+      'The step along a walked line at which Grid checks that it keeps to the floor, besides checking ' +
+      'that it crosses no side of a room or of anything in the way.',
+    basis: own
+  },
   // ARE-25: a corridor's width from end to end.
   corridorRasterAcross: {
     kind: 'limit',

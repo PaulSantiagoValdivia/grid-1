@@ -215,6 +215,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-75: kind=eye's camera: where it stands and looks, its lens, tilt and perspective, and their refusals.
   // CNT-58: two more, toward by the compass once north is stated, or the drawing's top with none.
   'packages/cli/src/mcp/eyeAnswer.ts': [27, 'tools'],
+  // ARE-99: the free-floor route's, the walk along the walls' and the map of the ways' arguments and answers.
+  'packages/cli/src/mcp/freeWalkAnswer.ts': [49, 'tools'],
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
   // CMD-71: nine more, the fields of the free wall and of a change of use.
   // VEW-96: one more, the preview's selection.
@@ -474,6 +476,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/facing.ts': [28, 'notYet'],
   // ARE-14: the free floor rule is one of the area measures now, in the message files.
   'packages/cli/src/quantities/fixtures.ts': [1, 'notYet'],
+  // ARE-99: where a free-floor walk starts and ends, and why there is none, as data.
+  'packages/cli/src/quantities/freeWalk.ts': [8, 'notYet'],
   // ARE-68: the refusals of a figure for who the building is for, in the call and the brief.
   'packages/cli/src/quantities/lettable.ts': [6, 'agent'],
   // MSG-34: two fewer, the storeys line in the message files.
@@ -605,7 +609,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-71: four more, what seatAtTable decides.
   // CNT-67: two more, what setOutBacksOnto decides.
   // ARE-98: one more, routeTableMost.
-  'packages/floorplan/src/geometry/tolerances.ts': [531, 'developer'],
+  // ARE-99: five more, what walkProbe and walkSampleStep decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [536, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -905,6 +910,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and CNT-67 10: grid_schedule of=setout and grid_view's setout mark (mcp/readTools.ts 5), what
     // setOutBacksOnto decides (geometry/tolerances.ts 2) and the set-out's output fields
     // (mcp/outputFields.ts 3), within the ceiling (odd/tasks/CNT-67.md).
+    // and ARE-99 8: where a free-floor walk starts and ends and why there is none (quantities/freeWalk.ts 8),
+    // within the ceiling (odd/tasks/ARE-99.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 
