@@ -304,7 +304,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-81: eight more, the phases topic.
   // LVL-29: one more, the brise-soleil line in the roofs example.
   // WRT-94: twelve more, the topic of homes on several floors.
-  'packages/cli/src/mcp/roomsGrammar.ts': [150, 'tools'],
+  // WRT-95: fourteen more, the topic of units inside units.
+  'packages/cli/src/mcp/roomsGrammar.ts': [164, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
