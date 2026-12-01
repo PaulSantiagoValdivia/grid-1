@@ -125,6 +125,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   currency: 'The currency of the amounts, as a three-letter code.',
   curves: LIST('curved walls or sides, each with its radius in metres and sweep in degrees'),
   cut: 'The line of a section, in words.',
+  datums: 'The site datums the plan now states, each with its kind, level and name, and every floor set against them; null when there are none.',
   default: 'True when this is the default.',
   defaultPlan: 'The plan file used when none is named.',
   defaultPlanThere: 'True when the default plan file exists.',
