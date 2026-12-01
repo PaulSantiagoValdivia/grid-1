@@ -20,6 +20,7 @@ import type { SiteBlock, SiteBlockKind } from '../siteScene'
 import type { SceneColumn, SceneItem, SceneOpening, SceneSlab, SceneSolid, SceneStair, SceneWall, Vec3, WallBasis, WallElevation } from '../scene3d'
 import type { OpeningPartKind } from '../openingParts'
 import type { WalkablePatch } from '../walkable'
+import type { SceneBay, SceneRamp } from '../parkingSolids'
 import { alongFace } from '../scene3d'
 import { triangulate } from '../triangulate'
 import { planeAt } from '../roofs'
@@ -43,6 +44,9 @@ export const MESH_MATERIALS = [
   { name: 'stair', colour: [0.7, 0.7, 0.68], opacity: 1 },
   { name: 'column', colour: [0.75, 0.75, 0.73], opacity: 1 },
   { name: 'item', colour: [0.9, 0.9, 0.9], opacity: 1 },
+  // VEW-101: a ramp between floors, and a parking bay's painted lines.
+  { name: 'ramp', colour: [0.58, 0.58, 0.56], opacity: 1 },
+  { name: 'bay', colour: [0.95, 0.95, 0.92], opacity: 1 },
   // CMD-55: a room's ceiling that names no finish.
   { name: 'ceiling', colour: [0.94, 0.93, 0.91], opacity: 1 },
   // CNT-60: a party wall, drawn as a cut; the site's ground, its fences, paths and paving, its
@@ -257,6 +261,16 @@ export function columnMesh(column: SceneColumn): Mesh | null {
 /** CNT-42: a fixture or a piece of furniture as one mesh, each block its kind gives a closed solid. */
 export function itemMesh(item: SceneItem): Mesh | null {
   return blocksMesh(item.blocks)
+}
+
+/** VEW-101: a ramp's sloping slab, each stretch and turn a closed solid lying on its plane. */
+export function rampMesh(ramp: SceneRamp): Mesh | null {
+  return shellMesh([ramp.solid])
+}
+
+/** VEW-101: a parking bay's painted lines, a thin ring on the floor. */
+export function bayMesh(bay: SceneBay): Mesh | null {
+  return shellMesh([bay.solid])
 }
 
 /** CNT-60: the material a block of the site is drawn in, by its kind. */

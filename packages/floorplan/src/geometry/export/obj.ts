@@ -20,7 +20,7 @@
  */
 
 import type { Scene3D } from '../scene3d'
-import { MESH_MATERIALS, OPENING_PART_KINDS, columnMesh, floorMesh, itemMesh, makeNamer, materialOf, openingPartMesh, shellMesh, stairMesh, wallMesh } from './mesh'
+import { MESH_MATERIALS, OPENING_PART_KINDS, bayMesh, columnMesh, floorMesh, itemMesh, makeNamer, materialOf, openingPartMesh, rampMesh, shellMesh, stairMesh, wallMesh } from './mesh'
 import { NO_SURFACES, floorMaterial, openingPartMaterial, wallMaterial, type PlanMaterial, type StoreySurfaces } from './surfaces'
 import type { Mesh } from './mesh'
 import { GENERAL_GUIDANCE_LABEL } from '../rules/types'
@@ -93,6 +93,9 @@ function writeScene(scene: Scene3D, lines: string[], nameOf: (prefix: string, id
   for (const column of scene.columns ?? []) write('column', column.id, columnMesh(column))
   // CNT-42: each fixture and piece of furniture, as its kind's blocks.
   for (const item of scene.items ?? []) write('item', item.id, itemMesh(item))
+  // VEW-101: each ramp's sloping slab and each parking bay's painted lines.
+  for (const ramp of scene.ramps ?? []) write('ramp', ramp.id, rampMesh(ramp))
+  for (const bay of scene.bays ?? []) write('bay', bay.id, bayMesh(bay))
   // CNT-14: each door's and window's frame, leaves and glass.
   for (const opening of scene.openings) for (const part of OPENING_PART_KINDS) write(part, opening.id, openingPartMesh(opening, part), openingPartMaterial(opening, part, surfaces))
   // LVL-4: the slab the floor stands on, its roof and its parapet.

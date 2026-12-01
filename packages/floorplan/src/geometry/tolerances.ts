@@ -2041,6 +2041,20 @@ export const TOLERANCES = {
     decides: 'The most routes one table of routes may walk, every start against every target; more is refused, with how many were asked (ARE-98).',
     basis: own
   },
+  rampDrawnThickness: {
+    kind: 'limit',
+    value: 0.2,
+    unit: 'm',
+    decides: 'How thick a ramp between two floors is drawn under its sloping top, measured upright, in a section, the 3D view and the GLB, OBJ and IFC files: the plan states no thickness for a ramp (VEW-101). It is drawn only, never measured.',
+    basis: own
+  },
+  bayLineDrawn: {
+    kind: 'limit',
+    value: 0.1,
+    unit: 'm',
+    decides: 'How wide the painted lines round a parking bay are drawn inside its footprint in the 3D view and the GLB and OBJ files (VEW-101). It is drawn only, never measured.',
+    basis: own
+  },
 
   // ── The presentation look of a 3D still (VEW-93) ──────────────────────────────────────────
   porchPostSize: {

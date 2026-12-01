@@ -40,6 +40,7 @@ import { floorElevations } from './elevations'
 import { planFloors, wholePlan } from './floors'
 import { wholeWall } from './through'
 import { columnFootprint, columnPart, columnRise, soundColumns } from './columns'
+import { sceneParking, type SceneBay, type SceneRamp } from './parkingSolids'
 import { isItemKind, itemRoom, itemSolid, roomShapes, type ItemBlock } from './items'
 import { floorEnvelope, type FloorRoof } from './envelope'
 import { outdoorKind, outdoorRoofed } from './outdoor'
@@ -479,6 +480,10 @@ export interface Scene3D {
   readonly columns?: readonly SceneColumn[]
   /** CNT-42: the items standing on this floor, each by its kind's blocks; `buildScene` always gives the list, empty when the plan states none. */
   readonly items?: readonly SceneItem[]
+  /** VEW-101: the ramps that rise from this floor, each its sloping slab (`parkingSolids.ts`); given only when the plan states ramps. */
+  readonly ramps?: readonly SceneRamp[]
+  /** VEW-101: the parking bays on this floor, each the ring of its painted lines; given only when the plan states bays. */
+  readonly bays?: readonly SceneBay[]
   /** The slab under this floor and the roof over its parts with nothing above (LVL-4), or null. */
   readonly shell: SceneShell | null
   /**
@@ -825,5 +830,12 @@ export function buildScene(stated: FloorPlan, options: SceneOptions = {}): Scene
 
   const massing = options.massing !== undefined ? options.massing : massingBlock(stated)
 
+  return {
+    walls, openings, slabs, dividers, stairs, columns, items, shell, bounds: computeBounds(extent), height, issues,
+    ...(parking === null ? {} : { ramps: parking.ramps, bays: parking.bays })
+  }
   return { walls, openings, slabs, dividers, stairs, columns, items, shell, ...(massing === null ? {} : { massing }), bounds: computeBounds(extent), height, issues }
+  // VEW-101: the ramps that rise from this floor and its parking bays.
+  const parking = (plan.ramps ?? []).length > 0 || (plan.bays ?? []).length > 0 ? sceneParking(plan) : null
+  for (const ramp of parking?.ramps ?? []) for (const piece of ramp.solid.pieces) extent.push(...piece.outline)
 }

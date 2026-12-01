@@ -21,7 +21,7 @@
  */
 
 import type { Scene3D } from '../scene3d'
-import { MESH_MATERIALS, OPENING_PART_KINDS, columnMesh, floorMesh, groundMesh, itemMesh, makeNamer, materialOf, openingPartMesh, shellMesh, siteMaterial, siteMesh, stairMesh, walkableMesh, wallMesh } from './mesh'
+import { MESH_MATERIALS, OPENING_PART_KINDS, bayMesh, rampMesh, columnMesh, floorMesh, groundMesh, itemMesh, makeNamer, materialOf, openingPartMesh, shellMesh, siteMaterial, siteMesh, stairMesh, walkableMesh, wallMesh } from './mesh'
 import type { WalkablePatch } from '../walkable'
 import type { SceneGround } from '../groundPlane'
 import type { SiteBlock } from '../siteScene'
@@ -157,6 +157,9 @@ const GROUPS = [
   ['stair', 'stairs'],
   ['column', 'columns'],
   ['item', 'items'],
+  // VEW-101: the ramps that rise from the floor and its parking bays.
+  ['ramp', 'ramps'],
+  ['bay', 'bays'],
   ['door', 'doors'],
   ['window', 'windows'],
   ['shell', 'shell'],
@@ -252,6 +255,7 @@ function gamePartsOf(scene: Scene3D, nameOf: (prefix: string, id: string) => str
     const mesh = itemMesh(item)
     if (mesh) parts.push({ name: nameOf('item', item.id), mesh, material: 'item', group: 'item', extras: extrasOf('item', item.id, floor, facts?.items.get(item.id)) })
   }
+  parts.push(...parkingParts(scene, nameOf, floor))
   for (const opening of scene.openings) {
     const own = facts?.openings.get(opening.id)
     const door = opening.type === 'door'
@@ -296,6 +300,28 @@ function gamePartsOf(scene: Scene3D, nameOf: (prefix: string, id: string) => str
 }
 
 /**
+ * VEW-101: the scene's ramps and parking bays as parts; with a floor, each with its extras (its
+ * id, kind and floor, a ramp's name and the floors it joins, a bay's number and kind) and group.
+ */
+function parkingParts(scene: Scene3D, nameOf: (prefix: string, id: string) => string, floor: string | null): Part[] {
+  const parts: Part[] = []
+  for (const ramp of scene.ramps ?? []) {
+    const mesh = rampMesh(ramp)
+    if (mesh === null) continue
+    const more = floor === null ? {} : { group: 'ramp' as const, extras: extrasOf('ramp', ramp.id, floor, { name: ramp.name }, { gridFloors: [...ramp.floors] }) }
+    parts.push({ name: nameOf('ramp', ramp.id), mesh, material: 'ramp', ...more })
+  }
+  for (const bay of scene.bays ?? []) {
+    const mesh = bayMesh(bay)
+    if (mesh === null) continue
+    const facts = { ...(bay.number === null ? {} : { number: bay.number }), ...(bay.kind === null ? {} : { type: bay.kind }) }
+    const more = floor === null ? {} : { group: 'bay' as const, extras: extrasOf('bay', bay.id, floor, facts) }
+    parts.push({ name: nameOf('bay', bay.id), mesh, material: 'bay', ...more })
+  }
+  return parts
+}
+
+/**
  * Everything the scene could build, walls first, then room floors, stairs, columns (CNT-16), items
  * (CNT-42), the doors' and windows' parts (CNT-14) and the shell (LVL-4), as OBJ lists them. VEW-64: one namer
  * serves a whole file, so the parts of every floor keep names of their own.
@@ -325,6 +351,8 @@ function partsOf(scene: Scene3D, nameOf: (prefix: string, id: string) => string 
     const mesh = itemMesh(item)
     if (mesh) parts.push({ name: nameOf('item', item.id), mesh, material: 'item' })
   }
+  // VEW-101: each ramp's sloping slab and each parking bay's painted lines.
+  parts.push(...parkingParts(scene, nameOf, null))
   // CNT-14: each door's and window's frame, leaves and glass, each in its kind's material.
   for (const opening of scene.openings) {
     for (const kind of OPENING_PART_KINDS) {

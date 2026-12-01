@@ -16,6 +16,8 @@
  * - the stairs the plan states (LVL-3), as they are built (VEW-11, `stairSection.ts`): each flight
  *   its treads and risers over a waist with the soffit beneath, each landing a slab, nothing
  *   solid down to the floor the stair leaves;
+ * - VEW-101: the ramps between floors (CNT-19), each a sloping slab from one floor's level to the
+ *   other's (`parkingSolids.ts`), cut where the line crosses it and seen past it;
  * - the floor of each raised room (LVL-7), solid from its storey's floor up;
  * - VEW-90: the columns (CNT-16), each once, whole, from its own floor up to the underside of the
  *   slab or flat roof over it (`columnStanding`): cut with the walls where the line crosses one,
@@ -79,6 +81,8 @@ import { SQUARE_ENDS, wallAxis, wallParts, wallPointAt, wallSegments, wallSliceP
 import { brokenOnFloor } from './validate'
 import { planStairs } from './stairs'
 import { flightPieces, flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
+import { flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
+import { rampSection, rampThickness } from './parkingSolids'
 import { tryRoomShape } from './room'
 import { outdoorRoofed } from './outdoor'
 import { roomFloorOffset } from './steps'
@@ -113,7 +117,7 @@ export interface SectionPiece {
   readonly holes: readonly (readonly Vec2[])[]
 }
 
-export type SectionPartKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'floor' | 'plinth' | 'item' | 'column'
+export type SectionPartKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'floor' | 'plinth' | 'item' | 'column' | 'ramp'
 
 /** One part of the model the line cuts, as rectangles (a wall, a slab) or blocks (a stair). */
 export interface SectionPart {
@@ -153,7 +157,7 @@ export interface SectionEarth {
   readonly open: { readonly start: boolean; readonly end: boolean }
 }
 
-export type SectionFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'plinth' | 'item' | 'column'
+export type SectionFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'stair' | 'plinth' | 'item' | 'column' | 'ramp'
 
 /** A face beyond the cut that faces the person looking: a piece to paint over what lies behind it. */
 export interface SectionFace {
@@ -281,7 +285,7 @@ export interface SectionThing {
   readonly stated: boolean
 }
 
-export type SectionAssumptionKind = 'slab' | 'roof' | 'wall-height' | 'wall-top' | 'wall-roof' | 'marked' | 'ground' | 'level' | 'room-height' | 'no-stair' | 'risers' | 'waist'
+export type SectionAssumptionKind = 'slab' | 'roof' | 'wall-height' | 'wall-top' | 'wall-roof' | 'marked' | 'ground' | 'level' | 'room-height' | 'no-stair' | 'risers' | 'waist' | 'ramp'
 
 /** Something the section takes that the plan does not state. */
 export interface SectionAssumption {
@@ -1333,6 +1337,11 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
     faces.push({ kind: 'stair', id: stair.id, floor: stair.lower.floor, depth: (da + db) / 2, pieces: [{ outline: ring, holes: [] }], edge: null })
   }
 
+  // VEW-101: each ramp cut as its sloping slab, and its pieces past the cut seen.
+  const ramps = rampSection(plan, frame, snap)
+  parts.push(...ramps.parts)
+  faces.push(...ramps.faces)
+
   // VEW-90: each column, once, whole, from its own floor up to the underside over it (slab to
   // slab): cut where the line crosses it, joined with the walls and slabs; its faces beyond seen.
   const columnTops = undersideOver(envelope, elevations)
@@ -1527,6 +1536,9 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
   }
   if (waisted.length > 0) {
     taken({ kind: 'waist', ids: waisted, hatched: false, pieces: [] }, said('drawing.section.taken.waist', { ids: ids(waisted), waist: num(metresText(stairWaist())) }))
+  }
+  if (ramps.drawn.length > 0) {
+    taken({ kind: 'ramp', ids: ramps.drawn, hatched: false, pieces: [] }, said('drawing.section.taken.ramp', { ids: ids(ramps.drawn), thickness: num(metresText(rampThickness())) }))
   }
 
   const outlines = envelope.floors.flatMap((f) => (f.outline == null ? [] : [f.outline]))

@@ -65,6 +65,7 @@ import { openingSymbol, type SymbolPiece } from '../openingSymbol'
 import { doorHand } from '../handing'
 import { english, name as sayName, num as sayNum, said } from '../../messages/say'
 import { limit, TOLERANCES } from '../tolerances'
+import { BAY_KIND_SYMBOLS, slopeText } from '../parking'
 import type { PlanSite } from '../plot'
 import { cutOutline, piecesAsRings, ringOf } from '../polygons'
 import { areaText, metresText } from '../rounding'
@@ -125,6 +126,9 @@ export const DXF_LAYERS = {
   stairWalkingLineAbove: neutral('stair-walking-line-above'),
   liftShafts: neutral('lift-shafts'),
   voids: neutral('voids'),
+  // VEW-101: the parking bays and the ramps.
+  parkingBays: neutral('parking-bays'),
+  ramps: neutral('ramps'),
   // CMD-56: the site and the massing.
   siteBoundary: neutral('site-boundary'),
   setbacks: neutral('setbacks'),
@@ -1565,6 +1569,29 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
         space.hatch(layer, [column.outline])
         space.polyline(layer, column.outline, true)
       }
+    })
+  }
+
+  // VEW-101: each parking bay, its marking with its number in its middle and its kind's mark
+  // under it; each ramp, its outline, its middle line ending in an arrow pointing up, and its
+  // slope halfway along, as the 2D plan draws them.
+  for (const bay of drawing.bays ?? []) {
+    const layer = space.layer('parking-bays')
+    const mark = bay.kind === null ? '' : BAY_KIND_SYMBOLS[bay.kind]
+    space.of('bay', [bay.id], () => {
+      space.polyline(layer, bay.outline, true)
+      if (bay.number !== null) space.text(layer, bay.centre, bay.number, size.text)
+      if (mark !== '') space.text(layer, sub(bay.centre, { x: 0, y: size.text * 2 }), mark, size.text)
+    })
+  }
+  for (const ramp of drawing.ramps ?? []) {
+    const layer = space.layer('ramps')
+    const { arrow } = ramp
+    space.of('ramp', [ramp.id], () => {
+      for (const piece of ramp.pieces) space.polyline(layer, piece, true)
+      space.polyline(layer, ramp.line, false)
+      if (arrow !== null) space.polyline(layer, arrow, true)
+      space.text(layer, ramp.labelAt, english(said('drawing.ramp.slope', { slope: sayNum(slopeText(ramp.slope)) })), size.text)
     })
   }
 
