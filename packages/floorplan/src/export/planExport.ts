@@ -336,7 +336,9 @@ export function exportPlan(stated: FloorPlan, format: ExportFormat, options: Pla
       const setbacks = drawing.site === null ? [] : planSetbackLines(ordered)
       const level = levels.get(id)
       const massing = isMassing(ordered, id) ? { massing: { elevation: level?.floorLevel ?? 0, height: level?.clearHeight ?? DEFAULT_STOREY_HEIGHT } } : {}
-      return { id, name: stated?.name || id, drawing, leftOut: own(contents.leftOut), approximations: { ...approximations, parts: own(approximations.parts) }, facts, roomNumbers: numbers, openings, ...(setbacks.length === 0 ? {} : { setbacks }), ...massing }
+      // VEW-100: the rooms this floor marks void, drawn on the voids layer.
+      const voids = storey.rooms.filter((room) => room.void === true).map((room) => room.id)
+      return { id, name: stated?.name || id, drawing, ...(voids.length === 0 ? {} : { voids }), leftOut: own(contents.leftOut), approximations: { ...approximations, parts: own(approximations.parts) }, facts, roomNumbers: numbers, openings, ...(setbacks.length === 0 ? {} : { setbacks }), ...massing }
     })
     const scale = options.dxfScale ?? 'fit'
     data = toDxfFloors(dxfFloors, { scale, units: ordered.display?.length ?? 'm', ...(options.dxfProfile === undefined ? {} : { profile: options.dxfProfile }) })
