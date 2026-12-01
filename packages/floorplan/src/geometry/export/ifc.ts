@@ -2216,6 +2216,13 @@ function writeStairs(building: Context, plan: FloorPlan, storeys: readonly Store
   }
 }
 
+/** LVL-35: the stair's type: a straight run, a curved run, or a spiral of a whole turn or more. */
+function stairTypeOf(stair: StairLayout): string {
+  const curve = stair.flights.length === 1 ? stair.flights[0]!.curve : undefined
+  if (curve !== undefined) return Math.abs(curve.sweep) >= 2 * Math.PI ? 'SPIRAL_STAIR' : 'CURVED_RUN_STAIR'
+  return stair.flights.length === 1 ? 'STRAIGHT_RUN_STAIR' : 'NOTDEFINED'
+}
+
 function writeStair(c: Context, storey: Storey, stair: StairLayout): number {
   // The blocks stand on the stair's foot, measured from the storey's level, as in 3D.
   const blocks = stairBlocks(stair, storey.elevation).blocks
@@ -2241,7 +2248,7 @@ function writeStair(c: Context, storey: Storey, stair: StairLayout): number {
     ref(at),
     NULL,
     NULL,
-    en(stair.flights.length === 1 ? 'STRAIGHT_RUN_STAIR' : 'NOTDEFINED')
+    en(stairTypeOf(stair))
   )
   const parts: number[] = []
   let block = 0

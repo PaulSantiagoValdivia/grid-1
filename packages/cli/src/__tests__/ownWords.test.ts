@@ -159,7 +159,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/parking.ts': [10, 'notYet'],
   'packages/cli/src/edit/split.ts': [19, 'notYet'],
   // LVL-21: a stair's receipts and refusals.
-  'packages/cli/src/edit/stairs.ts': [15, 'notYet'],
+  // LVL-35: fourteen more, a curved stair's and a stair kind's receipts, summary and refusals.
+  'packages/cli/src/edit/stairs.ts': [29, 'notYet'],
   // LVL-23: a building's receipts and refusals.
   'packages/cli/src/edit/buildings.ts': [9, 'notYet'],
   'packages/cli/src/edit/buildingEdits.ts': [31, 'notYet'],
@@ -321,8 +322,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-96: four more, the topic of rows of rooms.
   'packages/cli/src/mcp/roomsGrammar.ts': [168, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
-  'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
+  // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
+  'packages/cli/src/mcp/parkingTools.ts': [47, 'tools'],
   'packages/cli/src/mcp/moduleTools.ts': [24, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
@@ -339,7 +341,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-50: grid_set_plan, its description, arguments and refusals.
   'packages/cli/src/mcp/planTool.ts': [21, 'tools'],
   // LVL-21: grid_add_stair and grid_change_stair, their descriptions, arguments and refusals.
-  'packages/cli/src/mcp/stairTools.ts': [28, 'tools'],
+  // LVL-35: four more, the kind, centre and sweep arguments and the descriptions' words for them.
+  'packages/cli/src/mcp/stairTools.ts': [32, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
@@ -543,7 +546,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-90: one more, what retainingWallDrawn decides.
   // LVL-36: three more, what roofWingsMost decides.
   // ARE-91: two more, what datumLevel decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [486, 'developer'],
+  // LVL-35: three more, what stairGoingLeast decides.
+  // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [495, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -820,6 +825,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/ARE-90.md).
     // and LVL-36 3: what roofWingsMost decides (geometry/tolerances.ts 3), within the ceiling (odd/tasks/LVL-36.md).
     // and ARE-91 1: a second datum with one id (types/floorplan.ts 1) (odd/tasks/ARE-91.md).
+    // and LVL-35 15: a curved stair's and a stair kind's receipts, summary and refusals (edit/stairs.ts 15),
+    // and LVL-35 14: a curved stair's and a stair kind's receipts, summary and refusals (edit/stairs.ts 14),
+    // within the ceiling (odd/tasks/LVL-35.md).
     expect(left).toBeLessThanOrEqual(2837)
   })
 

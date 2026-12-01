@@ -105,6 +105,8 @@ describe('the tolerance table', () => {
       layoutYard: 12,
       storeyLowest: 2,
       stairDoorLowest: 1.8,
+      // LVL-35: the shallowest tread a stair is drawn with unquestioned.
+      stairGoingLeast: 0.15,
       homeRoomNarrowest: 1.8,
       homeWetRoomNarrowest: 0.6
     } as const

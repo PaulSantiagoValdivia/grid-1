@@ -77,7 +77,7 @@ import { wallJoints } from './joints'
 import { SQUARE_ENDS, wallAxis, wallParts, wallPointAt, wallSegments, wallSlicePolygon, pointAlong } from './wall'
 import { brokenOnFloor } from './validate'
 import { planStairs } from './stairs'
-import { flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
+import { flightPieces, flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
 import { tryRoomShape } from './room'
 import { outdoorRoofed } from './outdoor'
 import { roomFloorOffset } from './steps'
@@ -1192,7 +1192,7 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
   const waisted: string[] = []
   for (const stair of laid) {
     const rings: Vec2[][] = []
-    for (const flight of stair.flights) {
+    for (const flight of stair.flights.flatMap(flightPieces)) {
       const profile = flightProfile(stair, flight)
       const along = profile.length > none ? scale(sub(flight.to, flight.from), 1 / profile.length) : frame.right
       const sOf = (x: number): number => dot(sub(add(frame.start, scale(frame.right, x)), flight.from), along)

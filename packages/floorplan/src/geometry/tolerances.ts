@@ -1180,6 +1180,36 @@ export const TOLERANCES = {
       'waist. It only draws the stair; it judges nothing.',
     basis: own
   },
+  ladderRung: {
+    kind: 'limit',
+    value: 0.05,
+    unit: 'm',
+    decides:
+      'How thick a ladder\'s stiles and rungs are drawn in a section and built in 3D (LVL-35): each ' +
+      'rung a bar this deep at its height, never a solid step down to the floor. The plan states ' +
+      'none. It only draws the ladder; it judges nothing.',
+    basis: own
+  },
+  escalatorTruss: {
+    kind: 'limit',
+    value: 1,
+    unit: 'm',
+    decides:
+      'How deep an escalator\'s truss is drawn in a section and built in 3D under its steps (LVL-35), ' +
+      'square to its slope as a stair\'s waist is, never below the floor it starts on. The plan ' +
+      'states none. It only draws the escalator; it judges nothing.',
+    basis: own
+  },
+  stairGoingLeast: {
+    kind: 'limit',
+    value: 0.15,
+    unit: 'm',
+    decides:
+      "Grid's own size, not a code figure. A stair whose treads are shallower than this on its " +
+      'walking line is questioned (`stair/going-short`, LVL-35): treads that short are a ladder ' +
+      'or an escalator drawn as a stair, or a walking line drawn too short for its rise.',
+    basis: own
+  },
 
   // ── The plan as drawn (SHT-11) ────────────────────────────────────────────────────────────
   planCutHeight: {

@@ -122,6 +122,7 @@ export const addRampTool: GridTool = {
   hint: 'change-plan',
   description:
     'Use this when a car park needs its ramp between two floors: "a straight ramp down to the basement along the west wall", "a helix ramp in the spiral core, two turns". '
+    + 'A ramp people walk up is one too: "the museum\'s spiral ramp, three turns round the atrium", "a 15% ramp down to the garage"; never a stair of a hundred risers, a stair forced round in short chords, or a flat room halfway up. '
     + 'It writes the plan\'s own ramp, which the drawing, the slab openings and the slope check read: never draw a ramp or a helix as a room. '
     + 'Give from and to (floors, or rooms that stand for their floors) and width, then either room, shape straight and runs (Grid lays it from face to face of the room, centred or along a side), shape helix (round at, or the middle of room; radius to its middle line, the largest the room holds when left out; turns; starts at a side or an angle; clockwise), or run, the middle line itself. '
     + 'It answers with the rise, the length along the middle line and the slope Grid works out from the floors\' levels, and refuses a ramp that does not fit its room, naming the room\'s size. '

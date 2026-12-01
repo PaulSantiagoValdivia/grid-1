@@ -1810,6 +1810,29 @@ export function withRunFromEnds(raw: unknown): unknown {
   return { ...rest, run: [start, end] }
 }
 
+/** LVL-35: the most a curved stair may turn, either way, in degrees: three whole turns. */
+export const STAIR_SWEEP_MAX = 1080
+
+/**
+ * LVL-35: what makes a stair curved or spiral. Its walking line is the arc round `centre` from
+ * the stair's first point, turning `sweep` degrees (counter-clockwise positive, as a curved wall's
+ * C21), to its second; its radius is the distance from the centre to the first point. A sweep
+ * may pass a whole turn: a spiral that turns more than once between its two floors.
+ */
+export const StairArcSchema = z.object({
+  centre: Vec2,
+  sweep: finite().refine((value) => value !== 0 && Math.abs(value) <= STAIR_SWEEP_MAX, {
+    message: english(said('read.stair.arcSweep', { most: STAIR_SWEEP_MAX })),
+  }),
+})
+
+/**
+ * LVL-35: what a stair is: a `stair` of treads (unstated), a `ladder` of rungs, or an
+ * `escalator`, moving steps on a truss. Each is laid out the same way and joins its floors for
+ * routes; each has its own symbol, section and 3D, and only a stair is asked about its going.
+ */
+export const STAIR_KINDS = ['stair', 'ladder', 'escalator'] as const
+
 export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   id: text('id'),
   name: text('name').optional(),
@@ -1835,6 +1858,16 @@ export const StairSchema = z.preprocess(withRunFromEnds, z.object({
   // How many risers, when the design has chosen. Unstated, Grid works it out from the rise and
   // the walking line's length. Optional and never defaulted.
   risers: z.number().int().positive().optional(),
+  // LVL-35: a curved or spiral stair: its walking line runs from `run`'s first point round
+  // `arc.centre` by `arc.sweep` to its second, one curved flight with no landing. Its `run` has
+  // two points. Optional and never defaulted (version 1).
+  arc: StairArcSchema.optional(),
+  // LVL-35: a ladder or an escalator; a stair when unstated. Optional and never defaulted.
+  kind: z.enum(STAIR_KINDS).optional(),
+}).superRefine((stair, ctx) => {
+  if (stair.arc !== undefined && stair.run.length !== 2) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['run'], message: english(said('read.stair.arcRun')) })
+  }
 }))
 
 /**
@@ -3470,6 +3503,7 @@ export type Opening = z.infer<typeof OpeningSchema>
 export type OpeningPattern = z.infer<typeof OpeningPatternSchema>
 export type PatternOpening = z.infer<typeof PatternOpeningSchema>
 export type Stair = z.infer<typeof StairSchema>
+export type StairKind = (typeof STAIR_KINDS)[number]
 export type Ceiling = z.infer<typeof CeilingSchema>
 export type Roof = z.infer<typeof RoofSchema>
 export type Rooflight = z.infer<typeof RooflightSchema>

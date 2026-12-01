@@ -93,6 +93,63 @@ describe('grid_change_stair', () => {
   })
 })
 
+describe('a curved or spiral stair (LVL-35)', () => {
+  it('adds a spiral by its centre, sweep and foot, and answers with its curve', async () => {
+    const reply = await ok('grid_add_stair', { plan: 'house.json', id: 'sp', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, run: ['1.2,1.7'], out: 'spiral.json' })
+    expect(stairs('spiral.json')).toEqual([{ id: 'sp', from: 'ground', to: 'first', width: 0.8, run: [[1.2, 1.7], [1.2, 1.7]], arc: { centre: [1.2, 2.5], sweep: 360 } }])
+    expect(reply.text).toContain('Added curved stair sp from floor ground to floor first, 0.8 m wide.')
+    expect(reply.text).toMatch(/one curved flight turning 360° counter-clockwise going up, round 1\.2,2\.5 at 0\.8 m, from its foot in hall on floor ground to its head in landing on floor first\./)
+    expect(reply.data).toMatchObject({ stair: 'sp', stairs: ['sp'] })
+    // Read back as rooms text it is still written, though rooms text has no curved stair line yet.
+    expect((await ok('grid_describe', { plan: 'spiral.json', as: 'rooms' })).text).toContain('stair sp from ground to first')
+  })
+
+  it('keeps the curve when the width or risers change, and turns it again from its foot round a new sweep', async () => {
+    await ok('grid_add_stair', { plan: 'house.json', id: 'sp', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, run: ['1.2,1.7'], out: 'turn.json' })
+    await ok('grid_change_stair', { plan: 'turn.json', id: 'sp', width: 0.7, risers: 20 })
+    expect(stairs('turn.json')).toEqual([{ id: 'sp', from: 'ground', to: 'first', width: 0.7, run: [[1.2, 1.7], [1.2, 1.7]], arc: { centre: [1.2, 2.5], sweep: 360 }, risers: 20 }])
+    // Half a turn of 20 risers leaves treads 0.13 m deep: written, and questioned.
+    const half = await ok('grid_change_stair', { plan: 'turn.json', id: 'sp', sweep: -180 })
+    expect(half.text).toContain('shorter than the 0.15 m Grid draws a stair with at least; is it a ladder or an escalator?')
+    expect(stairs('turn.json')).toEqual([{ id: 'sp', from: 'ground', to: 'first', width: 0.7, run: [[1.2, 1.7], [1.2, 3.3]], arc: { centre: [1.2, 2.5], sweep: -180 }, risers: 20 }])
+    // A room and the way it runs make it a straight stair again.
+    await ok('grid_change_stair', { plan: 'turn.json', id: 'sp', room: 'hall', runs: 'north', risers: 0 })
+    expect(stairs('turn.json')).toEqual([{ id: 'sp', from: 'ground', to: 'first', width: 0.7, run: [[1.2, 0.7], [1.2, 4.3]] }])
+  })
+
+  it('refuses a head off the arc, a curve tighter than half the width and a sweep with no centre, with nothing written', async () => {
+    expect(await refused('grid_add_stair', { plan: 'house.json', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 90, run: ['2,2.5', '1.2,3.5'] })).toContain('turns 90° round (1.200, 2.500) from its foot, which takes its walking line to (1.200, 3.300)')
+    expect(await refused('grid_add_stair', { plan: 'house.json', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, run: ['1.5,2.5'] })).toContain('less than half its width')
+    expect(await refused('grid_add_stair', { plan: 'house.json', from: 'ground', to: 'first', width: 0.8, sweep: 360, run: ['1.2,1.7'] })).toContain('give both')
+    expect(await refused('grid_add_stair', { plan: 'house.json', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, run: ['1.2,1.7'], room: 'hall' })).toContain('not room')
+    expect(stairs('house.json')).toBeUndefined()
+  })
+})
+
+describe('a ladder and an escalator (LVL-35)', () => {
+  it('adds a ladder unquestioned where a stair of the same treads is asked about, and makes it a stair again', async () => {
+    const stair = await ok('grid_add_stair', { plan: 'house.json', id: 'l', from: 'ground', to: 'first', width: 0.5, run: ['3,1', '3,1.6'], risers: 13, out: 'ladder.json' })
+    expect(stair.text).toContain('is it a ladder or an escalator?')
+    const ladder = await ok('grid_add_stair', { plan: 'house.json', id: 'l', kind: 'ladder', from: 'ground', to: 'first', width: 0.5, run: ['3,1', '3,1.6'], risers: 13, out: 'ladder.json' })
+    expect(ladder.text).toContain('Added ladder l from floor ground to floor first, along its walking line, 0.5 m wide.')
+    expect(ladder.text).not.toContain('is it a ladder')
+    expect(stairs('ladder.json')).toEqual([{ id: 'l', from: 'ground', to: 'first', width: 0.5, run: [[3, 1], [3, 1.6]], risers: 13, kind: 'ladder' }])
+    await ok('grid_change_stair', { plan: 'ladder.json', id: 'l', width: 0.6 })
+    expect(stairs('ladder.json')).toMatchObject([{ width: 0.6, kind: 'ladder' }])
+    const back = await ok('grid_change_stair', { plan: 'ladder.json', id: 'l', kind: 'stair' })
+    expect(back.text).toContain('a ladder, now a stair')
+    expect(stairs('ladder.json')).toEqual([{ id: 'l', from: 'ground', to: 'first', width: 0.6, run: [[3, 1], [3, 1.6]], risers: 13 }])
+  })
+
+  it('lays an escalator in a room as a stair line does, and keeps a curved stair\'s kind', async () => {
+    await ok('grid_add_stair', { plan: 'house.json', id: 'e', kind: 'escalator', from: 'ground', to: 'first', room: 'hall', width: 1, runs: 'north', out: 'esc.json' })
+    expect(stairs('esc.json')).toMatchObject([{ id: 'e', kind: 'escalator', width: 1 }])
+    await ok('grid_add_stair', { plan: 'house.json', id: 'sp', kind: 'escalator', from: 'ground', to: 'first', width: 0.8, centre: '1.2,2.5', sweep: 360, run: ['1.2,1.7'], out: 'spesc.json' })
+    await ok('grid_change_stair', { plan: 'spesc.json', id: 'sp', width: 0.7 })
+    expect(stairs('spesc.json')).toMatchObject([{ id: 'sp', kind: 'escalator', width: 0.7, arc: { sweep: 360 } }])
+  })
+})
+
 describe('grid_write_rooms with stairs', () => {
   it('writes a stair line, and keeps the file\'s stairs when the text writes none', async () => {
     const reply = await ok('grid_write_rooms', { plan: 'lined.json', rooms: [...HOUSE, 'stair st from ground to first in hall, 1 wide, U, runs north'].join('\n') })

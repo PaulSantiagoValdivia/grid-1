@@ -10,11 +10,33 @@
  *
  * Heights are in metres from the ground floor's floor level, as the section's are. The waist is
  * Grid's own drawing figure (`stairWaist`): the plan states none.
+ *
+ * LVL-35: a curved flight is read as its treads (`flightPieces`), each a straight flight of one
+ * tread between two of its riser lines, so a cut through a spiral finds each tread where it lies.
  */
 
 import type { StairFlight, StairLayout } from './stairs'
 import { limit, tolerance } from './tolerances'
 import type { Vec2 } from './vec2'
+import { distance, lerp } from './vec2'
+
+/**
+ * LVL-35: a flight as the section reads it: a straight flight as it is, a curved one as its
+ * treads, each a straight flight of one tread from one riser line to the next, rising from the
+ * tread below it.
+ */
+export function flightPieces(flight: StairFlight): StairFlight[] {
+  if (flight.curve === undefined) return [flight]
+  const pieces: StairFlight[] = []
+  for (let k = 0; k + 1 < flight.riserLines.length; k++) {
+    const [a, b] = flight.riserLines[k]!
+    const [c, d] = flight.riserLines[k + 1]!
+    const from = lerp(a, b, 0.5)
+    const to = lerp(c, d, 0.5)
+    pieces.push({ outline: [b, d, c, a], from, to, risers: 1, risersBelow: flight.risersBelow + k, going: distance(from, to), riserLines: [[a, b], [c, d]] })
+  }
+  return pieces
+}
 
 /** A flight's profile along it: `s` in metres from its foot, along its walking line. */
 export interface FlightProfile {
@@ -34,6 +56,16 @@ export interface FlightProfile {
 /** The waist of every flight and the thickness of every landing, in metres. */
 export function stairWaist(): number {
   return limit('stairWaist')
+}
+
+/**
+ * LVL-35: what a flight stands on, below the roots of its steps, square to its slope: a stair's
+ * waist, a ladder's stile (`ladderRung`) or an escalator's truss (`escalatorTruss`).
+ */
+export function flightWaist(stair: Pick<StairLayout, 'kind'>): number {
+  if (stair.kind === 'ladder') return limit('ladderRung')
+  if (stair.kind === 'escalator') return limit('escalatorTruss')
+  return stairWaist()
 }
 
 /** A landing's slab: as thick as the waist, and at least one riser, so the last riser below meets it. */
@@ -59,7 +91,7 @@ export function flightProfile(stair: StairLayout, flight: StairFlight): FlightPr
   const foot = flight.risersBelow === 0 ? lower : landingLevels(stair, flight.risersBelow).bottom
   // The soffit drops below the roots of the steps by the waist, measured square to the slope.
   const slope = going > 0 ? riser / going : 0
-  const drop = stairWaist() * Math.sqrt(1 + slope * slope)
+  const drop = flightWaist(stair) * Math.sqrt(1 + slope * slope)
   const soffit = (s: number): number => lower + s * slope - drop
   const topAt = (s: number): number => {
     const k = going > 0 ? Math.min(treads - 1, Math.max(0, Math.floor(s / going))) : 0
