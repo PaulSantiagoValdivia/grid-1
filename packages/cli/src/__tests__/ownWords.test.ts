@@ -39,13 +39,12 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/brief/answer.ts': [2, 'notYet'],
   // ARE-67: six more, the seats, desks and covers targets' refusals and figures.
   // ARE-69: fifteen more, the refusals of totals, scopes, the three figures and a change by place.
-  // ARE-119: nine more, the refusals of a room's fixtures, its door, its people and their ratios.
-  'packages/cli/src/brief/brief.ts': [88, 'agent'],
   // CMD-72: twenty-one more, a big brief's layout in bars and its options.
   // CNT-66: four more, the bed side and bed foot figures' names and measures.
   // ARE-98: one more, the refusal of a reach wish that is no object.
   // ARE-106: three more, the in-line wish's refusals.
-  'packages/cli/src/brief/brief.ts': [90, 'agent'],
+  // ARE-119: nine more, the refusals of a room's fixtures, its door, its people and their ratios.
+  'packages/cli/src/brief/brief.ts': [99, 'agent'],
   'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
