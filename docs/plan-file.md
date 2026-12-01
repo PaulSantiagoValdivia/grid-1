@@ -1418,6 +1418,12 @@ is a number.
   (the way a car drives in), in metres. Unturned its length runs along the plan's y; `turn` turns
   it counter-clockwise about its middle, in degrees. `number` is its number as marked, as text
   (`"12"`, `"B1-07"`). `floor` is the floor it is on (unstated, the ground floor).
+- ARE-88: `kind` says what a bay is for: `standard`, `ev`, `accessible`, `parent-child`,
+  `motorcycle`, `compact` or `van` (another word is refused). A bay that states none counts as
+  standard. Set it with `grid_set` on the bays' ids (`kind` of `bay`), never in the number. The
+  drawing writes a short mark under the number of every bay but a standard one (`EV`, `A`, `PC`,
+  `M`, `C`, `V`). `grid_takeoff` and `grid describe` count each floor's bays by kind beside the
+  count by number (`kinds`), when any bay on the floor states one.
 - Bays are counted per floor, numbered or not, and a floor's numbers are listed in number order (2
   before 10). A bay takes nothing off the area of the room it stands in: a car park's floor is its
   room's. Two bays of one floor with one number (`plan/bay-number-repeated`) and two bays that

@@ -14,7 +14,7 @@
  * Pure: a plan in, shapes, counts, figures and issues out. Never throws on a plan the schema reads.
  */
 
-import type { Bay, Ramp } from '../types/floorplan'
+import { BAY_KINDS_STATED, type Bay, type BayKindStated, type Ramp } from '../types/floorplan'
 import type { FloorPlan } from './plan'
 import { floorOf, planFloors, wholePlan } from './floors'
 import { floorElevations } from './elevations'
@@ -116,6 +116,33 @@ export interface FloorBays {
   readonly numbers: readonly string[]
   /** How many of its bays state no number. */
   readonly unnumbered: number
+  /**
+   * ARE-88: its bays counted by kind, in the order of `BAY_KINDS_STATED`, kinds with no bay left
+   * out. Left out when no bay on the floor states a kind, so a plan that states none reads as before.
+   */
+  readonly kinds?: readonly BayKindCount[]
+}
+
+/** ARE-88: how many bays are of one kind. */
+export interface BayKindCount {
+  readonly kind: BayKindStated
+  readonly count: number
+}
+
+/** The kind a bay counts as: the one it states, else standard. */
+export function bayKindOf(bay: Pick<Bay, 'kind'>): BayKindStated {
+  return bay.kind ?? 'standard'
+}
+
+/** The short mark the drawing puts on a bay of each kind; a standard bay has none. */
+export const BAY_KIND_SYMBOLS: Readonly<Record<BayKindStated, string>> = {
+  standard: '',
+  ev: 'EV',
+  accessible: 'A',
+  'parent-child': 'PC',
+  motorcycle: 'M',
+  compact: 'C',
+  van: 'V',
 }
 
 const byNumber = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
@@ -129,7 +156,10 @@ export function planBayCounts(plan: FloorPlan): FloorBays[] {
     const here = bays.filter((bay) => floorOf(bay) === floor.id)
     if (here.length === 0) continue
     const numbers = [...new Set(here.flatMap((bay) => (bay.number === undefined ? [] : [bay.number])))].sort(byNumber.compare)
-    out.push({ floor: floor.id, count: here.length, numbers, unnumbered: here.filter((bay) => bay.number === undefined).length })
+    const kinds = here.some((bay) => bay.kind !== undefined)
+      ? BAY_KINDS_STATED.map((kind) => ({ kind, count: here.filter((bay) => bayKindOf(bay) === kind).length })).filter((entry) => entry.count > 0)
+      : undefined
+    out.push({ floor: floor.id, count: here.length, numbers, unnumbered: here.filter((bay) => bay.number === undefined).length, ...(kinds === undefined ? {} : { kinds }) })
   }
   return out
 }

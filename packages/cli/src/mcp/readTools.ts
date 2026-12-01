@@ -972,7 +972,9 @@ function columnsLine(runs: readonly ColumnRun[], units: Display): string {
 /** CNT-19: the take-off's parking bays per floor, in a line, and one line per ramp with its levels and slope. */
 function parkingLines(bays: readonly BayCount[], ramps: readonly RampFigures[], units: Display, names: ReadonlyMap<string, string>): string[] {
   return [
-    ...(bays.length === 0 ? [] : [english(said('takeoff.bays', { floors: joined(bays.map((b) => said('takeoff.bays.floor', { count: b.count, floor: name(b.floorName) })), 'join.semicolon') }))]),
+    ...(bays.length === 0 ? [] : [english(said('takeoff.bays', { floors: joined(bays.map((b) => (b.kinds === undefined
+      ? said('takeoff.bays.floor', { count: b.count, floor: name(b.floorName) })
+      : said('takeoff.bays.floor.kinds', { count: b.count, floor: name(b.floorName), kinds: joined(b.kinds.map((k) => said('bay.kind.count', { count: k.count, kind: said(`bay.kind.${k.kind}` as MessageKey) })), 'join.comma') }))), 'join.semicolon') }))]),
     ...ramps.map((r) => {
       const values = {
         ramp: name(r.name),
@@ -1059,7 +1061,7 @@ const takeoffTool: GridTool = {
     // CNT-16: the columns by shape and size, on a plan that states any.
     columns: listSchema(objectSchema({ shape: STRING, width: NUMBER, depth: NULLABLE_NUMBER, count: NUMBER, length: NUMBER, volume: NUMBER })),
     // CNT-19: the parking bays per floor and the ramps, on a plan that states any.
-    bays: listSchema(objectSchema({ floor: STRING, floorName: STRING, count: NUMBER, numbers: listSchema(STRING), unnumbered: NUMBER })),
+    bays: listSchema(objectSchema({ floor: STRING, floorName: STRING, count: NUMBER, numbers: listSchema(STRING), unnumbered: NUMBER, kinds: listSchema(objectSchema({ kind: STRING, count: NUMBER })) })),
     ramps: listSchema(objectSchema({ id: STRING, name: STRING, from: STRING, to: STRING, lower: objectSchema({ floor: STRING, level: NUMBER }), upper: objectSchema({ floor: STRING, level: NUMBER }), width: NUMBER, rise: NUMBER, length: NUMBER, slope: NUMBER, oneIn: NUMBER, statedSlope: NULLABLE_NUMBER })),
     // CNT-15, on a plan that names wall types or finishes: the walls of each named type, and each finish's total.
     wallTypes: listSchema(objectSchema({ type: STRING, name: STRING, kind: NULLABLE_STRING, material: NULLABLE_STRING, glazed: BOOLEAN, count: NUMBER, gross: NUMBER, net: NUMBER, face: NUMBER, gable: NUMBER })),

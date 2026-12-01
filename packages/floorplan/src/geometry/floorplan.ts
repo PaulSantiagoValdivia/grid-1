@@ -41,7 +41,7 @@ import { floorOf, planFloors, wholePlan } from './floors'
 import { columnFootprint, columnRoom, columnStandsOn, soundColumns } from './columns'
 import { bayFootprint, planRamps, rampsOnFloor, soundBays } from './parking'
 import { gridsOn, planGrid, type PlanGrid } from './structuralGrid'
-import type { ColumnShape } from '../types/floorplan'
+import type { BayKindStated, ColumnShape } from '../types/floorplan'
 import { statedOutline } from './massing'
 import { isRaised, itemBlockSymbol, itemFootprint, itemRoom, itemSymbol, roomShapes } from './items'
 import { isLabelledKind, itemKindWord } from './itemKinds'
@@ -241,6 +241,8 @@ export interface PlanBay {
   readonly id: string
   /** Its number as marked, else null. */
   readonly number: string | null
+  /** ARE-88: the kind it states, else null; the drawing marks every kind but standard. */
+  readonly kind: BayKindStated | null
   /** The floor it covers, counter-clockwise (`bayFootprint`). */
   readonly outline: readonly Vec2[]
   readonly centre: Vec2
@@ -705,7 +707,7 @@ function buildDrawing(plan: FloorPlan, index: ReturnType<typeof indexPlan>, issu
   const grids = gridsOn(plan, drawnFloor).map(planGrid)
   for (const grid of grids) for (const line of grid.lines) extent.push(line.from, line.to, ...(line.path ?? []))
   // CNT-19 (C29): the parking bays on this floor, and the ramps that start or end on it.
-  const bays = plan.bays === undefined ? undefined : soundBays(plan).map((bay): PlanBay => ({ id: bay.id, number: bay.number ?? null, outline: bayFootprint(bay), centre: { x: bay.at[0], y: bay.at[1] } }))
+  const bays = plan.bays === undefined ? undefined : soundBays(plan).map((bay): PlanBay => ({ id: bay.id, number: bay.number ?? null, kind: bay.kind ?? null, outline: bayFootprint(bay), centre: { x: bay.at[0], y: bay.at[1] } }))
   for (const bay of bays ?? []) extent.push(...bay.outline)
   const ramps = plan.ramps === undefined ? undefined : (drawnFloor === null ? planRamps(plan).ramps : rampsOnFloor(plan, drawnFloor)).map((ramp): PlanRamp => ({
     id: ramp.id,

@@ -35,4 +35,11 @@ describe('parking bays and ramps in the 2D picture', () => {
     const svg = planToSvg(basementCarPark({ display: { language: 'es' } }), { floor: 'B1' })
     expect(texts(svg, 'ramp-slope')).toEqual(['16,7 %'])
   })
+
+  it('marks a bay of a kind with its symbol and leaves a standard bay bare (ARE-88)', () => {
+    const bay = (id: string, kind?: string) => ({ id, number: id, at: [Number(id) * 3, 15], width: 2.5, length: 5, floor: 'B1', ...(kind === undefined ? {} : { kind }) })
+    const svg = planToSvg(basementCarPark({ bays: [bay('1', 'ev'), bay('2', 'accessible'), bay('3', 'standard'), bay('4')] }), { floor: 'B1' })
+    expect(texts(svg, 'bay-kind')).toEqual(['EV', 'A'])
+    expect(parts(svg, 'bay').filter((p) => p.includes('data-kind="ev"'))).toHaveLength(1)
+  })
 })

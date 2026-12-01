@@ -23,7 +23,7 @@
  * your local rules" first, as every report of Grid's does (MSG-3). No line says a plan
  * complies.
  */
-import { decimalFor, DEFAULT_LANGUAGE, joined, name, num, say, sayValue, labelOfUse, type Language, type MessageKey, type SayOptions, type Values } from '@ongrid/floorplan/messages'
+import { decimalFor, DEFAULT_LANGUAGE, joined, name, num, said, say, sayValue, labelOfUse, type Language, type MessageKey, type SayOptions, type Values } from '@ongrid/floorplan/messages'
 import { OUTDOOR_KINDS, type RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { slopeText } from '@ongrid/floorplan/geometry'
 import type { Beyond, CornerGap, FloorFacts, HeightException, OpeningFacts, OpeningSide, PlanFacts, RoomFacts } from './facts'
@@ -716,6 +716,7 @@ function personParking(floor: FloorFacts, names: PersonNames, w: Words): string[
     const numbers = numberRuns(bays.numbers, (from, to) => t(w, 'describe.bays.range', { from, to }))
     const each = [...numbers, ...(bays.unnumbered === 0 ? [] : [t(w, 'describe.bays.unnumbered', { count: bays.unnumbered })])]
     lines.push(`  ${t(w, 'describe.bays', { count: bays.count, numbers: listed(w, each) })}`)
+    if (bays.kinds !== undefined) lines.push(`  ${t(w, 'describe.bays.kinds', { kinds: listed(w, bays.kinds.map((k) => t(w, 'bay.kind.count', { count: k.count, kind: said(`bay.kind.${k.kind}` as MessageKey) }))) })}`)
   }
   for (const r of floor.ramps ?? []) {
     lines.push(`  ${t(w, 'describe.ramp', { ramp: r.name, lower: names.floor(r.lower), upper: names.floor(r.upper), rise: fig(w, r.rise), length: fig(w, r.length), slope: num(slopeText(r.slope)) })}`)
@@ -729,7 +730,7 @@ function agentParking(floor: FloorFacts): string[] {
   const bays = floor.bays
   if (bays !== undefined && bays.count > 0) {
     const numbers = numberRuns(bays.numbers, (from, to) => `${from}-${to}`)
-    lines.push(`BAYS ${bays.count}${numbers.length === 0 ? '' : ` numbers ${numbers.join(',')}`}${bays.unnumbered === 0 ? '' : ` unnumbered ${bays.unnumbered}`}`)
+    lines.push(`BAYS ${bays.count}${numbers.length === 0 ? '' : ` numbers ${numbers.join(',')}`}${bays.unnumbered === 0 ? '' : ` unnumbered ${bays.unnumbered}`}${bays.kinds === undefined ? '' : ` kinds ${bays.kinds.map((k) => `${k.kind} ${k.count}`).join(', ')}`}`)
   }
   for (const r of floor.ramps ?? []) lines.push(`RAMP ${r.id} ${r.lower}->${r.upper} rise ${m(r.rise)} length ${m(r.length)} slope ${slopeText(r.slope)}%`)
   return lines
