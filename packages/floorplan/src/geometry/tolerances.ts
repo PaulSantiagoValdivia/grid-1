@@ -845,6 +845,16 @@ export const TOLERANCES = {
       'this much height over it is reported as a second area.',
     basis: own
   },
+  roofWingsMost: {
+    kind: 'limit',
+    value: 8,
+    unit: 'count',
+    decides:
+      'The most wings a gable or hip roof over an outline of square corners is laid as (LVL-36), ' +
+      'one per largest rectangle the outline holds; an outline holding more keeps one roof over ' +
+      'its whole rectangle.',
+    basis: own
+  },
 
   // ── A way through that a person fits (MSG-18) ─────────────────────────────────────────────
   passableWidth: {

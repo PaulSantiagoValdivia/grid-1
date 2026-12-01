@@ -63,10 +63,11 @@ import type { Floor, FloorPlan, PlanIndex, Room } from './plan'
 import { indexPlan, roomWallIds } from './plan'
 import { floorJoins, roomOutlinesByFloor, type OutlinesByFloor } from './floorJoins'
 import { outlineKnown, slabOutline, type FloorOutline, type FloorOutlineUnknown } from './outline'
-import { boxOfRings, cutOutline, inRing, multiArea, overlaps, pointInside, ringOf, union, type Box } from './polygons'
+import { boxOfRings, cutOutline, inPieces, inRing, multiArea, overlaps, pointInside, ringOf, union, type Box } from './polygons'
 import { outerWallBand, floorWalls } from './areas'
 import { planWallSides } from './exposure'
 import { tryRoomShape } from './room'
+import { wallLength, wallPointAt } from './wall'
 import { roomFloorOffset } from './steps'
 import { brokenOnFloor } from './validate'
 import { tolerance } from './tolerances'
@@ -82,7 +83,7 @@ import { groundLevel } from './ground'
 import { overItsWalls } from './partyWalls'
 import type { RoofPart, RoofShape } from './plan'
 import { grownByOverhang, overhangSides, roofPartPlace } from './roofParts'
-import { floorRoofShape, regionAtLeast, roofFacets, rooflightPlace, type RoofPlane, type RooflightPlace, type RoofShapeOverFloor } from './roofs'
+import { facetPieces, floorRoofShape, regionAtLeast, roofFacets, rooflightPlace, type RoofPlane, type RooflightPlace, type RoofShapeOverFloor } from './roofs'
 
 /** What a slab is open over. */
 export type SlabOpeningKind = 'stair' | 'stair-room' | 'lift' | 'void' | 'ramp'
@@ -422,7 +423,9 @@ function workOutEnvelope(stated: FloorPlan, options: EnvelopeOptions): PlanEnvel
       const grownCovered = grownOut === null ? covered : cutBack.length === 0 ? grownOut : (cutOutline('difference', grownOut, cutBack) ?? covered)
       const grown = rest.length === 0 ? grownCovered : (cutOutline('union', grownCovered, [rest]) ?? pieces)
       const overhangArea = grownOut === null ? 0 : Math.max(0, multiArea(grownCovered) - multiArea(covered))
-      const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, shape === null ? raisedRooms(sliceOf(floor.id), clear) : [])
+      // LVL-36: Grid's flat roof over a block standing apart from the rest lies on that block's own walls.
+      const stepped = shape === null ? [...raisedRooms(sliceOf(floor.id), clear), ...lowBlocks(plan, floor, grownCovered, clear, canopy)] : []
+      const { facets: roofFacetList, rooflights } = roofPieces(shape, grownCovered, clear, stepped)
       const restFacets = rest.length === 0 ? [] : roofPieces(null, rest, clear, raisedRooms(sliceOf(floor.id), clear)).facets
       const partFacets = shape === null ? [] : roofPartFacets(shape, shape.cover === null ? own.pieces : (cutOutline('intersection', own.pieces, [shape.cover]) ?? own.pieces))
       const facets = [...roofFacetList, ...restFacets, ...partFacets]
@@ -507,7 +510,8 @@ function roofPieces(shape: RoofShapeOverFloor | null, pieces: MultiPolygon, clea
     let rest = pieces
     const over: RoofFacetPieces[] = []
     for (const room of raised) {
-      const under = cutOutline('intersection', pieces, [room.pieces])
+      // LVL-36: each part of the roof once, the first that takes it keeping it.
+      const under = cutOutline('intersection', rest, [room.pieces])
       if (under === null || under.length === 0) continue
       rest = cutOutline('difference', rest, [room.pieces]) ?? rest
       const area = multiArea(under)
@@ -536,6 +540,21 @@ function roofPartFacets(shape: RoofShapeOverFloor, outline: MultiPolygon): RoofF
   })
 }
 
+/**
+ * LVL-36: the blocks of a floor's roof standing apart from one another whose own walls stop under
+ * the roof's height: each, with the tallest wall standing in it, so Grid's flat roof lies on its
+ * walls and not on the tallest wall of the floor. None on a floor that states its height, on a
+ * canopy, or on a roof of one piece.
+ */
+function lowBlocks(plan: FloorPlan, floor: Floor, pieces: MultiPolygon, clear: number, canopy: boolean): RaisedRoom[] {
+  if (pieces.length < 2 || canopy || (floor.height !== undefined && Number.isFinite(floor.height) && floor.height > 0)) return []
+  return pieces.flatMap((polygon): RaisedRoom[] => {
+    const own: MultiPolygon = [polygon]
+    const top = tallestDrawnWall(plan, floor, (wall) => inPieces(own, wallPointAt(wall, wallLength(wall) / 2)))
+    return top > 0 && top < clear - tolerance('sameFloorLevel') ? [{ pieces: own, top }] : []
+  })
+}
+
 /** LVL-26: a room that rises past its storey: its footprint and its top above the storey's floor. */
 interface RaisedRoom {
   readonly pieces: MultiPolygon
@@ -559,7 +578,8 @@ export function roofFacetsOver(shape: RoofShapeOverFloor, pieces: MultiPolygon, 
   return roofFacets(shape).flatMap((facet): RoofFacetPieces[] => {
     // VEW-12: a hip line running exactly through a corner of the outline can defeat the cut; the
     // plane is then cut again, pulled in toward its middle by a hair (`noLength`), never lost.
-    let under = cutOutline('intersection', pieces, [[[ringOf([...facet.polygon])]]]) ?? cutOutline('intersection', pieces, [[[ringOf(pulledIn(facet.polygon))]]])
+    // LVL-36: a wing's facet may have holes where a higher wing stands; it is cut whole.
+    let under = cutOutline('intersection', pieces, [facetPieces(facet)]) ?? (facet.holes === undefined ? cutOutline('intersection', pieces, [[[ringOf(pulledIn(facet.polygon))]]]) : null)
     if (under === null || under.length === 0) return []
     const holes = rooflights.filter((r) => samePlane(r.plane, facet.plane)).map((r): MultiPolygon => [[ringOf([...r.outline])]])
     if (holes.length > 0) under = cutOutline('difference', under, holes) ?? under
@@ -783,7 +803,7 @@ export function roomCeiling(room: Room, index: PlanIndex, storeyHeight: number, 
   const offset = roomFloorOffset(room)
   return pieces.flatMap((piece) => {
     const region = regionAtLeast(roof, piece.height + offset)
-    const under = region.length < 3 ? [] : cutOutline('intersection', piece.pieces, [[[ringOf(region)]]]) ?? []
+    const under = region.length === 0 ? [] : (cutOutline('intersection', piece.pieces, [union(region.map((ring): MultiPolygon => [[ringOf(ring)]]))]) ?? [])
     return under.length === 0 ? [] : [{ ...piece, pieces: under, area: multiArea(under) }]
   })
 }

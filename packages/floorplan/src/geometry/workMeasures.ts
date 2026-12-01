@@ -36,7 +36,7 @@ import { bearingOf, compassPoint, planOrientation, type CompassPoint } from './o
 import { floorElevations } from './elevations'
 import { groundLevel } from './ground'
 import { floorOf } from './floors'
-import { boundingPlanes, floorRoofShape, roomHeadroom, volumeUnder, wallTopProfile } from './roofs'
+import { floorRoofShape, roomHeadroom, volumeUnderRoof, wallTopProfile } from './roofs'
 import { tryRoomShape } from './room'
 import { roomFloorOffset } from './steps'
 import { isOutdoor } from './outdoor'
@@ -254,7 +254,7 @@ function newParts(after: FloorPlan, rooms: readonly Room[], walls: readonly Wall
     if (roof === null) volume = area * headroom.highest
     else {
       const cap = stated === null ? roof.top : stated + offset
-      volume = Math.max(0, volumeUnder([...boundingPlanes(roof), { z0: cap, gx: 0, gy: 0 }], pieces) - offset * area)
+      volume = Math.max(0, volumeUnderRoof(roof, pieces, cap) - offset * area)
     }
     volumes.push({ room: room.id, name: room.name.trim() === '' ? room.id : room.name, floor, area, volume, underRoof: roof !== null })
   }

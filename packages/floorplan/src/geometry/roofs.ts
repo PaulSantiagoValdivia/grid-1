@@ -33,6 +33,15 @@
  * rectangle is that part's, and it cuts only a wall whose ends lie in the rectangle and whose middle
  * lies in what it covers, and a room the greater part of whose floor does (`roofOverRoom`).
  *
+ * LVL-36: the roof follows its walls' real lines (`roofOutline.ts`). A curved wall counts as the
+ * chords it is traced by, so a round or oval floor's roof is framed by its curve. A hip over a
+ * convex outline that is no rectangle (a circle, an oval, an octagon) rises from every side of it,
+ * one plane per side. A gable or a hip over an outline of square corners that is no rectangle (an L,
+ * a T, a U) is laid as wings (`wings`), one per largest rectangle the outline holds, each its own
+ * gable or hip: the underside over a point is the highest wing's there, so the roof closes with a
+ * valley at each inside corner and every wing's eaves meet its walls. A flat or mono-pitch roof is
+ * one plane cut to the outline, as before.
+ *
  * Pure, and never throws on a plan the schema read.
  */
 
@@ -47,7 +56,8 @@ import { cutOutline, inPieces, multiArea, ringOf, union } from './polygons'
 import { limit, tolerance } from './tolerances'
 import { wallAxis } from './wall'
 import type { Vec2 } from './vec2'
-import { inRoofFrame, roofFrame, roofSlope, roofTop, ridgeRunsOf, type RoofFrame } from '../types/roofFrame'
+import { inRoofFrame, roofFrame, roofRun, roofSlope, roofTop, ridgeRunsOf, type RoofFrame } from '../types/roofFrame'
+import { eavesLines, eavesRings, isConvexRing, isFrameRectangle, roofWings } from './roofOutline'
 import { inCover, roofCover } from './roofCover'
 import type { MultiPolygon } from 'polygon-clipping'
 import { said, type Said } from '../messages/say'
@@ -82,13 +92,89 @@ export interface RoofShapeOverFloor {
    * stands over the whole floor. Only the walls and rooms under it are cut to it.
    */
   readonly cover: MultiPolygon | null
+  /**
+   * LVL-36: the wings of a gable or hip over an outline of square corners that is no rectangle,
+   * each its own roof, the highest of them over a point; empty for a roof of one piece, whose
+   * underside is the lowest of `planes`. `planes` then holds every wing's planes.
+   */
+  readonly wings: readonly RoofWing[]
+  /**
+   * LVL-36: the lines its eaves follow, its walls' centre lines joined into one ring per separate
+   * block, counter-clockwise; none where they do not close into rings.
+   */
+  readonly eavesRings: readonly (readonly Vec2[])[]
+}
+
+/** LVL-36: a wing of a roof: its rectangle, in the roof frame's axes, and the planes over it. */
+export interface RoofWing {
+  readonly frame: RoofFrame
+  readonly planes: readonly RoofPlane[]
+  /** Metres past its rectangle it reaches outside the eaves line: the overhang and the walls' outer halves. */
+  readonly reach: number
 }
 
 /** Every plane that bounds the underside: the sloped ones, then the top as a level plane. */
 export const boundingPlanes = (shape: RoofShapeOverFloor): readonly RoofPlane[] => [...shape.planes, { z0: shape.top, gx: 0, gy: 0 }]
 
-/** The roof's underside over a point: the lowest plane there. */
+/** The lowest of the planes over a point; the last of them where none is lower. */
+function lowestOf(planes: readonly RoofPlane[], p: Vec2): RoofPlane {
+  let plane = planes[planes.length - 1]!
+  for (const candidate of planes) if (planeAt(candidate, p) < planeAt(plane, p)) plane = candidate
+  return plane
+}
+
+/**
+ * LVL-36: the wings that stand over a point: those whose rectangle holds it (give or take `gap`);
+ * outside the eaves line, those that reach it; else the nearest.
+ */
+function wingsAt(shape: RoofShapeOverFloor, p: Vec2): readonly RoofWing[] {
+  const slack = tolerance('gap')
+  const holding = shape.wings.filter((wing) => inRoofFrame(wing.frame, p, slack))
+  if (holding.length > 0) return holding
+  if (shape.eavesRings.length > 0 && !shape.eavesRings.some((ring) => inPieces([[ringOf(ring)]], p))) {
+    const reaching = shape.wings.filter((wing) => inRoofFrame(wing.frame, p, wing.reach + slack))
+    if (reaching.length > 0) return reaching
+  }
+  const far = shape.wings.map((wing) => boxDistance(wing.frame, p))
+  const least = Math.min(...far)
+  return shape.wings.filter((_, i) => far[i]! <= least + slack)
+}
+
+function boxDistance(frame: RoofFrame, p: Vec2): number {
+  const u = p.x * frame.east.x + p.y * frame.east.y
+  const v = p.x * frame.north.x + p.y * frame.north.y
+  return Math.hypot(Math.max(frame.west - u, 0, u - frame.eastEdge), Math.max(frame.south - v, 0, v - frame.northEdge))
+}
+
+/**
+ * The plane of the underside over a point: the lowest there, or (LVL-36) on a roof of wings, the
+ * lowest of the wing that stands highest there.
+ */
+export function planeOver(shape: RoofShapeOverFloor, p: Vec2): RoofPlane {
+  if (shape.wings.length === 0) return lowestOf(boundingPlanes(shape), p)
+  const top: RoofPlane = { z0: shape.top, gx: 0, gy: 0 }
+  let best: RoofPlane | null = null
+  for (const wing of wingsAt(shape, p)) {
+    const plane = lowestOf([...wing.planes, top], p)
+    if (best === null || planeAt(plane, p) > planeAt(best, p)) best = plane
+  }
+  return best ?? top
+}
+
+/** LVL-36: the planes a reader that takes the lowest of them may cut by near a point: the roof's, or the wing's standing highest there. */
+export function planesNear(shape: RoofShapeOverFloor, p: Vec2): readonly RoofPlane[] {
+  if (shape.wings.length === 0) return shape.planes
+  const top: RoofPlane = { z0: shape.top, gx: 0, gy: 0 }
+  let best: RoofWing | null = null
+  for (const wing of wingsAt(shape, p)) {
+    if (best === null || planeAt(lowestOf([...wing.planes, top], p), p) > planeAt(lowestOf([...best.planes, top], p), p)) best = wing
+  }
+  return best?.planes ?? shape.planes
+}
+
+/** The roof's underside over a point: the lowest plane there (LVL-36: of the highest wing). */
 export function roofHeightAt(shape: RoofShapeOverFloor, p: Vec2): number {
+  if (shape.wings.length > 0) return planeAt(planeOver(shape, p), p)
   let h = shape.top
   for (const plane of shape.planes) h = Math.min(h, planeAt(plane, p))
   return h
@@ -125,12 +211,45 @@ function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
   // LVL-31: a roof over part of its floor stands on that part's rectangle, and covers it alone.
   const over = roof.over === undefined ? null : roofCover(plan, floor, roof.over)
   if (over !== null && over.pieces.length === 0) return null
-  const frame = roofFrame(over === null ? roofWalls(plan, floor) : over.lines)
+  // LVL-36: a curved wall stands the roof on its chords, so its bulges are in the frame.
+  const standing = over === null ? roofWalls(plan, floor) : over.lines
+  const lines = eavesLines(standing)
+  const frame = roofFrame(lines, standing)
   if (frame === null) return null
   const { east, north } = frame
   const at = (u: number, v: number): Vec2 => ({ x: u * east.x + v * north.x, y: u * east.y + v * north.y })
   const footprint = [at(frame.west, frame.south), at(frame.eastEdge, frame.south), at(frame.eastEdge, frame.northEdge), at(frame.west, frame.northEdge)]
-  const slope = roofSlope(roof, frame)
+  const rings = eavesRings(lines) ?? []
+  const thickest = Math.max(0, ...standing.map((line) => {
+    const thickness = (line as Partial<Wall>).thickness
+    return typeof thickness === 'number' && Number.isFinite(thickness) ? thickness : 0
+  }))
+  const laid = laidOver(roof, frame, rings, standing, overhangMost(roof) + thickest / 2)
+  const planes = laid.slope > 0 ? laid.planes : []
+  const bare: RoofShapeOverFloor = {
+    floor,
+    roof,
+    frame,
+    footprint,
+    planes,
+    top: laid.top,
+    slope: planes.length === 0 ? 0 : laid.slope,
+    pitch: planes.length === 0 ? 0 : (Math.atan(laid.slope) * 180) / Math.PI,
+    dormers: [],
+    cover: over === null ? null : over.pieces,
+    wings: planes.length === 0 ? [] : laid.wings,
+    eavesRings: rings
+  }
+  const dormers = (roof.dormers ?? []).flatMap((dormer) => {
+    const place = dormerPlace(bare, dormer)
+    return 'problem' in place ? [] : [place]
+  })
+  return dormers.length === 0 ? bare : { ...bare, dormers }
+}
+
+/** The planes a gable, hip or mono-pitch roof rises in from the sides of a rectangle, at `slope`. */
+function framePlanes(roof: Roof, frame: RoofFrame, slope: number): RoofPlane[] {
+  const { east, north } = frame
   // A plane rising inward from one side: `inward` points into the rectangle, `edge` is the side's
   // place along it.
   const from = (inward: Vec2, edge: number): RoofPlane => ({ z0: roof.eaves - slope * edge, gx: slope * inward.x, gy: slope * inward.y })
@@ -138,31 +257,97 @@ function shapeOf(plan: FloorPlan, floor: string): RoofShapeOverFloor | null {
   const northSide = from({ x: -north.x, y: -north.y }, -frame.northEdge)
   const westSide = from(east, frame.west)
   const eastSide = from({ x: -east.x, y: -east.y }, -frame.eastEdge)
-  let planes: RoofPlane[] = []
-  if (roof.shape === 'gable') planes = ridgeRunsOf(roof, frame) === 'east-west' ? [southSide, northSide] : [westSide, eastSide]
-  else if (roof.shape === 'hip') planes = [southSide, eastSide, northSide, westSide]
-  else if (roof.shape === 'mono-pitch') {
-    // The plane rises from the side opposite the high one.
-    planes = [{ north: southSide, south: northSide, east: westSide, west: eastSide }[roof.highSide ?? 'north']]
-  }
-  if (!(slope > 0)) planes = []
-  const bare: RoofShapeOverFloor = {
-    floor,
-    roof,
-    frame,
-    footprint,
-    planes,
-    top: roofTop(roof, frame),
-    slope: planes.length === 0 ? 0 : slope,
-    pitch: planes.length === 0 ? 0 : (Math.atan(slope) * 180) / Math.PI,
-    dormers: [],
-    cover: over === null ? null : over.pieces
-  }
-  const dormers = (roof.dormers ?? []).flatMap((dormer) => {
-    const place = dormerPlace(bare, dormer)
-    return 'problem' in place ? [] : [place]
+  if (roof.shape === 'gable') return ridgeRunsOf(roof, frame) === 'east-west' ? [southSide, northSide] : [westSide, eastSide]
+  if (roof.shape === 'hip') return [southSide, eastSide, northSide, westSide]
+  // The plane rises from the side opposite the high one.
+  if (roof.shape === 'mono-pitch') return [{ north: southSide, south: northSide, east: westSide, west: eastSide }[roof.highSide ?? 'north']]
+  return []
+}
+
+/** LVL-29 with LVL-36: the most a roof states it runs past its walls on any side, in metres. */
+function overhangMost(roof: Roof): number {
+  const stated = roof.overhang
+  if (stated === undefined) return 0
+  if (typeof stated === 'number') return Number.isFinite(stated) ? Math.max(0, stated) : 0
+  return Math.max(0, ...[stated.north, stated.east, stated.south, stated.west].filter((v): v is number => typeof v === 'number' && Number.isFinite(v)))
+}
+
+interface Laid {
+  readonly planes: readonly RoofPlane[]
+  readonly wings: readonly RoofWing[]
+  readonly slope: number
+  readonly top: number
+}
+
+/**
+ * LVL-36: the planes a roof is laid in over its eaves rings: over one ring (or none) by
+ * `laidPlanes`; over separate blocks, each block its own roof, as wings that do not overlap, each
+ * rising from its own walls (a stated ridge is each block's top).
+ */
+function laidOver(roof: Roof, frame: RoofFrame, rings: readonly (readonly Vec2[])[], standing: readonly { readonly start: readonly [number, number]; readonly end: readonly [number, number] }[], reach: number): Laid {
+  if (rings.length <= 1 || roof.shape === 'flat') return laidPlanes(roof, frame, rings[0] ?? null, reach)
+  const parts = rings.flatMap((ring) => {
+    const own = roofFrame(ring.map((p, i) => ({ start: [p.x, p.y] as const, end: [ring[(i + 1) % ring.length]!.x, ring[(i + 1) % ring.length]!.y] as const })), standing)
+    if (own === null) return []
+    const laid = laidPlanes(roof, own, ring, reach)
+    return [{ laid, wings: laid.wings.length > 0 ? laid.wings : [{ frame: own, planes: laid.planes, reach }] }]
   })
-  return dormers.length === 0 ? bare : { ...bare, dormers }
+  if (parts.length !== rings.length || !parts.every((part) => part.laid.slope > 0)) return laidPlanes(roof, frame, null, reach)
+  const wings = parts.flatMap((part) => part.wings)
+  const planes = wings.flatMap((wing) => wing.planes).filter((plane, i, all) => all.findIndex((p) => p.z0 === plane.z0 && p.gx === plane.gx && p.gy === plane.gy) === i)
+  return { planes, wings, slope: Math.max(...parts.map((part) => part.laid.slope)), top: Math.max(...parts.map((part) => part.laid.top)) }
+}
+
+/**
+ * LVL-36: the planes a roof is laid in over its eaves line. On the frame's rectangle as before for a
+ * flat or mono-pitch roof, over a rectangle, and where the walls close no ring; a hip over any other
+ * convex ring rises from each of its sides; a gable or hip over a ring of square corners is laid as
+ * wings. `reach` is how far a wing reaches past its rectangle outside the eaves line.
+ */
+function laidPlanes(roof: Roof, frame: RoofFrame, ring: readonly Vec2[] | null, reach: number): Laid {
+  const plain = (): Laid => {
+    const slope = roofSlope(roof, frame)
+    return { planes: framePlanes(roof, frame, slope), wings: [], slope, top: roofTop(roof, frame) }
+  }
+  if ((roof.shape !== 'hip' && roof.shape !== 'gable') || ring === null || isFrameRectangle(ring, frame)) return plain()
+  if (isConvexRing(ring)) return roof.shape === 'hip' ? (ringHip(roof, ring) ?? plain()) : plain()
+  const boxes = roofWings(ring, frame)
+  if (boxes === null || boxes.length < 2) return plain()
+  const frames = boxes.map((box): RoofFrame => ({ ...frame, ...box }))
+  const run = Math.max(...frames.map((f) => roofRun(roof, f)))
+  const slope = roof.pitch !== undefined ? Math.tan((roof.pitch * Math.PI) / 180) : roof.ridge !== undefined && run > 0 ? (roof.ridge - roof.eaves) / run : 0
+  if (!(slope > 0)) return plain()
+  const wings = frames.map((f): RoofWing => ({ frame: f, planes: framePlanes(roof, f, slope), reach }))
+  const planes = wings.flatMap((wing) => wing.planes).filter((plane, i, all) => all.findIndex((p) => p.z0 === plane.z0 && p.gx === plane.gx && p.gy === plane.gy) === i)
+  return { planes, wings, slope, top: roof.ridge ?? roof.eaves + slope * run }
+}
+
+/**
+ * LVL-36: a hip over a convex ring: one plane rising inward from each side at the roof's slope.
+ * Stated by its ridge, the slope is the rise over the run from the eaves to the highest point the
+ * planes meet at. Null when the ring holds no rise.
+ */
+function ringHip(roof: Roof, ring: readonly Vec2[]): Laid | null {
+  const sides = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    return { a, inward: { x: -(b.y - a.y) / length, y: (b.x - a.x) / length } }
+  })
+  const at = (slope: number): RoofPlane[] => sides.map(({ a, inward }) => ({ z0: roof.eaves - slope * (inward.x * a.x + inward.y * a.y), gx: slope * inward.x, gy: slope * inward.y }))
+  // The run: how high planes of one metre's rise per metre meet over the ring.
+  const unit = at(1)
+  let run = 0
+  unit.forEach((plane, i) => {
+    let polygon: Vec2[] = [...ring]
+    unit.forEach((other, j) => {
+      if (j !== i && polygon.length >= 3) polygon = clipConvex(polygon, (p) => planeAt(other, p) - planeAt(plane, p))
+    })
+    for (const p of polygon) run = Math.max(run, planeAt(plane, p) - roof.eaves)
+  })
+  if (!(run > tolerance('noLength'))) return null
+  const slope = roof.pitch !== undefined ? Math.tan((roof.pitch * Math.PI) / 180) : roof.ridge !== undefined ? (roof.ridge - roof.eaves) / run : 0
+  if (!(slope > 0)) return null
+  return { planes: at(slope), wings: [], slope, top: roof.ridge ?? roof.eaves + slope * run }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -212,22 +397,24 @@ function reach(shape: RoofShapeOverFloor): Vec2[] {
   ]
 }
 
-/** One plane of the underside and the part of the plan under it, a convex polygon, counter-clockwise. */
+/**
+ * One plane of the underside and the part of the plan under it, counter-clockwise: convex on a roof
+ * of one piece; LVL-36: on a roof of wings, any shape, with `holes` where a higher wing stands in it.
+ */
 export interface RoofFacet {
   readonly plane: RoofPlane
   readonly polygon: readonly Vec2[]
+  readonly holes?: readonly (readonly Vec2[])[]
 }
 
-/**
- * The underside as convex pieces, each under one plane (the top too, where the roof is level):
- * where a plane is the lowest of them. Over the rectangle and well round it, so any part of the
- * floor's outline falls in one. A piece with no area (a gable's ridge line) is left out.
- */
-export function roofFacets(shape: RoofShapeOverFloor): RoofFacet[] {
-  const planes = boundingPlanes(shape)
+/** LVL-36: a facet's piece of the plan, its holes and all. */
+export const facetPieces = (facet: RoofFacet): MultiPolygon => [[ringOf(facet.polygon), ...(facet.holes ?? []).map(ringOf)]]
+
+/** The convex pieces of `area` under each of `planes` where it is the lowest of them. */
+function lowestPieces(planes: readonly RoofPlane[], area: readonly Vec2[]): RoofFacet[] {
   const facets: RoofFacet[] = []
   planes.forEach((plane, i) => {
-    let polygon: Vec2[] = reach(shape)
+    let polygon: Vec2[] = [...area]
     planes.forEach((other, j) => {
       if (j === i || polygon.length < 3) return
       polygon = clipConvex(polygon, (p) => planeAt(other, p) - planeAt(plane, p))
@@ -237,15 +424,84 @@ export function roofFacets(shape: RoofShapeOverFloor): RoofFacet[] {
   return facets
 }
 
-/** The part of the plan, round the roof, with at least `height` under the roof: convex, possibly empty. */
-export function regionAtLeast(shape: RoofShapeOverFloor, height: number): Vec2[] {
+/**
+ * The underside as pieces, each under one plane (the top too, where the roof is level): where a
+ * plane is the lowest of them. Over the rectangle and well round it, so any part of the floor's
+ * outline falls in one. A piece with no area (a gable's ridge line) is left out. LVL-36: on a roof
+ * of wings, each wing's pieces where no other wing stands higher (where two stand as high, the
+ * first), over the wing's rectangle and, outside the eaves line, as far as it reaches.
+ */
+export function roofFacets(shape: RoofShapeOverFloor): RoofFacet[] {
+  if (shape.wings.length === 0) return lowestPieces(boundingPlanes(shape), reach(shape))
+  const top: RoofPlane = { z0: shape.top, gx: 0, gy: 0 }
+  const own = shape.wings.map((wing) => {
+    const domain = wingDomain(shape, wing)
+    return lowestPieces([...wing.planes, top], boxOf(wing.frame, wing.reach + tolerance('gap'))).flatMap((facet) => {
+      const within = cutOutline('intersection', [[ringOf(facet.polygon)]], [domain])
+      return within === null || within.length === 0 ? [] : [{ facet, within }]
+    })
+  })
+  const out: RoofFacet[] = []
+  own.forEach((pieces, i) => {
+    for (const { facet, within } of pieces) {
+      let region: MultiPolygon = within
+      own.forEach((others, j) => {
+        if (j === i) return
+        // Where two wings stand as high, the first keeps the piece.
+        const slack = j < i ? tolerance('joint') : -tolerance('joint')
+        for (const other of others) {
+          if (region.length === 0) return
+          const higher = clipConvex([...other.facet.polygon], (p) => planeAt(other.facet.plane, p) - planeAt(facet.plane, p) + slack)
+          if (higher.length < 3 || ringArea(higher) <= tolerance('noArea')) continue
+          const cut = cutOutline('intersection', [[ringOf(higher)]], [other.within])
+          if (cut === null || cut.length === 0) continue
+          region = cutOutline('difference', region, [cut]) ?? region
+        }
+      })
+      for (const polygon of region) {
+        if (multiArea([polygon]) <= tolerance('noArea')) continue
+        const [outer, ...holes] = polygon.map((ring) => ring.slice(0, ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1] ? -1 : undefined).map(([x, y]): Vec2 => ({ x, y })))
+        out.push(holes.length === 0 ? { plane: facet.plane, polygon: outer! } : { plane: facet.plane, polygon: outer!, holes })
+      }
+    }
+  })
+  return out
+}
+
+/** A frame's rectangle grown by `grow` all round, counter-clockwise. */
+function boxOf(frame: RoofFrame, grow: number): Vec2[] {
+  const { east, north } = frame
+  const at = (u: number, v: number): Vec2 => ({ x: u * east.x + v * north.x, y: u * east.y + v * north.y })
+  return [at(frame.west - grow, frame.south - grow), at(frame.eastEdge + grow, frame.south - grow), at(frame.eastEdge + grow, frame.northEdge + grow), at(frame.west - grow, frame.northEdge + grow)]
+}
+
+/** LVL-36: where a wing stands: its rectangle, and outside the eaves line as far as it reaches. */
+function wingDomain(shape: RoofShapeOverFloor, wing: RoofWing): MultiPolygon {
+  const own: MultiPolygon = [[ringOf(boxOf(wing.frame, tolerance('gap')))]]
+  if (shape.eavesRings.length === 0) return own
+  const out = cutOutline('difference', [[ringOf(boxOf(wing.frame, wing.reach + tolerance('gap')))]], shape.eavesRings.map((ring): MultiPolygon => [[ringOf(ring)]]))
+  return out === null || out.length === 0 ? own : (cutOutline('union', own, [out]) ?? own)
+}
+
+/**
+ * The parts of the plan, round the roof, with at least `height` under the roof: one convex piece,
+ * or (LVL-36) one per wing that has such a part; none when there is none.
+ */
+export function regionAtLeast(shape: RoofShapeOverFloor, height: number): Vec2[][] {
   if (shape.top < height - tolerance('lengthEqual')) return []
-  let polygon: Vec2[] = reach(shape)
-  for (const plane of shape.planes) {
-    if (polygon.length < 3) return []
-    polygon = clipConvex(polygon, (p) => planeAt(plane, p) - height)
+  const over = (planes: readonly RoofPlane[], area: Vec2[]): Vec2[] => {
+    let polygon = area
+    for (const plane of planes) {
+      if (polygon.length < 3) return []
+      polygon = clipConvex(polygon, (p) => planeAt(plane, p) - height)
+    }
+    return polygon.length >= 3 ? polygon : []
   }
-  return polygon.length >= 3 ? polygon : []
+  if (shape.wings.length === 0) {
+    const polygon = over(shape.planes, reach(shape))
+    return polygon.length >= 3 ? [polygon] : []
+  }
+  return shape.wings.map((wing) => over(wing.planes, boxOf(wing.frame, tolerance('gap')))).filter((polygon) => polygon.length >= 3 && ringArea(polygon) > tolerance('noArea'))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -361,8 +617,11 @@ function profileOf(shape: RoofShapeOverFloor, wall: Wall, height: number): reado
   const own = hasSlopingTop(wall) && length > 0 ? (wall.heightEnd! - wall.height) / length : 0
   // Each bound as a line along the wall: a + b·u.
   const lines = [...boundingPlanes(shape).map((plane) => ({ a: planeAt(plane, axis.start), b: plane.gx * axis.dir.x + plane.gy * axis.dir.y })), { a: height, b: height > wall.height ? 0 : own }]
-  const at = (u: number): number => Math.min(...lines.map((l) => l.a + l.b * u))
-  const cuts = new Set<number>([0, length])
+  const point = (u: number): Vec2 => ({ x: axis.start.x + axis.dir.x * u, y: axis.start.y + axis.dir.y * u })
+  // LVL-36: on a roof of wings, the highest wing's underside, under the wall's own bound.
+  const ownLine = lines[lines.length - 1]!
+  const at = (u: number): number => (shape.wings.length === 0 ? Math.min(...lines.map((l) => l.a + l.b * u)) : Math.min(ownLine.a + ownLine.b * u, roofHeightAt(shape, point(u))))
+  const cuts = new Set<number>([0, length, ...wingCrossings(shape, axis.start, axis.dir, length)])
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
       const db = lines[i]!.b - lines[j]!.b
@@ -400,6 +659,30 @@ function profileOf(shape: RoofShapeOverFloor, wall: Wall, height: number): reado
  */
 export function roofOverWall(shape: RoofShapeOverFloor, wall: Wall): readonly WallTopPoint[] | null {
   return profileOf(shape, { ...wall, height: shape.top + 1 }, shape.top + 1)
+}
+
+/** LVL-36: the places along a line from `a`, in direction `dir`, where it crosses a side of a wing's rectangle, between 0 and `length`. */
+function wingCrossings(shape: RoofShapeOverFloor, a: Vec2, dir: Vec2, length: number): number[] {
+  const out: number[] = []
+  for (const wing of shape.wings) {
+    const { east, north } = wing.frame
+    const u0 = a.x * east.x + a.y * east.y
+    const du = dir.x * east.x + dir.y * east.y
+    const v0 = a.x * north.x + a.y * north.y
+    const dv = dir.x * north.x + dir.y * north.y
+    const sides: [number, number, number][] = [
+      [u0, du, wing.frame.west],
+      [u0, du, wing.frame.eastEdge],
+      [v0, dv, wing.frame.south],
+      [v0, dv, wing.frame.northEdge]
+    ]
+    for (const [start, step, side] of sides) {
+      if (Math.abs(step) < tolerance('noSlope')) continue
+      const t = (side - start) / step
+      if (t > tolerance('noLength') && t < length - tolerance('noLength')) out.push(t)
+    }
+  }
+  return out
 }
 
 /** The wall's top at `u` along it, on a profile. */
@@ -481,6 +764,21 @@ export function volumeUnder(planes: readonly RoofPlane[], pieces: MultiPolygon):
   return volume
 }
 
+/**
+ * LVL-36: the volume of `pieces` from 0 up to the roof's underside, under `cap`, in cubic metres:
+ * `volumeUnder` the roof's planes, or on a roof of wings, each facet's part on its own.
+ */
+export function volumeUnderRoof(shape: RoofShapeOverFloor, pieces: MultiPolygon, cap: number): number {
+  const level: RoofPlane = { z0: cap, gx: 0, gy: 0 }
+  if (shape.wings.length === 0) return volumeUnder([...boundingPlanes(shape), level], pieces)
+  let volume = 0
+  for (const facet of roofFacets(shape)) {
+    const under = cutOutline('intersection', pieces, [facetPieces(facet)])
+    if (under !== null && under.length > 0) volume += volumeUnder([facet.plane, level], under)
+  }
+  return volume
+}
+
 // ---------------------------------------------------------------------------------------------
 // Rooflights
 
@@ -506,6 +804,8 @@ export function rooflightPlace(shape: RoofShapeOverFloor, rooflight: Rooflight):
   const planes = boundingPlanes(shape)
   let plane = planes[planes.length - 1]!
   for (const candidate of planes) if (planeAt(candidate, at) < planeAt(plane, at) - tolerance('joint')) plane = candidate
+  // LVL-36: on a roof of wings, the plane of the wing standing highest there.
+  if (shape.wings.length > 0) plane = planeOver(shape, at)
   const rise = Math.hypot(plane.gx, plane.gy)
   const flat = rise < tolerance('noSlope')
   const up = flat ? shape.frame.north : { x: plane.gx / rise, y: plane.gy / rise }
@@ -517,7 +817,7 @@ export function rooflightPlace(shape: RoofShapeOverFloor, rooflight: Rooflight):
   let outline = [corner(-w, -l), corner(w, -l), corner(w, l), corner(-w, l)]
   if (ringArea(outline) < 0) outline = outline.reverse()
   if (!outline.every((p) => underRoof(shape, p))) return { problem: said('issue.floor/rooflight-misplaced.outside') }
-  const onPlane = outline.every((p) => planes.every((other) => planeAt(plane, p) <= planeAt(other, p) + tolerance('joint')))
+  const onPlane = outline.every((p) => planeAt(plane, p) <= roofHeightAt(shape, p) + tolerance('joint'))
   if (!onPlane) return { problem: said('issue.floor/rooflight-misplaced.acrossSlopes') }
   return { rooflight, plane, outline, across, up, planLength }
 }
@@ -568,13 +868,15 @@ export function dormerPlace(shape: RoofShapeOverFloor, dormer: Dormer): DormerPl
   const bounding = boundingPlanes(shape)
   let plane = bounding[bounding.length - 1]!
   for (const candidate of bounding) if (planeAt(candidate, at) < planeAt(plane, at) - tolerance('joint')) plane = candidate
+  // LVL-36: on a roof of wings, the plane of the wing standing highest there.
+  if (shape.wings.length > 0) plane = planeOver(shape, at)
   const rise = Math.hypot(plane.gx, plane.gy)
   if (rise < tolerance('noSlope')) return { problem: said('issue.floor/dormer-misplaced.flat') }
   const up = { x: plane.gx / rise, y: plane.gy / rise }
   const across = { x: up.y, y: -up.x }
   const half = dormer.width / 2
   const corner = (c: number, s: number): Vec2 => ({ x: at.x + across.x * c + up.x * s, y: at.y + across.y * c + up.y * s })
-  const onPlane = (p: Vec2): boolean => bounding.every((other) => planeAt(plane, p) <= planeAt(other, p) + tolerance('joint'))
+  const onPlane = (p: Vec2): boolean => planeAt(plane, p) <= roofHeightAt(shape, p) + tolerance('joint')
   const front = [corner(-half, 0), corner(half, 0)]
   if (!front.every((p) => underRoof(shape, p))) return { problem: said('issue.floor/dormer-misplaced.outside') }
   if (!front.every(onPlane)) return { problem: said('issue.floor/dormer-misplaced.acrossSlopes') }
@@ -611,9 +913,7 @@ function dormerAt(place: DormerPlace, p: Vec2): { readonly z: number; readonly p
 
 /** The roof's underside over a point and the plane it lies in there, a dormer raising it where it stands. */
 function undersideOf(shape: RoofShapeOverFloor, p: Vec2): { readonly z: number; readonly plane: RoofPlane } {
-  const bounding = boundingPlanes(shape)
-  let plane = bounding[bounding.length - 1]!
-  for (const candidate of bounding) if (planeAt(candidate, p) < planeAt(plane, p)) plane = candidate
+  const plane = planeOver(shape, p)
   let found = { z: planeAt(plane, p), plane }
   for (const place of shape.dormers) {
     const raised = dormerAt(place, p)
@@ -645,7 +945,7 @@ export function undersideAlong(shape: RoofShapeOverFloor, a: Vec2, b: Vec2): Und
   const dir = { x: (b.x - a.x) / total, y: (b.y - a.y) / total }
   const planes = [...boundingPlanes(shape), ...shape.dormers.flatMap((d) => d.planes)]
   const lines = planes.map((plane) => ({ a: planeAt(plane, a), b: plane.gx * dir.x + plane.gy * dir.y }))
-  const breaks = [0, total]
+  const breaks = [0, total, ...wingCrossings(shape, a, dir, total)]
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
       const db = lines[i]!.b - lines[j]!.b
@@ -688,8 +988,7 @@ export function undersideAlong(shape: RoofShapeOverFloor, a: Vec2, b: Vec2): Und
  */
 export function regionsAtLeast(shape: RoofShapeOverFloor, height: number): Vec2[][] {
   const pieces: Vec2[][] = []
-  const main = regionAtLeast(shape, height)
-  if (main.length >= 3) pieces.push(main)
+  pieces.push(...regionAtLeast(shape, height))
   for (const place of shape.dormers) {
     let polygon: Vec2[] = [...place.outline]
     for (const plane of place.planes) {
@@ -778,7 +1077,7 @@ export function roomHeadroom(plan: FloorPlan, which: string | Room, index?: Plan
     return [...under, ...ends.filter(([x, y]) => inPieces(pieces, { x, y })).map((end): [number, number][][] => [[end]])]
   })
   for (const facet of facets) {
-    const under = cutOutline('intersection', pieces, [[[ringOf(facet.polygon)]]]) ?? []
+    const under = cutOutline('intersection', pieces, [facetPieces(facet)]) ?? []
     for (const polygon of under) for (const ring of polygon) for (const [x, y] of ring) heights.push(Math.min(cap, roofUnderside(roof!, { x, y }) - offset))
   }
   for (const polygon of dormerPieces) for (const ring of polygon) for (const [x, y] of ring) heights.push(Math.min(cap, roofUnderside(roof!, { x, y }) - offset))

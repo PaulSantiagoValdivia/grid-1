@@ -24,13 +24,19 @@ export interface RoofFrame {
 
 type Line = { readonly start: readonly [number, number]; readonly end: readonly [number, number] }
 
-/** The rectangle the roof stands on, or null when the lines hold no area (no line, or all in a row). */
-export function roofFrame(lines: readonly Line[]): RoofFrame | null {
-  const finite = lines.filter((l) => [...l.start, ...l.end].every(Number.isFinite) && (l.start[0] !== l.end[0] || l.start[1] !== l.end[1]))
+/**
+ * The rectangle the roof stands on, or null when the lines hold no area (no line, or all in a row).
+ * LVL-36: turned to the longest of `turnBy` when it has one (the walls from end to end, where
+ * `lines` are their curves' chords), else of `lines`.
+ */
+export function roofFrame(lines: readonly Line[], turnBy: readonly Line[] = lines): RoofFrame | null {
+  const usable = (all: readonly Line[]): Line[] => all.filter((l) => [...l.start, ...l.end].every(Number.isFinite) && (l.start[0] !== l.end[0] || l.start[1] !== l.end[1]))
+  const finite = usable(lines)
   if (finite.length === 0) return null
-  let longest = finite[0]!
+  const turning = usable(turnBy)
+  let longest = turning[0] ?? finite[0]!
   let best = -1
-  for (const line of finite) {
+  for (const line of turning.length > 0 ? turning : finite) {
     const length = Math.hypot(line.end[0] - line.start[0], line.end[1] - line.start[1])
     if (length > best) {
       best = length

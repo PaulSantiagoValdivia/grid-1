@@ -115,6 +115,7 @@ is not asked whether it was typed in feet.
 | `openingBelowGround` | tolerance | 0.005 m | A door or window in an outside wall whose foot lies less than this under the site's stated ground level stands at the ground; further down, `opening/below-ground` names it |
 | `headroomLow` | limit | 1.5 m | Grid's own size, not a code figure: a room's floor with at least this much height over it, to its ceiling or the roof above it, is reported as one area (LVL-6, [areas.md](areas.md)) |
 | `headroomFull` | limit | 2.2 m | Grid's own size, not a code figure: a room's floor with at least this much height over it is reported as a second area |
+| `roofWingsMost` | limit | 8 count | The most wings a gable or hip roof over an outline of square corners is laid as, one per largest rectangle it holds; an outline holding more keeps one roof over its whole rectangle |
 | `passableWidth` | limit | 0.4 m | Grid's own size, not a code figure: a door or doorless opening narrower than this is named (`opening/too-small-to-pass`) and is not a way through; outside floor closed in by walls and narrower than this is a gap, not a courtyard (`opening/into-closed-court`) |
 | `passableHeight` | limit | 1.2 m | Grid's own size, not a code figure: one lower than this is named and is not a way through |
 | `passableSill` | limit | 0.3 m | Grid's own size, not a code figure: one whose sill stands higher than this above its floor is named and is not a way through |

@@ -1283,6 +1283,12 @@ function validateRoofs(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<st
     for (const room of over?.left ?? []) misplaced(said('issue.floor/roof-over-misplaced.room', { room: name(room) }))
     if (over !== null && over.pieces.length === 0) misplaced(said('issue.floor/roof-over-misplaced.nothing'))
     const shape = floorRoofShape(plan, floor.id)
+    // LVL-36: a stated roof that is not drawn says why, unless the line above said it.
+    const notDrawn = (why: Said): void => {
+      issues.push(issue('floor', floor.id, 'floor/roof-not-drawn', said('issue.floor/roof-not-drawn', { shape: floor.roof!.shape, floor: floorName, why }), 'warning'))
+    }
+    if (floor.above !== undefined && floor.above !== 'outside') notDrawn(said('issue.floor/roof-not-drawn.above', { above: name(floor.above) }))
+    else if (shape === null && (over === null || over.pieces.length > 0)) notDrawn(said('issue.floor/roof-not-drawn.noArea'))
     if (shape === null) continue
     for (const rooflight of floor.roof.rooflights ?? []) {
       const place = rooflightPlace(shape, rooflight)
