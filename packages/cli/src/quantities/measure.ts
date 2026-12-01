@@ -643,7 +643,7 @@ export function wallLengths(survey: Survey, wall: Wall): WallLengths {
 
 /** Something to measure from: its kind, id, floor and outline in plan (a polygon, a line or a point). */
 export interface Thing {
-  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point' | 'site'
+  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point' | 'site' | 'edge'
   readonly id: string | null
   /** Null for a free point, which takes the floor of what it is measured to. */
   readonly floor: string | null
