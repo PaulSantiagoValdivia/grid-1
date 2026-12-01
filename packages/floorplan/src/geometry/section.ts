@@ -69,6 +69,7 @@ import { wholeWall } from './through'
 import { floorElevations, isFiniteWall, undersideOver, wallTopsUnder, type WallTopUnder } from './elevations'
 import { columnFootprint, columnStanding, soundColumns } from './columns'
 import { planEnvelope } from './envelope'
+import { slabsInStoreys } from './slabInStorey'
 import { KEPT_DRAWN, keptIn } from './kept'
 import { groundLevel, plinthUnder } from './ground'
 import { profileAt, profileBetween, profileRange, type GroundProfile } from './groundSpots'
@@ -223,6 +224,11 @@ export interface SectionRoom {
    * has at least each of Grid's headroom bands (`headroomBands`) over its floor, lowest band first.
    */
   readonly headroom?: readonly SectionHeadroom[]
+  /**
+   * LVL-40: the slab of another floor lies inside its storey, over it: `height` is then the clear
+   * height left under that slab, and this the floor it belongs to and the height the room had without it.
+   */
+  readonly slab?: { readonly floor: string; readonly height: number }
 }
 
 /** LVL-20: a stretch of a room's floor on the line with at least `height` over it. */
@@ -526,6 +532,15 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
   const envelope = planEnvelope(plan, { elevations })
   // VEW-33: under another floor a storey's top is that floor's slab: full-height walls rise to it.
   const topUnder = wallTopsUnder(plan, envelope, elevations)
+  // LVL-40: a floor's slab inside the storey of a floor below it: the rooms under it stand up to it.
+  const underSlab = new Map<string, { floor: string; clear: number }>()
+  const slabsAsBuilt = envelope.floors.flatMap((shell) => (shell.slab === null ? [] : [{ floor: shell.floor, top: shell.slab.top, thickness: shell.slab.thickness, pieces: shell.slab.pieces }]))
+  for (const pair of slabsInStoreys(plan, slabsAsBuilt, elevations)) {
+    for (const r of pair.rooms) {
+      const known = underSlab.get(`${pair.under}\u0000${r.room}`)
+      if (known === undefined || r.clear < known.clear) underSlab.set(`${pair.under}\u0000${r.room}`, { floor: pair.over, clear: r.clear })
+    }
+  }
   const raisedWalls: { floor: string; wall: string; under: WallTopUnder; rings: Vec2[][] }[] = []
   // LVL-20: the outside walls cut up to the roof over them, past the heights they state.
   const roofRaised: { floor: string; wall: string; height: number; rings: Vec2[][] }[] = []
@@ -844,6 +859,10 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
       const headroom = sloped === null || under !== null ? null : roomHeadroom(plan, room, index)
       const bands = sloped === null || headroom === null ? [] : headroomOnLine(sloped, stretches, offset, own ? room.height! : headroom.highest)
       for (const t of under?.through ?? []) risenVoids.add(`${t.floor}\u0000${t.room}`)
+      const height = own ? room.height! : under !== null ? under.top - base - offset : headroom !== null ? headroom.highest : storey.clearHeight - offset
+      // LVL-40: under the slab of a floor inside its storey, the room stands up to that slab.
+      const slabbed = under === null ? underSlab.get(`${floor.id}\u0000${room.id}`) : undefined
+      const clipped = slabbed !== undefined && slabbed.clear < height - tolerance('sameFloorLevel') ? slabbed : undefined
       rooms.push({
         room: room.id,
         floor: floor.id,
@@ -851,11 +870,12 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
         from: snap(under?.from ?? from),
         to: snap(under?.to ?? to),
         floorLevel: snap(base + offset),
-        height: snap(own ? room.height! : under !== null ? under.top - base - offset : headroom !== null ? headroom.highest : storey.clearHeight - offset),
+        height: snap(clipped === undefined ? height : clipped.clear),
         heightStated: own,
         ...(room.void === true || outdoorRoofed(room) === false ? { open: true as const } : {}),
         ...(under === null ? {} : { through: under.through.map((t) => t.room) }),
-        ...(sloped === null || headroom === null ? {} : { headroom: bands })
+        ...(sloped === null || headroom === null ? {} : { headroom: bands }),
+        ...(clipped === undefined ? {} : { slab: { floor: clipped.floor, height: snap(height) } })
       })
     }
 
@@ -1482,7 +1502,7 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
   }
   // VEW-34: a void a room below rises through is that room's space: it is not labelled.
   const shownRooms = rooms.filter((r) => !risenVoids.has(`${r.floor}\u0000${r.room}`))
-  const unstatedRooms = shownRooms.filter((r) => !r.heightStated && r.through === undefined && r.open !== true)
+  const unstatedRooms = shownRooms.filter((r) => !r.heightStated && r.through === undefined && r.open !== true && r.slab === undefined)
   if (unstatedRooms.length > 0) {
     const names = [...new Set(unstatedRooms.map((r) => r.name || r.room))]
     taken({ kind: 'room-height', ids: unstatedRooms.map((r) => r.room), hatched: false, pieces: [] }, said(`drawing.section.taken.roomHeight.${many(unstatedRooms.length)}`, { count: unstatedRooms.length, names: ids(names) }))
@@ -1491,6 +1511,11 @@ function workOutSection(stated: FloorPlan, line: SectionLine): PlanSection {
   if (risenRooms.length > 0) {
     const names = [...new Set(risenRooms.map((r) => r.name || r.room))]
     taken({ kind: 'room-height', ids: risenRooms.map((r) => r.room), hatched: false, pieces: [] }, said(`drawing.section.taken.roomVoid.${many(risenRooms.length)}`, { count: risenRooms.length, names: ids(names) }))
+  }
+  const slabbedRooms = shownRooms.filter((r) => r.slab !== undefined)
+  if (slabbedRooms.length > 0) {
+    const names = [...new Set(slabbedRooms.map((r) => r.name || r.room))]
+    taken({ kind: 'room-height', ids: slabbedRooms.map((r) => r.room), hatched: false, pieces: [] }, said(`drawing.section.taken.roomSlab.${many(slabbedRooms.length)}`, { count: slabbedRooms.length, names: ids(names) }))
   }
   const stairRooms = new Set(laid.flatMap((s) => [s.lower.room, s.upper.room]).filter((r): r is string => r !== null))
   const bare = shownRooms.filter((r) => plan.rooms.some((room) => room.id === r.room && floorOf(room) === r.floor && room.use === 'stair') && !stairRooms.has(r.room))

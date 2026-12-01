@@ -10,7 +10,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [What kind of building it is, and what each room is for](#what-kind-of-building-it-is-and-what-each-room-is-for): `plan/not-checked-sizes-for-building`, `plan/not-checked-escapes-for-building`, `floor/not-checked-sizes-for-building`, `floor/not-checked-escapes-for-building`, `plan/unknown-use`
 - [Floor levels and heights](#floor-levels-and-heights): `plan/level-gap`, `plan/same-level`, `floor/empty-top`, `wall/above-storey`, `floor/wall-heights-differ`, `floor/height-past-next`, `floor/size-question`, `wall/same-space`, `wall/unknown-floor`, `room/unknown-floor`
 - [A step inside a floor](#a-step-inside-a-floor): `room/offset-question`
-- [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`, `opening/floor-not-on-wall`
+- [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `floor/slab-in-storey`, `room/stair-shifted`, `room/lift-shifted`, `opening/floor-not-on-wall`
 - [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `stair/arc-ends-apart`, `stair/arc-too-tight`, `stair/going-short`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
 - [Slabs, roofs, ceilings and the ground](#slabs-roofs-ceilings-and-the-ground): `opening/below-ground`
 - [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `floor/roof-not-drawn`, `wall/under-roof`, `opening/missing-wall`
@@ -443,6 +443,19 @@ its storey's full height (its floor's tallest, or one whose height nothing state
 short of the slab of a floor over it, or of the flat roof Grid lays over it, is drawn up to it,
 and the section lists the walls it raised and marks the strip it added. A lower wall, such as a
 dwarf wall or a parapet, keeps its own top.
+
+A floor whose elevation puts its slab inside the height of a storey below it is said too
+(LVL-40). Each floor's slab (its outline less its voids, at its floor level, its `slab` else
+0.25 m thick) is set against the rooms of every lower floor of its building: a room it overlaps
+on plan by more than `stackShift` across, whose top (its floor, its `floorOffset` and its stated
+`height`, else its storey's clear height) passes the upper floor's level by more than
+`sameFloorLevel`, stands under it with only the clear height left between its floor and the slab's
+underside. One warning on the upper floor names both floors, where the slab stands and each such
+room with what is left and what it would have had (`floor/slab-in-storey`). Voids, open-air
+outdoor space and stair and lift rooms are left out; walls stated floor to floor, into the slab,
+are not said. A section draws such a room up to the slab and labels it with the height left,
+listing it under the drawing. A mezzanine over part of a tall room is said the same way: the room
+has only that height under it.
 
 A room used as a stair, or a lift shaft, that
 lies over the one below enough to join it but is moved from it by more than 0.05 m is said too,
