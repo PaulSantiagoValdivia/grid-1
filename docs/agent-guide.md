@@ -80,7 +80,7 @@ walls outside 0.3 inside 0.2 height 3
 floor b1 "Basement" level -1 height 3
 room deck "Deck" parking 30 x 20 at 0,0
 room spiral "Ramp" parking 12 x 12 east of deck
-opening o-b1 between deck and spiral, centred, 6 wide
+opening o-b1 between deck and spiral, 5.35 from south, 5.6 wide
 floor g "Ground" level 0 height 3
 room deck "Deck" parking 30 x 20 at 0,0
 room spiral "Ramp" parking 12 x 12 east of deck
