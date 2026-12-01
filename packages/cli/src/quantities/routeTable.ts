@@ -96,7 +96,7 @@ function endsOf(survey: Survey, ends: RouteEnds, side: 'from' | 'to'): string[] 
     return found
   }
   const unknown = ends.rooms.filter((id) => !survey.byId.has(id))
-  if (unknown.length > 0) throw new RouteTableRefused(say('en', 'route.table.noRoom', { rooms: joined(unknown.map((id) => name(id)), 'join.and') }))
+  if (unknown.length > 0) throw new RouteTableRefused(say('en', 'route.table.noRoom', { rooms: joined(unknown.map((id) => name(id)), 'join.comma', 'join.and') }))
   return [...new Set(ends.rooms)]
 }
 
@@ -164,6 +164,11 @@ export function routeTable(survey: Survey, request: RouteTableRequest): RouteTab
 
 type Length = (metres: number) => string
 
+/** Rooms by name, at most twelve of them, joined as a list: "Room 1, Room 2 and Room 3". */
+export function roomNames(survey: Survey, ids: readonly string[]): ReturnType<typeof joined> {
+  return joined(ids.slice(0, 12).map((id) => name(roomName(survey, id))), 'join.comma', 'join.and')
+}
+
 const roomName = (survey: Survey, id: string): string => {
   if (id === 'outside') return say('en', 'route.table.outside')
   const name = survey.plan.rooms.find((r) => r.id === id)?.name.trim() ?? ''
@@ -185,7 +190,7 @@ function rowLine(survey: Survey, row: RouteRow, L: Length): string {
 
 /** The table in words: a heading, a line per row (at most `max`), the starts no way reaches, and the person's figure. */
 export function routeTableLines(survey: Survey, table: RouteTable, L: Length, max = Infinity): string[] {
-  const names = (ids: readonly string[]): ReturnType<typeof joined> => joined(ids.slice(0, 12).map((id) => name(roomName(survey, id))), 'join.and')
+  const names = (ids: readonly string[]): ReturnType<typeof joined> => roomNames(survey, ids)
   const to = table.to.length === 1 && table.to[0] === 'outside' ? say('en', 'route.table.nearestOut') : table.nearest ? say('en', 'route.table.nearestOf', { to: names(table.to) }) : names(table.to)
   const lines = [say('en', 'route.table.heading', { count: table.rows.length, walked: table.walked, from: names(table.from), more: table.from.length > 12 ? say('en', 'route.table.more', { count: table.from.length - 12 }) : '', to })]
   lines.push(...table.rows.slice(0, max).map((row) => `  ${rowLine(survey, row, L)}`))
