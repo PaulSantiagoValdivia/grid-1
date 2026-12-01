@@ -715,12 +715,15 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
         // CNT-6 (lab R-10): a floor whose ways on are all onto the common parts, as a flat entered
         // from a landing is, says so, and never that its door leads to a space not drawn.
         const common = throughCommonParts(member)
+        // LVL-32 (C33): when every way on is marked as the host building's circulation, the answer says so.
+        const hosted = common && ways.every((u) => member.graph.host.includes(u.opening))
         notChecked.push({
           reason: common ? 'way_out_through_common_parts' : 'way_out_not_drawn',
           floor: member.id,
           rooms: [],
           openings: [...new Set(ways.map((u) => u.opening))].sort(byText),
-          message: common ? messages.wayOutThroughCommonParts(member.name) : messages.wayOutNotDrawn(member.name)
+          ...(hosted ? { host: true as const } : {}),
+          message: hosted ? messages.wayOutThroughHost(member.name) : common ? messages.wayOutThroughCommonParts(member.name) : messages.wayOutNotDrawn(member.name)
         })
       }
     }

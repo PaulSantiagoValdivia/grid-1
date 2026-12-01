@@ -260,6 +260,8 @@ export interface NotChecked {
   readonly rooms: readonly string[]
   readonly openings: readonly string[]
   readonly message: string
+  /** LVL-32 (C33), only on `way_out_through_common_parts`: every way on is marked as the host building's circulation. */
+  readonly host?: true
   /**
    * MSG-11: the sentence by its key and values, where the record cannot word it again from its
    * other fields (BRF-3: why no distance to the boundary was measured). Not enumerable (`withSentence`).

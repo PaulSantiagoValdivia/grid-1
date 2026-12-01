@@ -786,6 +786,10 @@ export const CODES = {
   'floor/not-checked-way-out-common-parts': {
     values: (s): Values => ({ wording: planCheckSaids.wayOutThroughCommonParts(s.floorName) })
   },
+  // LVL-32 (C33): a door marked as leading into the host building's circulation.
+  'floor/not-checked-way-out-host': {
+    values: (s): Values => ({ wording: planCheckSaids.wayOutThroughHost(s.floorName) })
+  },
   // MSG-5: with the notes held back because they rest on what could not be drawn.
   'floor/not-checked-rooms-not-drawn': {
     values: (s): Values => ({ wording: planCheckSaids.roomsNotDrawn(s.floorName, s.names), ...(s.heldSaid ? { held: s.heldSaid } : {}) }),

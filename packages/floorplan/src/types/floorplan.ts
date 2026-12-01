@@ -238,7 +238,8 @@
  *   parts. A door through it into another home is refused as a route; one into a common part is a
  *   front door. A wall MAY state what lies `beyond` it where no room is drawn on one side, along
  *   whatever stretch of it has a room on one side only (MSG-13): `outside`, a `common` part of the
- *   building that is not drawn, or a `neighbour`, another home or property. A separating wall
+ *   building that is not drawn, a `neighbour`, another home or property, or the `host` building's
+ *   circulation (C33). A separating wall
  *   with nothing drawn beyond it and no `beyond` stated is read as one to a common part. A virtual
  *   wall with a room on one side only is an open edge, never a door: its `beyond` says where it
  *   leads, and unstated it leads where the drawing says (the outside, or floor no room claims).
@@ -376,6 +377,13 @@
  *   reader cannot take is left out on its own, with a reading line, and the English is said. The
  *   decimal mark is the display's (`decimal`), never the words'; room names are never words.
  *   Optional and never defaulted: a plan with none reads exactly as before (version 1).
+ *
+ * C33 · A tenancy's door into the host building's circulation (LVL-32)
+ *   A wall's `beyond` (C23) MAY be `host`: the door, doorless opening or open side through it
+ *   leads into the circulation of the building that hosts this one (a corridor, a lobby, a
+ *   protected stair the plan does not draw). It is read as a `common` part, a way on and never an
+ *   exit, and every answer that rests on it says it was taken as the host's circulation. A named
+ *   host building is not stated. Optional and never defaulted (version 1).
  */
 import { z } from 'zod'
 import { limit, tolerance } from '../geometry/tolerances'
@@ -787,7 +795,7 @@ export const WallKindSchema = z.enum(['exterior', 'interior', 'partition', 'sepa
  * the outside, a common part of the building that is not drawn (a landing, a stair, a hall's
  * aisle), or a neighbour (another home or property). Words of the plan's own, never inferred.
  */
-export const BEYOND_WALL = ['outside', 'common', 'neighbour'] as const
+export const BEYOND_WALL = ['outside', 'common', 'neighbour', 'host'] as const
 export const BeyondWallSchema = z.enum(BEYOND_WALL)
 
 /**
