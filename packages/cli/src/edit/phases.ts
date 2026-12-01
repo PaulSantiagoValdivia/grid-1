@@ -35,6 +35,7 @@ import {
   tolerance,
   tryRoomPolygon,
   wallAxis,
+  wallRebuilds,
   area,
   type FloorPlan,
   type Opening,
@@ -270,10 +271,11 @@ function sameOutline(a: readonly Vec2[] | null, b: readonly Vec2[] | null): bool
 /**
  * A patch made on the building after the work, turned into the work itself, for a plan that
  * states phases (see the header). `plan` is the plan as read, every phase in it. A plan with no
- * phases, or one fitted out in a base, gets its patch as it is.
+ * phases, or one fitted out in a base, gets its patch as it is, and so does a patch that states
+ * the work itself (CMD-88, `work`).
  */
 export function phasedPatch(plan: FloorPlan, patch: Patch): Patch {
-  if (!planHasPhases(plan) || plan.base !== undefined) return patch
+  if (!planHasPhases(plan) || plan.base !== undefined || patch.work === true) return patch
   const read = phaseReading(plan)
   const walls = new Map(plan.walls.map((w) => [w.id, w] as const))
   const openings = new Map(plan.openings.map((o) => [o.id, o] as const))
@@ -539,13 +541,15 @@ export function phasedPatch(plan: FloorPlan, patch: Patch): Patch {
   const indexBefore = indexPlan(plan)
   const indexAfter = indexPlan(reading)
   const outlineAfter = new Map(reading.rooms.map((r) => [r.id, r] as const))
+  // CMD-88: a wall rebuilt in its place stood before the work, so a room on it is not on new work.
+  const rebuilding = new Set(wallRebuilds(reading.walls, readAfter.wall).map((pair) => pair.wall))
   for (const room of plan.rooms) {
     if (!existing(read.room(room)) || (patch.removeRooms ?? new Set()).has(room.id)) continue
     const now = outlineAfter.get(room.id)
     if (now === undefined) continue
     const onNew = [...now.boundary, ...(now.holes ?? []).flat()].some((wallId) => {
       const wall = wallsAfter.get(wallId)
-      return wall !== undefined && readAfter.wall(wall) === 'new'
+      return wall !== undefined && readAfter.wall(wall) === 'new' && !rebuilding.has(wallId)
     })
     const reshaped = onNew || !sameOutline(tryRoomPolygon(room, indexBefore), tryRoomPolygon(now, indexAfter))
     const change = roomsAfter.get(room.id) ?? patch.rooms.get(room.id)

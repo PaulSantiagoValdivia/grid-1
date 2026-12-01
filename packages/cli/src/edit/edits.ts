@@ -121,6 +121,11 @@ export interface Patch {
    * call the result the same building mirrored or turned. Every other change is made in place.
    */
   readonly whole?: true
+  /**
+   * CMD-88: the patch states the building work itself, every phase in it (a wall rebuilt in its
+   * place), so `phasedPatch` leaves it as it is.
+   */
+  readonly work?: true
   /** Anything else the answer carries as data. */
   readonly extra?: Readonly<Record<string, unknown>>
   /**

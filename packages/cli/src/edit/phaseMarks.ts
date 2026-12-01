@@ -11,8 +11,8 @@
  *
  * Self-contained: nothing here changes how an edit makes work.
  */
-import { phaseReading, planHasPhases, type FloorPlan, type Room } from '@ongrid/floorplan/geometry'
-import type { Phase } from '@ongrid/floorplan/types/floorplan'
+import { phaseReading, planHasPhases, rebuildsInPlace, type FloorPlan, type Room } from '@ongrid/floorplan/geometry'
+import { WALL_DEFAULTS, type Phase } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
 import { emptyPatch, listed, type OpeningChange, type Patch, type RoomChange } from './edits'
 import { EditRefused } from './refused'
@@ -168,7 +168,9 @@ function canon(value: unknown): string {
  * The building before and after the work, as one plan with phases. By id: a part only the
  * first plan holds is demolished; one only the second holds is new; one both hold the same is
  * existing. A part both hold but changed (or that stands on a wall that changed) is its old self,
- * `<id>-before`, demolished, beside its new self, which keeps the id. Everything but the walls,
+ * `<id>-before`, demolished, beside its new self, which keeps the id. CMD-88: a wall that changed
+ * only where it stands in its place (its thickness, or its line moved within it) is rebuilt in its
+ * place, so the rooms and the doors on it that are the same in both stay existing. Everything but the walls,
  * doors, windows and rooms (floors, fixtures, stairs, the plan's own fields) is the second
  * plan's; floors only the first plan has are kept.
  */
@@ -193,7 +195,16 @@ export function phasedPlanFrom(before: Raw, after: Raw): PhasedFrom {
   const oldWall = new Map<string, string>()
   for (const [id, wall] of wallsBefore) if (wallsAfter.has(id) && !same(wall, wallsAfter.get(id))) oldWall.set(id, free(id))
   const asBefore = (id: string): string => oldWall.get(id) ?? id
-  const onChanged = (ids: readonly string[]): boolean => ids.some((id) => oldWall.has(id))
+  const placed = (w: Raw): { start: number[]; end: number[]; thickness: number; arc?: unknown; virtual?: boolean; floor?: string } | null => {
+    if (w['face'] !== undefined || !Array.isArray(w['start']) || !Array.isArray(w['end'])) return null
+    const thickness = typeof w['thickness'] === 'number' ? w['thickness'] : w['virtual'] === true ? WALL_DEFAULTS.virtual.thickness : WALL_DEFAULTS.solid.thickness
+    return { start: w['start'] as number[], end: w['end'] as number[], thickness, arc: w['arc'], virtual: w['virtual'] === true, ...(typeof w['floor'] === 'string' ? { floor: w['floor'] } : {}) }
+  }
+  const rebuilt = new Set([...oldWall.keys()].filter((id) => {
+    const [was, is] = [placed(wallsBefore.get(id)!), placed(wallsAfter.get(id)!)]
+    return was !== null && is !== null && rebuildsInPlace(was, is) !== null
+  }))
+  const onChanged = (ids: readonly string[]): boolean => ids.some((id) => oldWall.has(id) && !rebuilt.has(id))
 
   const kept: Record<string, string> = Object.fromEntries(oldWall)
   const counts = { existing: { walls: 0, openings: 0, rooms: 0 }, demolished: { walls: 0, openings: 0, rooms: 0 }, new: { walls: 0, openings: 0, rooms: 0 } }

@@ -22,6 +22,7 @@
 import type { Floor, FloorPlan, Opening, Room, Wall } from './plan'
 import type { WallEnds } from './wall'
 import { wallJoints } from './joints'
+import { rebuildPartners, rebuildsIn, wallsReadRebuilt, withRebuilds } from './rebuilds'
 import type { Phase } from '../types/floorplan'
 import { english, name, said, type Said } from '../messages/say'
 import type { MessageKey } from '../messages/en'
@@ -87,16 +88,19 @@ export function partPhases(plan: FloorPlan): Map<string, Phase> {
 /**
  * The plan in one state: its walls, openings and rooms that stand then, with their phases as
  * stated; every other part as it is. A plan with no phases is returned as it is, and so is a
- * plan already in that state.
+ * plan already in that state. CMD-88: a room or an opening on a wall rebuilt in its place names,
+ * in each state, the wall of the pair that stands then (`withRebuilds`).
  */
 export function planInState<P extends FloorPlan>(plan: P, state: PlanState): P {
   if (!planHasPhases(plan)) return plan
   const read = phaseReading(plan)
-  const walls = plan.walls.filter((w) => standsIn(read.wall(w), state))
+  // CMD-88: in a plan already read in one state, a wall rebuilt stands in both.
+  const rebuilt = wallsReadRebuilt(plan)
+  const walls = plan.walls.filter((w) => standsIn(read.wall(w), state) || rebuilt.has(w.id))
   const openings = plan.openings.filter((o) => standsIn(read.opening(o), state))
   const rooms = plan.rooms.filter((r) => standsIn(read.room(r), state))
   if (walls.length === plan.walls.length && openings.length === plan.openings.length && rooms.length === plan.rooms.length) return plan
-  return { ...plan, walls, openings, rooms }
+  return withRebuilds({ ...plan, walls, openings, rooms }, rebuildsIn(plan, read.wall))
 }
 
 /** The ids of the parts read in this phase. */
@@ -152,7 +156,11 @@ export function phaseClashes(plan: FloorPlan): PhaseClash[] {
   const walls = new Map<string, Wall>()
   for (const wall of plan.walls) if (!walls.has(wall.id)) walls.set(wall.id, wall)
   const clashes: PhaseClash[] = []
-  const missing = (phase: Phase, wall: Wall): boolean => statesOf(phase).some((state) => !standsIn(read.wall(wall), state))
+  // CMD-88: a wall rebuilt in its place stands before and after the work, as one wall of its pair
+  // or the other; in a plan of one state (`planInState`) the other is no longer in it.
+  const partners = rebuildPartners(rebuildsIn(plan, read.wall))
+  const stands = (wall: Wall, state: PlanState): boolean => standsIn(read.wall(wall), state) || partners.has(wall.id)
+  const missing = (phase: Phase, wall: Wall): boolean => statesOf(phase).some((state) => !stands(wall, state))
   for (const opening of plan.openings) {
     const wall = walls.get(opening.wall)
     if (wall === undefined) continue

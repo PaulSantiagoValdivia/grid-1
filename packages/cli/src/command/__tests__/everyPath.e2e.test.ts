@@ -387,6 +387,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_start_works', { plan: '@' }), given: asIs },
     { arg: 'out', call: tool('grid_start_works', { plan: PLAN, out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  grid_rebuild_wall: [
+    { arg: 'plan', call: tool('grid_rebuild_wall', { plan: '@', wall: 'bedrooms', thickness: 0.2 }), given: asIs },
+    { arg: 'out', call: tool('grid_rebuild_wall', { plan: PLAN, wall: 'bedrooms', thickness: 0.2, out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   grid_phase_from: [
     { arg: 'before', call: tool('grid_phase_from', { before: '@', after: PLAN, out: 'works.json' }), given: asIs },
     { arg: 'after', call: tool('grid_phase_from', { before: PLAN, after: '@', out: 'works.json' }), given: asIs },
