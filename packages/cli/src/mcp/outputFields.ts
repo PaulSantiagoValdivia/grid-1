@@ -94,6 +94,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   ceiling: `The height of the ceiling above the floor. ${M}`,
   ceilingHeight: `The room's height, floor to ceiling. ${M}`,
   ceilingThickness: `The thickness of its own ceiling. ${M}`,
+  centre: 'The point the outlines were turned or resized about, as x and y in metres.',
   change: `The difference the change made. ${FIG}`,
   changeAmount: `The difference in cost. In the currency stated beside it.`,
   changed: 'What changed: true or false, or a list of the parts that changed.',
