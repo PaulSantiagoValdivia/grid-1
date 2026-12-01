@@ -809,7 +809,10 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and LVL-33 29: grid_place_modules (mcp/moduleTools.ts 23), the sheet's coverage of modules
     // (sheet/coverage.ts 2) and what the module figures decide (geometry/tolerances.ts 4), within the
     // ceiling (odd/tasks/LVL-33.md).
-    expect(left).toBeLessThanOrEqual(2825)
+    // and ARE-90 11: the garden's levels in grid_change_site (mcp/siteTools.ts 8), the schema's
+    // refusals (types/floorplan.ts 2) and what retainingWallDrawn decides (geometry/tolerances.ts 1)
+    // (odd/tasks/ARE-90.md).
+    expect(left).toBeLessThanOrEqual(2836)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
