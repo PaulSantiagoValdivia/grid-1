@@ -224,7 +224,7 @@ export function routeOnPlan(plan: FloorPlan, survey: Survey, ends: readonly stri
   const taken = new Set((plan.sketch ?? []).map((item) => item.id))
   let id = ROUTE_ID
   for (let i = 2; taken.has(id); i++) id = `${ROUTE_ID}-${i}`
-  const line = { id, kind: 'line' as const, category: ROUTE_CATEGORY, floor: w.floor, points: [...shaft, ...head] }
+  const line = { id, kind: 'line' as const, category: ROUTE_CATEGORY, floor: w.floor, points: [...shaft, ...head].map((p): [number, number] => [p[0], p[1]]) }
   const doorways = [...new Set(w.doorways.map((d) => d.via).filter((via) => plan.openings.some((o) => o.id === via)))]
   const said = `The route ${q(ends[0]!)} to ${q(ends[1]!)} is drawn with an arrow at its end, walked on the free floor: ${L(w.length)}${w.exit === undefined ? '' : ` by ${q(w.exit)}`}${doorways.length === 0 ? '' : `, through ${doorways.map(q).join(', ')}, picked out`}${w.around.length === 0 ? '' : `, round ${w.around.map(q).join(', ')}`}.`
   return { plan: { ...plan, sketch: [...(plan.sketch ?? []), line] }, floor: w.floor, doorways, line: said }
