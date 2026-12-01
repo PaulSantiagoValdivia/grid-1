@@ -50,6 +50,17 @@ its kind's name: `rack` 0.60 × 1.20 (2.00 high, 1.00 clear in front), `generato
 1.00, `kennel` 0.90 × 0.90, `exam-table` 1.20 × 0.60 and `clinical-sink` 0.90 × 0.60. Any other
 thing is the kind `equipment`, which has no entry: give it its size, height and label.
 
+Clinical beds (CNT-66), each keeping clear floor at both its sides (`clearSides`, as deep as it
+is) and at its foot (`clearance`, its front, as wide as it is), at Grid's own figures from the
+tolerance table ([tolerances.md](tolerances.md)), never a code's or a health guide's: an office
+that works to its own figures keeps its own entries, or states them on the item, and the brief's
+`bed_side_clear` and `bed_foot_clear` win in `grid_measure what=beds`. `clinical-bed` 1.00 × 2.20
+(0.70 high, 1.20 clear at each side and at the foot), `hospital-bed` the same bed by the other name
+it is asked for, `clinical-cot` 0.50 × 0.90 (0.90 high, 0.60 at each side and at the foot), and
+`pendant-zone` 0.60 × 0.60, a pendant or boom of the kind `equipment` hung 1.60 up (0.60 high),
+with 0.60 clear at each side and in front of it. Being hung, the pendant stands in no bed's clear
+floor: place it beside a bed's head, its own side zone clear of the bed.
+
 Bathroom and kitchen fittings (CNT-55), each a fixture, one entry of each kind by its kind's
 name: `bidet` 0.36 × 0.55, `urinal` 0.40 × 0.35 (0.60 high, hung 0.35 up), `vanity` 0.80 × 0.50,
 `double-basin` 1.20 × 0.50, `towel-radiator` 0.50 × 0.10 (1.20 high, hung 0.15 up),
@@ -279,7 +290,7 @@ copied or checked out there.
 ## In the plan file
 
 An item may name its entry in `library` and leave out what the entry gives: its `kind`, `size`,
-`height`, `clearance` and `label` (convention C30). A value the item states itself is kept. The
+`height`, `clearance`, `clearSides` (CNT-66) and `label` (convention C30). A value the item states itself is kept. The
 reading lists what the entry filled in `fromLibrary`, which is Grid's reading only and never
 written back, so a plan written back keeps only what it stated.
 
@@ -295,7 +306,9 @@ written back, so a plan written back keeps only what it stated.
 
 Any item may state `clearance` itself, with or without a library entry, and (CNT-47)
 `clearSides`, the clear floor it keeps behind it (`back`, as wide as it is) and at its own left
-and right (`left`, `right`, as deep as it is), facing out of its front. Every other field is
+and right (`left`, `right`, as deep as it is), facing out of its front. A library entry, the
+plan's own, an office's or Grid's, may state `clearSides` too (CNT-66), and fills it as it fills
+`clearance`; an item that states its own keeps it whole. Every other field is
 in [plan-file.md](plan-file.md#fixtures).
 
 ## What Grid checks
