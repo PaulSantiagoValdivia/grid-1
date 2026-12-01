@@ -2426,6 +2426,9 @@ export const en = {
   // CNT-57: a room's room type and tenure in the room schedule.
   'tool.schedule.room.type': ", room type {type}",
   'tool.schedule.room.tenure': ", tenure {tenure}",
+  // ARE-111: a room's frontage in the room schedule.
+  'tool.schedule.room.frontage': "; frontage: {parts}",
+  'tool.schedule.room.frontage.none': "none: no room outline is drawn",
   'tool.schedule.room.countedWith': "; in no total: counted once with {room} on {floor}",
   'tool.schedule.room.inNoTotal': "; in no total: {why}",
   'tool.schedule.notCounted.zone': "zone of a room, counted with the room",
