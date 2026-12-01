@@ -40,25 +40,28 @@ function readStageList(value: unknown): { id: string; name: string; start?: stri
   })
 }
 
+const D = (schema: Record<string, unknown>, description: string): Record<string, unknown> => ({ ...schema, description })
+const IDS_OUT = (what: string): Record<string, unknown> => D(listSchema(STRING), `The ids of the walls, openings and rooms ${what}.`)
+
 const STAGE_OUTPUT = objectSchema({
-  number: NUMBER,
-  id: STRING,
-  name: STRING,
-  start: NULLABLE_STRING,
-  end: NULLABLE_STRING,
-  builds: listSchema(STRING),
-  removes: listSchema(STRING),
-  temporary: listSchema(STRING),
-  net: NUMBER,
-  grossInternal: NULLABLE_NUMBER,
+  number: D(NUMBER, 'The stage\'s place in the work, from 1. A count.'),
+  id: D(STRING, 'The stage\'s id.'),
+  name: D(STRING, 'The stage\'s name.'),
+  start: D(NULLABLE_STRING, 'The day the stage starts, YYYY-MM-DD; null when not given.'),
+  end: D(NULLABLE_STRING, 'The day the stage ends, YYYY-MM-DD; null when not given.'),
+  builds: IDS_OUT('the stage builds'),
+  removes: IDS_OUT('the stage takes out'),
+  temporary: IDS_OUT('the stage builds and takes out again'),
+  net: D(NUMBER, 'The net area after the stage. In square metres.'),
+  grossInternal: D(NULLABLE_NUMBER, 'The gross internal area after the stage; null when not measured. In square metres.'),
 })
 
 const STAGES_OUTPUT = objectSchema({
-  file: NULLABLE_STRING,
-  before: objectSchema({ net: NUMBER, grossInternal: NULLABLE_NUMBER }),
-  stages: listSchema(STAGE_OUTPUT),
-  temporary: listSchema(STRING),
-  unknown: listSchema(STRING),
+  file: D(NULLABLE_STRING, 'The stage file beside the plan, from the project folder; null when there is none.'),
+  before: D(objectSchema({ net: D(NUMBER, 'In square metres.'), grossInternal: D(NULLABLE_NUMBER, 'In square metres.') }), 'The net and gross internal area before the work.'),
+  stages: D(listSchema(STAGE_OUTPUT), 'The stages in the order the work is done, each with what it builds and takes out and the area after it.'),
+  temporary: IDS_OUT('the work builds and also takes out: temporary over the work'),
+  unknown: IDS_OUT('the stage file names that the plan does not have'),
 })
 
 const round = (value: number | null): number | null => (value === null ? null : Math.round(value * 100) / 100)
@@ -154,7 +157,7 @@ export const setStagesTool: GridTool = {
     removes: IDS('Walls, doors, windows and rooms, by id, the stage takes out.', [['w-temp']]),
     clear: IDS('Parts, by id, to take out of every stage\'s lists, so they keep their phase again.', [['w-temp']]),
   },
-  outputSchema: { ...STAGES_OUTPUT, properties: { ...(STAGES_OUTPUT as { properties: Record<string, unknown> }).properties, written: STRING } },
+  outputSchema: { ...STAGES_OUTPUT, properties: { ...(STAGES_OUTPUT as { properties: Record<string, unknown> }).properties, written: D(STRING, 'The stage file written, from the project folder.') } },
   run(args, context) {
     const { project, file, loaded, stages: kept } = readStagesRefused(context, args['plan'])
     const asked = args['stages'] as ReturnType<typeof readStageList> | undefined

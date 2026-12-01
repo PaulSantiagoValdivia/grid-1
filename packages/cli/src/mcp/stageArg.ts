@@ -19,6 +19,9 @@ export const STAGE_ARG: ArgSpec = {
   examples: ['2', 'phase-2'],
 }
 
+/** The stage in an answer's data. */
+export const STAGE_OUTPUT_FIELD = { type: 'object', description: 'The stage of the work read, when one was asked: its id, name, number from 1, how many stages there are (of), its start and end days (YYYY-MM-DD or null) and the ids the stage file names that the plan does not have (unknown).' }
+
 /** The tool with the stage argument (see the header). */
 export function staged(tool: GridTool): GridTool {
   const run = tool.run
@@ -26,7 +29,7 @@ export function staged(tool: GridTool): GridTool {
   return {
     ...tool,
     args: { ...tool.args, [STAGE_ARG_NAME]: STAGE_ARG },
-    outputSchema: { ...tool.outputSchema, properties: { ...output.properties, stage: { type: 'object' } } },
+    outputSchema: { ...tool.outputSchema, properties: { ...output.properties, stage: STAGE_OUTPUT_FIELD } },
     run(args, context) {
       const asked = args[STAGE_ARG_NAME]
       if (typeof asked !== 'string') return run.call(tool, args, context)

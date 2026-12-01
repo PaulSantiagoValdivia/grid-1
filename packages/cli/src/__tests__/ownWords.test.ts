@@ -364,8 +364,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
   // ARE-75: the state argument the reading tools share, and grid_view's demolition and proposed plans.
   // CMD-82: the stage argument, and the stages of the work set and listed.
-  'packages/cli/src/mcp/stageArg.ts': [1, 'tools'],
-  'packages/cli/src/mcp/stagesTools.ts': [34, 'tools'],
+  'packages/cli/src/mcp/stageArg.ts': [2, 'tools'],
+  'packages/cli/src/mcp/stagesTools.ts': [51, 'tools'],
   'packages/cli/src/mcp/stateArg.ts': [2, 'tools'],
   // ARE-75: the head of the area table of the work as CSV.
   'packages/cli/src/mcp/phaseAreasAnswer.ts': [1, 'tools'],

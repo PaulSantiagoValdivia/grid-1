@@ -15,7 +15,7 @@ import { DEFAULT_MARKER, MARKER_BY_MAX, MARKER_NAME, MARKER_NOTE_MAX, MARKERS_MA
 import { DIFF_SHOWS, diffByPhase, diffData, diffPictureTold, diffSince, diffText, type DiffShow } from '../versions/diff'
 import { loadedAtStage, stageData, stageLine, type StageRead } from '../stages/read'
 import { StagesRefused } from '../stages/model'
-import { STAGE_ARG } from './stageArg'
+import { STAGE_ARG, STAGE_OUTPUT_FIELD } from './stageArg'
 import { briefForMarker } from '../versions/briefs'
 import { SEEN_NEW_OUTPUT } from '../edit/seen'
 import { toolLanguage } from './answerLanguage'
@@ -102,7 +102,7 @@ export const diffTool: GridTool = {
     seenNew: SEEN_NEW_OUTPUT,
     estimateChange: ESTIMATE_CHANGE_SCHEMA,
     // CMD-82: the stage compared, when one was asked.
-    stage: { type: 'object' },
+    stage: STAGE_OUTPUT_FIELD,
   }, ['since', 'to', 'fields', 'fieldsTotal', 'history', 'verdict', 'sameBuilding', 'turn', 'roomsFirst', 'shift', 'renamed', 'issues', 'rooms', 'changes', 'stayed', 'movedWith', 'massing', 'scope', 'floor', 'otherFloors', 'picture', 'seenNew', 'brief']),
   async run(args, context) {
     const project = projectOf(context)
