@@ -130,6 +130,17 @@ const BRIEF_SCHEMA = {
         additionalProperties: false,
       },
     },
+    // ARE-106: two openings in line (must, should) or kept out of line (avoid), as grid_measure what=sightline measures it.
+    in_line: {
+      type: 'array',
+      maxItems: 500,
+      items: {
+        type: 'object',
+        properties: { openings: { type: 'array', items: NAME, minItems: 2, maxItems: 2, description: 'Two doors, windows or openings, by id: in line when some of the second is seen straight through the first.' }, ...SAID },
+        required: ['openings', 'level', 'source'],
+        additionalProperties: false,
+      },
+    },
     figures: {
       type: 'object',
       description: FIGURES_HEADING,
@@ -265,7 +276,7 @@ export const writeBriefTool: GridTool = {
   hint: 'write-file',
   description:
     'Use this when the person says what they want, before you draw the first room: in one call, write the brief from their words, each wish with its level (must, should, avoid), its source (given, with the person\'s words in quote, or assumed, for them to confirm), and what is still open. '
-    + 'It holds room areas (m²) and counts, inside sizes and the footprint in metres, rooms that must touch or must not (avoid), rooms within a walk of the nearest of others or of the way out (reach: every bedroom within 25 m walk of a staff base, measured after every change as grid_measure what=route walks it, said as the person\'s figure), and under figures the person\'s own figures, theirs and not from any code or standard: door_width, corridor_width, turning_circle, step and ceiling_height, and the site limits plot_coverage (%), floor_area_ratio (with the gross measure it is set by), building_height (m) and parking_per_home, and the whole plan\'s seats, desks and covers (seats at a table). A room wish takes seats, desks and covers too (exactly, _at_least, _at_most), for the room, a zone, or all the rooms of a name or use together, counted from the furniture as grid_measure what=seats counts them; a wish for numbered rooms ("Phone booths", count 6) counts the rooms named "Phone booth 1" and on, or of that room type. A figure Grid does not know is refused with the ones it knows. A line that is wrong (a given wish with no quote, a number out of range) refuses only that line: the others are written, and the answer returns the refused line with why, in refused, for you to mend and send again with replace: true; a brief with no line Grid can read writes nothing. '
+    + 'It holds room areas (m²) and counts, inside sizes and the footprint in metres, rooms that must touch or must not (avoid), rooms within a walk of the nearest of others or of the way out (reach: every bedroom within 25 m walk of a staff base, measured after every change as grid_measure what=route walks it, said as the person\'s figure), two openings in line or kept out of line (in_line, avoid: "the front door not straight onto the balcony door", as grid_measure what=sightline measures it), and under figures the person\'s own figures, theirs and not from any code or standard: door_width, corridor_width, turning_circle, step and ceiling_height, and the site limits plot_coverage (%), floor_area_ratio (with the gross measure it is set by), building_height (m) and parking_per_home, and the whole plan\'s seats, desks and covers (seats at a table). A room wish takes seats, desks and covers too (exactly, _at_least, _at_most), for the room, a zone, or all the rooms of a name or use together, counted from the furniture as grid_measure what=seats counts them; a wish for numbered rooms ("Phone booths", count 6) counts the rooms named "Phone booth 1" and on, or of that room type. A figure Grid does not know is refused with the ones it knows. A line that is wrong (a given wish with no quote, a number out of range) refuses only that line: the others are written, and the answer returns the refused line with why, in refused, for you to mend and send again with replace: true; a brief with no line Grid can read writes nothing. '
     + `It writes only the brief beside the plan (plan.brief.json beside plan.json), never the plan. A brief already there is not replaced unless replace is true: read it first (leave brief out), then write the whole brief with what changed. It answers with each line met or missed against the plan as drawn, measured as grid_areas and grid_measure measure, and a size written in a room's name (12 m², 6 tatami, a mat taken as ${MAT.width} × ${MAT.length} m) is read against the room until the brief gives one. Leave brief out to read the brief and its lines and write nothing. `
     + 'A room wish takes total_area (the rooms of a use together, one line), floor and fact (a wish per floor or department), with_inner (a room with its en-suite) and diameter; a figure measured room by room or door by door takes rooms, uses, fact or routes; efficiency, homes and storeys are figures too; many rooms missed the same way come as one line. To add, remove or change one wish, pass add, remove or update with the place each line names in where, and no brief. '
     + 'Every change to the plan then answers with the same lines. Do not use to change the plan (grid_write_rooms and the edit tools), for a rule from a code (grid_check), or to say a plan is allowed: a line met says only that the drawing holds what was asked.',

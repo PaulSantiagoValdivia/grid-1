@@ -1251,6 +1251,17 @@ export const TOLERANCES = {
       'is found to within about this much.',
     basis: own
   },
+  // ARE-106: the sightline through an opening.
+  sightlineOverlap: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'The narrowest width of another opening that a sightline must reach, seen square to it, ' +
+      'for the opening to be said to be reached or in line: less is a hole touching the band\'s ' +
+      'edge by a hair.',
+    basis: own
+  },
   // ARE-99: a route walked on the free floor.
   walkProbe: {
     kind: 'tolerance',

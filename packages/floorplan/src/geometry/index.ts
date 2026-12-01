@@ -124,3 +124,5 @@ export * from './floorToFloor'
 export * from './alike'
 // ARE-91: the site's named datums and each floor's finished floor against them.
 export * from './datums'
+// ARE-106: the sightline through an opening.
+export * from './sightline'

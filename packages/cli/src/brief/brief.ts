@@ -13,6 +13,7 @@
  *     ],
  *     "footprint": { "width": 10, "depth": 12, "level": "should", "source": "assumed" },
  *     "touch": [{ "rooms": ["Kitchen", "Living room"], "level": "must", "source": "given", "quote": "the kitchen open to the living room" }],
+ *     "in_line": [{ "openings": ["front-door", "balcony-door"], "level": "avoid", "source": "given", "quote": "the front door not straight onto the balcony door" }],
  *     "figures": {
  *       "heading": "The person's own figures: theirs, not from any code or standard.",
  *       "door_width": { "value": 0.8, "level": "must", "source": "given", "quote": "my chair needs 80 cm doors" }
@@ -211,6 +212,11 @@ export interface ReachWish extends Said {
 /** ARE-98: the longest walk a reach wish may ask for, in metres. */
 export const REACH_MAX = 100_000
 
+/** ARE-106: two openings, by id, to be in line (`must`, `should`) or out of line (`avoid`): some of the second seen straight through the first, as grid_measure what=sightline measures it. */
+export interface InLineWish extends Said {
+  readonly openings: readonly [string, string]
+}
+
 /** BRF-4: the gross measure a floor area ratio is set by, as the brief writes it. */
 export const RATIO_MEASURES = ['gross_external', 'gross_internal'] as const
 export type RatioMeasure = (typeof RATIO_MEASURES)[number]
@@ -264,6 +270,8 @@ export interface Brief {
   readonly rooms: readonly RoomWish[]
   readonly footprint: FootprintWish | null
   readonly touch: readonly TouchWish[]
+  /** ARE-106: openings in line or out of line; left out when the brief holds none. */
+  readonly inLine?: readonly InLineWish[]
   readonly figures: readonly FigureWish[]
   readonly open: readonly OpenWish[]
   /** ARE-98: rooms within a walk of the nearest of others, or of the nearest way out. Left out when the brief has none. */
@@ -527,6 +535,25 @@ function reachWish(raw: unknown, where: string): ReachWish {
   return { from: from!, to: to!, within: within!, ...said(raw, where, ['must', 'should'], faults) }
 }
 
+/** ARE-106: two openings in line, or kept out of line, by their ids. */
+function inLineWish(raw: unknown, where: string): InLineWish {
+  if (!isObject(raw)) throw new BriefRefused(`${where} must be an object`)
+  const faults = new Faults()
+  faults.take(() => onlyKeys(raw, ['openings', 'level', 'source', 'quote'], where))
+  const pair = faults.take(() => {
+    const openings = raw['openings']
+    if (!Array.isArray(openings) || openings.length !== 2) throw new BriefRefused(`${where}.openings must be two openings' ids`)
+    const first = faults.take(() => words(openings[0], `${where}.openings[0]`, NAME_MAX))
+    const second = faults.take(() => words(openings[1], `${where}.openings[1]`, NAME_MAX))
+    if (first !== null && second !== null && first === second) throw new BriefRefused(`${where}.openings names one opening twice`)
+    return [first!, second!] as const
+  })
+  return { openings: pair!, ...said(raw, where, LEVELS, faults) }
+}
+
+/** ARE-106: the in-line wishes, as a brief holds them: none left out. */
+const withInLine = (inLine: readonly InLineWish[]): Pick<Brief, 'inLine'> => (inLine.length === 0 ? {} : { inLine })
+
 function figureWishes(raw: unknown): FigureWish[] {
   if (raw === undefined || raw === null) return []
   if (!isObject(raw)) throw new BriefRefused('figures must be an object, each of the person\'s figures by its name')
@@ -615,19 +642,20 @@ function briefPeople(raw: unknown): Pick<Brief, 'people'> {
 /** The brief's contents, checked. Refused with the first place that is wrong. A file's `version` must be "1"; a tool call's may be left out. */
 export function parseBrief(raw: unknown, options: { readonly versionNeeded?: boolean } = {}): Brief {
   if (!isObject(raw)) throw new BriefRefused('it must be a JSON object with rooms, footprint, touch, figures or open')
-  onlyKeys(raw, ['version', 'rooms', 'footprint', 'touch', 'figures', 'open', 'people', 'reach'], 'the brief')
+  onlyKeys(raw, ['version', 'rooms', 'footprint', 'touch', 'in_line', 'figures', 'open', 'people', 'reach'], 'the brief')
   if ((options.versionNeeded !== false || raw['version'] !== undefined) && raw['version'] !== '1') throw new BriefRefused('version must be "1"')
   const brief: Brief = {
     version: '1',
     rooms: list(raw['rooms'], 'rooms').map((wish, i) => roomWish(wish, `rooms[${i}]`)),
     footprint: raw['footprint'] === undefined || raw['footprint'] === null ? null : footprintWish(raw['footprint']),
     touch: list(raw['touch'], 'touch').map((wish, i) => touchWish(wish, `touch[${i}]`)),
+    ...withInLine(list(raw['in_line'], 'in_line').map((wish, i) => inLineWish(wish, `in_line[${i}]`))),
     figures: figureWishes(raw['figures']),
     open: list(raw['open'], 'open').map((wish, i) => openWish(wish, `open[${i}]`)),
     ...briefPeople(raw['people']),
     ...reachOf(list(raw['reach'], 'reach').map((wish, i) => reachWish(wish, `reach[${i}]`))),
   }
-  if (brief.rooms.length + brief.touch.length + brief.figures.length + brief.open.length + (brief.reach?.length ?? 0) === 0 && brief.footprint === null && brief.people === undefined) {
+  if (brief.rooms.length + brief.touch.length + (brief.inLine?.length ?? 0) + brief.figures.length + brief.open.length + (brief.reach?.length ?? 0) === 0 && brief.footprint === null && brief.people === undefined) {
     throw new BriefRefused('it holds no wish: give rooms, footprint, touch, figures or open')
   }
   return brief
@@ -667,7 +695,7 @@ export function parseBriefLines(raw: unknown, options: { readonly versionNeeded?
   if (!isObject(raw)) throw new BriefRefused('it must be a JSON object with rooms, footprint, touch, figures or open')
   if ((options.versionNeeded !== false || raw['version'] !== undefined) && raw['version'] !== '1') throw new BriefRefused('version must be "1"')
   const refused: RefusedLine[] = []
-  const top = ['version', 'rooms', 'footprint', 'touch', 'figures', 'open', 'people', 'reach']
+  const top = ['version', 'rooms', 'footprint', 'touch', 'in_line', 'figures', 'open', 'people', 'reach']
   for (const key of Object.keys(raw).filter((k) => !top.includes(k))) {
     try {
       onlyKeys({ [key]: raw[key] }, top, 'the brief')
@@ -699,6 +727,7 @@ export function parseBriefLines(raw: unknown, options: { readonly versionNeeded?
   }
   const rooms = each('rooms', roomWish)
   const touch = each('touch', touchWish)
+  const inLine = each('in_line', inLineWish)
   const open = each('open', openWish)
   const reach = each('reach', reachWish)
   let footprint: FootprintWish | null = null
@@ -731,8 +760,8 @@ export function parseBriefLines(raw: unknown, options: { readonly versionNeeded?
     if (!(error instanceof BriefRefused)) throw error
     refused.push({ where: 'people', problem: error.message, line: lineText(raw['people']) })
   }
-  const brief: Brief = { version: '1', rooms, footprint, touch, figures, open, ...people, ...reachOf(reach) }
-  if (rooms.length + touch.length + figures.length + open.length + reach.length === 0 && footprint === null && people.people === undefined) {
+  const brief: Brief = { version: '1', rooms, footprint, touch, ...withInLine(inLine), figures, open, ...people, ...reachOf(reach) }
+  if (rooms.length + touch.length + inLine.length + figures.length + open.length + reach.length === 0 && footprint === null && people.people === undefined) {
     if (refused.length === 0) throw new BriefRefused('it holds no wish: give rooms, footprint, touch, figures or open')
     throw new BriefRefused(refused.map((r) => r.problem).join('; and '))
   }
@@ -764,6 +793,7 @@ export function briefJson(brief: Brief): Record<string, unknown> {
     out['footprint'] = { ...some('width', f.width), ...some('depth', f.depth), ...some('area', f.area), ...some('measure', f.measure), ...s(f) }
   }
   if (brief.touch.length > 0) out['touch'] = brief.touch.map((w) => ({ rooms: [...w.rooms], ...s(w) }))
+  if ((brief.inLine?.length ?? 0) > 0) out['in_line'] = brief.inLine!.map((w) => ({ openings: [...w.openings], ...s(w) }))
   if (brief.figures.length > 0) {
     out['figures'] = {
       heading: FIGURES_HEADING,
@@ -794,7 +824,7 @@ export interface BriefChange {
   readonly update?: { readonly where: string; readonly with: Readonly<Record<string, unknown>> }
 }
 
-const PLACE = /^(rooms|touch|open|reach)\[(\d{1,4})\]$|^(footprint|people)$|^figures\.([a-z_]{1,64})$/
+const PLACE = /^(rooms|touch|in_line|open|reach)\[(\d{1,4})\]$|^(footprint|people)$|^figures\.([a-z_]{1,64})$/
 
 /** Where a place points in the brief's JSON: a list and an index, or a key of an object. */
 function placeIn(json: Record<string, unknown>, place: string): { readonly holder: Record<string, unknown> | unknown[]; readonly key: string | number } {
@@ -846,7 +876,7 @@ export function changeBrief(kept: Brief, change: BriefChange): BriefParts {
   if (change.add !== undefined && change.add !== null) {
     if (!isObject(change.add)) throw new BriefRefused('add must be an object, the wishes to add as a brief holds them')
     for (const [key, value] of Object.entries(change.add)) {
-      if (key === 'rooms' || key === 'touch' || key === 'open' || key === 'reach') {
+      if (key === 'rooms' || key === 'touch' || key === 'in_line' || key === 'open' || key === 'reach') {
         json[key] = [...(Array.isArray(json[key]) ? json[key] as unknown[] : []), ...(Array.isArray(value) ? value : [value])]
       } else if (key === 'figures' && isObject(value)) {
         json['figures'] = { ...(isObject(json['figures']) ? json['figures'] : {}), ...value }

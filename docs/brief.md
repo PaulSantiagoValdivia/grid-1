@@ -35,6 +35,7 @@ here too, as by every tool, and no brief is written.
   ],
   "footprint": { "width": 10, "depth": 12, "level": "should", "source": "given", "quote": "the plot takes about 10 by 12" },
   "touch": [{ "rooms": ["Kitchen", "Bathroom 1"], "level": "avoid", "source": "given", "quote": "not the bathroom next to the kitchen" }],
+  "in_line": [{ "openings": ["front-door", "balcony-door"], "level": "avoid", "source": "given", "quote": "the front door not straight onto the balcony door" }],
   "figures": {
     "heading": "The person's own figures: theirs, not from any code or standard.",
     "door_width": { "value": 0.8, "level": "must", "source": "given", "quote": "my chair needs 80 cm doors" }
@@ -72,6 +73,12 @@ here too, as by every tool, and no brief is written.
   walked as `grid_measure what=route` walks a route, from its middle; the line says how many are
   not within the person's figure, the longest walk and from where, and names the rooms over it.
   It takes `must` or `should`, and is measured after every change like every other wish.
+- **Openings in line** (`in_line`, ARE-106): two doors, windows or openings, by id, to be in line
+  (`must`, `should`) or kept out of line (`avoid`: the front door not straight onto the balcony
+  door). They are in line when some of the second is seen straight through the first's band, as
+  `grid_measure what=sightline` measures it; the line gives that width and the distance, or the
+  overlap and the width seen when they are out of line. An opening the plan does not hold yet
+  leaves the line open. Its place is `in_line[0]`.
 - **Every wish has a level**: `must`, `should`, or `avoid`, a wish for the drawing not to hold
   it (no garage; the bathroom not next to the kitchen). The footprint and the figures take
   `must` or `should`.
