@@ -29,7 +29,10 @@ const TEXT =
 const written = compileRoomsText(TEXT)
 const plan = written.plan as unknown as { rooms: { id: string; properties?: Record<string, string> }[] }
 for (const room of plan.rooms) if (room.id === 'c2' || room.id === 'c1') room.properties = { zone: 'clinical' }
-const b = bench({ 'clinic.json': plan })
+// A zone of the second consulting room, its whole outline: kept out of, it keeps out of its room.
+const zoned = JSON.parse(JSON.stringify(plan)) as { rooms: { id: string; name: string; partOf?: string; boundary: string[] }[] }
+zoned.rooms.push({ ...zoned.rooms.find((r) => r.id === 'c2')!, id: 'c2-desk', name: 'Desk', partOf: 'c2', properties: undefined } as never)
+const b = bench({ 'clinic.json': plan, 'zoned.json': zoned })
 afterAll(() => b.close())
 
 async function ok(args: Record<string, unknown>): Promise<Reply> {
@@ -78,6 +81,12 @@ describe('a route kept out of rooms (ARE-107)', () => {
 
   it('keeps out of a group named name=value', async () => {
     expect(answer(await ok({ room: 'c1', to: 'th', avoid: ['zone=clinical'] }))['rooms']).toEqual(['c1', 'cw', 'ce', 'th'])
+  })
+
+  it('keeps out of a zone\'s room as a whole when the zone is named', async () => {
+    const reply = await ok({ plan: 'zoned.json', room: 'c1', to: 'th', avoid: ['c2-desk'] })
+    expect(answer(reply)['rooms']).toEqual(['c1', 'cw', 'ce', 'th'])
+    expect((answer(reply)['keptOut'] as { rooms: string[] }).rooms).toEqual(['c2'])
   })
 
   it('keeps to the corridors with keep_to', async () => {

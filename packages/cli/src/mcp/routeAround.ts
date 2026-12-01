@@ -41,7 +41,7 @@ type Room = FloorPlan['rooms'][number]
 /** The room a route passes for a room or zone: a zone is passed as part of its room. */
 function wholeId(plan: FloorPlan, id: string): string {
   const room = plan.rooms.find((r) => r.id === id)
-  return room?.zoneOf !== undefined && plan.rooms.some((r) => r.id === room.zoneOf) ? room.zoneOf : id
+  return room?.partOf !== undefined && plan.rooms.some((r) => r.id === room.partOf) ? room.partOf : id
 }
 
 /** One entry of avoid or keep_to: the rooms it names, whole, and whether it named one room by id. */
@@ -119,7 +119,7 @@ export async function routeAround(args: Readonly<Record<string, unknown>>, surve
   const kept = new Set<string>(avoid ?? [])
   if (keepTo !== null) {
     const to = new Set(keepTo)
-    for (const r of plan.rooms) if (r.zoneOf === undefined && !to.has(r.id)) kept.add(r.id)
+    for (const r of plan.rooms) if (r.partOf === undefined && !to.has(r.id)) kept.add(r.id)
   }
   const notKept = [...kept].filter((id) => ends.has(id))
   for (const id of ends) kept.delete(id)
