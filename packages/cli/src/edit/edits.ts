@@ -628,21 +628,21 @@ export function changeOpening(survey: Survey, id: string, request: OpeningChange
   }
   // ARE-93: the ground it opens onto, and whether it is the plan's front door. A window is neither.
   let planChange: Record<string, unknown> | undefined
-  const said93 = name(opening.id)
+  const doorName = name(opening.id)
   for (const field of ['ontoGround', 'front'] as const) {
     if (request[field] !== undefined && type === 'window') throw new EditRefused(english(sentence('edit.opening.windowGround', { field: field === 'ontoGround' ? 'onto_ground' : 'front' })))
   }
   if (request.ontoGround !== undefined && request.ontoGround !== (opening.ontoGround ?? null)) {
     change.ontoGround = request.ontoGround
-    said.push(english(request.ontoGround === null ? sentence('edit.opening.ontoGroundCleared', { opening: said93 }) : sentence('edit.opening.ontoGround', { opening: said93, level: num(String(r3(request.ontoGround))) })))
+    said.push(english(request.ontoGround === null ? sentence('edit.opening.ontoGroundCleared', { opening: doorName }) : sentence('edit.opening.ontoGround', { opening: doorName, level: num(String(r3(request.ontoGround))) })))
   }
   const isFront = plan.front?.opening === id
   if (request.front === true && !isFront) {
     planChange = { front: { opening: id } }
-    said.push(english(sentence('edit.opening.front', { opening: said93 })))
+    said.push(english(sentence('edit.opening.front', { opening: doorName })))
   } else if (request.front === false && isFront) {
     planChange = { front: null }
-    said.push(english(sentence('edit.opening.frontCleared', { opening: said93 })))
+    said.push(english(sentence('edit.opening.frontCleared', { opening: doorName })))
   }
   if (said.length === 0) throw new EditRefused(`That is how ${label} is already: nothing to change.`)
   const patch: Patch = { ...emptyPatch(said), guessed, ...(planChange === undefined ? {} : { plan: planChange }) }
