@@ -97,60 +97,60 @@ The word after a room's name is its use, one of the words in the table below. A 
 
 | Use | Also read as this use | In other languages |
 |---|---|---|
-| `bedroom` | `box` | `dormitorio`, `recámara`, `Schlafzimmer`, `Schlafen`, `Kinderzimmer`, `Kind`, `chambre`, `卧室`, `主卧`, `次卧` |
-| `living` | `parlour`, `parlor`, `sitting` | `salón`, `sala de estar`, `Wohnzimmer`, `Wohnen`, `séjour`, `客厅`, `起居室` |
+| `bedroom` | `box` | `dormitorio`, `Schlafzimmer`, `recámara`, `Schlafen`, `Kinderzimmer`, `Kind`, `chambre`, `卧室`, `主卧`, `次卧` |
+| `living` | `parlour`, `parlor`, `sitting` | `salón`, `Wohnzimmer`, `sala de estar`, `Wohnen`, `séjour`, `客厅`, `起居室` |
 | `dining` | (only this word) | `comedor`, `Esszimmer`, `Essen`, `salle à manger`, `餐厅` |
-| `kitchen` | `kitchenette` | `cocina`, `cocineta`, `Küche`, `Kochen`, `cuisine`, `厨房` |
-| `bathroom` | `shower`, `showers`, `ensuite` | `baño`, `cuarto de baño`, `baño completo`, `Bad`, `Badezimmer`, `Duschbad`, `salle de bains`, `salle de bain`, `salle d'eau`, `卫生间`, `浴室` |
-| `toilet` | `wc`, `loo`, `lavatory`, `restroom`, `washroom` | `aseo`, `medio baño`, `Gäste-WC`, `Toilette`, `toilettes`, `厕所`, `洗手间` |
-| `utility` | `laundry`, `scullery`, `bryggers` | `lavadero`, `lavandería`, `cuarto de lavado`, `Hauswirtschaftsraum`, `HWR`, `Waschküche`, `buanderie`, `洗衣房` |
+| `kitchen` | `kitchenette` | `cocina`, `Küche`, `cocineta`, `Kochen`, `cuisine`, `厨房` |
+| `bathroom` | `shower`, `showers`, `ensuite` | `baño`, `Bad`, `cuarto de baño`, `baño completo`, `Badezimmer`, `Duschbad`, `salle de bains`, `salle de bain`, `salle d'eau`, `卫生间`, `浴室` |
+| `toilet` | `wc`, `loo`, `lavatory`, `restroom`, `washroom` | `aseo`, `WC`, `medio baño`, `Gäste-WC`, `Toilette`, `toilettes`, `厕所`, `洗手间` |
+| `utility` | `laundry`, `scullery`, `bryggers` | `lavadero`, `Hauswirtschaftsraum`, `lavandería`, `cuarto de lavado`, `HWR`, `Waschküche`, `buanderie`, `洗衣房` |
 | `study` | (only this word) | `estudio`, `Arbeitszimmer`, `书房` |
 | `office` | `offices`, `workspace` | `oficina`, `Büro`, `bureau`, `办公室` |
-| `meeting` | `boardroom`, `conference` | `sala de reuniones`, `sala de juntas`, `会议室` |
-| `reception` | (only this word) | `recepción` |
-| `retail` | `shop`, `sales`, `servery` | `tienda`, `local comercial` |
-| `classroom` | `teaching` | `aula` |
-| `treatment` | `consulting`, `consultation`, `examination`, `surgery` | `consulta` |
-| `waiting` | (only this word) | `sala de espera` |
-| `sport` | `gym`, `fitness` | `sala de deporte`, `gimnasio` |
-| `changing` | `locker`, `lockers` | `vestuario` |
-| `staff` | `staffroom` | `sala de personal` |
-| `worship` | `prayer`, `pooja`, `puja`, `chapel` | `sala de culto` |
-| `assembly` | (only this word) | `salón de actos` |
-| `corridor` | `hallway`, `passage`, `landing`, `lobby`, `circulation` | `pasillo`, `vestíbulo`, `recibidor`, `distribuidor`, `Flur`, `Diele`, `couloir`, `dégagement`, `走廊`, `过道`, `玄关` |
-| `stair` | `stairs`, `staircase`, `stairwell` | `escalera`, `escaleras`, `Treppe`, `Treppenhaus`, `escalier`, `楼梯` |
-| `lift` | `elevator` | `ascensor`, `elevador`, `Aufzug`, `ascenseur`, `电梯` |
-| `storage` | `store`, `stockroom`, `warehouse`, `closet`, `cupboard`, `pantry`, `larder`, `wardrobe`, `archive` | `almacén`, `trastero`, `despensa`, `alacena`, `bodega`, `vestidor`, `Abstellraum`, `Speisekammer`, `cellier`, `rangement`, `placard`, `储藏室`, `储物间`, `衣帽间` |
-| `plant` | `plantroom`, `boiler` | `instalaciones`, `cuarto de máquinas`, `Heizraum`, `Technikraum`, `chaufferie` |
-| `parking` | `garage`, `carpark` | `aparcamiento`, `garaje`, `cochera`, `车库` |
-| `platform` | `platforms` | `andén` |
-| `concourse` | (only this word) | `vestíbulo general` |
-| `ticketing` | `tickets`, `ticketing`, `tickethall` | `sala de billetes` |
-| `checkin` | `bagdrop` | `facturación` |
-| `security` | `screening` | `control de seguridad` |
-| `gate` | `gates`, `boarding` | `puerta de embarque` |
-| `ward` | `wards`, `bedbay`, `bedbays` | `sala de hospitalización` |
-| `operating` | `theatre`, `operatingtheatre` | `quirófano` |
-| `anteroom` | `ante`, `airlock` | `antesala` |
-| `gallery` | `galleries`, `exhibition`, `exhibit` | `galería` |
-| `auditorium` | `lecture`, `cinema` | `auditorio` |
-| `stage` | (only this word) | `escenario` |
-| `foyer` | `foyers` | `foyer` |
-| `library` | `libraries`, `reading` | `biblioteca` |
-| `cafe` | `cafes`, `cafeteria`, `coffee` | `cafetería` |
-| `bar` | `buffet`, `pub`, `bars` | `bar` |
-| `breakout` | (only this word) | `zona de descanso` |
-| `print` | `printing`, `printer`, `copy` | `sala de impresión` |
-| `comms` | `server`, `servers`, `comm` | `sala de comunicaciones` |
-| `phonebooth` | `phone`, `phonepod` | `cabina telefónica` |
-| `focus` | `quiet` | `sala de concentración` |
-| `wellbeing` | `wellness` | `sala de bienestar` |
-| `training` | (only this word) | `sala de formación` |
-| `lab` | `laboratory`, `labs`, `laboratories` | `laboratorio` |
-| `cleanroom` | `clean` | `sala blanca` |
-| `cell` | `cells`, `detention` | `celda` |
-| `prep` | `foodprep`, `preparation` | `preparación de alimentos` |
-| `other` | (only this word) | `otro` |
+| `meeting` | `boardroom`, `conference` | `sala de reuniones`, `Besprechungsraum`, `sala de juntas`, `会议室` |
+| `reception` | (only this word) | `recepción`, `Empfang` |
+| `retail` | `shop`, `sales`, `servery` | `tienda`, `Verkaufsraum`, `local comercial` |
+| `classroom` | `teaching` | `aula`, `Klassenraum` |
+| `treatment` | `consulting`, `consultation`, `examination`, `surgery` | `consulta`, `Behandlungsraum` |
+| `waiting` | (only this word) | `sala de espera`, `Wartebereich` |
+| `sport` | `gym`, `fitness` | `sala de deporte`, `Sportraum`, `gimnasio` |
+| `changing` | `locker`, `lockers` | `vestuario`, `Umkleide` |
+| `staff` | `staffroom` | `sala de personal`, `Personalraum` |
+| `worship` | `prayer`, `pooja`, `puja`, `chapel` | `sala de culto`, `Andachtsraum` |
+| `assembly` | (only this word) | `salón de actos`, `Versammlungsraum` |
+| `corridor` | `hallway`, `passage`, `landing`, `lobby`, `circulation` | `pasillo`, `Flur`, `vestíbulo`, `recibidor`, `distribuidor`, `Diele`, `couloir`, `dégagement`, `走廊`, `过道`, `玄关` |
+| `stair` | `stairs`, `staircase`, `stairwell` | `escalera`, `Treppenhaus`, `escaleras`, `Treppe`, `escalier`, `楼梯` |
+| `lift` | `elevator` | `ascensor`, `Aufzug`, `elevador`, `ascenseur`, `电梯` |
+| `storage` | `store`, `stockroom`, `warehouse`, `closet`, `cupboard`, `pantry`, `larder`, `wardrobe`, `archive` | `almacén`, `Abstellraum`, `trastero`, `despensa`, `alacena`, `bodega`, `vestidor`, `Speisekammer`, `cellier`, `rangement`, `placard`, `储藏室`, `储物间`, `衣帽间` |
+| `plant` | `plantroom`, `boiler` | `instalaciones`, `Technikraum`, `cuarto de máquinas`, `Heizraum`, `chaufferie` |
+| `parking` | `garage`, `carpark` | `aparcamiento`, `Stellplatz`, `garaje`, `cochera`, `车库` |
+| `platform` | `platforms` | `andén`, `Bahnsteig` |
+| `concourse` | (only this word) | `vestíbulo general`, `Bahnhofshalle` |
+| `ticketing` | `tickets`, `ticketing`, `tickethall` | `sala de billetes`, `Fahrkartenschalter` |
+| `checkin` | `bagdrop` | `facturación`, `Check-in` |
+| `security` | `screening` | `control de seguridad`, `Sicherheitskontrolle` |
+| `gate` | `gates`, `boarding` | `puerta de embarque`, `Flugsteig` |
+| `ward` | `wards`, `bedbay`, `bedbays` | `sala de hospitalización`, `Krankenzimmer` |
+| `operating` | `theatre`, `operatingtheatre` | `quirófano`, `Operationssaal` |
+| `anteroom` | `ante`, `airlock` | `antesala`, `Vorraum` |
+| `gallery` | `galleries`, `exhibition`, `exhibit` | `galería`, `Galerie` |
+| `auditorium` | `lecture`, `cinema` | `auditorio`, `Auditorium` |
+| `stage` | (only this word) | `escenario`, `Bühne` |
+| `foyer` | `foyers` | `foyer`, `Foyer` |
+| `library` | `libraries`, `reading` | `biblioteca`, `Bibliothek` |
+| `cafe` | `cafes`, `cafeteria`, `coffee` | `cafetería`, `Café` |
+| `bar` | `buffet`, `pub`, `bars` | `bar`, `Bar` |
+| `breakout` | (only this word) | `zona de descanso`, `Aufenthaltsbereich` |
+| `print` | `printing`, `printer`, `copy` | `sala de impresión`, `Druckerraum` |
+| `comms` | `server`, `servers`, `comm` | `sala de comunicaciones`, `Kommunikationsraum` |
+| `phonebooth` | `phone`, `phonepod` | `cabina telefónica`, `Telefonbox` |
+| `focus` | `quiet` | `sala de concentración`, `Konzentrationsraum` |
+| `wellbeing` | `wellness` | `sala de bienestar`, `Ruheraum` |
+| `training` | (only this word) | `sala de formación`, `Schulungsraum` |
+| `lab` | `laboratory`, `labs`, `laboratories` | `laboratorio`, `Labor` |
+| `cleanroom` | `clean` | `sala blanca`, `Reinraum` |
+| `cell` | `cells`, `detention` | `celda`, `Zelle` |
+| `prep` | `foodprep`, `preparation` | `preparación de alimentos`, `Vorbereitungsraum` |
+| `other` | (only this word) | `otro`, `sonstiger Raum` |
 
 ```rooms
 building office

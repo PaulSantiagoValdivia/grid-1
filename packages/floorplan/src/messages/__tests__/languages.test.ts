@@ -158,7 +158,7 @@ describe('the draft Simplified Chinese file (MSG-43)', () => {
   })
 
   it('is marked a draft no person has reviewed, in the file and in the docs', () => {
-    expect(DRAFT_LANGUAGES).toEqual(['zh'])
+    expect(DRAFT_LANGUAGES).toContain('zh')
     expect(DRAFT_STATUS.zh).toBe('draft translation, not reviewed')
     expect(ZH_STATUS).toBe(DRAFT_STATUS.zh)
     expect(LANGUAGES).not.toContain('zh')
@@ -176,6 +176,6 @@ describe('the draft Simplified Chinese file (MSG-43)', () => {
   })
 
   it('names the languages Grid has words for', () => {
-    expect(languagesGridHas()).toBe('en, es, zh (a draft, in part)')
+    expect(languagesGridHas()).toBe('en, es, zh (a draft, in part), de (a draft, in part)')
   })
 })
