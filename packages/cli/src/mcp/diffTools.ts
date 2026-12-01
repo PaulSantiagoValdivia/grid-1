@@ -12,7 +12,10 @@ import { resolveFloor, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { historySay } from '../versions/words'
 import { GitUnread } from '../versions/git'
 import { DEFAULT_MARKER, MARKER_BY_MAX, MARKER_NAME, MARKER_NOTE_MAX, MARKERS_MAX, MarkerRefused, removeMarker, setMarker } from '../versions/markers'
-import { DIFF_SHOWS, diffData, diffPictureTold, diffSince, diffText, type DiffShow } from '../versions/diff'
+import { DIFF_SHOWS, diffByPhase, diffData, diffPictureTold, diffSince, diffText, type DiffShow } from '../versions/diff'
+import { loadedAtStage, stageData, stageLine, type StageRead } from '../stages/read'
+import { StagesRefused } from '../stages/model'
+import { STAGE_ARG } from './stageArg'
 import { briefForMarker } from '../versions/briefs'
 import { SEEN_NEW_OUTPUT } from '../edit/seen'
 import { toolLanguage } from './answerLanguage'
@@ -28,7 +31,7 @@ const MARKER_ARG = {
   examples: [DEFAULT_MARKER, 'before-kitchen'],
 }
 
-const refused = (error: unknown): unknown => (error instanceof MarkerRefused || error instanceof GitUnread ? new ToolRefusal(error.message) : asRefusal(error))
+const refused = (error: unknown): unknown => (error instanceof MarkerRefused || error instanceof GitUnread || error instanceof StagesRefused ? new ToolRefusal(error.message) : asRefusal(error))
 
 /** Diff has already chosen which parts stand before the work. Keep them in the survey. */
 function surveyBeforeWork(plan: FloorPlan) {
@@ -63,6 +66,8 @@ export const diffTool: GridTool = {
     show: { type: 'string', enum: DIFF_SHOWS, description: 'What to answer: all (the default), summary (issues, verdict and rooms), changes (and the change lines), issues alone, facts (every field that changed, part by part: facts, numbers and the rest) or history (the change log\'s entries since then).', examples: ['summary', 'facts', 'history'] },
     picture: { type: 'boolean', description: 'false to leave the picture out. true when left out; nothing is drawn when nothing changed.', examples: [true, false] },
     floor: { ...FLOOR_ARG, description: 'The floor to show: only the changes, rooms and openings on it are answered, and the picture draws it. The issues and the verdict stay whole. Every floor, and for the picture the first floor with a change, else the lowest, when left out.' },
+    // CMD-82: one stage's work, compared as since=phase compares the plan's.
+    stage: { ...STAGE_ARG, description: 'On a plan with stages of work (grid_set_stages): the stage, by id, name or number from 1, to compare the building before its work with after it, as since=phase compares a plan\'s phases: what is removed is taken out in that stage, what is added is built in it. Not with since or to.' },
   },
   outputSchema: objectSchema({
     since: objectSchema({ kind: STRING, name: NULLABLE_STRING, at: NULLABLE_STRING, commit: NULLABLE_STRING, revision: NULLABLE_STRING, by: NULLABLE_STRING, note: NULLABLE_STRING }),
@@ -96,6 +101,8 @@ export const diffTool: GridTool = {
     // MSG-29: each note set aside as seen that is new again since the earlier version.
     seenNew: SEEN_NEW_OUTPUT,
     estimateChange: ESTIMATE_CHANGE_SCHEMA,
+    // CMD-82: the stage compared, when one was asked.
+    stage: { type: 'object' },
   }, ['since', 'to', 'fields', 'fieldsTotal', 'history', 'verdict', 'sameBuilding', 'turn', 'roomsFirst', 'shift', 'renamed', 'issues', 'rooms', 'changes', 'stayed', 'movedWith', 'massing', 'scope', 'floor', 'otherFloors', 'picture', 'seenNew', 'brief']),
   async run(args, context) {
     const project = projectOf(context)
@@ -103,16 +110,22 @@ export const diffTool: GridTool = {
     const rates = args['rates'] === undefined ? null : ratesForTool(project, file, args['rates'])
     const show = (args['show'] as DiffShow | undefined) ?? 'all'
     let run
+    let stage: StageRead | null = null
     try {
-      run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined)
+      if (args['stage'] !== undefined) {
+        if (args['since'] !== undefined || args['to'] !== undefined) throw new ToolRefusal('stage compares one stage\'s work, before it against after it: leave out since and to.')
+        const staged = loadedAtStage(project, file, readPlan(context, args['plan']).loaded, args['stage'] as string)
+        stage = staged.read
+        run = diffByPhase(staged.loaded, args['rooms'] as string[] | undefined)
+      } else run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined)
     } catch (error) {
       throw refused(error)
     }
     // A floor that is not there is refused, picture or not (MS-19).
     const asked = floorArg(run.later.plan, args['floor'])
     // CMD-32: the floor narrows the answer as well as the picture.
-    const text = [diffText(run, show, asked)]
-    const data = diffData(run, show, asked)
+    const text = [...(stage === null ? [] : [stageLine(stage)]), diffText(run, show, asked)]
+    const data: Record<string, unknown> = { ...diffData(run, show, asked), ...(stage === null ? {} : { stage: stageData(stage) }) }
     if (rates !== null) {
       const units = displayFor(undefined, undefined, run.later.plan, toolLanguage(context, run.later.plan))
       const version = (one: typeof run.since): string => {

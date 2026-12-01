@@ -2260,6 +2260,41 @@ the text puts in a base wall is refused. `grid describe --as rooms` reads a fit-
 none, over a fit-out is refused unless `--replace` is given. `grid_start_fit_out` (`grid edit
 fit-out --base <plan>`) starts one: a new plan naming the base, with the base's rooms as its own.
 
+### Stages of the work
+
+Work done in several stages, one after another (a renovation in two phases, a campus built in
+three), is one plan with its stages kept beside it (CMD-82): `<plan>.stages.json`
+(`plan.stages.json` beside `plan.json`), written by `grid_set_stages` and never part of the plan
+file, so writing it changes neither the plan, its change log nor a version Grid keeps.
+
+```json
+{ "version": "1", "stages": [
+  { "id": "phase-1", "name": "Kitchen and dining", "start": "2027-03-01", "end": "2027-04-30", "builds": [], "removes": [] },
+  { "id": "phase-2", "name": "Study", "start": "2027-05-01", "builds": ["wst", "study"], "removes": ["living-old"] }
+] }
+```
+
+The stages are in the order the work is done; each may give its `start` and `end` days. A wall,
+an opening or a room is built in the stage whose `builds` names it and taken out in the stage
+whose `removes` names it. A part no stage names keeps its phase as the first stage's work: no
+phase or `existing` stands from the start and stays, `demolished` is taken out in the first
+stage, `new` is built in it. So the first stage's edits are made as the plan's work, as always,
+and the stage file names only the later stages' parts. A door or window stands only while its
+wall does. A part taken out in an earlier stage than the one that builds it is refused.
+
+Seen from one stage, a part is existing (it stands before the stage's work and after it),
+demolished (the stage takes it out), new (the stage builds it) or temporary (the stage builds it
+and takes it out again); a part one stage builds and a later one takes out is temporary over the
+work. A reading tool given `stage` (`grid_areas`, `grid_describe`, `grid_view`, `grid_find`,
+`grid_schedule`) reads the plan with that stage's work as its phases and leaves out the parts that
+stand neither before nor after it, so `state` (before, after, both) reads that stage as it reads
+the plan's phases. `grid_diff stage=<stage>` compares the building before the stage's work with
+after it, as `since=phase` compares the plan's. `grid_stages` lists the stages with what each
+builds and takes out and the net and gross internal area before the work and after each stage.
+
+A plan read with no `stage` is read by its phases as before: a part built in one stage and taken
+out in a later one is then read by its phase alone.
+
 ## Wall faults, each with its fix
 
 A room's outline is made by crossing the lines of its walls, so where a wall ends does not

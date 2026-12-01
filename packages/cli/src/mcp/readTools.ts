@@ -52,6 +52,7 @@ import { CAPACITY_MEASURE_ARGS, CAPACITY_MEASURE_TEXT, capacityMeasure } from '.
 import { PHASES, plainId, type OpeningKind, type RoomTenure, type RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { stateText } from '../quantities/state'
 import { loadedFor, stateArg, stateLine, viewLoadedFor, VIEW_STATE_ARG, withStateLine } from './stateArg'
+import { staged } from './stageArg'
 import { phaseAreasAnswer } from './phaseAreasAnswer'
 import { comparePlans, optionRow, type Comparison, type OptionRow } from '../quantities/compare'
 import {
@@ -4398,7 +4399,8 @@ function briefUnread(problem: string): string {
   return `The brief beside the plan was not read, so none of your own figures is used: ${problem}.`
 }
 
-export const READ_TOOLS: readonly GridTool[] = [compareTool, csvInData(noting(areasTool, (args) => args['format'] !== 'csv')), csvInData(takeoffTool), csvInData(scheduleTool), fieldsTool, findTool, countTool, noting(measureTool, (args) => ['use', 'fit', 'access', 'route'].includes(args['what'] as string)), viewTool, describeTool, checkTool]
+export const READ_TOOLS: readonly GridTool[] = [compareTool, csvInData(noting(staged(areasTool), (args) => args['format'] !== 'csv')), csvInData(takeoffTool), csvInData(staged(scheduleTool)), fieldsTool, staged(findTool), countTool, noting(measureTool, (args) => ['use', 'fit', 'access', 'route'].includes(args['what'] as string)), staged(viewTool), staged(describeTool), checkTool]
+// CMD-82: the tools that read a state read it at a stage of the work too (`staged`).
 
 /** What the sides of an opening are called in an answer. Exported for the edit tools. */
 export function openingBetween(survey: Survey, id: string): string {
