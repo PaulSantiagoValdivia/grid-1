@@ -2060,6 +2060,18 @@ What Grid does with each state:
   `demolish:cut:interior:0.3`, `make_good:infill:exterior:0.3`, `new:door:0.9x2.1`,
   `new:lintel:interior:0.3`; a shorter key covers longer ones, so `demolish` prices every
   demolition line.
+- **Slabs, roofs and new floor in the cost (ARE-102).** The slabs and roofs are compared before
+  and after the work, floor by floor, as `grid_takeoff` works them out from the outlines: the slab
+  and roof of an extension, a new storey or an outbuilding are new (`new:slab:base:0.25`,
+  `new:slab:floor:0.25`, `new:roof:flat`, `new:roof:gable`), those of a building taken down are
+  broken out and stripped (`demolish:slab:...`, `demolish:roof:...`), and a storey built on a roof
+  strips the part of it under the storey. Slabs are on plan, by kind and thickness; roofs on the
+  slope, by shape; all marked assumed, since the plan states no slab or roof. A fit-out on a base
+  has none. A new room is new floor only where no room stood before (where a wall stood, or
+  outside the building), so two rooms knocked into one price the strip of the wall, not the
+  room again. A new room that names a floor finish (`finishes.floor`) its old room did not is new
+  finish over that old room too, keyed `new:floor:<use>:<finish>`; a rate for `new:floor:<use>`
+  still covers it. Rooms that stand before and after are left out.
 - **Setting them.** No file needs editing by hand. `grid_start_works` (`grid edit start-works`)
   marks every wall, door, window and room that states no phase as `existing`; a door or window
   with none on a wall that is demolished or new is left to go with its wall. `grid_set_phase`
