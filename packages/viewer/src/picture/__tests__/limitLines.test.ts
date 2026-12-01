@@ -20,7 +20,7 @@ const HOUSE: FloorPlan = FloorPlanSchema.parse({
 })
 
 const LIMIT = { level: 9, words: 'Height limit 9.00 m from the ground at 0.00 m', floors: ['ground'] }
-const CUT = { from: { x: 6, y: -2 }, to: { x: 6, y: 8 }, toward: 'east' as const }
+const CUT = { from: { x: 6, y: -2 }, to: { x: 6, y: 8 }, toward: 'left' as const }
 
 describe('a height limit on an elevation and a section', () => {
   it('draws the limit dashed with its words on an elevation, over the floors it is for, framed to reach it', () => {
