@@ -67,8 +67,10 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * (a door locked, out of use or exit only), which routes, the walk and the check follow.
  * ARE-105: every tool 100 more, to 51,600, for grid_measure what=capacity (places a module fits).
  * ARE-105: areas 100 more, to 7,100, for grid_measure what=capacity.
+ * ARE-107: every tool 200 more, to 51,800, and areas 100 more, to 7,200, for a route kept out of
+ * rooms, uses or groups (avoid, keep_to) and the rooms routes share.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 51_600, view: 9_000, areas: 7_100, write: 9_000, edit: 28_300 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 51_800, view: 9_000, areas: 7_200, write: 9_000, edit: 28_300 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {
