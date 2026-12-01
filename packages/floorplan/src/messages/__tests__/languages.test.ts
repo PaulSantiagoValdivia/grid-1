@@ -102,16 +102,16 @@ describe('say (MSG-11)', () => {
 
 describe('room uses, one list with a label per language (MSG-11)', () => {
   it('labels every use in every language, each label once', () => {
-    for (const language of FILE_LANGUAGES) {
-      expect(Object.keys(USE_LABELS[language]).sort(), language).toEqual([...ROOM_USES].sort())
-      const folded = Object.values(USE_LABELS[language]).map(foldLabel)
+    for (const [language, labels] of Object.entries(USE_LABELS)) {
+      expect(Object.keys(labels).sort(), language).toEqual([...ROOM_USES].sort())
+      const folded = Object.values(labels).map(foldLabel)
       expect(new Set(folded).size, language).toBe(folded.length)
     }
   })
 
   it('never gives two uses one label across the languages', () => {
     for (const use of ROOM_USES) {
-      for (const language of FILE_LANGUAGES) expect(roomUseOfLabel(USE_LABELS[language][use]), `${language} ${use}`).toBe(use)
+      for (const [language, labels] of Object.entries(USE_LABELS)) expect(roomUseOfLabel(labels[use]), `${language} ${use}`).toBe(use)
     }
   })
 

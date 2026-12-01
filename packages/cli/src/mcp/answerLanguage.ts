@@ -8,7 +8,7 @@
  * `ToolContext`, never in the tool's arguments; `readPlan` records the display of the plan the
  * call reads, so a tool that says nothing of language still answers in the plan's.
  */
-import { DEFAULT_LANGUAGE, FILE_LANGUAGES, LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, FILE_LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
 import type { ArgSpec, GridTool, ToolContext } from './toolkit'
 
 export const LANGUAGE_ARG_NAME = 'language'
