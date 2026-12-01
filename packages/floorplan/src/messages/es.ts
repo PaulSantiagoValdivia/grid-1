@@ -696,6 +696,16 @@ export const es: Messages = {
   'route.farthest.floor': 'El punto más lejano de cada estancia de {floor} desde {to}, por su camino más cercano, el recorrido más largo primero: {rooms}. La ruta de abajo parte del más lejano de ellos.',
   'route.farthest.unreached': 'No se mide ningún recorrido desde {rooms}.',
   'route.farthest.rule': 'El punto más lejano es el punto del contorno de la estancia, sus esquinas y sus lados, desde el que el recorrido por el camino más cercano es el más largo; desde cada punto se sopesan todos los caminos que la ruta podría tomar.',
+  // ARE-101: un recorrido por habitaciones en un orden dado.
+  'route.via.argument': 'Para route: las habitaciones por las que pasar, en el orden de visita, entre room (donde empieza) y to (donde termina). La respuesta da el recorrido total, la longitud de cada tramo y nombra todo tramo que pasa por una habitación antes de su turno. Cada tramo va del centro de una habitación al de la siguiente; no se admiten x, y, start, end, floor ni width.',
+  'route.via.clash': 'what=route con via va del centro de una habitación al de la siguiente: admite room, via y to, no {keys}.',
+  'route.via.summary': 'Por {stops}, en el orden dado: {length} recorridos en {count} tramos.',
+  'route.via.leg': 'Tramo {leg}, de {from} a {to}: {length} recorridos.',
+  'route.via.leg.unmeasured': 'Tramo {leg}, de {from} a {to}: sin longitud recorrida.',
+  'route.via.unmeasured': 'Una habitación del camino no tiene un contorno que Grid pueda dibujar, así que no se da el total; grid_check dice cuál.',
+  'route.via.noWay': 'No hay camino de {from} a {to} por las puertas y aberturas del plano, así que el recorrido se detiene en el tramo {leg}.',
+  'route.via.outOfOrder': 'El tramo {leg} pasa por {room} antes de su turno: es la parada {position} de {count} en el orden dado.',
+  'route.via.inOrder': 'Ningún tramo pasa por una habitación antes de su turno en el orden dado.',
   // ARE-98: recorridos de muchas estancias a muchos destinos, en una tabla.
   'route.table.heading': '{count} recorridos ({walked} medidos), de {from}{more} a {to}, el más largo primero, cada uno el que da grid_measure what=route para sus dos estancias:',
   'route.table.more': ' y {count} más',

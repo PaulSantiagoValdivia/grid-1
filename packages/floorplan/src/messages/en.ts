@@ -687,6 +687,16 @@ export const en = {
   'route.farthest.floor': 'The farthest point of each room on {floor} from {to}, by its nearest way, the longest walk first: {rooms}. The route below is from the farthest of them.',
   'route.farthest.unreached': 'No walk is measured from {rooms}.',
   'route.farthest.rule': 'The farthest point is the point of the room\'s outline, its corners and its sides, from which the walk by the nearest way is the longest; every way the route could take is weighed from each point.',
+  // ARE-101: a route through rooms in a set order.
+  'route.via.argument': 'For route: the rooms to go through, in the order to visit them, between room (where it starts) and to (where it ends). The answer gives the whole walked length, each leg\'s length, and names any leg that goes through a room before its turn in this order. Each leg is walked from the middle of one room to the middle of the next; x, y, start, end, floor and width are not taken with it.',
+  'route.via.clash': 'what=route with via goes from the middle of one room to the middle of the next: it takes room, via and to, not {keys}.',
+  'route.via.summary': 'Through {stops}, in the order given: {length} walked in {count} legs.',
+  'route.via.leg': 'Leg {leg}, {from} to {to}: {length} walked.',
+  'route.via.leg.unmeasured': 'Leg {leg}, {from} to {to}: no walked length.',
+  'route.via.unmeasured': 'A room on the way has no outline Grid can draw, so no total is given; grid_check says which.',
+  'route.via.noWay': 'There is no way from {from} to {to} through the plan\'s doors and openings, so the walk stops at leg {leg}.',
+  'route.via.outOfOrder': 'Leg {leg} goes through {room} before its turn: it is stop {position} of {count} in the order given.',
+  'route.via.inOrder': 'No leg goes through a room before its turn in the order given.',
   // ARE-98: routes from many rooms to many targets, in one table.
   'route.table.heading': '{count} routes ({walked} walked), from {from}{more} to {to}, the longest walk first, each the route grid_measure what=route gives for its two rooms:',
   'route.table.more': ' and {count} more',
