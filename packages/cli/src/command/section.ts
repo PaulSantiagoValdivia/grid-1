@@ -13,7 +13,7 @@ import { limit, tolerance } from '@ongrid/floorplan/geometry/tolerances'
 import { UsageError } from './options'
 
 /** What `--marks` and `marks` may name. */
-export const MARK_WORDS = ['levels', 'elevations', 'section', 'schedule', 'access'] as const
+export const MARK_WORDS = ['levels', 'elevations', 'section', 'schedule', 'access', 'setout'] as const
 export type MarkWord = (typeof MARK_WORDS)[number]
 
 export const TOWARD_WORDS: readonly SectionToward[] = ['left', 'right']
@@ -65,5 +65,6 @@ export function readMarks(words: readonly string[], name = '--marks'): Set<MarkW
  * `quantities/schedule.ts`; `withAccessMarks`, `quantities/accessMarks.ts`).
  */
 export function marksAsked(words: ReadonlySet<MarkWord>, line: SectionLine | null): DrawingMarksAsked {
-  return { section: words.has('section') ? line : null, elevations: words.has('elevations'), levels: words.has('levels') }
+  // CNT-67: the set-out is worked out from the plan the picture draws, in the core.
+  return { section: words.has('section') ? line : null, elevations: words.has('elevations'), levels: words.has('levels'), ...(words.has('setout') ? { setOut: true } : {}) }
 }

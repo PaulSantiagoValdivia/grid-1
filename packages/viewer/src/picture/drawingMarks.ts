@@ -4,14 +4,16 @@
  * main side of the building, and the level of each room's floor; and ARE-15's schedule marks, each
  * room's and opening's mark in the schedules, in SHT-7's tag; and SHT-27's access marks, each way
  * as a dashed line with an arrow at its end, each turning circle at its size, and each door's and
- * step's words in a tag, drawn heavier where a number falls short of the person's own figure. Each symbol is drawn in pixels
+ * step's words in a tag, drawn heavier where a number falls short of the person's own figure; and CNT-67's
+ * set-out marks, each fixture's centre line as a chain line and its dimensions from the wall faces,
+ * in the dimensions' colour with a tick at each end. Each symbol is drawn in pixels
  * round the point the core gives, so it reads the same at any zoom.
  *
  * Pure: no DOM, no React.
  */
-import type { CompassPoint, DrawingMarks, ScheduleMark, Vec2 } from '@ongrid/floorplan/geometry'
+import type { CompassPoint, DrawingMarks, ScheduleMark, SetOutMark, Vec2 } from '@ongrid/floorplan/geometry'
 import { levelText } from '@ongrid/floorplan/geometry'
-import { estimateTextWidth, overlaps, type Box } from '../canvas2d/labelPlacement'
+import { dimensionText, estimateTextWidth, overlaps, type Box } from '../canvas2d/labelPlacement'
 import type { Look } from './look'
 import { TEXT_PX, lengthText, lineMetres } from './look'
 import type { Attrs, SvgNode } from './svgNode'
@@ -155,10 +157,55 @@ export function drawingMarkNodes(marks: DrawingMarks, look: Look, mpp: number, p
   }
 
   if (marks.access !== null) nodes.push(...accessMarkNodes(marks.access, look, mpp, lines))
+  for (const mark of marks.setOut) nodes.push(setOutMarkNode(mark, look, mpp, lines))
 
   // ARE-15's schedule marks are drawn by the scene, over the room labels where it placed them
   // (`scheduleMarkNodes`).
   return nodes
+}
+
+/** CNT-67: how far past a fixture its centre line runs, the tick at each end of a set-out dimension, and its figure's lift off the line, in pixels. */
+const CENTRE_LINE_PAST_PX = 8
+const SET_OUT_TICK_PX = 7
+const SET_OUT_TEXT_PX = 4
+
+/**
+ * CNT-67: one fixture's set-out: its centre line, a chain line run a little past its back and its
+ * front, and each dimension from a wall face to it, a line with a 45-degree tick at each end and
+ * its figure beside its middle, written as the plan's dimensions are.
+ */
+function setOutMarkNode(mark: SetOutMark, look: Look, mpp: number, lines: ReturnType<typeof lineMetres>): SvgNode {
+  const colour = look.colors.dimension
+  const [back, front] = mark.centreLine
+  const span = Math.hypot(front.x - back.x, front.y - back.y)
+  const along = span === 0 ? { x: 0, y: 1 } : { x: (front.x - back.x) / span, y: (front.y - back.y) / span }
+  const past = CENTRE_LINE_PAST_PX * mpp
+  const a = { x: back.x - along.x * past, y: back.y - along.y * past }
+  const b = { x: front.x + along.x * past, y: front.y + along.y * past }
+  const children: SvgNode[] = [
+    el('path', { 'data-part': 'setout-centre-line', d: `M${n(a.x)},${n(-a.y)}L${n(b.x)},${n(-b.y)}`, fill: 'none', stroke: colour, 'stroke-width': n(lines.width('dimension')), 'stroke-dasharray': lines.dash('chain').map(n).join(' ') })
+  ]
+  for (const dim of mark.dimensions) {
+    const length = Math.hypot(dim.to.x - dim.from.x, dim.to.y - dim.from.y)
+    if (length === 0) continue
+    const d = { x: (dim.to.x - dim.from.x) / length, y: (dim.to.y - dim.from.y) / length }
+    const half = (SET_OUT_TICK_PX / 2) * mpp
+    const tick = { x: ((d.x - d.y) * half) / Math.SQRT2, y: ((d.y + d.x) * half) / Math.SQRT2 }
+    const ticks = [dim.from, dim.to].map((end) => `M${n(end.x - tick.x)},${n(-(end.y - tick.y))}L${n(end.x + tick.x)},${n(-(end.y + tick.y))}`).join('')
+    const middle = { x: (dim.from.x + dim.to.x) / 2, y: (dim.from.y + dim.to.y) / 2 }
+    // The figure stands beside the line, on its left as it runs from the face, read upright.
+    const side = { x: -d.y, y: d.x }
+    const angle = (Math.atan2(-d.y, d.x) * 180) / Math.PI
+    const upright = angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle
+    children.push(el('g', { 'data-part': 'setout-dimension', 'data-measures': dim.measures, 'data-wall': dim.wall, 'data-value': n(dim.value) }, [
+      el('path', { d: `M${n(dim.from.x)},${n(-dim.from.y)}L${n(dim.to.x)},${n(-dim.to.y)}`, fill: 'none', stroke: colour, 'stroke-width': n(lines.width('dimension')) }),
+      el('path', { d: ticks, fill: 'none', stroke: colour, 'stroke-width': n(lines.width('tick')) }),
+      el('g', { transform: pixelGroup({ x: middle.x + side.x * SET_OUT_TEXT_PX * mpp, y: middle.y + side.y * SET_OUT_TEXT_PX * mpp }, mpp) }, [
+        el('text', { 'text-anchor': 'middle', ...(upright !== 0 ? { transform: `rotate(${n(upright)})` } : {}), fill: look.colors.dimensionText, 'font-family': look.colors.font, 'font-size': TEXT_PX.dimension }, [dimensionText(dim.value)])
+      ])
+    ]))
+  }
+  return el('g', { 'data-part': 'setout-mark', 'data-id': mark.id, 'pointer-events': 'none' }, children)
 }
 
 /** SHT-27: how far out from its wall's face a door's or step's tag stands, in pixels, and how far a step's tag is from a door's. */

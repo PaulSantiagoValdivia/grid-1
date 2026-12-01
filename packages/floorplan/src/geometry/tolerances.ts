@@ -957,6 +957,16 @@ export const TOLERANCES = {
       'ceiling. Past it, the fixture is named with both heights.',
     basis: own
   },
+  // CNT-67: the wall a fixture is set out from.
+  setOutBacksOnto: {
+    kind: 'tolerance',
+    value: 0.05,
+    unit: 'm',
+    decides:
+      'How far a fixture\'s back may stand off the wall face behind it and still back onto that ' +
+      'wall in its set-out. Further off, it stands free, and the set-out gives the gap.',
+    basis: own
+  },
   // CNT-62: the stools along a counter's front.
   stoolSize: {
     kind: 'limit',

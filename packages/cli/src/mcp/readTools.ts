@@ -83,6 +83,7 @@ import { FARTHEST_RULE, farthestOnFloor, farthestPoint, roomAtPoint, type Farthe
 import { areasByType, TYPES_SCHEDULE_OUTPUT, typesSchedule } from './repeatsAnswer'
 import { factsText, flatSchedule, flatScheduleCsv, openingSchedule, openingScheduleCsv, openingTypeSchedule, openingTypeScheduleCsv, planSchedule, roomSchedule, roomScheduleCsv, scheduleMarkLabels, shownNumber } from '../quantities/schedule'
 import { fixtureCountText, fixturesLeftOut, fixturesLeftOutLine, FIXTURE_RULES, planFixtures } from '../quantities/fixtures'
+import { backsOntoById, setOutTable } from '../quantities/setOut'
 import { FACING_RULE, facingAnswer, northWords } from '../quantities/facing'
 import { SUN_RULE, sunAnswer } from '../quantities/sun'
 import { SUN_PATH_RULE, dayText, sceneSunOf, shadowPlanLines, sunPathAnswer, sunSentence, timeText } from '../quantities/sunPath'
@@ -1454,6 +1455,48 @@ function itemSchedule(survey: Survey, floor: string | undefined, units: Display,
 }
 
 /**
+ * CNT-67: grid_schedule of=setout: each room's fixtures set out from the wall faces, their centre
+ * line from the face at their side, their front from the face behind, and their outlet when Grid
+ * knows one.
+ */
+function setOutSchedule(survey: Survey, floor: string | undefined, units: Display, asCsv: boolean, s: Speaker = ENGLISH_SPEAKER): Answer {
+  const table = setOutTable(survey.plan, floor)
+  const rule = s.say('tool.schedule.setout.rule', { gap: lengthText(table.backsOntoWithin, units) })
+  const data = { rows: table.rows, rooms: table.rooms, leftOut: table.leftOut, rule }
+  const roomName = (id: string): string => (survey.facts.rooms.has(id) ? q(roomCalled(survey.facts.rooms.get(id)!)) : q(id))
+  if (asCsv) {
+    const unit = csvLengthUnit(units)
+    const L = (value: number | null | undefined): string => (value === null || value === undefined ? '' : String(csvLengths(units, [value])[0]))
+    const cells = table.rows.map((r) => [r.number, r.id, r.kind, r.label, r.floor, r.room ?? '', L(r.at[0]), L(r.at[1]), r.turn, r.centre?.wall ?? '', r.centre?.toward ?? '', L(r.centre?.distance), r.front?.wall ?? '', L(r.front?.distance), L(r.front?.gap), r.backsOnto ?? '', L(r.outlet?.at[0]), L(r.outlet?.at[1]), L(r.outlet?.fromSide), L(r.outlet?.fromBack)])
+    return { text: csv(['number', 'id', 'kind', 'label', 'floor', 'room', `x ${unit}`, `y ${unit}`, 'turn', 'side wall', 'side', `centre line from side ${unit}`, 'back wall', `front from back ${unit}`, `back gap ${unit}`, 'backs onto', `outlet x ${unit}`, `outlet y ${unit}`, `outlet from side ${unit}`, `outlet from back ${unit}`], cells), data }
+  }
+  const several = survey.facts.floors.length > 1
+  const lines: string[] = [table.rows.length === 0
+    ? s.say(floor === undefined ? 'tool.schedule.setout.none' : 'tool.schedule.setout.none.floor')
+    : table.rows.length === 1 ? s.say('tool.schedule.setout.one') : s.say('tool.schedule.setout', { count: table.rows.length })]
+  const byId = new Map(table.rows.map((r) => [r.id, r] as const))
+  for (const group of table.rooms) {
+    lines.push(group.room === null ? s.say('tool.schedule.setout.noRoom') : s.say('tool.schedule.setout.room', { room: roomName(group.room) }))
+    for (const id of group.items) {
+      const r = byId.get(id)!
+      const L = (value: number): string => lengthText(value, units)
+      const parts = [
+        r.centre === null ? s.say('tool.schedule.setout.noSide') : s.say(r.centre.toward === 'left' ? 'tool.schedule.setout.centre.left' : 'tool.schedule.setout.centre.right', { distance: L(r.centre.distance), wall: q(r.centre.wall) }),
+        r.front === null ? s.say('tool.schedule.setout.noBack') : r.backsOnto !== null ? s.say('tool.schedule.setout.front.backs', { distance: L(r.front.distance), wall: q(r.front.wall) }) : s.say('tool.schedule.setout.front.free', { distance: L(r.front.distance), wall: q(r.front.wall), gap: L(r.front.gap) }),
+        ...(r.outlet === null ? [] : [r.outlet.fromSide !== null && r.outlet.fromBack !== null
+          ? s.say('tool.schedule.setout.outlet', { side: L(r.outlet.fromSide), back: L(r.outlet.fromBack), x: L(r.outlet.at[0]), y: L(r.outlet.at[1]) })
+          : s.say('tool.schedule.setout.outlet.at', { x: L(r.outlet.at[0]), y: L(r.outlet.at[1]) })]),
+      ]
+      const place = s.say('tool.schedule.fixture.place', { x: L(r.at[0]), y: L(r.at[1]), turn: num(String(Math.round(r.turn * 100) / 100)) })
+      lines.push(`  ${r.number}. ${r.label} ${q(r.id)} (${r.kind})${several ? s.say('tool.schedule.item.floor', { floor: name(r.floor) }) : ''}${place}: ${parts.join('; ')}`)
+    }
+  }
+  if (table.leftOut.length > 0) lines.push(s.say('tool.schedule.leftOut', { ids: table.leftOut.map(q).join(', ') }))
+  lines.push(rule)
+  return { text: lines.join('\n'), data }
+}
+
+/**
  * CMD-17: what grid_schedule answers, one schema for each `of` and one for the grouped default,
  * because the rows of each are a different thing (a room, an opening, a flat, a type, a room's
  * finishes). A host that checks the answer against one schema for all of them refuses most.
@@ -1479,7 +1522,7 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
       counts: objectSchema({ door: NUMBER, window: NUMBER, opening: NUMBER }),
       rule: STRING,
       // CNT-12: the fixtures by kind, with the room each stands in.
-      fixtures: listSchema(objectSchema({ id: STRING, kind: STRING, label: STRING, floor: STRING, room: NULLABLE_STRING, size: { type: 'array' }, height: NUMBER })),
+      fixtures: listSchema(objectSchema({ id: STRING, kind: STRING, label: STRING, floor: STRING, room: NULLABLE_STRING, size: { type: 'array' }, height: NUMBER, at: { type: 'array' }, turn: NUMBER, backsOnto: NULLABLE_STRING })),
       fixtureCounts: { type: 'object' },
     }, ['rows', 'counts', 'rule']),
     // of=items (CNT-52): every item with its place and facts, and the count of each kind.
@@ -1489,6 +1532,13 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
       leftOut: listSchema(STRING),
       rule: STRING,
     }, ['rows', 'counts', 'leftOut', 'rule']),
+    // of=setout (CNT-67): each fixture set out from the wall faces, by room.
+    objectSchema({
+      rows: listSchema(objectSchema({ number: NUMBER, id: STRING, kind: STRING, label: STRING, floor: STRING, room: NULLABLE_STRING, at: { type: 'array' }, turn: NUMBER, centre: { type: ['object', 'null'] }, front: { type: ['object', 'null'] }, backsOnto: NULLABLE_STRING, outlet: { type: ['object', 'null'] } }, ['number', 'id', 'kind', 'label', 'floor', 'room', 'at', 'turn', 'centre', 'front', 'backsOnto', 'outlet'])),
+      rooms: listSchema(objectSchema({ room: NULLABLE_STRING, items: listSchema(STRING) })),
+      leftOut: listSchema(STRING),
+      rule: STRING,
+    }, ['rows', 'rooms', 'leftOut', 'rule']),
     // of=rooms (ARE-12): the room schedule and its totals.
     objectSchema({
       rows: listSchema(objectSchema({ number: NUMBER, roomNumber: NULLABLE_STRING, mark: STRING, id: STRING, name: STRING, use: NULLABLE_STRING, floor: STRING, floorName: STRING, area: NULLABLE_NUMBER, state: STATE_OUTPUT, height: NULLABLE_NUMBER, properties: FACTS_OUTPUT, flat: NULLABLE_STRING, zones: { type: 'array' }, notCounted: { type: 'object' } }, ['number', 'roomNumber', 'mark', 'id', 'name', 'use', 'floor', 'floorName', 'area', 'height', 'properties'])),
@@ -1538,14 +1588,14 @@ const scheduleTool: GridTool = {
   title: 'Door and window schedule',
   hint: 'read',
   description:
-    'Use this when the person asks for the doors and windows by size, how many of each, a door schedule or window schedule, which doors are narrower than a width, how many toilets, basins, showers, baths or kitchen runs there are and where, a list of the extinguishers, cameras or other points with their facts, or for the flats, the area of each flat or the unit mix. '
+    'Use this when the person asks for the doors and windows by size, how many of each, a door schedule or window schedule, which doors are narrower than a width, how many toilets, basins, showers, baths or kitchen runs there are and where, fixture positions as dimensions from the walls for setting out, a list of the extinguishers, cameras or other points with their facts, or for the flats, the area of each flat or the unit mix. '
     + 'It groups every door, window and doorless opening by type, kind (sliding, double, fixed… when the plan states one) and size, each listed once with the two rooms it joins. Sizes are the hole in the wall: the plan holds no frame, so a clear width is not known. '
-    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with across (of=openings or of=doors), a room field or fact on each door\'s two sides by the way it opens and the difference into less from, a pressure cascade; with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind; with of=modules, the module count and the module schedule a modular supplier needs: each module type with its size, its wall, floor and ceiling thickness, its joint, how many there are on each floor, and its gross area (the outside footprint) and net area (inside its own walls) each and in all, never counting a joint as area; with of=types, the rooms and blocks of rooms (flats, units placed by place or repeat lines) that repeat, grouped into types the same in size, use, openings and finishes, each named by Grid (never make module types up), with its count on each floor, where each one is and its net area: ask it for module types, the studios by size per floor or how many of each room there are. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
+    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with across (of=openings or of=doors), a room field or fact on each door\'s two sides by the way it opens and the difference into less from, a pressure cascade; with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind; with of=fixtures, every fixture and piece of furniture with its room, size, place on the plan, turn and the wall it backs onto; with of=setout, the set-out a plumber or fitter marks on site, room by room: each fixture\'s centre line from the nearer wall face at its side, its front from the wall face behind it, the wall it backs onto and, for a shower or a bath, the outlet where Grid\'s symbol draws it, from the same faces (grid_view kind=plan with marks setout draws them as dimensions); with of=modules, the module count and the module schedule a modular supplier needs: each module type with its size, its wall, floor and ceiling thickness, its joint, how many there are on each floor, and its gross area (the outside footprint) and net area (inside its own walls) each and in all, never counting a joint as area; with of=types, the rooms and blocks of rooms (flats, units placed by place or repeat lines) that repeat, grouped into types the same in size, use, openings and finishes, each named by Grid (never make module types up), with its count on each floor, where each one is and its net area: ask it for module types, the studios by size per floor or how many of each room there are. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
     + 'Do not use for wall or plaster quantities (grid_takeoff). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
     floor: FLOOR_ARG,
-    of: { type: 'string', enum: ['rooms', 'openings', 'flats', 'doors', 'windows', 'finishes', 'fixtures', 'items', 'modules', 'types'], description: 'types for the rooms and blocks that repeat, as types with their count per floor and where each is, modules for the volumetric modules: the module count and the schedule by type, each type with its size, count, gross and net area and its modules by floor, fixtures for every fixture and piece of furniture with its kind, room and size (as types=fixture), items for every item, points too (an extinguisher, a camera, an exit), numbered, with its kind, room, place on the plan and facts, and the count of each kind, rooms for the room schedule, openings for one row per door, window and opening, flats for the flats and the unit mix by type, doors or windows for the door or window schedule by type with each type\'s marks, finishes for each room\'s floor, wall, ceiling and skirting finishes with their quantities and each finish\'s total. Grouped by type and size when left out.', examples: ['rooms', 'openings', 'flats', 'doors', 'finishes'] },
+    of: { type: 'string', enum: ['rooms', 'openings', 'flats', 'doors', 'windows', 'finishes', 'fixtures', 'items', 'modules', 'types', 'setout'], description: 'types for the rooms and blocks that repeat, as types with their count per floor and where each is, modules for the volumetric modules: the module count and the schedule by type, each type with its size, count, gross and net area and its modules by floor, fixtures for every fixture and piece of furniture with its kind, room, size, place, turn and the wall it backs onto (as types=fixture), setout for each room\'s fixtures set out from the wall faces (centre line from the side, front from the back, the outlet when known), items for every item, points too (an extinguisher, a camera, an exit), numbered, with its kind, room, place on the plan and facts, and the count of each kind, rooms for the room schedule, openings for one row per door, window and opening, flats for the flats and the unit mix by type, doors or windows for the door or window schedule by type with each type\'s marks, finishes for each room\'s floor, wall, ceiling and skirting finishes with their quantities and each finish\'s total. Grouped by type and size when left out.', examples: ['rooms', 'openings', 'flats', 'doors', 'finishes', 'setout'] },
     types: { type: 'array', description: 'Only these kinds: door, window, opening, or fixture for the toilets, basins, showers, baths and kitchen runs. All of them when left out.', examples: [['door'], ['door', 'opening'], ['fixture']], items: { enum: ['door', 'window', 'opening', 'fixture'] }, minItems: 1, maxItems: 4 },
     narrower_than: { type: 'number', length: true, description: 'Only openings narrower than this many metres, for example 0.8.', examples: [0.8, 0.9], minimum: 0.1, maximum: 10 },
     across: { type: 'string', maxLength: 120, description: 'With of=openings or of=doors: a room field or fact of the person\'s own, by name as grid_fields lists it, given for each door on the side it opens from and the side it opens into, by the swing the plan states, with the difference into less from: a pressure cascade (pressure), a cleanliness grade.', examples: ['pressure', 'cleanliness class'] },
@@ -1567,7 +1617,7 @@ const scheduleTool: GridTool = {
     const units = displayFor(args['units'], args['decimal'], survey.plan, language)
     const s = speakerFor(language, units.decimal)
     const told = <A extends Answer>(answer: A): A => withStateLine(answer, stateLine(read.plan, args['state'], s), args['state'], args['format'] === 'csv')
-    const of = args['of'] as ScheduleOf | 'fixtures' | 'items' | 'modules' | 'types' | undefined
+    const of = args['of'] as ScheduleOf | 'fixtures' | 'items' | 'modules' | 'types' | 'setout' | undefined
     // CMD-74: a room field or fact across each door, for the schedules that list each door.
     if (args['across'] !== undefined && of !== 'openings' && of !== 'doors') throw new ToolRefusal('across goes with of=openings or of=doors, the schedules that list each door.')
     const across = args['across'] === undefined ? undefined : asked(() => doorsAcross(askPlan(survey), args['across'] as string, 'across'))
@@ -1575,6 +1625,7 @@ const scheduleTool: GridTool = {
       const stray = ['types', 'narrower_than'].filter((name) => args[name] !== undefined)
       if (stray.length > 0) throw new ToolRefusal(`of=${of} takes no ${stray.join(' or ')}.`)
       if (of === 'items') return told(itemSchedule(survey, floor, units, args['format'] === 'csv', s))
+      if (of === 'setout') return told(setOutSchedule(survey, floor, units, args['format'] === 'csv', s))
       // LVL-33: the volumetric modules, counted and scheduled by type.
       if (of === 'modules') return told(moduleScheduleAnswer(survey.plan, floor, units, args['format'] === 'csv', s))
       // CMD-76: the rooms and blocks that repeat, as types.
@@ -1593,8 +1644,16 @@ const scheduleTool: GridTool = {
     const withFixtures = (types === undefined || types.includes('fixture')) && args['narrower_than'] === undefined
     const f = withFixtures ? planFixtures(survey.plan, floor === undefined ? undefined : [floor]) : null
     const roomName = (id: string): string => (survey.facts.rooms.has(id) ? q(roomCalled(survey.facts.rooms.get(id)!)) : id)
-    const fixtureData = f === null || f.rows.length === 0 ? {} : { fixtures: f.rows.map((r) => ({ id: r.id, kind: r.kind, label: r.label, floor: r.floor, room: r.room, size: r.size, height: r.height })), fixtureCounts: f.counts }
+    // CNT-67: of=fixtures gives each one's place, turn and the wall it backs onto too.
+    const backs = of === 'fixtures' && f !== null && f.rows.length > 0 ? backsOntoById(survey.plan, floor) : null
+    const placed = (r: { readonly id: string; readonly at: readonly [number, number]; readonly turn: number }): Record<string, unknown> => (backs === null ? {} : { at: r.at, turn: r.turn, backsOnto: backs.get(r.id) ?? null })
+    const fixtureData = f === null || f.rows.length === 0 ? {} : { fixtures: f.rows.map((r) => ({ id: r.id, kind: r.kind, label: r.label, floor: r.floor, room: r.room, size: r.size, height: r.height, ...placed(r) })), fixtureCounts: f.counts }
     const data = { rows: sched.rows, counts: sched.counts, rule: sched.rule, ...fixtureData }
+    if (args['format'] === 'csv' && of === 'fixtures') {
+      const unit = csvLengthUnit(units)
+      const rows = (f?.rows ?? []).map((r) => [r.kind, r.id, r.label, r.floor, r.room === null ? 'no room' : roomName(r.room).replace(/"/g, ''), ...csvLengths(units, [r.at[0], r.at[1]]), r.turn, ...csvLengths(units, [r.size[0], r.size[1], r.height]), backs?.get(r.id) ?? ''])
+      return told({ text: csv(['type', 'id', 'label', 'floor', 'room', `x ${unit}`, `y ${unit}`, 'turn', `width ${unit}`, `depth ${unit}`, `height ${unit}`, 'backs onto'], rows), data })
+    }
     if (args['format'] === 'csv') {
       // CNT-14: a kind column only when some opening states its kind, so a plan with none is as before.
       const kinds = sched.rows.some((row) => row.kind !== null)
@@ -1611,7 +1670,8 @@ const scheduleTool: GridTool = {
       lines.push(s.say('tool.schedule.fixtures', { counts: fixtureCountText(f.counts, s) }))
       for (const r of f.rows) {
         const where = r.room === null ? s.say('tool.schedule.item.noRoom') : s.say('tool.schedule.item.inRoom', { room: roomName(r.room) })
-        lines.push(`  ${r.label} ${q(r.id)} (${r.kind}), ${where}: ${s.say('tool.schedule.fixture.size', { width: lengthText(r.size[0], units), depth: lengthText(r.size[1], units), height: lengthText(r.height, units) })}`)
+        const at = backs === null ? '' : `${s.say('tool.schedule.fixture.place', { x: lengthText(r.at[0], units), y: lengthText(r.at[1], units), turn: num(String(Math.round(r.turn * 100) / 100)) })}${backs.get(r.id) == null ? s.say('tool.schedule.fixture.free') : s.say('tool.schedule.fixture.backsOnto', { wall: q(backs.get(r.id)!) })}`
+        lines.push(`  ${r.label} ${q(r.id)} (${r.kind}), ${where}: ${s.say('tool.schedule.fixture.size', { width: lengthText(r.size[0], units), depth: lengthText(r.size[1], units), height: lengthText(r.height, units) })}${at}`)
       }
       if (f.leftOut.length > 0) lines.push(s.say('tool.schedule.leftOut', { ids: f.leftOut.map(q).join(', ') }))
       lines.push(s.text(FIXTURE_RULES.count))
@@ -3027,6 +3087,7 @@ function marksText(marks: DrawingMarksAsked): string {
   if (marks.levels === true) said.push('each room\'s floor level under its name, in metres from the ground floor\'s floor level')
   if (marks.schedule != null) said.push('each room\'s and opening\'s mark in the schedules, in a box: a room\'s number over its name, as grid_schedule of=rooms numbers it, and each door\'s, window\'s and doorless opening\'s D1, W1 or O1 beside it, as of=openings, of=doors and of=windows list it')
   if (marks.access != null) said.push(`what grid_measure what=access measures, as tags: ${marks.access.routes.length} ${marks.access.routes.length === 1 ? 'way' : 'ways'} in and routes marked, dashed with an arrow at the end; each room\'s turning circle, dashed at its size; each door\'s clear width and sill; each step on a way with its height; ${[...marks.access.doors, ...marks.access.turning, ...marks.access.steps].filter((x) => x.short).length} short of the person\'s own figures, in heavy tags that name the figure`)
+  if (marks.setOut === true) said.push('each fixture\'s set-out: its centre line as a chain line, a dimension from the nearer wall face at its side to that line and one from the wall face behind it to its front, as grid_schedule of=setout lists them')
   return `Marked on the plan: ${said.join('; ')}.`
 }
 
@@ -3251,7 +3312,7 @@ const viewTool: GridTool = {
     state: VIEW_STATE_ARG,
     // VEW-85: the site faint under a floor's plan.
     with_site: { type: 'boolean', description: 'For plan: true to draw the site faint under the floor, framed with it: the plot, its things and their labels, the set-back lines, the street edges and every building\'s footprint, as kind=site draws them. false when left out.', examples: [true] },
-    marks: { type: 'array', description: 'For plan: marks for the plan\'s other drawings: levels (each room\'s floor level), elevations (where each side of the building is seen from), section (the line of cut and the way toward looks), schedule (each room\'s and opening\'s mark in the schedules, tied to its row in grid_schedule), access, for what grid_measure what=access measures, drawn (each way in and route marked, each room\'s turning circle, each door\'s clear width and sill, each step, a number short of the person\'s own figure saying so). None when left out.', examples: [['levels', 'elevations'], ['section'], ['schedule'], ['access']], items: { enum: MARK_WORDS }, minItems: 1, maxItems: 5 },
+    marks: { type: 'array', description: 'For plan: marks for the plan\'s other drawings: levels (each room\'s floor level), elevations (where each side of the building is seen from), section (the line of cut and the way toward looks), schedule (each room\'s and opening\'s mark in the schedules, tied to its row in grid_schedule), access, for what grid_measure what=access measures, drawn (each way in and route marked, each room\'s turning circle, each door\'s clear width and sill, each step, a number short of the person\'s own figure saying so), setout (each fixture\'s centre line and its dimensions from the wall faces, as grid_schedule of=setout gives them). None when left out.', examples: [['levels', 'elevations'], ['section'], ['schedule'], ['access'], ['setout']], items: { enum: MARK_WORDS }, minItems: 1, maxItems: MARK_WORDS.length },
   },
   outputSchema: objectSchema({ kind: STRING, floor: { type: ['string', 'null'] }, floors: listSchema(STRING), camera: { ...CAMERA_SCHEMA, type: ['object', 'null'] }, view: NULLABLE_STRING, pxPerMetre: NULLABLE_NUMBER, sills: { type: 'array' }, ids: listSchema(STRING), boxes: { type: 'array' }, painted: { type: 'array' }, facade: { type: 'object' }, section: { type: 'object' }, site: { type: 'object' }, written: NULLABLE_STRING, record: NULLABLE_STRING, worldFile: NULLABLE_STRING, pixelToMetres: { ...PIXEL_TRANSFORM, type: ['object', 'null'] }, panels: listSchema(objectSchema({ floor: NULLABLE_STRING, pixelToMetres: PIXEL_TRANSFORM })) }, ['kind', 'floor', 'camera', 'view', 'pxPerMetre', 'sills', 'ids', 'boxes', 'pixelToMetres']),
   async run(args, context) {
