@@ -112,6 +112,7 @@ import { AREAS_BY_ARG, areasByAnswer, areasByLines } from './areasByAnswer'
 import { AREAS_BY, type AreasBy } from '../quantities/areasBy'
 import { LIMITS_RULE, massingLines, siteLimits, storeysText } from '../quantities/limits'
 import { heightLimitLines, heightLimitRows, limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
+import { fitExtras } from '../quantities/fitMargins'
 import { figureOf, roomIndicators, USE_RULE, wideRoute, wideRouteLines } from '../quantities/use'
 import { ACCESS_RULE, accessAnswer } from '../quantities/access'
 import { activityLines, activityZones, zoneData, zoneFindings } from '../quantities/activity'
@@ -2643,9 +2644,12 @@ const measureTool: GridTool = {
       const clear = fixtures.length === 0 ? '' : `, clear of its ${fixtures.length === 1 ? 'fixture' : `${fixtures.length} fixtures`} (${fixtures.map((f) => `${f.label} ${q(f.id)}`).join(', ')})`
       const rule = fixtures.length === 0 ? EMPTY_ROOM_RULE : `${FIT_CLEAR_RULE} ${EMPTY_ROOM_RULE}`
       const entry = named === null ? '' : `${named.said} `
+      // CMD-104: the margins when centred, the largest shape of the same proportions, and the doors on the way out.
+      const shape = hasBox ? { width: args['width'] as number, depth: args['depth'] as number } : { diameter: args['diameter'] as number }
+      const extra = fitExtras(survey, room, shape, fit, footprints, L)
       return {
-        text: `${entry}${fit.what} ${fit.fits ? 'fits' : 'does not fit'} in ${q(roomCalled(room.facts))}${clear}${where}. The widest circle ${fixtures.length === 0 ? 'the room holds' : 'its free floor holds'} is ${L(fit.widestCircle)} across.\n${rule}`,
-        data: { what, answer: { room: room.facts.id, ...fit, ...(fixtures.length === 0 ? {} : { clearOf: fixtures.map((f) => f.id) }), ...(named === null ? {} : { library: named.name }) }, rule },
+        text: `${entry}${fit.what} ${fit.fits ? 'fits' : 'does not fit'} in ${q(roomCalled(room.facts))}${clear}${where}. The widest circle ${fixtures.length === 0 ? 'the room holds' : 'its free floor holds'} is ${L(fit.widestCircle)} across.\n${extra.lines.join('\n')}\n${rule}`,
+        data: { what, answer: { room: room.facts.id, ...fit, ...extra.data, ...(fixtures.length === 0 ? {} : { clearOf: fixtures.map((f) => f.id) }), ...(named === null ? {} : { library: named.name }) }, rule },
       }
     }
     if (what === 'route') {
