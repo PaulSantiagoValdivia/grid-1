@@ -46,7 +46,7 @@ import { LETTABLE_TENURES_ARG, LETTABLE_USES_ARG, PEOPLE_ARG, type PeopleFigures
 import { AS_WRITTEN_RULE, asWrittenAreas, asWrittenText, lettableAnswer, lettableFloorText, lettableLines, netToGrossNote, peopleLines, withAsWritten } from './lettableAnswer'
 import { lettableRules } from '../quantities/lettable'
 import { FRONTAGE_BANDS, FRONTAGE_BANDS_MAX, FRONTAGE_DEPTH, frontageSide, frontageZones } from '../quantities/frontage'
-import { PHASES, type OpeningKind, type RoomTenure, type RoomUse } from '@ongrid/floorplan/types/floorplan'
+import { PHASES, plainId, type OpeningKind, type RoomTenure, type RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { stateText } from '../quantities/state'
 import { loadedFor, stateArg, stateLine, viewLoadedFor, VIEW_STATE_ARG, withStateLine } from './stateArg'
 import { phaseAreasAnswer } from './phaseAreasAnswer'
@@ -76,6 +76,7 @@ import {
   type RoomHeight,
   type Thing,
 } from '../quantities/measure'
+import { boundaryEdgeThing, EdgeTargetError, isEdgeTarget } from '../quantities/boundaryEdge'
 import { WALKED_RULE, type WalkGap } from '../quantities/walked'
 import { moduleScheduleAnswer } from './moduleAnswer'
 import { FARTHEST_RULE, farthestOnFloor, farthestPoint, roomAtPoint, type Farthest } from '../quantities/farthest'
@@ -156,6 +157,7 @@ import {
   BOOLEAN,
   FLOOR_ARG,
   floorArg,
+  ID_MAX,
   listSchema,
   m,
   NULLABLE_NUMBER,
@@ -2010,8 +2012,9 @@ const measureTool: GridTool = {
     // CNT-20: a library entry, for fit and library.
     name: { type: 'string', id: true, description: 'For fit, instead of width and depth: a library item or typical room by name (double-bed, bathroom). For library: one entry only.', examples: ['double-bed', 'double-bedroom'] },
     room: { type: 'string', id: true, description: 'For room, fit, use, frontage and route: the room id, where the route starts. For facing, sun and activity: one room only, every room when left out.', examples: ['kitchen', 'hall'] },
-    from: { type: 'string', id: true, description: 'For between: the id of a wall, door, window, opening, fixture or room to measure from. For route: the room it starts in, as room. For lanes, with to: the lane a way along the lanes starts at.', examples: ['front-door', 'w-west'] },
-    to: { type: 'string', id: true, description: 'For between: the id of the wall, door, window, opening, fixture or room to measure to. For route: the room id where it ends, or "outside" for the nearest way out. For lanes: the lane a way along the lanes ends at.', examples: ['w-west', 'bed1', 'outside'] },
+    // ARE-94: not an id: between also takes an edge of the site's boundary (edge:south), so each is read in plain letters in run().
+    from: { type: 'string', maxLength: ID_MAX, description: 'For between: the id of a wall, door, window, opening, fixture, room or site thing (a fence, a pool, the beach) to measure from, or an edge of the site\'s boundary: edge:south (the way it faces) or edge:2 (its number). For route: the room it starts in, as room. For lanes, with to: the lane a way along the lanes starts at.', examples: ['front-door', 'w-west', 'edge:south'] },
+    to: { type: 'string', maxLength: ID_MAX, description: 'For between: the id of the wall, door, window, opening, fixture, room or site thing (a fence, a pool, the beach) to measure to, or an edge of the site\'s boundary: edge:south (the way it faces) or edge:2 (its number; asked for when several face the same way). For route: the room id where it ends, or "outside" for the nearest way out. For lanes: the lane a way along the lanes ends at.', examples: ['w-west', 'bed1', 'outside', 'edge:east'] },
     x: { type: 'number', length: true, description: 'For between, instead of to: a point\'s x on the drawing in metres, such as an inside corner. The plan names no points. For route: the point it starts from; with no room, the room the point stands in is found (on floor, when rooms on more than one floor are under it).', examples: [0.15], minimum: -limit('largest'), maximum: limit('largest') },
     y: { type: 'number', length: true, description: 'For between, with x: the point\'s y on the drawing in metres.', examples: [0.15], minimum: -limit('largest'), maximum: limit('largest') },
     wall: { type: 'string', id: true, description: 'For wall: the wall id. For facing: one wall only, inside or outside, its bearing in degrees. For frontage: the wall the shop front stands on; the wall the room opens through most when left out.', examples: ['w-south'] },
@@ -2040,6 +2043,11 @@ const measureTool: GridTool = {
   run(args, context) {
     // CMD-51: the arguments are checked before the plan is read and surveyed.
     const what = args['what'] as 'room' | 'between' | 'wall' | 'fit' | 'route' | 'narrow' | 'facing' | 'sun' | 'site' | 'use' | 'access' | 'library' | 'seats' | 'frontage' | 'activity' | 'work' | 'ground' | 'lanes'
+    // ARE-94: from and to are read in plain letters like any id, unless they name a boundary edge.
+    for (const key of ['from', 'to'] as const) {
+      const text = args[key]
+      if (typeof text === 'string' && !isEdgeTarget(text)) args = { ...args, [key]: plainId(text) }
+    }
     // CMD-29: the same thing goes by the same name in every mode: a route goes from a room, and
     // a narrow measure takes the width the way route and use do.
     if (what === 'route' && args['from'] !== undefined) {
@@ -2250,25 +2258,43 @@ const measureTool: GridTool = {
       }
     }
     if (what === 'between') {
-      if (args['from'] === undefined) throw new ToolRefusal('what=between needs from: the id of a wall, door, window, opening, fixture, room or site thing.')
+      if (args['from'] === undefined) throw new ToolRefusal('what=between needs from: the id of a wall, door, window, opening, fixture, room or site thing, or edge:south for an edge of the site boundary.')
       const hasPoint = args['x'] !== undefined || args['y'] !== undefined
       if (hasPoint === (args['to'] !== undefined)) throw new ToolRefusal('what=between takes to, or x and y for a point, after from.')
       if (hasPoint && (args['x'] === undefined || args['y'] === undefined)) throw new ToolRefusal('A point needs both x and y.')
-      const first = thingOf(survey, thingArg(survey.plan, args['from'], 'from'))
+      // ARE-94: each end is a thing of the plan or an edge of the site's boundary (edge:south, edge:2).
+      const named = (argument: 'from' | 'to'): { named: ReturnType<typeof thingArg> | null; thing: Thing; label: string } => {
+        const text = args[argument]
+        if (isEdgeTarget(text)) {
+          try {
+            return { named: null, ...boundaryEdgeThing(survey.plan, text) }
+          } catch (error) {
+            if (error instanceof EdgeTargetError) throw new ToolRefusal(`${argument}: ${error.message}`)
+            throw error
+          }
+        }
+        const found = thingArg(survey.plan, text, argument)
+        return { named: found, ...thingOf(survey, found) }
+      }
+      const first = named('from')
       const second = hasPoint
-        ? { thing: pointThing({ x: args['x'] as number, y: args['y'] as number }), label: `the point (${m(args['x'] as number)}, ${m(args['y'] as number)})` }
-        : thingOf(survey, thingArg(survey.plan, args['to'], 'to'))
-      if (second.thing.floor !== null && first.thing.floor !== second.thing.floor) {
+        ? { named: null, thing: pointThing({ x: args['x'] as number, y: args['y'] as number }), label: `the point (${m(args['x'] as number)}, ${m(args['y'] as number)})` }
+        : named('to')
+      // The site's things and boundary edges lie on the ground, whatever floor the other end is on.
+      const onGround = (t: Thing): boolean => t.kind === 'site' || t.kind === 'edge'
+      const [a, b] = [first.thing, second.thing]
+      if (!onGround(a) && !onGround(b) && b.floor !== null && a.floor !== b.floor) {
         throw new ToolRefusal('Both things of a measure must be on the same floor: the plan says nothing of the height between floors.')
       }
-      const found = distanceBetween(first.thing, second.thing)
+      const floor = (!onGround(a) ? a.floor : null) ?? (!onGround(b) ? b.floor : null) ?? a.floor ?? b.floor ?? (planFloors(survey.plan).find((f) => f.level === 0) ?? planFloors(survey.plan)[0])?.id ?? null
+      const found = distanceBetween(a, b)
       // ARE-53: the walls the line passes through, other than the things' own.
       const leave = new Set<string>()
-      for (const named of [thingArg(survey.plan, args['from'], 'from'), ...(hasPoint ? [] : [thingArg(survey.plan, args['to'], 'to')])]) {
-        if (named.kind === 'wall') leave.add(named.id)
-        if (named.kind === 'opening') leave.add(survey.plan.openings.find((o) => o.id === named.id)?.wall ?? '')
+      for (const end of [first, second]) {
+        if (end.named?.kind === 'wall') leave.add(end.named.id)
+        if (end.named?.kind === 'opening') leave.add(survey.plan.openings.find((o) => o.id === end.named!.id)?.wall ?? '')
       }
-      const through = found.distance === 0 ? [] : wallsCrossed(survey.plan, first.thing.floor ?? second.thing.floor, found.at[0], found.at[1], leave)
+      const through = found.distance === 0 ? [] : wallsCrossed(survey.plan, floor, found.at[0], found.at[1], leave)
       const where = `from (${m(found.at[0].x)}, ${m(found.at[0].y)}) to (${m(found.at[1].x)}, ${m(found.at[1].y)})`
       const said = found.distance === 0
         ? `${first.label} and ${second.label} touch or overlap: 0 m between them.`
@@ -2282,7 +2308,7 @@ const measureTool: GridTool = {
           answer: {
             from: { kind: first.thing.kind, id: first.thing.id },
             to: { kind: second.thing.kind, id: second.thing.id },
-            floor: first.thing.floor,
+            floor,
             distance: found.distance,
             at: found.at,
             toward: found.toward,
