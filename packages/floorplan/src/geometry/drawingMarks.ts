@@ -23,6 +23,9 @@
  *   it, each room's turning circle at its place and size, each door's label on the face of its
  *   wall away from its schedule mark, and each step at the door or opening it is at. Only what is
  *   on the floor drawn is placed; a way that leaves the floor is drawn in the pieces on it.
+ * - **A set-out mark** (CNT-67) is each fixture's set-out on the floor drawn (`itemSetOut`): its
+ *   centre line, from its back to its front, a dimension from the nearer wall face at its side to
+ *   that line and one from the wall face behind it to its front.
  *
  * Pure: where each mark is, in plan metres. How a mark looks is the viewer's.
  */
@@ -44,6 +47,7 @@ import { pointInPolygon } from './innerPoint'
 import { groundSurface, statesSlope } from './groundSurface'
 import { siteFloors } from './site'
 import { outdoorRoofed } from './outdoor'
+import { itemSetOut } from './setOut'
 
 export interface SectionMark {
   /** The cut line as given. */
@@ -127,6 +131,25 @@ export interface AccessMarks {
   readonly steps: readonly { readonly id: string; readonly at: Vec2; readonly out: Vec2; readonly label: string; readonly short: boolean }[]
 }
 
+/** CNT-67: one set-out dimension: from the wall face to the point it sets out, and its length in metres. */
+export interface SetOutDimension {
+  /** `centre` for the centre line from the face at its side, `front` for its front from the face behind it. */
+  readonly measures: 'centre' | 'front'
+  readonly wall: string
+  readonly from: Vec2
+  readonly to: Vec2
+  readonly value: number
+}
+
+/** CNT-67: one fixture's set-out on the drawn floor. */
+export interface SetOutMark {
+  readonly id: string
+  /** Its centre line, from the middle of its back to the middle of its front. */
+  readonly centreLine: readonly [Vec2, Vec2]
+  /** The dimensions it is set out by: none, one or both, as the faces round it allow. */
+  readonly dimensions: readonly SetOutDimension[]
+}
+
 export interface DrawingMarks {
   readonly section: SectionMark | null
   /** SHT-23: further sections, each with its own name, as a sheet marks them. Empty when none is asked for. */
@@ -139,6 +162,8 @@ export interface DrawingMarks {
   readonly schedule: readonly ScheduleMark[]
   /** SHT-27: null when the access marks are not asked for. */
   readonly access: AccessMarks | null
+  /** CNT-67: one per fixture on the floor drawn; empty when the set-out is not asked for. */
+  readonly setOut: readonly SetOutMark[]
 }
 
 /** SHT-23: a section line with the name the section is drawn under. */
@@ -157,6 +182,8 @@ export interface DrawingMarksAsked {
   readonly schedule?: ScheduleMarkLabels | null
   /** SHT-27: the access measurements, by part id. */
   readonly access?: AccessMarkLabels | null
+  /** CNT-67: each fixture's set-out from the wall faces. */
+  readonly setOut?: boolean
 }
 
 /**
@@ -206,7 +233,19 @@ export function drawingMarks(plan: FloorPlan, floor: string, drawing: PlanDrawin
     section, sections, elevations, levels, spots,
     schedule: asked.schedule == null ? [] : scheduleMarks(drawing, asked.schedule),
     access: asked.access == null ? null : accessMarks(drawing, asked.access),
+    setOut: asked.setOut === true ? setOutMarks(plan, floor) : [],
   }
+}
+
+/** CNT-67: the set-out of each fixture on `floor`: its centre line and the dimensions to it. */
+function setOutMarks(plan: FloorPlan, floor: string): SetOutMark[] {
+  return itemSetOut(plan, { floor, groups: ['fixture'] }).map((row) => {
+    const half = scale(row.front, row.depth / 2)
+    const dimensions: SetOutDimension[] = []
+    if (row.side !== null) dimensions.push({ measures: 'centre', wall: row.side.wall, from: row.side.at, to: row.at, value: row.side.centre })
+    if (row.back !== null) dimensions.push({ measures: 'front', wall: row.back.wall, from: row.back.at, to: row.back.frontAt, value: row.back.front })
+    return { id: row.id, centreLine: [add(row.at, scale(half, -1)), add(row.at, half)], dimensions }
+  })
 }
 
 /**

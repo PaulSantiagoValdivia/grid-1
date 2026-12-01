@@ -225,7 +225,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-75: two more, a zone and its desks and covers.
   // ARE-92: one more, the outlines' centre.
   // CMD-76: three more, the types that repeat.
-  'packages/cli/src/mcp/outputFields.ts': [468, 'tools'],
+  // CNT-67: three more, a fixture's set-out from the wall faces.
+  'packages/cli/src/mcp/outputFields.ts': [471, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -296,7 +297,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-74: four more, the through fields and across in grid_find's, grid_count's and grid_schedule's descriptions and across refused.
   // CMD-76: one more, grid_areas' by=type argument.
   // CMD-76: the types schedule's CSV head.
-  'packages/cli/src/mcp/readTools.ts': [452, 'tools'],
+  // CNT-67: five more, grid_schedule's of=setout and of=fixtures words, and grid_view's setout mark and its line.
+  'packages/cli/src/mcp/readTools.ts': [457, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -586,7 +588,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-76: three more, what repeatSame decides.
   // CNT-66: eleven more, what the clinical entries' clear zones decide.
   // CNT-71: four more, what seatAtTable decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [522, 'developer'],
+  // CNT-67: two more, what setOutBacksOnto decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [524, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -882,6 +885,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // geometry/tolerances.ts 3), within the ceiling (odd/tasks/CMD-76.md).
     // and CNT-68 4: grid_add_item's shelves and double_sided (mcp/itemTools.ts 4), within the ceiling
     // (odd/tasks/CNT-68.md).
+    // and CNT-67 10: grid_schedule of=setout and grid_view's setout mark (mcp/readTools.ts 5), what
+    // setOutBacksOnto decides (geometry/tolerances.ts 2) and the set-out's output fields
+    // (mcp/outputFields.ts 3), within the ceiling (odd/tasks/CNT-67.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

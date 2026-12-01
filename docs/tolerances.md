@@ -126,6 +126,7 @@ is not asked whether it was typed in feet.
 | `itemLeavesRoom` | tolerance | 0.005 m² | How much of an item's floor may lie outside its room, where no wall stands; past it, `item/leaves-room` names the room and the floor outside |
 | `itemRaised` | tolerance | 1 m | How high an item's underside may be above the floor and still stand on it; from it up, the item hangs above the plan's cut, is drawn dashed, takes no floor and stands in no clear floor another keeps |
 | `itemAboveRoom` | tolerance | 0.001 m | How far a fixture may rise past the height of its room; past it, `item/too-tall` names both heights |
+| `setOutBacksOnto` | tolerance | 0.05 m | How far a fixture's back may stand off the wall face behind it and still back onto that wall in its set-out (`grid_schedule of=setout`, CNT-67); further off, it stands free and the gap is given |
 | `stoolSize` | limit | 0.4 m | How wide each stool a counter states is drawn, in front of it and spread along its length; the stools are drawn and counted as seats, and take no floor (CNT-62) |
 | `seatRowSpacing` | limit | 0.9 m | Grid's own size, not a code figure: how far apart `grid_lay_seats` lays seat rows, back to back, when the call gives no spacing (CNT-65) |
 | `seatAisle` | limit | 1.2 m | Grid's own size, not a code figure: how wide each aisle `grid_lay_seats` cuts across the rows is, and the floor it keeps clear between the seats and the walls, when the call gives none (CNT-65) |
