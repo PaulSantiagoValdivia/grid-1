@@ -172,6 +172,33 @@ describe('grid_preview_sync, the page\'s side (VEW-4)', () => {
     expect(record()['selected']).toMatchObject({ id: selected!.id })
   })
 
+  it('sends the model, not a picture, to a page that draws it itself, and never again for a turn (VEW-110)', async () => {
+    const turned = await call('grid_preview_sync', { view: '3d', model: true })
+    const drawing = turned.structuredContent!['drawing'] as { view: string; model: { parts: Array<{ id: string | null; kind: string }>; floors: unknown[] }; camera: { bearing: number } }
+    expect(drawing.view).toBe('3d')
+    expect(image(turned)).toBeUndefined()
+    expect(drawing.model.parts.some((p) => p.id === 'kitchen' && p.kind === 'floor')).toBe(true)
+    expect(drawing.model.parts.some((p) => p.id === 'door-bath')).toBe(true)
+    const revision = turned.structuredContent!['revision'] as string
+    // The person turned the model: the camera is written for the agent, and nothing is drawn again.
+    const camera = { ...drawing.camera, bearing: drawing.camera.bearing + 40 }
+    const moved = await call('grid_preview_sync', { camera, model: true, since: revision })
+    expect(moved.structuredContent).toMatchObject({ changed: true, drawing: null })
+    expect((moved.structuredContent!['camera'] as { bearing: number }).bearing).toBeCloseTo((drawing.camera.bearing + 40) % 360, 3)
+    expect(image(moved)).toBeUndefined()
+    const read = await call('grid_preview')
+    expect((read.structuredContent!['camera'] as { bearing: number }).bearing).toBeCloseTo((drawing.camera.bearing + 40) % 360, 3)
+    // A click on the model is a select by the part's id, as on the drawing.
+    const picked = await call('grid_preview_sync', { select: 'door-bath', model: true, since: revision })
+    expect(picked.structuredContent).toMatchObject({ drawing: null, selected: { id: 'door-bath' } })
+  })
+
+  it('answers as before without model', async () => {
+    const turned = await call('grid_preview_sync', { view: '3d' })
+    expect((turned.structuredContent!['drawing'] as Record<string, unknown>)['model']).toBeUndefined()
+    expect(turned.structuredContent!['camera']).toBeUndefined()
+  })
+
   it('refuses a click on an id the plan does not have', async () => {
     const result = await call('grid_preview_sync', { select: 'ballroom' })
     expect(result.isError).toBe(true)
