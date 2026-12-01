@@ -15,7 +15,7 @@
  *
  * Pure: a plan and a brief in, lines out. Nothing here reads a file.
  */
-import { defaultFloor, floorElevations, floorOf, groundLevel, MEASURES, openingPoint, planFlats, planFloors, planForFloor, planSteps, roomFloorOffset, tolerance, wallPolygon, computeBounds, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
+import { defaultFloor, floorElevations, floorOf, groundLevel, MEASURES, planFlats, planFloors, planForFloor, planSteps, roomFloorOffset, tolerance, wallPolygon, computeBounds, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
 import { lettableFigures } from '../quantities/lettable'
 import { roomGroupValue } from '../quantities/roomGroups'
 import { smallMetres } from '../quantities/units'
@@ -770,9 +770,9 @@ function figureWishLines(c: Context, wish: FigureWish): BriefLine[] {
         miss(`floor ${between[0]} to ${between[1]} step ${asked}, drawn ${n2(step.rise)} m, ${at}, the floor of ${between[1]} standing higher.`, step.rise, part)
       }
     }
-    // The ground outside: only when the plan states it, as access does.
+    // The ground outside: only when the plan states it, as access does (ARE-93: or the door does).
     const ground = groundLevel(c.plan, floorElevations(c.plan))
-    const entrance = ground.stated ? entranceOf(c.survey) : null
+    const entrance = ground.stated || c.plan.openings.some((o) => o.ontoGround !== undefined) ? entranceOf(c.survey) : null
     if (entrance !== null) {
       const inside = entryWays(c.survey, wayGraph(c.survey, entrance.floor).next).filter((e) => entrance.doors.includes(e.via))
       const seen = new Set<string>()
@@ -780,10 +780,11 @@ function figureWishLines(c: Context, wish: FigureWish): BriefLine[] {
         if (seen.has(e.via) || !doorIn(e.via, [e.through ?? e.room])) continue
         seen.add(e.via)
         const room = c.plan.rooms.find((r) => r.id === (e.through ?? e.room))
-        // CNT-49: on a slope, the ground at the door.
+        // CNT-49: on a slope, the ground at the door. ARE-93: the ground the door states first.
         const door = c.plan.openings.find((o) => o.id === e.via)
-        const at = ground.surface === null || door === undefined ? null : openingPoint(c.plan, door)
-        const above = (at === null ? (ground.above.get(entrance.floor) ?? 0) : ground.aboveAt(entrance.floor, at)) + (room === undefined ? 0 : roomFloorOffset(room))
+        const own = door === undefined ? null : ground.doorGround(entrance.floor, door)
+        if (!ground.stated && own?.from !== 'stated') continue
+        const above = (own !== null && own.from !== 'front' ? own.height : (ground.above.get(entrance.floor) ?? 0)) + (room === undefined ? 0 : roomFloorOffset(room))
         if (Math.abs(above) <= wish.value + eps) continue
         miss(`${c.survey.facts.openings.get(e.via)?.type ?? 'door'} ${q(e.via)} step ${asked}, drawn ${n2(Math.abs(above))} m ${above > 0 ? 'up' : 'down'} from the ground outside to the floor inside.`, Math.abs(above), { kind: 'opening', id: e.via })
       }

@@ -431,7 +431,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // SHT-27: one more, grid_sheet's layout access.
   // CMD-72: ten more, arrangement, floors and options on grid_write_rooms and layout options on grid_sheet.
   // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
-  'packages/cli/src/mcp/writeTools.ts': [196, 'tools'],
+  // ARE-93: three more, grid_change_opening's door on a hillside, onto_ground and front.
+  'packages/cli/src/mcp/writeTools.ts': [199, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],
@@ -860,6 +861,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and CMD-75 35: a zone marked in an open room (edit/zones.ts), within the ceiling (odd/tasks/CMD-75.md).
     // and ARE-92 21: massing outlines reshaped (edit/outline.ts 10) and grid_shape_outline
     // (mcp/outlineTool.ts 11) (odd/tasks/ARE-92.md).
+    // and ARE-93 3: grid_change_opening's onto_ground and front (mcp/writeTools.ts 3), within the ceiling
+    // (odd/tasks/ARE-93.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

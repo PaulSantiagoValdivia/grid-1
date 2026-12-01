@@ -11,7 +11,7 @@
  * `EditRefused`, saying why and what would fit; nothing is half done.
  */
 import { add, planHasTypes, cameraRecord, compassBearing, doorKindOf, dot, drawingBearing, handingFromRooms, kindFits, kindWords, openingBand, planOrientation, statedKind, storedView, sub, swingNeeds, tolerance, viewSetting, wallAxis, wallLength, wrapDegrees, type FloorPlan, type HandSide, type Opening, type OpeningAnchor, type Room, type StoredView, type Vec2, type Wall } from '@ongrid/floorplan/geometry'
-import { english, joined, name, said as sentence, type MessageKey, type Value } from '@ongrid/floorplan/messages'
+import { english, joined, name, said as sentence, type MessageKey, type Value, num } from '@ongrid/floorplan/messages'
 import { DEFAULT_FLOOR_ID, DOOR_KINDS, FloorPlanSchema, WINDOW_KINDS, centreFromFace, faceFromCentre, statedItem, statedOpening, statedWall, wallWithEnds, type OpeningKind } from '@ongrid/floorplan/types/floorplan'
 import { quoted } from '../fs/projectFiles'
 import { surveyPlan, type Survey } from '../quantities/survey'
@@ -45,6 +45,8 @@ export type OpeningChange = Partial<{ [K in 'offset' | 'type' | 'hinge' | 'swing
   windowType?: string | null
   /** WRT-74: its facts of the person's own, all of them; null takes them out. */
   properties?: Readonly<Record<string, string | number | boolean>> | null
+  /** ARE-93: the level of the ground it opens onto; null takes it out. */
+  ontoGround?: number | null
 }
 
 /** A change to one room. `null` takes a key out. `partOf` makes it a zone of that room (CNT-8). */
@@ -416,6 +418,10 @@ export interface OpeningChangeRequest {
   readonly hinged?: HandSide
   /** CNT-14: the room, or "outside", `hinged` is seen from. */
   readonly seenFrom?: string
+  /** ARE-93: the level of the ground a door opens onto, metres from the plan's datum; null takes it out. */
+  readonly ontoGround?: number | null
+  /** ARE-93: true names it the plan's front door; false takes that name off it. */
+  readonly front?: boolean
 }
 
 const sideName = (side: unknown): string | null => (typeof side === 'object' && side !== null && 'room' in side ? (side as { room: string }).room : side === 'outside' ? 'outside' : null)
@@ -620,8 +626,26 @@ export function changeOpening(survey: Survey, id: string, request: OpeningChange
     change.kind = request.kind
     said.push(request.kind === null ? `${label} states no kind now: ${type === 'door' ? 'one swinging leaf' : 'drawn as before'}.` : `${label} is now a ${kindWords(type === 'door' ? 'door' : 'window', request.kind)}.`)
   }
+  // ARE-93: the ground it opens onto, and whether it is the plan's front door. A window is neither.
+  let planChange: Record<string, unknown> | undefined
+  const doorName = name(opening.id)
+  for (const field of ['ontoGround', 'front'] as const) {
+    if (request[field] !== undefined && type === 'window') throw new EditRefused(english(sentence('edit.opening.windowGround', { field: field === 'ontoGround' ? 'onto_ground' : 'front' })))
+  }
+  if (request.ontoGround !== undefined && request.ontoGround !== (opening.ontoGround ?? null)) {
+    change.ontoGround = request.ontoGround
+    said.push(english(request.ontoGround === null ? sentence('edit.opening.ontoGroundCleared', { opening: doorName }) : sentence('edit.opening.ontoGround', { opening: doorName, level: num(String(r3(request.ontoGround))) })))
+  }
+  const isFront = plan.front?.opening === id
+  if (request.front === true && !isFront) {
+    planChange = { front: { opening: id } }
+    said.push(english(sentence('edit.opening.front', { opening: doorName })))
+  } else if (request.front === false && isFront) {
+    planChange = { front: null }
+    said.push(english(sentence('edit.opening.frontCleared', { opening: doorName })))
+  }
   if (said.length === 0) throw new EditRefused(`That is how ${label} is already: nothing to change.`)
-  const patch: Patch = { ...emptyPatch(said), guessed }
+  const patch: Patch = { ...emptyPatch(said), guessed, ...(planChange === undefined ? {} : { plan: planChange }) }
   ;(patch.openings as Map<string, OpeningChange>).set(id, change)
   return patch
 }

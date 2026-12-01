@@ -2470,7 +2470,8 @@ function doorsOutAboveGround(survey: Survey, floor: string): string[] {
   for (const [room, ways] of [...next].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     for (const w of ways) {
       const opening = openings.get(w.via)
-      if (w.room !== OUTSIDE || opening === undefined || opening.type !== 'door') continue
+      // ARE-93: a door that opens onto the ground at its floor is a way out, not a door in mid-air.
+      if (w.room !== OUTSIDE || opening === undefined || opening.type !== 'door' || site.wayOutBy(floor, opening)) continue
       lines.push(say('en', 'route.doorOutAboveGround', { kind: 'door', via: name(opening.id), room: name(roomCalledById(survey, room)), height, wall: name(opening.wall) }))
     }
   }

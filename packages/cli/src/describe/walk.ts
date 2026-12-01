@@ -1,7 +1,8 @@
 /**
  * VEW-9: the walk-through, `grid describe --length walk`, the long form of the description.
  *
- * Each floor is walked from its way in: the door the plan names as its front, else the widest
+ * The floor the plan's named front door stands on is walked first (ARE-93), then the others in
+ * order. Each floor is walked from its way in: the door the plan names as its front, else the widest
  * door from outside into a corridor, else the widest door from outside. A floor with no way in
  * from outside starts in its stair room, where the stairs arrive. From there the walk goes room
  * by room through the doors, doorless openings and open sides, as the way-out check reads them
@@ -470,7 +471,10 @@ export function planWalk(survey: Survey, onlyFloor?: string): PlanWalk {
   const mirror = mirrored ? -1 : 1
   const fixtures = fixtureSpots(survey)
   const joins = stairJoins(survey.plan)
-  const floors = survey.facts.floors
+  // ARE-93: the walk starts at the named front door, on whatever floor it stands: that floor first.
+  const frontFloor = survey.plan.front?.opening === undefined ? undefined : survey.facts.openings.get(survey.plan.front.opening)?.floor
+  const ordered = frontFloor === undefined || survey.facts.floors.find((f) => f.id === frontFloor)?.repeats !== null ? survey.facts.floors : [...survey.facts.floors.filter((f) => f.id === frontFloor), ...survey.facts.floors.filter((f) => f.id !== frontFloor)]
+  const floors = ordered
     .filter((floor) => onlyFloor === undefined || floor.id === onlyFloor)
     .map((floor): FloorWalk => {
       if (onlyFloor === undefined && floor.repeats !== null) return { floor: floor.id, start: null, stops: [], notReached: [], repeats: floor.repeats.of }

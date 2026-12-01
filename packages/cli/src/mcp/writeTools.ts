@@ -689,6 +689,7 @@ const changeOpeningTool: GridTool = {
     'Use this when the person asks to make a door or window wider or narrower, change which room a door opens into or which side it is hinged on, make it a sliding, double, folding, pocket, roller or garage door (or a fixed, sliding or high-level window), raise or lower a sill, turn a window into a door, or take a door or window out: "bathroom door to 90 cm, opening outwards", "hinged on the left as seen from the bedroom", "make the dock door a roller door", "block the kitchen door", "a 4 m opening to the garden". '
     + 'It changes one opening in place and answers with what changed and the area verdict. A width that does not fit is refused with the free stretches of the wall, and nothing is written. '
     + 'To move it to another wall, pass room and side ("the bathroom door to its north wall"); to place it, from and distance, as rooms text does ("0.25 from west"): from a side of room, or without room from an end of its wall. Given from, it keeps that distance when walls move later (its anchor). '
+    + 'A door on a hillside: onto_ground gives the level of the ground it opens onto ("the street door on the top floor opens onto the street at 5.6 m"), and front: true names it the front door, where the walk, the access routes and the way-out check start, on any floor. '
     + 'Do not use to move a wall (grid_move_room_side). Grid has no roof windows. In a plan with phases the change is building work; pass correction to fix the survey instead (grid_start_works and grid_set_phase set phases). It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
@@ -709,6 +710,8 @@ const changeOpeningTool: GridTool = {
     side: { type: 'string', enum: DIRECTIONS, description: 'With room: the side of that room whose wall it moves to.', examples: ['north'] },
     from: { type: 'string', enum: FROMS, description: 'What its place is measured and kept from: with room, a side of that room (its inside face); without, an end of its wall: start, end, or the end toward north, east, south or west.', examples: ['west', 'start'] },
     distance: { type: 'number', length: true, description: 'Metres from that side or end to the opening\'s nearer edge. Left out with from, the distance it has now is kept.', examples: [0.25, 0.1], minimum: 0, maximum: 100 },
+    onto_ground: { type: 'number', length: true, description: 'Doors: the level of the ground it opens onto, in metres from the plan\'s datum (the ground floor\'s floor at 0, as floor elevations are). A door out of an upper floor onto ground at its floor is a way out.', examples: [5.6, -0.15], minimum: -1000, maximum: 1000 },
+    front: { type: 'boolean', description: 'Doors: true names it the plan\'s front door; false takes that name off it.', examples: [true] },
     correction: CORRECTION_ARG,
     out: OUT_ARG,
   },
@@ -735,6 +738,8 @@ const changeOpeningTool: GridTool = {
         ...(args['side'] !== undefined ? { side: args['side'] as Direction } : {}),
         ...(args['from'] !== undefined ? { from: args['from'] as From } : {}),
         ...(args['distance'] !== undefined ? { distance: args['distance'] as number } : {}),
+        ...(args['onto_ground'] !== undefined ? { ontoGround: args['onto_ground'] as number } : {}),
+        ...(args['front'] !== undefined ? { front: args['front'] as boolean } : {}),
       })
       // MSG-28: what lies on each side of it where it is after the change, and moved to another
       // wall, what lay on each side of its old one.

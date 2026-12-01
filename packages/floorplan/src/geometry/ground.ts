@@ -26,6 +26,12 @@
  * are read against the site's ground, as every floor was before. `level` stays the site's, so the
  * sections and facades draw the site's ground line as before.
  *
+ * ARE-93: a door may state the ground it opens onto (`ontoGround`), and the door the plan names
+ * as its front (`front.opening`) is entered from the ground. `doorGround` reads a door's own ground
+ * (its stated level, else the slope at its place, else the front door at its floor) and `wayOutBy`
+ * says whether a door out of a floor is a way out at the ground: a street door on a hillside
+ * house's top floor is, and a door that opens over lower ground is not.
+ *
  * A floor on the ground whose slab stands clear of the ground stands on a plinth (VEW-16,
  * `plinthUnder`): its sections and facades carry it down to the ground, so nothing is left open
  * under it.
@@ -90,6 +96,23 @@ export interface GroundLevel {
   readonly groundAt: (floor: string, p: Vec2) => number
   /** CNT-49: how far a floor's floor level stands over the ground at a point (negative below it). */
   readonly aboveAt: (floor: string, p: Vec2) => number
+  /** ARE-93: how far a floor's floor level stands over the ground a door out of it opens onto, and where that was read; null when the door has no ground of its own. */
+  readonly doorGround: (floor: string, opening: Opening) => DoorGround | null
+  /** ARE-93: whether a door out of a floor to the outside is a way out at the ground: by its own ground, else by its floor. */
+  readonly wayOutBy: (floor: string, opening: Opening) => boolean
+}
+
+/**
+ * ARE-93: where a door's ground was read: its own stated level (`ontoGround`), the site's slope at
+ * its place (CNT-49), or the plan's named front door, taken as entered from the ground at its floor.
+ */
+export type DoorGroundFrom = 'stated' | 'slope' | 'front'
+
+/** ARE-93: a door's own ground. */
+export interface DoorGround {
+  /** Metres the floor's floor level stands over the ground at the door (negative below it). */
+  readonly height: number
+  readonly from: DoorGroundFrom
 }
 
 const levelOf = (floor: Floor): number => (Number.isFinite(floor.level) ? floor.level : 0)
@@ -211,7 +234,26 @@ export function groundLevel(plan: FloorPlan, elevations: BuildingElevations = fl
   }
   const groundFloors = floors.filter((f) => ground.has(f.id))
   const groundFloorOf = (floor: string): Floor | undefined => firstOf.get(holder.get(floor) ?? '')
-  return { level, stated: stated !== null, above, groundFloors, aboveGround, groundOf, groundFloorOf, buildings, surface, under, groundAt, aboveAt }
+  // ARE-93: a door's own ground: its stated level, else the slope at its place, else the named
+  // front door at its floor. A floor that states something other than the ground below it (C23)
+  // takes a stated level only: a flat's front door up in a block opens onto no ground.
+  const front = plan.front?.opening
+  const doorGround = (floor: string, opening: Opening): DoorGround | null => {
+    const own = opening.ontoGround
+    if (own !== undefined && Number.isFinite(own)) return { height: floorLevelOf(floor) - own, from: 'stated' }
+    const said = below.get(floor)
+    if (said !== undefined && said !== 'ground') return null
+    if (onSlope(floor)) {
+      const at = openingPoint(plan, opening)
+      if (at !== null) return { height: aboveAt(floor, at), from: 'slope' }
+    }
+    return front !== undefined && opening.id === front ? { height: 0, from: 'front' } : null
+  }
+  const wayOutBy = (floor: string, opening: Opening): boolean => {
+    const own = doorGround(floor, opening)
+    return own === null ? !aboveGround(floor) : !(own.height > limit('outsideDoorAboveGround'))
+  }
+  return { level, stated: stated !== null, above, groundFloors, aboveGround, groundOf, groundFloorOf, buildings, surface, under, groundAt, aboveAt, doorGround, wayOutBy }
 }
 
 /** CNT-49: the points a floor's ground is read at: its walls' ends, else its outline's corners. */
@@ -278,7 +320,8 @@ export interface OpeningBelowGround {
 /**
  * Every door, window and doorless opening in an outside wall whose foot lies more than
  * `openingBelowGround` under the ground the site states (LVL-23: or its building's pad), floor by
- * floor in plan order. None when the plan states no ground. An opening is in an outside wall when its wall is stated exterior, or
+ * floor in plan order. None when the plan states no ground. ARE-93: a door that states the ground
+ * it opens onto is read against that ground. An opening is in an outside wall when its wall is stated exterior, or
  * when the stretch of wall it is in has a room on one face only (MSG-13, `planWallSides`).
  */
 export function openingsBelowGround(plan: FloorPlan, elevations: BuildingElevations = floorElevations(plan)): OpeningBelowGround[] {
@@ -300,9 +343,11 @@ export function openingsBelowGround(plan: FloorPlan, elevations: BuildingElevati
     let sides: ReturnType<typeof planWallSides> | null = null
     for (const opening of slice.openings) {
       if (broken.has(opening.id) || broken.has(opening.wall)) continue
-      // CNT-49: on a slope, the ground at the opening's own place on its wall.
+      // CNT-49: on a slope, the ground at the opening's own place on its wall. ARE-93: the ground
+      // a door states it opens onto, before either.
       const point = pad === null && surface !== null ? openingPoint(slice, opening) : null
-      const ground = point === null ? flat : surface!.at(point)
+      const own = opening.ontoGround
+      const ground = own !== undefined && Number.isFinite(own) ? own : point === null ? flat : surface!.at(point)
       const sill = base + opening.sill
       const top = sill + opening.height
       if (!(ground - sill > tolerance('openingBelowGround'))) continue
