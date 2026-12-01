@@ -4,13 +4,13 @@
  * are loaded before anything is said in it. MSG-24: any language, written in the plan's own words
  * for it (`display.words`), else in the file Grid ships for it, else in English.
  */
-import { DEFAULT_LANGUAGE, LANGUAGES, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, FILE_LANGUAGES, languagesGridHas, loadLanguage, readLanguage, setPlanWords, type Language } from '@ongrid/floorplan/messages'
 import { spokenIn } from '@ongrid/floorplan/geometry'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import type { OptionSpecs } from './options'
 
 export const LANG_OPTION: OptionSpecs = {
-  '--lang': { takesValue: true, help: `The language Grid writes in, as a language tag (${LANGUAGES.join(', ')}, de, pt-BR): in the plan's own words for it, else in Grid's own (${LANGUAGES.join(' and ')}), else in English. The plan's own display.language when left out, else en.` }
+  '--lang': { takesValue: true, help: `The language Grid writes in, as a language tag (${FILE_LANGUAGES.join(', ')}, pt-BR): in the plan's own words for it, else in Grid's own (${languagesGridHas()}), else in English. The plan's own display.language when left out, else en.` }
 }
 
 /**

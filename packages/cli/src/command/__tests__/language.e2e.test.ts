@@ -102,14 +102,14 @@ describe('grid check --lang es (MSG-11)', () => {
 
   // MSG-24: any language is taken, in the plan's own words for it, else in English.
   it('writes a language Grid lacks in English, and says so in one line naming it', () => {
-    const french = grid(['check', 'plan.json', '--lang', 'fr'])
-    expect(french.status).toBe(0)
-    expect(french.out.split('\n')[0]).toBe(GENERAL_GUIDANCE_LABEL)
-    expect(french.err.trim().split('\n')).toEqual([expect.stringContaining('"fr"')])
+    const german = grid(['check', 'plan.json', '--lang', 'it'])
+    expect(german.status).toBe(0)
+    expect(german.out.split('\n')[0]).toBe(GENERAL_GUIDANCE_LABEL)
+    expect(german.err.trim().split('\n')).toEqual([expect.stringContaining('"it"')])
     for (const args of [['check', 'plan.json'], ['describe', 'plan.json'], ['draw', 'plan.json'], ['sheet', 'plan.json', '--layout', 'check', '--out', 'sheet.pdf']]) {
       const run = grid([...args, '--lang', 'Français'])
       expect(run.status, run.err).toBe(0)
-      expect(run.err.split('\n').filter((line) => line.includes('"Français"'))).toEqual(['Grid knows no language by "Français", so this answer is in English (Grid has words in en, es, zh (a draft, in part), de (a draft, in part)): name a language by its tag, such as es, zh or pt-BR.'])
+      expect(run.err.split('\n').filter((line) => line.includes('"Français"'))).toEqual(['Grid knows no language by "Français", so this answer is in English (Grid has words in en, es, zh (a draft, in part), de (a draft, in part), fr (a draft, in part)): name a language by its tag, such as es, zh or pt-BR.'])
     }
     expect(grid(['check', 'plan.json', '--lang', 'es']).err).toBe('')
     expect(grid(['check', 'plan.json']).err).toBe('')

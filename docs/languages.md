@@ -4,7 +4,7 @@ Read this when you add or change a sentence Grid writes, or add a language.
 
 Grid writes its own words, in reports, notes, errors, drawings and files, in the person's
 language (MSG-11). Every sentence is a key in a message file, with its numbers and names as
-values. Grid ships the files for English and Spanish, and a draft in part for Simplified Chinese and German; for any other language the agent writes
+values. Grid ships the files for English and Spanish, and a draft in part for Simplified Chinese, German and French; for any other language the agent writes
 Grid's words into the plan itself (MSG-24, [below](#words-the-plan-keeps-for-a-language)), so
 nobody writes a translation file per language. Agents get the same codes and values, and retell them in the person's
 language. Room names are never translated: they are the person's own words.
@@ -21,6 +21,10 @@ language. Room names are never translated: they are the person's own words.
   reviewed, and in part**: the label, the joins, how a finding names a part, the checks' titles and
   a door's size. A key it lacks is said in English; its room-use labels, ground-floor name and
   decimal comma are whole. Listed in `DRAFT_LANGUAGES`.
+- `packages/floorplan/src/messages/fr.ts`: French, MSG-41. **Status: draft translation, not
+  reviewed, and in part**: the label, the joining words, the sheet's own words and the drawing's
+  key and facades. A key it lacks is said in English, and `UNTRANSLATED` lists them; its room-use
+  labels, ground-floor name and decimal comma are whole. Listed in `DRAFT_LANGUAGES`.
 - `packages/floorplan/src/messages/uses.ts`: the one fixed list of room uses (`ROOM_USES`), with
   its label in each language.
 
@@ -165,6 +169,7 @@ recorded as a language's reviewer.
 | Spanish | `es.ts` | draft translation, not reviewed |
 | Simplified Chinese | `zh.ts` | draft translation, not reviewed, in part |
 | German | `de.ts` | draft translation, not reviewed, in part |
+| French | `fr.ts` | draft translation, not reviewed, in part |
 
 ## Spanish terms
 

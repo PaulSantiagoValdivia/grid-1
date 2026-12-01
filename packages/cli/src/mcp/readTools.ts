@@ -20,7 +20,7 @@ import { causeText, checkPlan, checkTitle, countsText, coverageSummary, firmHead
 import { keptFor } from '@ongrid/floorplan/geometry/kept'
 import { askedLanguage, languageFor, spokenPlan } from '../command/language'
 import { inLanguage, t, tv } from '../command/words'
-import { ENGLISH_SPEAKER, LANGUAGES, english, joined, labelOfUse, marked, name, num, said, say, speakerFor, type Language, type MessageKey, type Speaker } from '@ongrid/floorplan/messages'
+import { ENGLISH_SPEAKER, FILE_LANGUAGES, english, joined, labelOfUse, marked, name, num, said, say, speakerFor, type Language, type MessageKey, type Speaker } from '@ongrid/floorplan/messages'
 import { toolLanguage } from './answerLanguage'
 import { readSeen, type SeenState } from '../seen/marks'
 import { firmForCheck } from '../firm/measure'
@@ -323,7 +323,7 @@ function comparisonLines(c: Comparison): string[] {
 export const LANGUAGE_ARG: ArgSpec = {
   type: 'string',
   maxLength: 35,
-  description: `The language Grid writes its own words in, as a language tag: ${LANGUAGES.join(' or ')}, which Grid ships, or any other (de, fr, pt-BR, zh), written in the words the plan keeps for it (grid_words), else in English; a region is its language (es-MX is es). The label, each line's message, found, needed and fix, and the report. The plan's own display.language when left out, else en. Codes and values are the same in every language; room names stay as written.`,
+  description: `The language Grid writes its own words in, as a language tag: ${FILE_LANGUAGES.join(' or ')}, which Grid ships (some as drafts in part), or any other (it, pt-BR), written in the words the plan keeps for it (grid_words), else in English; pass the person's own language and never another in its place (not es for fr); a region is its language (es-MX is es). The label, each line's message, found, needed and fix, and the report. The plan's own display.language when left out, else en. Codes and values are the same in every language; room names stay as written.`,
   examples: ['es', 'es-MX', 'de']
 }
 

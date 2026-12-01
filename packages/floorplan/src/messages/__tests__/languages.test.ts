@@ -9,14 +9,17 @@ import { describe, expect, it } from 'vitest'
 import { en } from '../en'
 import { es, STATUS } from '../es'
 import { zh, STATUS as ZH_STATUS } from '../zh'
+import { fr, STATUS as FR_STATUS, UNTRANSLATED } from '../fr'
 import { DRAFT_LANGUAGES, DRAFT_STATUS, FILE_LANGUAGES, languagesGridHas, LANGUAGE_DECIMAL, LANGUAGE_STATUS, LANGUAGES, readLanguage } from '../languages'
 import { joined, name, num, placeholders, registerMessages, said, say, sayParts, valuesData } from '../say'
-import { foldLabel, roomUseOfLabel, USE_LABELS } from '../uses'
+import { foldLabel, labelOfUse, roomUseOfLabel, USE_LABELS } from '../uses'
+import { groundFloorName } from '../words'
 import { FloorPlanSchema, ROOM_USES, readUse } from '../../types/floorplan'
 import { statedDisplay } from '../../types/units'
 
 const TABLES = { en, es } as const
 registerMessages('es', es)
+registerMessages('fr', fr)
 
 describe('the message files (MSG-11)', () => {
   it('have the same keys in every language', () => {
@@ -99,16 +102,16 @@ describe('say (MSG-11)', () => {
 
 describe('room uses, one list with a label per language (MSG-11)', () => {
   it('labels every use in every language, each label once', () => {
-    for (const language of LANGUAGES) {
-      expect(Object.keys(USE_LABELS[language]).sort(), language).toEqual([...ROOM_USES].sort())
-      const folded = Object.values(USE_LABELS[language]).map(foldLabel)
+    for (const [language, labels] of Object.entries(USE_LABELS)) {
+      expect(Object.keys(labels).sort(), language).toEqual([...ROOM_USES].sort())
+      const folded = Object.values(labels).map(foldLabel)
       expect(new Set(folded).size, language).toBe(folded.length)
     }
   })
 
   it('never gives two uses one label across the languages', () => {
     for (const use of ROOM_USES) {
-      for (const language of LANGUAGES) expect(roomUseOfLabel(USE_LABELS[language][use]), `${language} ${use}`).toBe(use)
+      for (const [language, labels] of Object.entries(USE_LABELS)) expect(roomUseOfLabel(labels[use]), `${language} ${use}`).toBe(use)
     }
   })
 
@@ -176,6 +179,53 @@ describe('the draft Simplified Chinese file (MSG-43)', () => {
   })
 
   it('names the languages Grid has words for', () => {
-    expect(languagesGridHas()).toBe('en, es, zh (a draft, in part), de (a draft, in part)')
+    expect(languagesGridHas()).toBe('en, es, zh (a draft, in part), de (a draft, in part), fr (a draft, in part)')
+  })
+})
+
+describe('the French file, a draft (MSG-41)', () => {
+  it('is marked a draft no person has reviewed, in the file, in the status table and in the docs', () => {
+    expect(DRAFT_STATUS.fr).toBe('draft translation, not reviewed')
+    expect(FR_STATUS).toBe(DRAFT_STATUS.fr)
+    expect(readFileSync(resolve(__dirname, '../fr.ts'), 'utf8')).toMatch(/Status: draft translation, not reviewed/)
+    expect(readFileSync(resolve(__dirname, '../../../../../docs/languages.md'), 'utf8')).toMatch(/fr\.ts.*draft translation, not reviewed/)
+    expect(LANGUAGE_DECIMAL.fr).toBe('comma')
+  })
+
+  it('says the label, the joining words and the sheet in French, and the rest in English', () => {
+    expect(say('fr', 'label')).toBe('Orientation générale, pas vos règles locales')
+    expect(say('fr', 'sheet.roomSchedule')).toBe('Tableau des pièces')
+    expect(say('fr', 'sheet.total.rooms.metric', { count: 3, area: num('12.5') })).toBe('3 pièces, 12,5 m²')
+    expect(say('fr', 'sheet.access.title')).toBe('Accès')
+    expect(say('fr', 'thing.room', { id: name('Cuisine') })).toBe('La pièce "Cuisine"')
+    expect(say('fr', 'sheet.months').split(' ')).toHaveLength(12)
+  })
+
+  it('lists exactly the keys it still says in English, and no translated one', () => {
+    expect(UNTRANSLATED.length).toBeGreaterThan(0)
+    expect(UNTRANSLATED.length).toBeLessThan(Object.keys(en).length)
+    for (const key of UNTRANSLATED) {
+      expect(fr[key as keyof typeof en], key).toBeUndefined()
+      expect(say('fr', key as keyof typeof en), key).toBe(en[key as keyof typeof en])
+    }
+    expect(UNTRANSLATED.length + Object.keys(fr).length).toBe(Object.keys(en).length)
+  })
+
+  it('is a draft language: not in the list of every key, in the list of files', () => {
+    expect(DRAFT_LANGUAGES).toContain('fr')
+    expect(LANGUAGES as readonly string[]).not.toContain('fr')
+    expect(FILE_LANGUAGES as readonly string[]).toContain('fr')
+    for (const [key, text] of Object.entries(fr)) {
+      expect(Object.hasOwn(en, key), key).toBe(true)
+      expect(placeholders(text).sort(), key).toEqual(placeholders(en[key as keyof typeof en]).sort())
+    }
+  })
+
+  it('has a label for each use that reads back as that use', () => {
+    expect(Object.keys(USE_LABELS.fr ?? {}).sort()).toEqual([...ROOM_USES].sort())
+    expect(readUse('Chambre')).toBe('bedroom')
+    expect(readUse('salle de bains')).toBe('bathroom')
+    expect(labelOfUse('fr', 'kitchen')).toBe('cuisine')
+    expect(groundFloorName('fr')).toBe('Rez-de-chaussée')
   })
 })

@@ -10,7 +10,7 @@
  * lists of the data keep their first items, each named in `left_out`. Its first line after the
  * label says so, and how to get the rest: `page` for the text's pieces, `whole` for all of it.
  */
-import { DEFAULT_LANGUAGE, FILE_LANGUAGES, LANGUAGES, say, type Language } from '@ongrid/floorplan/messages'
+import { DEFAULT_LANGUAGE, FILE_LANGUAGES, say, type Language } from '@ongrid/floorplan/messages'
 import type { ArgSpec, GridTool } from './toolkit'
 
 /** A `page` the answer has not, refused as a tool refusal by the server (it imports nothing of the toolkit at run time). */
@@ -95,7 +95,7 @@ function kb(n: number): number {
 /** The language the call's answer is in: its own `language`, else English. */
 function languageOf(args: Readonly<Record<string, unknown>>): Language {
   const asked = args['language']
-  return typeof asked === 'string' && (LANGUAGES as readonly string[]).includes(asked) ? asked : DEFAULT_LANGUAGE
+  return typeof asked === 'string' && (FILE_LANGUAGES as readonly string[]).includes(asked) ? asked : DEFAULT_LANGUAGE
 }
 
 /** A line with its numbers and quoted names taken out: lines alike have the same. */
