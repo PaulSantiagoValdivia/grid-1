@@ -984,18 +984,10 @@ export const TOLERANCES = {
     value: 0.9,
     unit: 'm',
     decides:
-      'How far apart, middle to middle, a pergola\'s slats are ' +
-      'drawn across it, spread evenly about its middle.',
-      'The farthest apart a pergola\'s posts are drawn along its ' +
-      'length: a post at each corner and as many more between as keep each span within this.',
-      'How wide each of a pergola\'s square posts is drawn, and ' +
-      'how deep its beams and slats are; its beams are as wide as its posts and its slats a third of that.',
       'Grid\'s own size, not a code figure. How far apart seat rows are laid, from one row\'s back ' +
       'to the next row\'s back, when the person gives no spacing.',
     basis: own
   },
-  pergolaSlats: {
-  pergolaSpan: {
   seatAisle: {
     kind: 'limit',
     value: 1.2,
@@ -1024,8 +1016,34 @@ export const TOLERANCES = {
       'still be at it, one seating set with it: the seat stands in no clear ' +
       'floor of its own set, and the set keeps its clear floor past its seats. The same reach makes a ' +
       'seat at a table a cover in the seats count.',
+    basis: own
+  },
   // CNT-72: how a pergola is drawn: its posts, how far apart they stand and its slats.
   pergolaPost: {
+    kind: 'limit',
+    value: 0.15,
+    unit: 'm',
+    decides:
+      'How wide each of a pergola\'s square posts is drawn, and ' +
+      'how deep its beams and slats are; its beams are as wide as its posts and its slats a third of that.',
+    basis: own
+  },
+  pergolaSpan: {
+    kind: 'limit',
+    value: 3,
+    unit: 'm',
+    decides:
+      'The farthest apart a pergola\'s posts are drawn along its ' +
+      'length: a post at each corner and as many more between as keep each span within this.',
+    basis: own
+  },
+  pergolaSlats: {
+    kind: 'limit',
+    value: 0.3,
+    unit: 'm',
+    decides:
+      'How far apart, middle to middle, a pergola\'s slats are ' +
+      'drawn across it, spread evenly about its middle.',
     basis: own
   },
 
