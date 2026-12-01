@@ -254,7 +254,9 @@ describe('a mezzanine written again lower down (WRT-25)', () => {
     // LVL-26: and the 13 m south and west walls of the ground floor run through the mezzanine's own
     // south and west walls (same line, both 0.3 m thick, for 6.30 m and 4.30 m), one wall counted on
     // two floors: two more, wall/same-space.
-    expect(run.out).toContain('Verdict: 4 issues to look at first. 1 change, room by room: Floor "Mezzanine" moved down 9.50 m: elevation 13.75 m → 4.25 m; 2 rooms as they were.')
+    // LVL-40: and the mezzanine's slab now stands inside the ground floor's 13 m storey: one more,
+    // floor/slab-in-storey.
+    expect(run.out).toContain('Verdict: 5 issues to look at first. 1 change, room by room: Floor "Mezzanine" moved down 9.50 m: elevation 13.75 m → 4.25 m; 2 rooms as they were.')
     expect(run.out).not.toContain('wall or opening change')
     const doubled = (elevation: string): string[] => {
       const plan = parseFloorPlan(compileRoomsText(text(elevation)).plan)
