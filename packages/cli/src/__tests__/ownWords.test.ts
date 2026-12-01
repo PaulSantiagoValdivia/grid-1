@@ -61,7 +61,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/command/diff.ts': [16, 'command'],
   // SHT-10: one more, the refusal of --look dark for a file.
   // VEW-85: four more, the help of --site and --with-site and their refusals.
-  'packages/cli/src/command/draw.ts': [50, 'command'],
+  // VEW-111: three more, the help of --from, --tilt and --distance.
+  'packages/cli/src/command/draw.ts': [53, 'command'],
+  // VEW-111: the refusals of the camera options of grid draw --3d.
+  'packages/cli/src/command/drawCamera.ts': [5, 'command'],
   'packages/cli/src/command/drawShow.ts': [4, 'command'],
   'packages/cli/src/command/edit.ts': [9, 'command'],
   // VEW-72: five more, the help of --scale, its refusals, --floor all with --out and a plan with nothing on any floor.
