@@ -581,9 +581,9 @@ export const en = {
   'issue.wall/crosses-room.corner.movedMany': ' {openings}, on the corner, move onto it, spaced evenly along it.',
   'issue.wall/crosses-room.noFix': 'Grid offers no change: split the room along it, or remove it if it should not be there.',
   'issue.wall/stands-in-room':
-    'Wall {walls} stands inside room {room}, which does not list it, so the room is measured as if it were not there. If it is a room inside it (a pod, a cupboard, a column), draw that room and mark it "inside"; if furniture, leave it out of the walls; if the room goes round it, add it to its wall list.',
+    'Wall {walls} stands inside room {room}, which does not list it, so the room is measured as if it were not there. If it is a pier, a post or a column, take the wall out and set a column there instead (a `column` line in rooms text, `columns` in the plan file), which takes its floor off the room itself and is not drawn as a room; if it is a room inside it (a pod, a cupboard), draw that room and mark it "inside"; if furniture, leave it out of the walls; if the room goes round it, add it to its wall list.',
   'issue.wall/stands-in-room.many':
-    'Walls {walls} stand inside room {room}, which does not list them, so the room is measured as if they were not there. If they are a room inside it (a pod, a cupboard, a column), draw that room and mark it "inside"; if furniture, leave them out of the walls; if the room goes round them, add them to its wall list.',
+    'Walls {walls} stand inside room {room}, which does not list them, so the room is measured as if they were not there. If they are piers, posts or columns, take the walls out and set a column in each place instead (a `column` line in rooms text, `columns` in the plan file), which takes its floor off the room itself and is not drawn as a room; if they are a room inside it (a pod, a cupboard), draw that room and mark it "inside"; if furniture, leave them out of the walls; if the room goes round them, add them to its wall list.',
   'issue.wall/stands-in-room.more': '"{n} more"',
 
   // ── After merging main: MSG-5, LVL-6, CNT-8 ─────────────────────────────────────────────────
@@ -1267,7 +1267,7 @@ export const en = {
   'line.wall/crosses-room.fix': 'grid tidy, or grid_tidy on the tool server, lists this fault and can make the fix it names. Otherwise correct the walls by hand.',
   'line.wall/stands-in-room.says': '{label} stands inside a room that does not list it',
   'line.wall/stands-in-room.needed': 'a wall inside a room drawn as part of a room',
-  'line.wall/stands-in-room.fix': 'If it is a room inside the room (a pod, a cupboard, a column), draw that room and mark it "inside". Otherwise remove the wall or move it.',
+  'line.wall/stands-in-room.fix': 'If it is a pier, a post or a column, set a column in its place, not a room. If it is a room inside the room (a pod, a cupboard), draw that room and mark it "inside". Otherwise remove the wall or move it.',
   'line.wall/above-storey.says': '{label} is higher than the storey its floor states',
   'line.wall/above-storey.needed': 'walls no higher than their floor\'s stated height',
   'line.wall/above-storey.fix': 'Lower the wall, or raise the floor\'s height if the wall really is taller.',
