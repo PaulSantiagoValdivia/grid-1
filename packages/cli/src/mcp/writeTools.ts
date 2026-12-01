@@ -34,6 +34,7 @@ import { PAPER_NAMES, SCALE_MAX } from '../sheet/drawingPapers'
 import { askedLanguage } from '../command/language'
 import { readRoomsFile, RoomsRefused, writeRoomsIntoProject } from '../command/write'
 import { roomsGrammarText } from './roomsGrammar'
+import { stepLines } from '../describe/stepLines'
 import { SUN_VIEW_ARG, sunOfArg } from './sunArgs'
 import { writeScanIntoProject } from '../command/scan'
 import { writeDrawingIntoProject } from '../drawing/fromDrawing'
@@ -1176,7 +1177,7 @@ const writeRoomsTool: GridTool = {
       const r = done.result
       const languageLine = recorded === null ? [] : [say(context.language ?? 'en', recorded.from === 'asked' ? 'write.language.asked' : 'write.language.names', { language: recorded.language })]
       return {
-        text: [...(laid?.lines ?? done.lines), ...onCircleLines(done.plan, context.language ?? 'en'), ...languageLine].join('\n'),
+        text: [...(laid?.lines ?? done.lines), ...onCircleLines(done.plan, context.language ?? 'en'), ...stepLines(done.plan, context.language ?? 'en'), ...languageLine].join('\n'),
         data: {
           written: done.written,
           origin: done.origin,

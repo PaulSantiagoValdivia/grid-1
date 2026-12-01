@@ -29,6 +29,8 @@ import {
   planInState,
   roomArea,
   roomFloorOffset,
+  roomStepPairs,
+  planSteps,
   roomZones,
   sub,
   tolerance,
@@ -99,6 +101,11 @@ export interface RoomFacts {
    * in metres (from the floors' datum, as they are stacked) and its height to its ceiling.
    */
   readonly level?: { readonly floor: number; readonly height: number }
+  /**
+   * VEW-112, only on a room a step joins to another (LVL-7): each such room, by id, and how far
+   * this room's floor stands above it (negative: below), in metres.
+   */
+  readonly steps?: readonly { readonly room: string; readonly by: number }[]
 }
 
 /** How far an opening's edge is from the inside corner at one end of the room's side. */
@@ -536,10 +543,18 @@ function floorFacts(plan: FloorPlan, floor: Floor, named: boolean): FloorFacts {
     return { floor: stacked.floorLevel + offset, height: room.height ?? stacked.clearHeight - offset }
   }
 
+  // VEW-112: the rooms each room meets at a step, and how far above or below them it stands.
+  const stepsOf = new Map<string, { room: string; by: number }[]>()
+  for (const pair of roomStepPairs(planSteps(storey, index, leftOut.rooms))) {
+    stepsOf.set(pair.upper, [...(stepsOf.get(pair.upper) ?? []), { room: pair.lower, by: pair.rise }])
+    stepsOf.set(pair.lower, [...(stepsOf.get(pair.lower) ?? []), { room: pair.upper, by: -pair.rise }])
+  }
+
   const rooms: RoomFacts[] = storey.rooms.map((room) => {
     const outline = outlines.get(room.id)
     const of = zoneOf.get(room.id)
     const level = levelOf(room)
+    const steps = stepsOf.get(room.id)
     return {
       id: room.id,
       name: room.name,
@@ -551,6 +566,7 @@ function floorFacts(plan: FloorPlan, floor: Floor, named: boolean): FloorFacts {
       ...(outdoorKind(room) === null ? {} : { outdoor: outdoorKind(room)! }),
       ...(room.void === true ? { void: true as const } : {}),
       ...(level === null ? {} : { level }),
+      ...(steps === undefined ? {} : { steps }),
     }
   })
 

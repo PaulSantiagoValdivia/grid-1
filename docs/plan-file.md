@@ -360,7 +360,11 @@ room around it.
 
 Where two rooms at different levels meet, the 2D drawing shows the step as a solid line: across
 each door or doorless opening between them, on the lower room's face of the wall, and over a
-dividing line between them. A window gets none. In 3D, in the OBJ and glTF files and in the IFC
+dividing line between them. A window gets none. Beside it, once for each pair of rooms, at the
+middle of their longest step, stands a level mark: a small triangle and the figure, `−0.15` or
+`+0.60`, in the room further off its storey's floor (the genkan, the stage) and in the drawing's
+display. `grid describe` says the step on both rooms' lines ("Its floor is 150 mm below Hall's.";
+`step:hall-0.15` for an agent), and `grid_write_rooms` lists every step after writing. In 3D, in the OBJ and glTF files and in the IFC
 file, the room's floor and space stand at its own level, and a raised room is solid down to the
 storey's floor. A room set more than 1.5 m off its storey, or raised to the height its floor
 states, is asked about (`room/offset-question`): so far off, it is more likely a floor of its own.
