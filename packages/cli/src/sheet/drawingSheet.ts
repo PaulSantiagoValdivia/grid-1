@@ -17,7 +17,7 @@ import { buildFloorPlan, computeBounds, planFloors, planForFloor, resolveFloor, 
 import { decimalFor, DEFAULT_LANGUAGE, say, type Language } from '@ongrid/floorplan/messages'
 import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
 import { FRAME_MARGIN, viewBoxOf } from '@ongrid/viewer/src/canvas2d/viewport'
-import { pictureFrame, planPicture, undecidedDoorsOf, type Picture, type PictureOptions } from '@ongrid/viewer/src/picture'
+import { footprintsShown, pictureFrame, planPicture, undecidedDoorsOf, type Picture, type PictureOptions } from '@ongrid/viewer/src/picture'
 import { el, toSvg, type SvgChild, type SvgNode } from '@ongrid/viewer/src/picture/svgNode'
 import { TEXT_PX } from '@ongrid/viewer/src/picture/look'
 import type { LoadedPlan } from '../command/plan'
@@ -391,6 +391,8 @@ function floorToDraw(loaded: LoadedPlan, floorId: string, request: DrawingReques
   const north = buildFloorPlan(planForFloor(withPatterns(plan), floorId)).north
   const facts = planFacts(plan)
   const undecided = undecidedDoorsOf(plan, floorId).length > 0
+  // VEW-108: a floor whose flats are drawn as footprints is a site plan.
+  const drawingTitle = footprintsShown(plan, pictureOptions) ? say(language, 'drawing.site.title') : say(language, 'sheet.drawing.title', { floor: floor.name })
   const wordsAt = (scale: number, paper: PaperName, part?: SheetPart): DrawingWords => {
     const scaleOn = say(language, 'sheet.block.scaleOn', { scale: scaleText(scale), paper })
     const caption = floors.length > 1
@@ -406,7 +408,7 @@ function floorToDraw(loaded: LoadedPlan, floorId: string, request: DrawingReques
     return {
       // CNT-50: the site's name and address after the project's, as the plan states them.
       project: projectWithPlace(options.project, plan, language),
-      drawing: options.drawing ?? say(language, 'sheet.drawing.title', { floor: floor.name }),
+      drawing: options.drawing ?? drawingTitle,
       caption,
       scale: scaleOn,
       date: sheetDate(options.date, language),

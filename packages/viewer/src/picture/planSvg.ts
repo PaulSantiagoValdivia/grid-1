@@ -25,6 +25,8 @@ import {
   isPointKind,
   openingSymbol,
   planAreaFigures,
+  planFlats,
+  planFlatTypes,
   planFloors,
   planForFloor,
   planWallMaterials,
@@ -41,6 +43,7 @@ import { doorHandingOf } from '../canvas2d/doorHanding'
 import type { Viewport } from '../canvas2d/viewport'
 import { FRAME_MARGIN, fitTo, viewBoxOf } from '../canvas2d/viewport'
 import { sitePlanNodes } from './sitePlan'
+import { footprintKey, footprintNodes, footprintsAsked, footprintTypes, withoutFlatInsides } from './footprints'
 import type { Look, LookName, PlanLook } from './look'
 import { LOOKS, detailShown, fileLook, lengthText, toLook } from './look'
 import { drawnHanding, planScene, roomKeyOf, type SceneShade } from './scene'
@@ -166,6 +169,13 @@ export interface PictureShow {
   readonly paintKey?: readonly { readonly colour: string; readonly words: string }[]
   /** CNT-58: shadows the core cast, each a polygon of rings of [x, y] in plan metres, shaded over the floors. */
   readonly shade?: SceneShade
+  /**
+   * VEW-108: each flat drawn as one footprint with its name and type, tinted by type with a key,
+   * its rooms unlabelled and only the overall dimensions drawn, titled a site plan. Left out, when
+   * the floor drawn is site-sized and its flats are small against it (`footprintsAsked`); true
+   * whenever the floor has flats; false never.
+   */
+  readonly footprints?: boolean
 }
 
 /** A picture before it is written out. */
@@ -314,11 +324,13 @@ function framePicture(plan: FloorPlan, options: PictureOptions) {
   // LVL-8: a plan's opening patterns are drawn as the plain openings they expand into.
   const slice = planForFloor(withPatterns(plan), floor)
   const drawing = buildFloorPlan(slice)
+  // VEW-108: a site-sized floor's flats as footprints, with the overall sizes only.
+  const footprints = footprintsAsked(drawing, options.frame, options.show?.footprints)
   // VEW-76: a look for people draws the overall sizes only, and large print none.
   const people = lookOf(options.look).forPeople
   const dimensions = options.showDimensions === false || people?.large === true
     ? []
-    : people !== undefined
+    : people !== undefined || footprints
       ? buildDimensions(drawing, { chains: false, rooms: false, grids: false })
       : buildDimensions(drawing, { rooms: options.roomSizes !== false })
   const around = framingOf(drawing, dimensions)
@@ -352,7 +364,7 @@ function framePicture(plan: FloorPlan, options: PictureOptions) {
   }
   const framed = frameWith(marks)
   const { width, height } = sizeOf(framed, options)
-  return { floor, slice, drawing, dimensions, marks, trace, site, framed, width, height, view: fitTo(framed, width / height) }
+  return { floor, slice, drawing, dimensions, marks, trace, site, footprints, framed, width, height, view: fitTo(framed, width / height) }
 }
 
 /** HND-10: the plan's trace image placed under `floor`, or null when it lies under another or none is given. */
@@ -409,6 +421,15 @@ function withMarks(around: Bounds, marks: DrawingMarks): Bounds {
  */
 export function pictureFrame(plan: FloorPlan, options: PictureOptions = {}): Bounds {
   return framePicture(plan, options).framed
+}
+
+/**
+ * VEW-108: whether the picture `planPicture` makes with these options draws the floor's flats as
+ * footprints, so a caller that titles it (a sheet) calls it a site plan.
+ */
+export function footprintsShown(plan: FloorPlan, options: PictureOptions = {}): boolean {
+  const drawing = buildFloorPlan(planForFloor(withPatterns(plan), resolveFloor(plan, options.floor)))
+  return footprintsAsked(drawing, options.frame, options.show?.footprints)
 }
 
 /** One frame for separate floor pictures drawn at the same size. */
@@ -510,10 +531,14 @@ const LARGE_BAND = 1.5
 
 /** Lays out one floor of a plan as a picture, framed the way the 2D view frames it. */
 export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Picture {
-  const { floor, slice, drawing, dimensions, marks, trace, site, width, height, view } = framePicture(plan, options)
+  const { floor, slice, drawing: whole, dimensions, marks, trace, site, footprints, width, height, view } = framePicture(plan, options)
   const display = displayOfPicture(plan, options)
   const words = wordsOf(display)
   const look = lookOf(options.look)
+  // VEW-108: the flats as footprints over a drawing without their rooms, in their types' tints.
+  const flats = footprints ? planFlats(slice) : []
+  const types = footprints ? footprintTypes(whole, flats, planFlatTypes(slice).map((type) => type.id), look, words) : []
+  const drawing = footprints ? withoutFlatInsides(whole, flats) : whole
   // VEW-76: a picture for people carries none of the check's notes, door warnings or the floor above.
   const people = look.forPeople
   const all = people === undefined ? (options.faults ?? []) : []
@@ -521,7 +546,7 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
   const handings = handingsOf(slice)
   const asked = options.show ?? {}
   const show: PictureShow = people === undefined ? asked : { ...asked, warnings: false, above: false, colourBy: asked.colourBy ?? 'use' }
-  const on = (part: Exclude<keyof PictureShow, 'colourBy' | 'key' | 'paint' | 'paintKey' | 'shade'>): boolean => show[part] !== false
+  const on = (part: Exclude<keyof PictureShow, 'colourBy' | 'key' | 'paint' | 'paintKey' | 'shade' | 'footprints'>): boolean => show[part] !== false
   const uses = new Map(slice.rooms.flatMap((room) => (room.use === undefined ? [] : [[room.id, room.use] as const])))
   // SHT-10: each room's floor finish, and the plan's finishes in the order its rooms first name
   // them, so a finish keeps its tint on every floor; the plan's wall materials, for their hatch.
@@ -549,6 +574,7 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
     ...(above === undefined ? {} : { above }),
     // ARE-15: the schedules' marks go by the room labels, which the scene places.
     ...(marks === null || marks.schedule.length === 0 ? {} : { scheduleMarks: marks.schedule }),
+    ...(footprints ? { footprints: footprintNodes(whole, flats, types, look, mpp, options.paperScale) } : {}),
     show: {
       notes: on('notes'),
       sketch: on('sketch'),
@@ -575,7 +601,9 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
   // SHT-7: the title and the key in a band under the drawing, then what went wrong (MSG-8).
   // CNT-50: with the site's name (when the plan has no title) and its address after it, as stated.
   const titled = [plan.title ?? plan.site?.name, plan.site?.address].filter((part): part is string => part !== undefined)
-  const title = on('title') && titled.length > 0 ? titled.join(drawingText(words, 'join.comma')) : null
+  // VEW-108: a floor drawn as footprints is titled a site plan.
+  const titles = footprints ? [drawingText(words, 'drawing.site.title'), ...titled] : titled
+  const title = on('title') && titles.length > 0 ? titles.join(drawingText(words, 'join.comma')) : null
   const painted = show.paintKey ?? []
   // CNT-10: a drawing of work keys its phases unless the key is turned off.
   const shownUses = show.colourBy === 'use' ? ROOM_USES.filter((use) => drawing.rooms.some((room) => uses.get(room.id) === use)) : []
@@ -595,10 +623,10 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
   const keyedItems = drawing.items.some((item) => isPointKind(item.kind)) || numbered.some((note) => note.kind === 'tag')
   // CMD-99: and a drawing that shows a named flow, keyed by its kind.
   const flows = on('sketch') && drawing.sketch.some((item) => flowKindOf(item.category) !== null)
-  const keyed = show.key === true || (show.key !== false && (keyedItems || flows || painted.length > 0 || drawing.notes.some((note) => note.kind === 'key') || drawing.walls.some((wall) => wall.phase !== undefined) || shownUses.length > 0 || shownFinishes.length > 0 || shownMaterials.length > 0))
+  const keyed = show.key === true || (show.key !== false && (footprints || keyedItems || flows || painted.length > 0 || drawing.notes.some((note) => note.kind === 'key') || drawing.walls.some((wall) => wall.phase !== undefined) || shownUses.length > 0 || shownFinishes.length > 0 || shownMaterials.length > 0))
   const marked = on('warnings') && faults.length > 0
   const tags = keyed ? tagKeyEntries(numbered, words) : []
-  const entries = keyed ? keyEntries(drawing, look.colors, { swings: on('swings'), sketch: on('sketch'), uses: shownUses, marks: marked, above: (above?.lines.length ?? 0) > 0, painted, phases: look.phases, walls: look.walls.fill, useFills: look.tints.uses, finishes: shownFinishes, materials: shownMaterials, tags }, words) : []
+  const entries = keyed ? [...footprintKey(types), ...keyEntries(drawing, look.colors, { swings: on('swings'), sketch: on('sketch'), uses: shownUses, marks: marked, above: (above?.lines.length ?? 0) > 0, painted, phases: look.phases, walls: look.walls.fill, useFills: look.tints.uses, finishes: shownFinishes, materials: shownMaterials, tags }, words)] : []
   // CNT-52: a tag the key lists is not listed again under the notes; the others keep their numbers.
   const bandNotes = numbered.flatMap((note, index) => (keyed && note.kind === 'tag' ? [] : [{ text: note.text ?? '', number: index + 1 }]))
   const totals = people === undefined || !on('areas') ? [] : floorTotals(plan, floor, display, words)
@@ -608,7 +636,8 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
   const rooms = show.key === false ? null : roomKeyBand(roomKeyOf(scene), width, look.colors, words)
   const key = stackBands(stackBands(writing, rooms), listed)
   const undecidedDoors = look.undecidedDoors ? undecidedIn(drawing, handings) : []
-  const picture: Picture = { width, height, view, look, rooms: drawing.rooms.length, undecidedDoors, nodes, key }
+  const drawn = footprints ? whole.flats.filter((flat) => flat.rings.length > 0).length : 0
+  const picture: Picture = { width, height, view, look, rooms: whole.rooms.length, undecidedDoors, nodes, key, ...(footprints ? { title: drawingText(words, drawn === 1 ? 'drawing.footprints.picture.one' : 'drawing.footprints.picture.many', { count: drawn }) } : {}) }
   return words.language === 'en' ? picture : { ...picture, language: words.language }
 }
 

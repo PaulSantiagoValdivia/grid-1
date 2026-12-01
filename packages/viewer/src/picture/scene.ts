@@ -202,6 +202,8 @@ export interface SceneInput {
   readonly materials?: readonly string[]
   /** ARE-15: the schedules' marks (`DrawingMarks.schedule`), drawn by the room labels where they are placed. None by default. */
   readonly scheduleMarks?: readonly ScheduleMark[]
+  /** VEW-108: drawn over the walls and openings and under the dimensions, labels and notes: a site-sized floor's flats as footprints (`footprintNodes`). */
+  readonly footprints?: readonly SvgNode[]
   readonly live?: Partial<SceneLive>
 }
 
@@ -1611,6 +1613,7 @@ function planSceneIn(input: SceneInput): SvgNode[] {
   // chain and the next: one that has no room between its ticks waits for the user to zoom in.
   // VEW-31: nor on a tick across a chain's ends or an extension line, its own or a neighbour's.
   const clutter = dimensionClutter(dimensions, mpp, look.draftedDimensions)
+  if (input.footprints !== undefined) out.push(...input.footprints)
   const placedNumbers: Box[] = []
   for (const dim of shownDimensions) {
     const shown = live.dimensionShown(dim)

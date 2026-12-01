@@ -2249,6 +2249,14 @@ export const TOLERANCES = {
     decides: 'The most buildings whose every face and every pair grid_measure what=site writes a line each. On a site of more, each building is one line (its nearest face and nearest building) and every face is in the data only.',
     basis: own
   },
+  // VEW-108: a site-sized floor's flats are drawn as one footprint each when they are this small against it.
+  footprintShare: {
+    kind: 'limit',
+    value: 0.1,
+    unit: 'ratio',
+    decides: 'On the picture of a site-sized floor, its flats are drawn as one footprint each, with their names and types, when the middle flat in size is no longer than this share of the longer side drawn.',
+    basis: own
+  },
 
   // ── Limits: plausibility questions ────────────────────────────────────────────────────────
   wallThinnest: {
