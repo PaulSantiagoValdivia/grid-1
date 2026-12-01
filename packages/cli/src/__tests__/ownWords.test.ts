@@ -197,7 +197,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-58: two more, toward by the compass once north is stated, or the drawing's top with none.
   'packages/cli/src/mcp/eyeAnswer.ts': [27, 'tools'],
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
-  'packages/cli/src/mcp/outputFields.ts': [434, 'tools'],
+  // CMD-71: nine more, the fields of the free wall and of a change of use.
+  'packages/cli/src/mcp/outputFields.ts': [443, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
