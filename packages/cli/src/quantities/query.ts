@@ -690,6 +690,8 @@ export function doorsAcross(asked: Asked, name: string, argument: string): { rea
     })
   }
   return { field, doors: out }
+}
+
 /** CMD-76: whether any room of the plan states a room type. */
 function statesRoomType(asked: Asked): boolean {
   const field: Field = { from: 'grid', info: GRID_FIELDS.find((f) => f.name === 'room type')! }
