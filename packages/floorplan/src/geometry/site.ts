@@ -49,6 +49,7 @@ import { cutOutline, multiArea, piecesAsRings, ringOf } from './polygons'
 import { wallCurve, type WallCurve } from './arc'
 import { floorOf } from './floors'
 import { tolerance } from './tolerances'
+import { keptFor } from './kept'
 import { validatePlan } from './validate'
 import type { Vec2 } from './vec2'
 import { english, joined, said, type Said } from '../messages/say'
@@ -193,6 +194,11 @@ export interface SiteOptions {
 
 /** The floors the footprint is made of: every floor not below the ground floor (all, when no floor stands at the ground). */
 export function footprintFloors(plan: FloorPlan): string[] {
+  // CMD-100: kept with a frozen plan; a copy, so a caller's list is its own.
+  return [...keptFor(plan, 'footprint floors', () => workOutFootprintFloors(plan))]
+}
+
+function workOutFootprintFloors(plan: FloorPlan): string[] {
   const floors = planFloors(plan)
   const ground = groundLevel(plan, floorElevations(plan))
   if (ground.groundFloors.length === 0) return floors.map((f) => f.id)
@@ -516,10 +522,10 @@ function measureFrom(plan: FloorPlan, boundary: PlotBoundary, footprint: Footpri
 }
 
 /** The footprint of `plan` as its floors' outlines join (LVL-23: only the floors `only` holds, when given), or why it has none. */
-function footprintOf(plan: FloorPlan, broken: ReadonlySet<string>, only?: ReadonlySet<string>): { footprint: Footprint; outlines: Outlines } | { why: Said } {
+function footprintOf(plan: FloorPlan, broken: ReadonlySet<string>, only?: ReadonlySet<string>, floors: readonly string[] = footprintFloors(plan)): { footprint: Footprint; outlines: Outlines } | { why: Said } {
   const outlines: { floor: string; pieces: MultiPolygon }[] = []
   const unknown: Said[] = []
-  for (const floor of footprintFloors(plan).filter((f) => only === undefined || only.has(f))) {
+  for (const floor of floors.filter((f) => only === undefined || only.has(f))) {
     const outline = slabOutline(plan, floor, broken)
     // The outline's own reason is English (`outline.ts`), as the other measures give it.
     if (!outlineKnown(outline)) unknown.push(said('check.siteWhy.floor', { floor: JSON.stringify(floor), reason: outline.reason }))
@@ -560,13 +566,21 @@ function enclosedPlan(plan: FloorPlan): FloorPlan {
  * the plan has none or it changes nothing. Never throws on a plan the schema reads.
  */
 export function siteMeasures(plan: FloorPlan, options: SiteOptions = {}): SiteMeasures {
+  // CMD-100: a frozen plan's site is measured once: the answer, the limits and the figures each ask.
+  if (options.index === undefined && options.broken === undefined) return keptFor(plan, 'site measures', () => workOutSite(plan, options))
+  return workOutSite(plan, options)
+}
+
+function workOutSite(plan: FloorPlan, options: SiteOptions): SiteMeasures {
   const boundary = plotBoundary(plan)
   const index = options.index ?? indexPlan(plan)
   const broken = options.broken ?? validatePlan(plan, index, { spaces: false }).broken
   const none = { boundary, edges: [], faces: [], coverage: null, covered: null, withOpen: null }
   const without = (why: Said): SiteMeasures => Object.defineProperty({ ...none, footprint: null, why: english(why) }, 'whySaid', { value: why, enumerable: false })
   const enclosed = enclosedPlan(plan)
-  const made = footprintOf(enclosed, broken)
+  // CMD-100: the floors the footprint is made of, worked out once for the site and every building.
+  const floors = footprintFloors(enclosed)
+  const made = footprintOf(enclosed, broken, undefined, floors)
   if ('why' in made) return without(made.why)
   const { footprint, outlines } = made
   const sound = boundary !== null && boundary.problem === null ? boundary : null
@@ -574,12 +588,12 @@ export function siteMeasures(plan: FloorPlan, options: SiteOptions = {}): SiteMe
   // building are one more, and each building's faces stop at the others.
   const listed = planBuildings(plan)
   const held = new Set(listed.flatMap((b) => b.floors))
-  const restFloors = footprintFloors(plan).filter((f) => !held.has(f))
+  const restFloors = (enclosed === plan ? floors : footprintFloors(plan)).filter((f) => !held.has(f))
   const groups: { id: string; name: string; floors: ReadonlySet<string>; rest: boolean }[] = [
     ...listed.map((b) => ({ id: b.id, name: b.name, floors: new Set(b.floors), rest: false })),
     ...(listed.length > 0 && restFloors.length > 0 ? [{ id: '', name: english(said('site.building.rest')), floors: new Set(restFloors), rest: true }] : []),
   ]
-  const owns = groups.map((g) => ({ group: g, own: footprintOf(enclosed, broken, g.floors) }))
+  const owns = groups.map((g) => ({ group: g, own: footprintOf(enclosed, broken, g.floors, floors) }))
   const outlinesOf = new Map(owns.flatMap(({ group, own }) => ('why' in own ? [] : [[group.id, outlineSegments(own.footprint.pieces).flat()] as const])))
   const sites = owns.map(({ group, own }): BuildingSite => {
     const base = { id: group.id, name: group.name, ...(group.rest ? { rest: true as const } : {}) }

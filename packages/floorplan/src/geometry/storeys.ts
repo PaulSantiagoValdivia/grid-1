@@ -29,6 +29,7 @@ import { planBuildings } from './buildings'
 import { validatePlan } from './validate'
 import { floorGroups, sharesFootprint, type FloorFootprint } from './floorToFloor'
 import { tolerance } from './tolerances'
+import { keptFor } from './kept'
 
 /** One storey: a level with floors that hold something, and the split levels within its height. */
 export interface Storey {
@@ -90,6 +91,12 @@ interface LevelRow {
 
 /** The storeys of the building: the levels whose floors hold something, per building (ARE-76). */
 export function planStoreys(plan: FloorPlan, options: StoreyOptions = {}): PlanStoreys {
+  // CMD-100: a frozen plan's storeys are read once: the areas, the site and its limits each ask.
+  if (Object.keys(options).length === 0) return keptFor(plan, 'storeys', () => workOutStoreys(plan, options))
+  return workOutStoreys(plan, options)
+}
+
+function workOutStoreys(plan: FloorPlan, options: StoreyOptions): PlanStoreys {
   const broken = options.broken ?? validatePlan(plan, indexPlan(plan), { spaces: false }).broken
   const upper = new Set(footprintFloors(plan))
   const elevations = floorElevations(plan)

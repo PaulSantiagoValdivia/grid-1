@@ -33,6 +33,16 @@ export const KEPT_DRAWN: KeptStore = new WeakMap()
  */
 export const KEPT_DRAWN_PER_PLAN = 96
 
+/**
+ * CMD-100: each floor's slice of a plan (`planForFloor`), kept apart from `keptFor`'s store, so a
+ * site of hundreds of buildings, each on floors of its own, never pushes the plan's index, its
+ * validation or its survey out while its floors are read one by one.
+ */
+export const KEPT_SLICES: KeptStore = new WeakMap()
+
+/** CMD-100: how many floor slices `KEPT_SLICES` keeps per frozen plan: a masterplan's every floor. */
+export const KEPT_SLICES_PER_PLAN = 4096
+
 /** `value` and everything it holds, frozen; a set or a map is left as it is. */
 export function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
@@ -57,7 +67,7 @@ export function keptFor<T>(owner: object, key: string, work: () => T, freeze = t
 
 /** `keptFor` in a store of its own (SHT-25: `KEPT_DRAWN`), with the same rules. */
 export function keptIn<T>(store: KeptStore, owner: object, key: string, work: () => T, freeze = true): T {
-  const most = store === KEPT_DRAWN ? KEPT_DRAWN_PER_PLAN : KEPT_PER_PLAN
+  const most = store === KEPT_DRAWN ? KEPT_DRAWN_PER_PLAN : store === KEPT_SLICES ? KEPT_SLICES_PER_PLAN : KEPT_PER_PLAN
   if (!Object.isFrozen(owner) || tolerancesChanged()) return work()
   let mine = store.get(owner)
   if (mine === undefined) {
