@@ -422,6 +422,7 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
 ```json
 {
   "scale": 50,
+  "units": "mm",
   "layers": {
     "walls-outside": { "layer": "WALLS-OUT", "colour": 7, "lineweight": 0.5 },
     "doors": { "layer": "DOORS", "colour": 3, "lineweight": 0.25, "linetype": "continuous" },
@@ -433,6 +434,12 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
 - `scale`: a whole number from 1 to 1000; 50 is 1:50. It sets the sheet's viewport and every text
   and dimension size, and the length of the dashes. Left out, the largest standard scale the plan
   fits at (VEW-72); `--scale` wins over it.
+- `units`: `mm`, `cm`, `m`, `in` or `ft-in` (CMD-70): the unit the file is written in. Left out, it is
+  the unit the plan is shown in (`display.length`), else metres. A DXF in millimetres holds a 12 m
+  wall as 12000 and its dimensions read `12000`; one in feet and inches is written in inches
+  (`$INSUNITS` 1) and its dimensions read `39'-4 1/2"`. The `GRID` dimension style reads and
+  prints in the same unit, and text and dimension sizes, line type dashes and the sheet's scale
+  stay as they were on paper. `in` is the same file with plain inches in its dimensions.
 - The categories: `walls-outside`, `walls-inside`, `dividing-lines`, `wall-fill`, `rooms`,
   `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `fixtures`,
   `fixtures-above` (CNT-55: an item hung above the cut, dashed), `site-boundary`, `setbacks`,

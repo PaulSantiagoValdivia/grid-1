@@ -332,7 +332,7 @@ export function exportPlan(stated: FloorPlan, format: ExportFormat, options: Pla
       return { id, name: stated?.name || id, drawing, leftOut: own(contents.leftOut), approximations: { ...approximations, parts: own(approximations.parts) }, facts, roomNumbers: numbers, openings, ...(setbacks.length === 0 ? {} : { setbacks }), ...massing }
     })
     const scale = options.dxfScale ?? 'fit'
-    data = toDxfFloors(dxfFloors, { scale, ...(options.dxfProfile === undefined ? {} : { profile: options.dxfProfile }) })
+    data = toDxfFloors(dxfFloors, { scale, units: ordered.display?.length ?? 'm', ...(options.dxfProfile === undefined ? {} : { profile: options.dxfProfile }) })
     sheets = dxfSheets(dxfFloors, scale)
     floors = held.map((id) => ({ id, elevation: levels.get(id)?.floorLevel ?? 0 }))
   } else {
