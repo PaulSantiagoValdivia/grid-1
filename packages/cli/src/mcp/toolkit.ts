@@ -7,6 +7,7 @@
  * what it takes. It never repeats the value it was sent: that is text from the agent, and may
  * be anything (MS-19, T-3).
  */
+import { describedOutput } from './outputFields'
 import { FILE_LANGUAGES, say } from '@ongrid/floorplan/messages'
 import { GENERAL_GUIDANCE_LABEL, planFloors, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { floorAsked } from '@ongrid/floorplan/geometry/floorAsked'
@@ -285,7 +286,7 @@ export function toolDefinition(tool: GridTool): Record<string, unknown> & { name
       ...(required.length > 0 ? { required } : {}),
       additionalProperties: false,
     },
-    outputSchema: labelledSchema(tool.outputSchema),
+    outputSchema: describedOutput(labelledSchema(tool.outputSchema)),
     annotations: { title: tool.title, ...HINTS[tool.hint] },
     // VEW-4: the MCP Apps standard's link to the page, and the older key hosts still read.
     ...(tool.ui === undefined ? {} : { _meta: { ui: { resourceUri: tool.ui.resourceUri, ...(tool.ui.visibility ? { visibility: [...tool.ui.visibility] } : {}) }, 'ui/resourceUri': tool.ui.resourceUri } }),
