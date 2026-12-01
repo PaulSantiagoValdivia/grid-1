@@ -9,8 +9,9 @@
  */
 import { outdoorIds } from '@ongrid/floorplan/geometry/outdoor'
 import { isKeptOut } from './keptOut'
-import type { SiteThing } from '@ongrid/floorplan/types/floorplan'
+import type { Bay, SiteThing } from '@ongrid/floorplan/types/floorplan'
 import {
+  bayFootprint,
   cross,
   dot,
   floorJoins,
@@ -656,7 +657,7 @@ export function wallLengths(survey: Survey, wall: Wall): WallLengths {
 
 /** Something to measure from: its kind, id, floor and outline in plan (a polygon, a line or a point). */
 export interface Thing {
-  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point' | 'site' | 'edge'
+  readonly kind: 'wall' | 'opening' | 'room' | 'item' | 'point' | 'site' | 'bay' | 'edge'
   readonly id: string | null
   /** Null for a free point, which takes the floor of what it is measured to. */
   readonly floor: string | null
@@ -713,6 +714,11 @@ export function siteThingThing(thing: SiteThing, floor: string): Thing | null {
   const at = drawn.mark ?? drawn.tree?.at
   const shape = largest(drawn.rings) ?? (line === undefined ? undefined : line.length === 2 ? line : largest(pathRings(line, limit('fenceDrawnThickness')))) ?? (at === undefined ? undefined : [at])
   return shape === undefined ? null : { kind: 'site', id: thing.id, floor, shape }
+}
+
+/** ARE-118: a parking bay by its footprint: the gap from a bay to a wall or another bay is between their edges. */
+export function bayThing(bay: Bay): Thing {
+  return { kind: 'bay', id: bay.id, floor: floorOf(bay), shape: bayFootprint(bay) }
 }
 
 export function pointThing(point: Vec2): Thing {

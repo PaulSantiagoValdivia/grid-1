@@ -319,7 +319,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-108: four more, the descriptions of a flat type's keys and of the staff bedrooms.
   // ARE-110: one more, grid_describe's word on the brief's open and assumed lines.
   // ARE-113: one more, grid_measure's pointer to what=exits.
-  'packages/cli/src/mcp/readTools.ts': [472, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [473, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -511,7 +511,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-74: nine more, the from room and into room fields, a field read through a door and its refusals.
   // CMD-76: one more, the repeat type field.
   // ARE-95: twelve more, the lot fields and the lot in the kind and area fields.
-  'packages/cli/src/quantities/query.ts': [85, 'tools'],
+  'packages/cli/src/quantities/query.ts': [86, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   // CNT-71: one more, the count of seating sets.
@@ -635,7 +635,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-106: three more, what sightlineOverlap decides.
   // ARE-113: two more, what the large hall's area and seats decide.
   // ARE-117: two more, what walkableLift decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [556, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [561, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
