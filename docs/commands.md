@@ -380,7 +380,10 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
   `GRID-WALLS-VIRTUAL`. In a plan with phases (CNT-10) each wall goes on its phase's layer
   instead: `GRID-WALLS-EXISTING`, `GRID-WALLS-NEW` (filled on `GRID-WALLS-FILL-NEW`) or
   `GRID-WALLS-DEMOLISHED` (dashed, unfilled), and each opening to be demolished is its dashed
-  outline on `GRID-OPENINGS-DEMOLISHED`
+  outline on `GRID-OPENINGS-DEMOLISHED`. VEW-104: each new door, window or opening is inserted on
+  `GRID-DOORS-NEW`, `GRID-WINDOWS-NEW` or `GRID-OPENINGS-NEW` instead of its kind's plain layer,
+  and the stretch of an existing wall taken out for a new opening is its outline on
+  `GRID-WALLS-DEMOLISHED`
   ([existing, demolished and new](plan-file.md#existing-demolished-and-new)).
 - **Doors, windows and doorless openings are blocks**, one per schedule type (VEW-72: its kind,
   width and height, or the plan's named type) in one wall thickness, named by width by height and
@@ -480,7 +483,9 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
   prints in the same unit, and text and dimension sizes, line type dashes and the sheet's scale
   stay as they were on paper. `in` is the same file with plain inches in its dimensions.
 - The categories: `walls-outside`, `walls-inside`, `dividing-lines`, `wall-fill`, `rooms`,
-  `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `fixtures`,
+  `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `walls-existing`,
+  `walls-new`, `walls-demolished`, `wall-fill-new`, `openings-demolished`, `doors-new`,
+  `windows-new`, `openings-new` (CNT-10, VEW-104: a plan with phases), `fixtures`,
   `fixtures-above` (CNT-55: an item hung above the cut, dashed), `stairs`, `stair-treads`,
   `stair-walking-line`, `stair-arrows`, `stair-cut`, `stairs-above`, `stair-treads-above`,
   `stair-walking-line-above`, `lift-shafts`, `voids` (VEW-100), `site-boundary`, `setbacks`,

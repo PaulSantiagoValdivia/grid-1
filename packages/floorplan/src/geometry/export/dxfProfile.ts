@@ -33,6 +33,10 @@ export const DXF_CATEGORIES = [
   'openings-above',
   // CNT-10: an opening to be demolished, as a dashed outline where it stood.
   'openings-demolished',
+  // VEW-104: a new door, window or opening in a plan with phases, on a layer of its own.
+  'doors-new',
+  'windows-new',
+  'openings-new',
   'fixtures',
   // CNT-55: an item hung above the plan's cut (a wall unit, a hood), dashed.
   'fixtures-above',
@@ -139,6 +143,10 @@ export const NEUTRAL_DXF_PROFILE: DxfProfile = {
     // in the technical look's pen for what lies above (fine, 0.18 at 1:100).
     'openings-above': pen('GRID-OPENINGS-ABOVE', 0.18, 7, 'dashed'),
     'openings-demolished': pen('GRID-OPENINGS-DEMOLISHED', 0.18, 7, 'dashed'),
+    // VEW-104: the new doors, windows and openings, each with its kind's pen.
+    'doors-new': pen('GRID-DOORS-NEW', 0.25),
+    'windows-new': pen('GRID-WINDOWS-NEW', 0.18),
+    'openings-new': pen('GRID-OPENINGS-NEW', 0.18),
     fixtures: pen('GRID-FIXTURES', 0.13),
     // CNT-55: what hangs above the cut, dashed, as what an opening's symbol shows above it.
     'fixtures-above': pen('GRID-FIXTURES-ABOVE', 0.13, 7, 'dashed'),

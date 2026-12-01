@@ -4944,6 +4944,8 @@ export const en = {
   'drawing.key.existingWall': 'Existing wall',
   'drawing.key.newWall': 'New wall',
   'drawing.key.demolished': 'To be demolished',
+  'drawing.key.newOpening': 'New opening in an existing wall',
+  'drawing.demolishedRoom': '{name}, to be demolished',
   'view.phases.work': 'The plan marks its work: {total} to be demolished ({walls} walls, {openings} openings, {rooms} rooms), drawn dashed and in the key as "to be demolished", the same count grid_check gives; {new} new. Measures and checks read the building after the work.',
   'view.phases.here.all': 'All {total} to be demolished are on this floor: {parts}.',
   'view.phases.here.some': '{here} of the {total} to be demolished are on this floor: {parts}; {elsewhere}.',

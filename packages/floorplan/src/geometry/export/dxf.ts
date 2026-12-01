@@ -58,6 +58,7 @@
 import type { Vec2 } from '../vec2'
 import { add, distance, normalize, perp, scale, sub } from '../vec2'
 import type { Bounds, PlanDrawing, PlanOpening } from '../floorplan'
+import { wallCuts } from '../openingPhases'
 import { computeBounds } from '../floorplan'
 import { doorSwing, type SwingArc } from '../door'
 import { boundsWithDimensions, buildDimensions, RADIUS_MARK, type Dimension } from '../dimensions'
@@ -101,6 +102,9 @@ export const DXF_LAYERS = {
   wallDemolished: neutral('walls-demolished'),
   wallFillNew: neutral('wall-fill-new'),
   openingsDemolished: neutral('openings-demolished'),
+  doorsNew: neutral('doors-new'),
+  windowsNew: neutral('windows-new'),
+  openingsNew: neutral('openings-new'),
   rooms: neutral('rooms'),
   roomTags: neutral('room-tags'),
   doors: neutral('doors'),
@@ -607,9 +611,15 @@ interface OpeningPlace {
   readonly rotation: number
   readonly block: OpeningBlock
   readonly values: Readonly<Record<keyof typeof DXF_OPENING_ATTRIBUTES, string>>
+  /** VEW-104: new in a plan with phases, so it goes on its kind's layer for new work. */
+  readonly new?: true
 }
 
 const KIND_ORDER: Record<OpeningKind, number> = { door: 0, window: 1, opening: 2 }
+
+/** An opening's layer by its kind; VEW-104: a new one's on its kind's layer for new work. */
+const OPENING_LAYERS: Record<OpeningKind, readonly [DxfCategory, DxfCategory]> = { door: ['doors', 'doors-new'], window: ['windows', 'windows-new'], opening: ['openings', 'openings-new'] }
+const openingLayer = (place: Pick<OpeningPlace, 'kind' | 'new'>): DxfCategory => OPENING_LAYERS[place.kind][place.new === true ? 1 : 0]
 
 const mm = (metres: number): number => Math.round(metres * 1000)
 
@@ -701,7 +711,7 @@ function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; reado
       if (!blocks.has(key)) blocks.set(key, { key, kind, width, stated: opening.width, height, type, named: namedType === null ? null : blockWord(namedType[1]!), thickness: opening.thickness, hand, handed, symbol })
       const along = Math.atan2(opening.to.y - opening.from.y, opening.to.x - opening.from.x)
       const values = { mark: own?.mark ?? opening.id, type, width: metresValue(opening.width, unit), height: metresValue(height, unit), sill: metresValue(own?.sill, unit) }
-      placed.push({ id: opening.id, key, kind, at: fromEnd ? opening.to : opening.from, rotation: degrees(fromEnd ? along + Math.PI : along), block: blocks.get(key)!, values })
+      placed.push({ id: opening.id, key, kind, at: fromEnd ? opening.to : opening.from, rotation: degrees(fromEnd ? along + Math.PI : along), block: blocks.get(key)!, values, ...(opening.phase === 'new' ? { new: true as const } : {}) })
     }
     return placed
   })
@@ -1619,7 +1629,7 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
   // The openings, each its block on its kind's layer. VEW-72: with its mark shown beside it, and
   // its type, width, height and sill kept as attributes.
   for (const place of parts.places) {
-    const layer = space.layer(place.kind === 'door' ? 'doors' : place.kind === 'window' ? 'windows' : 'openings')
+    const layer = space.layer(openingLayer(place))
     const turn = (place.rotation * Math.PI) / 180
     const local = markPoint(place.block, size)
     const markAt = { x: place.at.x + local.x * Math.cos(turn) - local.y * Math.sin(turn), y: place.at.y + local.x * Math.sin(turn) + local.y * Math.cos(turn) }
@@ -1633,6 +1643,13 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     if (opening.phase !== 'demolished' || !writablePoints([opening.from, opening.to]) || !writable(opening.thickness)) continue
     const half = scale(opening.normal, opening.thickness / 2)
     const layer = space.layer('openings-demolished')
+    space.of(opening.type, [opening.id], () => space.polyline(layer, [add(opening.from, half), add(opening.to, half), sub(opening.to, half), sub(opening.from, half)], true))
+  }
+  // VEW-104: the stretch of an old wall taken out for each new opening, as a wall to be demolished.
+  for (const opening of wallCuts(drawing)) {
+    if (!writablePoints([opening.from, opening.to]) || !writable(opening.thickness)) continue
+    const half = scale(opening.normal, opening.thickness / 2)
+    const layer = space.layer('walls-demolished')
     space.of(opening.type, [opening.id], () => space.polyline(layer, [add(opening.from, half), add(opening.to, half), sub(opening.to, half), sub(opening.from, half)], true))
   }
 

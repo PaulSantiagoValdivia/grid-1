@@ -133,6 +133,8 @@ const translated: Partial<Record<keyof typeof en, string>> = {
   'drawing.key.existingWall': 'Mur existant',
   'drawing.key.newWall': 'Mur neuf',
   'drawing.key.demolished': 'À démolir',
+  'drawing.key.newOpening': 'Ouverture neuve dans un mur existant',
+  'drawing.demolishedRoom': '{name}, à démolir',
   'drawing.key.column': 'Poteau',
   'drawing.key.grid': 'Trame structurelle',
   'drawing.key.partition': 'Cloison',

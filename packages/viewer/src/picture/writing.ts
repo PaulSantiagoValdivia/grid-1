@@ -10,6 +10,7 @@
  */
 import type { PlanDrawing, PlanNote, PlanSketch, Vec2, WallDrawnKind } from '@ongrid/floorplan/geometry'
 import { FLOW_KINDS, flowKindOf, hatchLines, isPointKind, wallDrawnKind } from '@ongrid/floorplan/geometry'
+import { hatchLines, isPointKind, wallCuts, wallDrawnKind } from '@ongrid/floorplan/geometry'
 import { POINT_KINDS } from '@ongrid/floorplan/types/floorplan'
 import type { RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { estimateTextWidth } from '../canvas2d/labelPlacement'
@@ -166,7 +167,7 @@ export function northArrowNode(north: { readonly turn: number }, view: { readonl
 
 /** One entry of the drawing's key: a swatch and what it stands for. */
 export interface KeyEntry {
-  readonly swatch: 'fill' | 'line' | 'dash' | 'door' | 'mark' | 'hatch' | 'symbol' | 'number'
+  readonly swatch: 'fill' | 'line' | 'dash' | 'door' | 'mark' | 'hatch' | 'symbol' | 'number' | 'new'
   readonly color: string
   readonly words: string
   /** SHT-10: a hatch swatch's line angles, in degrees counter-clockwise. */
@@ -247,7 +248,10 @@ export function keyEntries(
     if (phased.some((wall) => wall.phase === 'existing')) entries.push({ swatch: 'fill', color: phases.existing ?? look.wall, words: say('drawing.key.existingWall') })
     if (phased.some((wall) => wall.phase === 'new')) entries.push({ swatch: 'fill', color: phases.new ?? look.wall, words: say('drawing.key.newWall') })
   }
-  if (phases !== undefined && [...drawing.walls, ...drawing.openings].some((part) => part.phase === 'demolished')) entries.push({ swatch: 'dash', color: phases.demolished, words: say('drawing.key.demolished') })
+  // VEW-104: a new opening through an old wall takes a stretch of it out, drawn as to be demolished, and is marked.
+  const cuts = phases === undefined ? [] : wallCuts(drawing)
+  if (phases !== undefined && (cuts.length > 0 || [...drawing.walls, ...drawing.openings].some((part) => part.phase === 'demolished'))) entries.push({ swatch: 'dash', color: phases.demolished, words: say('drawing.key.demolished') })
+  if (phases !== undefined && cuts.length > 0) entries.push({ swatch: 'new', color: phases.newOpening, words: say('drawing.key.newOpening') })
   if (drawing.walls.some((wall) => wall.virtual)) entries.push({ swatch: 'dash', color: look.virtual, words: say('drawing.key.virtual') })
   // CNT-16: the columns, in the outside walls' tone, and the structural grid's chain lines.
   if ((drawing.columns ?? []).length > 0) entries.push({ swatch: 'fill', color: look.wallExterior, words: say('drawing.key.column') })
@@ -367,6 +371,9 @@ function swatchOf(entry: KeyEntry, look: PlanLook): SvgNode {
       return el('path', { 'data-part': 'key-swatch', d: `M0,${h / 2}L${w},${h / 2}`, fill: 'none', stroke: entry.color, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })
     case 'door':
       return el('path', { 'data-part': 'key-swatch', d: `M2,${h}L2,0A${h},${h} 0 0 1 ${h + 2},${h}`, fill: 'none', stroke: entry.color, 'stroke-width': 1 })
+    case 'new':
+      // VEW-104: the new opening's mark, a triangle pointing down at its wall.
+      return el('path', { 'data-part': 'key-swatch', d: `M${w / 2},${h}L${w / 2 + h / 2},0L${w / 2 - h / 2},0Z`, fill: entry.color, stroke: 'none' })
     case 'mark':
       return el('circle', { 'data-part': 'key-swatch', cx: h / 2 + 2, cy: h / 2, r: h / 2 + 1, fill: entry.color })
     case 'number':

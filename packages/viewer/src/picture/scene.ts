@@ -23,7 +23,7 @@
  * Pure: no DOM, no React.
  */
 import type { Dimension, Ghosts, OpeningSymbol, PlanAbove, PlanDrawing, PlanOpening, PlanRoom, PlanWall, ScheduleMark, SymbolPart, Vec2, WallDrawnKind } from '@ongrid/floorplan/geometry'
-import { BAY_KIND_SYMBOLS, boundsWithDimensions, guessedDoorKind, hatchLines, isPointKind, openingDetail, openingSymbol, roomDimensions, slopeText, traceWall, wallDrawnKind } from '@ongrid/floorplan/geometry'
+import { BAY_KIND_SYMBOLS, boundsWithDimensions, clearedRooms, guessedDoorKind, hatchLines, isPointKind, openingDetail, openingSymbol, roomDimensions, slopeText, traceWall, wallDrawnKind } from '@ongrid/floorplan/geometry'
 import type { DoorHanding } from '../canvas2d/doorHanding'
 import { doorSymbolOf } from '../canvas2d/doorSymbol'
 import { openingAt, openingStrip, stripAcross } from '../canvas2d/strip'
@@ -60,6 +60,7 @@ import { faultMarks, undrawnRoomText } from './faults'
 import { noteNodes, sketchNodes } from './writing'
 import { scheduleMarkNodes } from './drawingMarks'
 import { stepMarkNodes } from './stepMarks'
+import { openingPhaseNodes } from './openingPhases'
 import { dimensionClutter, layoutMarks } from './markLayout'
 import { crossesAny, withoutBlockedSizeLines } from './sizeLines'
 import { drawingText } from './words'
@@ -1326,6 +1327,8 @@ function planSceneIn(input: SceneInput): SvgNode[] {
     if (opening.phase !== 'demolished') continue
     out.push(el('path', { d: pathOf(openingStrip(opening)), 'data-part': 'demolished-opening', 'data-type': opening.type, 'data-id': opening.id, 'pointer-events': 'none', ...paint.demolished }, [], `demolished-${opening.id}`))
   }
+  // VEW-104: the stretch of an old wall taken out for a new opening, and the new opening's mark.
+  out.push(...openingPhaseNodes(drawing, look.phases, paint.demolished, mpp))
 
   for (const item of drawing.items) if (isPointKind(item.kind)) out.push(itemNode(item))
 
@@ -1645,6 +1648,16 @@ function planSceneIn(input: SceneInput): SvgNode[] {
       const node = labelNode(label, '', null, undefined, mpp, { ...paint, label: {} }, `ghost-label-${label.id}`)
       out.push({ ...node, attrs: { ...node.attrs, ...live.ghostAttrs(label.id) } })
     }
+  }
+
+  // VEW-104: a room to be demolished where no room stands after the work, named where it stood,
+  // in the soft text of a room's area, placed as a room's label is.
+  const cleared = clearedRooms(drawing)
+  if (cleared.length > 0) {
+    const gone = cleared.map((room) => ({ ...room, name: drawingText(drawingWords(), 'drawing.demolishedRoom', { name: room.name.trim() === '' ? room.id : room.name }), areaText: '', number: undefined }))
+    placeRoomLabels(gone, { ...labelObstacles, swings: [...swings, ...labelBlocks] }, mpp, labelView).forEach((label) => {
+      if (label) out.push(labelNode(label, '', null, undefined, mpp, { ...paint, label: paint.area }, `demolished-label:${label.id}`))
+    })
   }
 
   // SHT-7: the notes, tags and symbols. A note in a room goes under that room's label.

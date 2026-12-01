@@ -2115,13 +2115,21 @@ What Grid does with each state:
   `grid_areas` a note; `grid describe` a sentence. Two rooms knocked into one are both
   `demolished`, and the room they become is `new`.
 - **Drawing.** Each phase as the table says, through every look, with a key. Sizes are of the
-  building after the work: a demolished wall has none. The 3D view, the stills and the facades
+  building after the work: a demolished wall has none. VEW-104: a new opening made through an
+  existing wall draws the stretch of wall it takes out dashed, as to be demolished, and a small
+  filled triangle beside the wall, away from a door's swing, which the key lists as a new opening
+  in an existing wall (red in the working looks, black on a technical drawing); a new wall's
+  openings are new by their wall and carry no mark. A room to be demolished that no room stands on
+  after the work (a shed taken down) is named where it stood, "Shed, to be demolished". The 3D view, the stills and the facades
   show the building after the work.
 - **Exports.** The DXF puts each wall on its phase's layer, `GRID-WALLS-EXISTING`,
   `GRID-WALLS-NEW` (its fill on `GRID-WALLS-FILL-NEW`) or `GRID-WALLS-DEMOLISHED` (dashed), and
-  each opening to be demolished, as its outline, on `GRID-OPENINGS-DEMOLISHED` (dashed); a profile
-  may rename them (`walls-existing`, `walls-new`, `walls-demolished`, `wall-fill-new`,
-  `openings-demolished`). The IFC writes every wall and opening, the demolished ones as they stood
+  each opening to be demolished, as its outline, on `GRID-OPENINGS-DEMOLISHED` (dashed). Each new
+  door, window or opening goes on `GRID-DOORS-NEW`, `GRID-WINDOWS-NEW` or `GRID-OPENINGS-NEW`,
+  and the stretch of an existing wall taken out for a new opening is its outline on
+  `GRID-WALLS-DEMOLISHED` (VEW-104). A profile may rename them (`walls-existing`, `walls-new`,
+  `walls-demolished`, `wall-fill-new`, `openings-demolished`, `doors-new`, `windows-new`,
+  `openings-new`). The IFC writes every wall and opening, the demolished ones as they stood
   before the work, and the rooms after it, each element with a property set, `Grid_Phase`, whose
   `Phase` is `existing`, `demolished` or `new`. Room numbers count the rooms after the work.
 - **The comparison.** `grid diff --since phase` (`grid_diff` with `since: "phase"`) compares the

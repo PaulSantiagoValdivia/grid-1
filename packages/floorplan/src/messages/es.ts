@@ -4908,6 +4908,8 @@ export const es: Messages = {
   'drawing.key.existingWall': 'Muro existente',
   'drawing.key.newWall': 'Muro nuevo',
   'drawing.key.demolished': 'A demoler',
+  'drawing.key.newOpening': 'Hueco nuevo en muro existente',
+  'drawing.demolishedRoom': '{name}, a demoler',
   'view.phases.work': 'El plan marca su obra: {total} por demoler ({walls} muros, {openings} aberturas, {rooms} estancias), dibujados a trazos y en la leyenda como "a demoler", el mismo recuento que da grid_check; {new} nuevos. Las medidas y las comprobaciones leen el edificio tras la obra.',
   'view.phases.here.all': 'Los {total} por demoler están en esta planta: {parts}.',
   'view.phases.here.some': '{here} de los {total} por demoler están en esta planta: {parts}; {elsewhere}.',
