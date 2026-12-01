@@ -1640,7 +1640,13 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
       mix: listSchema(objectSchema({ type: NULLABLE_STRING, name: STRING, flats: NUMBER, mirrored: NUMBER, bedrooms: NULLABLE_NUMBER, beds: NUMBER, share: NUMBER, area: NUMBER, each: NULLABLE_NUMBER, perBed: NULLABLE_NUMBER })),
       total: objectSchema({ flats: NUMBER, area: NUMBER, beds: NUMBER, perBed: NULLABLE_NUMBER, state: STATE_OUTPUT }, ['flats', 'area', 'beds']),
       // ARE-108: the keys, in all and per type, and the bedrooms left out as staff rooms.
-      keys: objectSchema({ total: NUMBER, flats: NUMBER, byType: listSchema(objectSchema({ type: NULLABLE_STRING, name: STRING, flats: NUMBER, each: NUMBER, stated: BOOLEAN, keys: NUMBER, net: NUMBER, outdoor: NUMBER })), stated: BOOLEAN, staffBedrooms: listSchema(STRING) }),
+      keys: objectSchema({
+        total: NUMBER,
+        flats: NUMBER,
+        byType: { ...listSchema(objectSchema({ type: NULLABLE_STRING, name: STRING, flats: NUMBER, each: NUMBER, stated: BOOLEAN, keys: { type: 'number', description: 'The keys of the type\'s flats. A count.' }, net: NUMBER, outdoor: { type: 'number', description: 'The floor of the outdoor spaces the type\'s flats hold. In square metres.' } })), description: 'The keys per flat type, each with its flats\' net and outdoor area.' },
+        stated: BOOLEAN,
+        staffBedrooms: { ...listSchema(STRING), description: 'The rooms used as bedrooms that are staff or back-of-house rooms, by id: in no count of bedrooms.' },
+      }),
       notInFlats: NUMBER,
       rules: listSchema(STRING),
     }, ['rows', 'mix', 'total', 'notInFlats', 'rules']),
