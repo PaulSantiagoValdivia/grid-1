@@ -1563,6 +1563,12 @@ export const en = {
   'brief.bed.none': "{what} {asked} m: no bed stands in a room it is for, so nothing is measured yet.",
   'brief.corridor.narrowest': "{room} corridor width {asked}, drawn {drawn} m, at its narrowest, at ({x}, {y}).",
   'brief.corridor.widest': "{room} corridor width {asked}, drawn {drawn} m, the widest circle it holds, for Grid finds no two ends.",
+  // ARE-98: a reach wish, every room within a walk of the nearest of others.
+  'brief.reach.open': "every {from} within {within} walk of {to}: nothing drawn yet.",
+  'brief.reach.notDrawn': "every {from} within {within} walk of {to} {asked}, but {missing} is not drawn.",
+  'brief.reach.none': "every {from} within {within} walk of {to} {asked}, but no way is found from any of them.",
+  'brief.reach.met': "every {from} within {within} walk of {to} {asked}, your figure: all {count} are, the longest drawn {drawn} m from {room}.",
+  'brief.reach.missed': "every {from} within {within} walk of {to} {asked}, your figure: {over} of {count} are not, the longest drawn {drawn} m from {room}; not within it: {rooms}.",
   'brief.scope.floor': "on floor {floor}",
   'brief.scope.fact': "with {fact}",
   'brief.scope.rooms': "the rooms {rooms}",

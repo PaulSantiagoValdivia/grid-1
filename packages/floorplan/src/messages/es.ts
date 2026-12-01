@@ -1572,6 +1572,12 @@ export const es: Messages = {
   'brief.bed.none': "{what} {asked} m: ninguna cama está en un local al que se refiere, así que aún no se mide nada.",
   'brief.corridor.narrowest': "{room}, ancho de pasillo {asked}, dibujado {drawn} m en su punto más estrecho, en ({x}, {y}).",
   'brief.corridor.widest': "{room}, ancho de pasillo {asked}, dibujado {drawn} m, el círculo más ancho que cabe porque Grid no encuentra dos extremos.",
+  // ARE-98: un deseo de alcance, cada estancia a un recorrido de la más cercana de otras.
+  'brief.reach.open': "cada {from} a menos de {within} de recorrido de {to}: aún no hay nada dibujado.",
+  'brief.reach.notDrawn': "cada {from} a menos de {within} de recorrido de {to} {asked}, pero {missing} no está dibujado.",
+  'brief.reach.none': "cada {from} a menos de {within} de recorrido de {to} {asked}, pero no se encuentra camino desde ninguna.",
+  'brief.reach.met': "cada {from} a menos de {within} de recorrido de {to} {asked}, su cifra: lo están las {count}, el más largo dibujado {drawn} m desde {room}.",
+  'brief.reach.missed': "cada {from} a menos de {within} de recorrido de {to} {asked}, su cifra: {over} de {count} no lo están, el más largo dibujado {drawn} m desde {room}; fuera de ella: {rooms}.",
   'brief.scope.floor': "en la planta {floor}",
   'brief.scope.fact': "con {fact}",
   'brief.scope.rooms': "las estancias {rooms}",
