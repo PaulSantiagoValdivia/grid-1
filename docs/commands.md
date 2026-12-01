@@ -1377,7 +1377,9 @@ upper floor's evacuation map shows the assembly point outside. A street's name i
   drawing, its room areas and its own paragraphs (SHT-21):
   - The cover's figures start with the gross area and go on with the figures of the plan's kind
     of building (`building`, and each floor's own): homes and bedrooms for a home or a block of
-    flats, guest rooms for a hotel, beds and operating theatres for health, platforms and gates
+    flats, keys and guest rooms for a hotel (ARE-108: the keys of the flats it lists, one per flat
+    unless its type states its `keys`; a bedroom named or typed as a staff or back-of-house room is
+    no guest room and no bedroom on the cover), beds and operating theatres for health, platforms and gates
     for transport, classrooms for a school, seats and the clear height of the hall for culture and
     assembly, loading doors (a roller or garage door in an outside wall) and the clear height of
     the tallest room for a warehouse or industry, cells for custody, parking spaces for a car park.
