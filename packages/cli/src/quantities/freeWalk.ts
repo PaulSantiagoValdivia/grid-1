@@ -405,8 +405,8 @@ class FreeFloor {
     }
 
     // The doorways: a point on each side and one in the hole, joined face to face.
-    const blockedBy = new Map(graph.blocked.map((b) => [b.via, b.by] as const))
-    for (const b of graph.blocked) if (!this.unused.some((u) => u.via === b.via)) this.unused.push({ via: b.via, why: 'blocked', by: b.by })
+    const blockedBy = new Map(graph.blocked.map((b) => [b.opening, b.by] as const))
+    for (const b of graph.blocked) if (!this.unused.some((u) => u.via === b.opening)) this.unused.push({ via: b.opening, why: 'blocked', by: b.by })
     const seen = new Set<string>()
     for (const [room, ways] of graph.next) {
       for (const w of ways) {
