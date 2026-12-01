@@ -129,10 +129,39 @@ describe('ARE-14 a balcony, left out or counted by a stated rule (CNT-7)', () =>
     expect(areas.outdoor!.weighted).toEqual({
       area: balcony / 2,
       rules: [RULE],
-      kinds: [{ kind: 'balcony', area: balcony, share: 0.5, counted: balcony / 2, rule: RULE }],
+      kinds: [{ kind: 'balcony', area: balcony, measured: balcony, share: 0.5, counted: balcony / 2, rule: RULE, into: 'net', measuredTo: 'floor' }],
       withNet: plain.net.area! + balcony / 2,
+      withGross: null,
     })
     expect(areas.flats[0]!.outdoor).toEqual({ area: balcony, weighted: balcony / 2 })
     expect(areas.flats[0]!.net).toBe(plain.flats[0]!.net)
+  })
+  it('adds the share to the gross areas, taken of the balcony\'s outline, when the rule asks, and leaves the net as it was', () => {
+    const plain = planAreaFigures(balconyFlat())
+    const areas = planAreaFigures(balconyFlat(), { outdoorWeights: { balcony: { weight: 0.5, rule: RULE, into: 'gross', measuredTo: 'outline' } } })
+    const weighted = areas.outdoor!.weighted!
+    const [kind] = weighted.kinds
+    // The outline holds the walls the balcony lies on, so it is more than its floor.
+    expect(kind!.measured).toBeGreaterThan(plain.outdoor!.area)
+    expect(kind).toMatchObject({ kind: 'balcony', area: plain.outdoor!.area, share: 0.5, into: 'gross', measuredTo: 'outline' })
+    expect(kind!.counted).toBeCloseTo(kind!.measured / 2, 9)
+    expect(weighted.withNet).toBe(plain.net.area)
+    expect(weighted.withGross).toEqual({
+      internal: plain.grossInternal.area! + kind!.counted,
+      external: plain.grossExternal.area! + kind!.counted,
+    })
+    expect(areas.grossInternal.area).toBe(plain.grossInternal.area)
+    // A flat's own figure counts only what a rule adds to the net.
+    expect(areas.flats[0]!.outdoor).toEqual({ area: plain.outdoor!.area, weighted: null })
+  })
+
+  it('counts into the net and the gross areas at once, and the outline only where the rule says so', () => {
+    const plain = planAreaFigures(balconyFlat())
+    const both = planAreaFigures(balconyFlat(), { outdoorWeights: { balcony: { weight: 1, rule: RULE, into: 'both' } } })
+    const floor = plain.outdoor!.area
+    expect(both.outdoor!.weighted!.kinds[0]!.measured).toBe(floor)
+    expect(both.outdoor!.weighted!.withNet).toBeCloseTo(plain.net.area! + floor, 9)
+    expect(both.outdoor!.weighted!.withGross!.external).toBeCloseTo(plain.grossExternal.area! + floor, 9)
+    expect(both.flats[0]!.outdoor!.weighted).toBe(floor)
   })
 })

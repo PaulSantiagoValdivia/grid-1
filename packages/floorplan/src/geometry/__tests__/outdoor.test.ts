@@ -212,8 +212,9 @@ describe('the outdoor mark (C26)', () => {
     expect(weighted.outdoor!.weighted).toEqual({
       area: weighted.outdoor!.area / 2,
       rules: ['Half a balcony, a rule the caller states.'],
-      kinds: [{ kind: 'balcony', area: weighted.outdoor!.area, share: 0.5, counted: weighted.outdoor!.area / 2, rule: 'Half a balcony, a rule the caller states.' }],
+      kinds: [{ kind: 'balcony', area: weighted.outdoor!.area, measured: weighted.outdoor!.area, share: 0.5, counted: weighted.outdoor!.area / 2, rule: 'Half a balcony, a rule the caller states.', into: 'net', measuredTo: 'floor' }],
       withNet: weighted.net.area! + weighted.outdoor!.area / 2,
+      withGross: null,
     })
     expect(weighted.net.area).toBe(planAreaFigures(balcony).net.area)
   })

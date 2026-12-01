@@ -829,12 +829,19 @@ function flatExtras(flat: ReturnType<typeof planAreas>['flats'][number], gross: 
 function outdoorCountedLines(outdoor: NonNullable<ReturnType<typeof planAreas>['outdoor']>, units: Display, s: Speaker = ENGLISH_SPEAKER): string[] {
   const kindSaid = (kind: string) => said(`outdoor.kind.${kind}` as MessageKey)
   if (outdoor.weighted === null) return [s.say('areas.outdoor.leftOut')]
-  const counted = outdoor.weighted.kinds.map((k) => s.value(said('areas.outdoor.counted', { kind: kindSaid(k.kind), share: num(String(Number((k.share * 100).toFixed(2)))), rule: k.rule, area: areaText(k.counted, units) })))
+  const share = (k: { share: number }) => num(String(Number((k.share * 100).toFixed(2))))
+  const counted = outdoor.weighted.kinds.flatMap((k) => [
+    s.value(said(k.measuredTo === 'outline' ? 'areas.outdoor.countedOutline' : 'areas.outdoor.counted', { kind: kindSaid(k.kind), share: share(k), rule: k.rule, area: areaText(k.counted, units) })),
+    ...(k.into === 'net' ? [] : [s.say(k.into === 'gross' ? 'areas.outdoor.intoGross' : 'areas.outdoor.intoBoth', { kind: kindSaid(k.kind) })]),
+  ])
   const left = Object.keys(outdoor.byKind).filter((kind) => !outdoor.weighted!.kinds.some((k) => k.kind === kind))
+  const gross = outdoor.weighted.withGross
   return [
     ...counted,
     ...(left.length === 0 ? [] : [s.value(said('areas.outdoor.notCounted', { kinds: joined(left.map(kindSaid), 'join.comma') }))]),
-    s.say('areas.outdoor.withNet', { area: areaText(outdoor.weighted.withNet, units) }),
+    ...(outdoor.weighted.kinds.some((k) => k.into !== 'gross') ? [s.say('areas.outdoor.withNet', { area: areaText(outdoor.weighted.withNet, units) })] : []),
+    ...(gross === null || gross.internal === null ? [] : [s.say('areas.outdoor.withGrossInternal', { area: areaText(gross.internal, units) })]),
+    ...(gross === null || gross.external === null ? [] : [s.say('areas.outdoor.withGrossExternal', { area: areaText(gross.external, units) })]),
   ]
 }
 

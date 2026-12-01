@@ -283,6 +283,14 @@ the outdoor space is left out of every total; with one, each kind it counts, at 
 which rule, said as the person's own and not checked by Grid, and the kinds no rule counts. Grid
 holds no such rule of its own.
 
+A rule may also say where its share goes and what it is taken of (ARE-96): `into` is `net` (the
+default), `gross` or `both`, and `measured_to` is `floor` (the default, inside the walls) or
+`outline`, the outdoor space's floor with the whole of each wall it lies on, so a balcony of 5.32 m²
+inside its walls whose outline is 6.54 m² counts half of 6.54 m² under a half rule measured to its
+outline. A share that goes into gross is given as the gross internal and gross external area with it
+added (`outdoor.weighted.withGross`), beside the gross figures and never in them. A balcony drawn
+with no walls of its own has its floor for outline.
+
 A garden or boundary wall drawn as a wall, standing apart with no room on either side (CNT-26,
 [plan-file.md](plan-file.md#inside-and-outside-walls)), is in no figure either, and a ring of them
 round the plot encloses no floor: the lab's house with a 1.8 m wall round its 15 × 30 m plot is

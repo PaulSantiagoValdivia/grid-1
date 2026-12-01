@@ -5275,6 +5275,12 @@ export const es: Messages = {
   'areas.outdoor.counted': 'Tu regla cuenta el {share} % de cada {kind}, y Grid no la ha comprobado ({rule}): {area}.',
   'areas.outdoor.notCounted': 'Ninguna regla que hayas indicado cuenta {kinds}, así que ese espacio queda fuera de todos los totales.',
   'areas.outdoor.withNet': 'Superficie útil con el espacio exterior que cuentan tus reglas: {area}. Las demás cifras lo dejan fuera.',
+  'areas.outdoor.countedOutline': 'Tu regla cuenta el {share} % de cada {kind}, medido hasta su contorno, y Grid no la ha comprobado ({rule}): {area}.',
+  'areas.outdoor.intoGross': 'La parte de {kind} se suma a las superficies construidas, no a la útil.',
+  'areas.outdoor.intoBoth': 'La parte de {kind} se suma a la superficie útil y a las construidas.',
+  'areas.outdoor.withGrossInternal': 'Superficie construida interior con el espacio exterior que tus reglas cuentan en ella: {area}. La cifra construida en sí lo deja fuera.',
+  'areas.outdoor.withGrossExternal': 'Superficie construida exterior con el espacio exterior que tus reglas cuentan en ella: {area}. La cifra construida en sí lo deja fuera.',
+  'areas.outdoor.outlineFloor': 'No se pudo calcular el contorno de {rooms}, así que su parte se toma de su suelo dentro de los muros.',
   // ARE-20: a gross figure below one it must hold, and why.
   'areas.doubt.internalUnderNet': 'La superficie construida interior es {short} m² menor que la superficie útil, que debe contener, así que no está probada: {reason}',
   'areas.doubt.externalUnderInternal': 'La superficie construida exterior es {short} m² menor que la construida interior, que debe contener, así que no está probada: {reason}',

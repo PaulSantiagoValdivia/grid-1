@@ -203,10 +203,22 @@ export function overItsWalls(room: PartyWallRoom): Polygon[] {
  * as a stand or a module sold by its nominal size is. Null when the pieces cannot be joined.
  */
 export function toWallMiddles(room: PartyWallRoom): number | null {
-  const pieces = roomPushed(room, new Map(), 'middle')
+  return joinedArea(roomPushed(room, new Map(), 'middle'))
+}
+
+/**
+ * ARE-96: a room's floor with the whole of each wall it lies on, the corners between two of them
+ * filled, whatever lies beyond: its outline, as an outdoor space is measured to when a rule counts
+ * its share of that. Null when the pieces cannot be joined.
+ */
+export function toWallOutline(room: PartyWallRoom): number | null {
+  return joinedArea(overItsWalls(room))
+}
+
+function joinedArea(pieces: readonly Polygon[]): number | null {
   if (pieces.length === 0) return 0
   try {
-    return union(pieces).reduce((sum, polygon) => sum + polygonArea(polygon), 0)
+    return union([...pieces]).reduce((sum, polygon) => sum + polygonArea(polygon), 0)
   } catch {
     return null
   }

@@ -5305,6 +5305,12 @@ export const en = {
   'areas.outdoor.counted': 'Your rule counts {share}% of each {kind}, and Grid has not checked it ({rule}): {area}.',
   'areas.outdoor.notCounted': 'No rule you stated counts any {kinds}, so that space is left out of every total.',
   'areas.outdoor.withNet': 'Net with the outdoor space your rules count: {area}. Every other figure here leaves it out.',
+  'areas.outdoor.countedOutline': 'Your rule counts {share}% of each {kind}, measured to its outline, and Grid has not checked it ({rule}): {area}.',
+  'areas.outdoor.intoGross': 'The share of {kind} is added to the gross areas, not to the net.',
+  'areas.outdoor.intoBoth': 'The share of {kind} is added to the net and to the gross areas.',
+  'areas.outdoor.withGrossInternal': 'Gross internal with the outdoor space your rules count into it: {area}. The gross figure itself leaves it out.',
+  'areas.outdoor.withGrossExternal': 'Gross external with the outdoor space your rules count into it: {area}. The gross figure itself leaves it out.',
+  'areas.outdoor.outlineFloor': 'The outline of {rooms} could not be worked out, so the share of it is taken of its floor inside its walls.',
   // ARE-20: a gross figure below one it must hold, and why.
   'areas.doubt.internalUnderNet': 'The gross internal area is {short} m² less than the net area, which it must hold, so it is not proven: {reason}',
   'areas.doubt.externalUnderInternal': 'The gross external area is {short} m² less than the gross internal area, which it must hold, so it is not proven: {reason}',

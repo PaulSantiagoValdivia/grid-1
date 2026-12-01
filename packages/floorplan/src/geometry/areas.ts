@@ -49,7 +49,7 @@ import { buildingPlan, isOutdoor, outdoorIds, outdoorKind, outdoorRoofed, planHa
 import type { OutdoorKind } from '../types/floorplan'
 import { roomColumnArea, roomColumns } from './columns'
 import { english, name, num, said, type Said } from '../messages/say'
-import { partyWallArea, type PartyWallArea, type PartyWallRoom } from './partyWalls'
+import { partyWallArea, toWallOutline, type PartyWallArea, type PartyWallRoom } from './partyWalls'
 import { landscapeWalls } from './landscape'
 import { keptFor } from './kept'
 import { keptByContent } from './sameContent'
@@ -387,7 +387,14 @@ export interface FlatAreaFigure {
 export interface OutdoorWeight {
   readonly weight: number
   readonly rule: string
+  /** ARE-96: the figure the share is added beside: the net (the default), a gross figure, or both. */
+  readonly into?: OutdoorInto
+  /** ARE-96: what the share is taken of: the floor inside its walls (the default) or its outline, the floor with the whole of each wall it lies on. */
+  readonly measuredTo?: OutdoorMeasuredTo
 }
+
+export type OutdoorInto = 'net' | 'gross' | 'both'
+export type OutdoorMeasuredTo = 'floor' | 'outline'
 
 /** CNT-7 (C26): the plan's outdoor space, listed apart from every other figure. */
 export interface OutdoorAreaFigure {
@@ -406,8 +413,21 @@ export interface OutdoorAreaFigure {
   readonly weighted: {
     readonly area: number
     readonly rules: readonly string[]
-    readonly kinds: readonly { readonly kind: OutdoorKind; readonly area: number; readonly share: number; readonly counted: number; readonly rule: string }[]
+    /** ARE-96: `measured` is the floor the share is taken of (its outline when `measuredTo` is `outline`), `into` where it is added. */
+    readonly kinds: readonly {
+      readonly kind: OutdoorKind
+      readonly area: number
+      readonly measured: number
+      readonly share: number
+      readonly counted: number
+      readonly rule: string
+      readonly into: OutdoorInto
+      readonly measuredTo: OutdoorMeasuredTo
+    }[]
+    /** The net with what the rules that count into it add; the net itself when none does. */
     readonly withNet: number
+    /** ARE-96: each gross figure with what the rules that count into gross add; null when no rule counts into gross. A figure that is not known is null. */
+    readonly withGross: { readonly internal: number | null; readonly external: number | null } | null
   } | null
 }
 
@@ -1138,10 +1158,12 @@ function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
     notes.push(english(said(count === 1 ? 'areas.columns.one' : 'areas.columns.many', { count, area: num(columnFloor.toFixed(2)) })))
   }
   if (rooms(floors).some((room) => room.outside)) notes.push('Rooms named as outside are listed apart: they are in no net, gross internal or gross external figure, and the walls round them face outside.')
-  const outdoor = outdoorFigure(floors, options.outdoorWeights)
+  const outlines = outdoorOutlines(plan, index, broken, floors, options.outdoorWeights)
+  if (outlines.failed.length > 0) notes.push(english(said('areas.outdoor.outlineFloor', { rooms: outlines.failed.map((id) => `"${id}"`).join(', ') })))
+  const outdoor = outdoorFigure(floors, options.outdoorWeights, outlines.areas)
   if (outdoor !== null) notes.push(english(said('areas.note.outdoor', { area: num(outdoor.area.toFixed(2)) })))
   const toParty = partyWallGroups(plan, index, broken, sidesOnce, floors)
-  const flats = flatFigures(plan, floors, toParty, options.outdoorWeights)
+  const flats = flatFigures(plan, floors, toParty, options.outdoorWeights, outlines.areas)
   const notInFlats = sum(floors.map((f) => f.net)) - sum(flats.map((flat) => flat.net))
   const grossInternal = total('grossInternal', floors, (f) => f.grossInternal)
   const grossExternal = total('grossExternal', floors, (f) => f.grossExternal)
@@ -1348,22 +1370,71 @@ function buildingOf(stated: FloorPlan, statedIndex: PlanIndex, outside: Readonly
   }
 }
 
+/**
+ * ARE-96: the outline of each outdoor space a rule counts to its outline (`measuredTo`), by
+ * `floor|id`: its floor with the whole of each wall it lists (`toWallOutline`). Worked out only
+ * for those, and none on a plan with no such rule. A room that has no walls of its own, or whose
+ * pieces cannot be joined, is measured by its floor; those it could not join are in `failed`.
+ */
+function outdoorOutlines(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<string>, floors: readonly FloorAreaFigures[], weights: AreaOptions['outdoorWeights']): { readonly areas: ReadonlyMap<string, number>; readonly failed: readonly string[] } {
+  const areas = new Map<string, number>()
+  const failed: string[] = []
+  if (weights === undefined || !Object.values(weights).some((w) => w?.measuredTo === 'outline')) return { areas, failed }
+  const stated = new Map(plan.rooms.map((room) => [`${floorOf(room)}|${room.id}`, room] as const))
+  for (const f of floors) {
+    const wallsOn = new Map(wallsOnFloor(plan, f.floor).map((wall) => [wall.id, wall] as const))
+    for (const figure of f.rooms) {
+      if (figure.outdoor === undefined || weights[figure.outdoor.kind]?.measuredTo !== 'outline') continue
+      const room = stated.get(`${f.floor}|${figure.id}`)
+      const shape = room === undefined ? null : tryRoomShape(room, index)
+      if (room === undefined || shape === null) continue
+      const own = [...new Set(roomWallIds(room))].flatMap((id) => {
+        const wall = wallsOn.get(id)
+        return wall === undefined || broken.has(id) ? [] : [wall]
+      })
+      const outline = toWallOutline({ polygon: shape.polygon, holes: shape.holes, walls: own })
+      if (outline === null) failed.push(figure.name)
+      // Never less than the floor it is the outline of.
+      else areas.set(`${f.floor}|${figure.id}`, Math.max(figure.area, outline))
+    }
+  }
+  return { areas, failed }
+}
+
+/** ARE-96: the floor a stated share of an outdoor room is taken of: its outline when the rule says so and it is known, else its floor. */
+const measuredOf = (room: RoomAreaFigure, weight: OutdoorWeight, outlines: ReadonlyMap<string, number>): number =>
+  weight.measuredTo === 'outline' ? (outlines.get(`${room.floor}|${room.id}`) ?? room.area) : room.area
+
+/** ARE-96: whether a rule's share is added beside the net, and whether beside a gross figure. */
+const intoNet = (weight: OutdoorWeight): boolean => weight.into === undefined || weight.into === 'net' || weight.into === 'both'
+const intoGross = (weight: OutdoorWeight): boolean => weight.into === 'gross' || weight.into === 'both'
+
 /** CNT-7: the outdoor spaces on the floors given, and their floor weighted by the rules stated. Null when there is none. */
-function outdoorFigure(floors: readonly FloorAreaFigures[], weights: AreaOptions['outdoorWeights']): OutdoorAreaFigure | null {
+function outdoorFigure(floors: readonly FloorAreaFigures[], weights: AreaOptions['outdoorWeights'], outlines: ReadonlyMap<string, number>): OutdoorAreaFigure | null {
   const outdoor = rooms(floors).filter((room) => room.outdoor !== undefined)
   if (outdoor.length === 0) return null
   const byKind: Partial<Record<OutdoorKind, number>> = {}
   for (const room of outdoor) byKind[room.outdoor!.kind] = (byKind[room.outdoor!.kind] ?? 0) + room.area
   const weighed = outdoor.flatMap((room) => {
     const weight = weights?.[room.outdoor!.kind]
-    return weight === undefined || !Number.isFinite(weight.weight) ? [] : [{ room, weight }]
+    return weight === undefined || !Number.isFinite(weight.weight) ? [] : [{ room, weight, measured: measuredOf(room, weight, outlines) }]
   })
   const kinds = (Object.keys(byKind) as OutdoorKind[]).flatMap((kind) => {
     const weight = weights?.[kind]
     if (weight === undefined || !Number.isFinite(weight.weight)) return []
     const share = shareOf(weight)
-    return [{ kind, area: byKind[kind]!, share, counted: byKind[kind]! * share, rule: weight.rule }]
+    const measured = sum(weighed.filter((w) => w.room.outdoor!.kind === kind).map((w) => w.measured))
+    return [{ kind, area: byKind[kind]!, measured, share, counted: measured * share, rule: weight.rule, into: weight.into ?? 'net', measuredTo: weight.measuredTo ?? 'floor' }]
   })
+  const countedBy = (into: (weight: OutdoorWeight) => boolean): number => sum(weighed.filter((w) => into(w.weight)).map((w) => w.measured * shareOf(w.weight)))
+  const gross = (pick: (f: FloorAreaFigures) => number | null): number | null => {
+    const values = floors.map(pick)
+    return values.every((v): v is number => v !== null) ? sum(values) : null
+  }
+  const added = countedBy(intoGross)
+  const withGross = weighed.some((w) => intoGross(w.weight))
+    ? { internal: gross((f) => f.grossInternal) === null ? null : gross((f) => f.grossInternal)! + added, external: gross((f) => f.grossExternal) === null ? null : gross((f) => f.grossExternal)! + added }
+    : null
   const net = sum(floors.map((f) => f.net))
   return {
     area: sum(outdoor.map((room) => room.area)),
@@ -1374,10 +1445,11 @@ function outdoorFigure(floors: readonly FloorAreaFigures[], weights: AreaOptions
     weighted: weighed.length === 0
       ? null
       : {
-          area: sum(weighed.map(({ room, weight }) => room.area * shareOf(weight))),
+          area: countedBy(() => true),
           rules: [...new Set(weighed.map(({ weight }) => weight.rule))],
           kinds,
-          withNet: net + sum(weighed.map(({ room, weight }) => room.area * shareOf(weight))),
+          withNet: net + countedBy(intoNet),
+          withGross,
         },
   }
 }
@@ -1409,7 +1481,7 @@ function buildingFigures(plan: FloorPlan, floors: readonly FloorAreaFigures[]): 
 }
 
 /** CNT-4: each flat's figures, from the flats list and the rooms as the floors count them. */
-function flatFigures(plan: FloorPlan, floors: readonly FloorAreaFigures[], toParty: PartyWallGroups | null, weights: AreaOptions['outdoorWeights']): FlatAreaFigure[] {
+function flatFigures(plan: FloorPlan, floors: readonly FloorAreaFigures[], toParty: PartyWallGroups | null, weights: AreaOptions['outdoorWeights'], outlines: ReadonlyMap<string, number>): FlatAreaFigure[] {
   const flats = planFlats(plan)
   if (flats.length === 0) return []
   const measured = new Map(rooms(floors).map((room) => [`${room.floor}|${room.id}`, room] as const))
@@ -1434,7 +1506,7 @@ function flatFigures(plan: FloorPlan, floors: readonly FloorAreaFigures[], toPar
         notCounted.push({ id, why: 'outdoor' })
         outdoorArea += room.area
         const weight = weights?.[room.outdoor.kind]
-        if (weight !== undefined && Number.isFinite(weight.weight)) weighted = (weighted ?? 0) + room.area * shareOf(weight)
+        if (weight !== undefined && Number.isFinite(weight.weight) && intoNet(weight)) weighted = (weighted ?? 0) + measuredOf(room, weight, outlines) * shareOf(weight)
       }
       else if (room.outside) notCounted.push({ id, why: 'outside' })
       else if (room.countedWith !== undefined) notCounted.push({ id, why: 'stair-below' })
