@@ -1807,6 +1807,11 @@ or a wall meets one, and no check reads one. What Grid does with them:
   a room's number on parts by id, or on every part a `where` picks; rooms text writes a room's on
   its line, `number "2.03"`, `dept "ED"` (the fact `department`) and `facts department=Sales
   capacity=4`, and `grid describe --as rooms` writes them back there ([rooms-first.md](rooms-first.md)).
+- **Two are read by name, when asked** (ARE-103): a room's `zone` (`facts zone=dirty`) and a
+  door's `one way`, the id of the room it is passed into (`outside` for a door out), are what
+  `grid_measure what=separation` reads to say whether two zones are kept apart except through a
+  named room ([tool-server.md](tool-server.md#two-zones-kept-apart-except-through-a-named-room)).
+  Nothing else reads them, and no check does.
 
 A fact travels with the plan into every export, like a room's name: keep people's names out of
 facts too ([People are kept out of the plan](#people-are-kept-out-of-the-plan)).

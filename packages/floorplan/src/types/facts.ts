@@ -7,6 +7,8 @@
  * A fact is the person's: Grid checks nothing against it, measures nothing by it, and no message
  * says what a fact means for the plan. It is kept through edits, listed in the schedules, written
  * into the IFC and the DXF, and asked about by `grid_fields`, `grid_find` and `grid_count`.
+ * ARE-103: one measure reads two facts by name, when asked: a room's `zone` and a door's `one
+ * way` (`grid_measure what=separation`, the CLI's `quantities/separation.ts`).
  */
 
 /** A fact's value: text, a number, or yes or no. */
