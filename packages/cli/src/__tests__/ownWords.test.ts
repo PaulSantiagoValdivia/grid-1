@@ -347,7 +347,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
-  'packages/cli/src/mcp/roomRowTool.ts': [12, 'tools'],
+  'packages/cli/src/mcp/roomRowTool.ts': [15, 'tools'],
   // CNT-45: the item tools' help and refusals. CNT-47: twelve more, the row and side-clearance arguments. CNT-48: two more, a typical room's usual fixtures.
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.

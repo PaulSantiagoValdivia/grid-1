@@ -14,7 +14,7 @@ import { asRefusal, listSchema, NUMBER, objectSchema, PLAN_ARG, readPlan, STRING
 
 const FIGURES = {
   type: ['object', 'null'],
-  properties: { count: NUMBER, width: NUMBER, depth: NUMBER, length: NUMBER, fill: { type: ['number', 'null'] }, rooms: listSchema(STRING) },
+  properties: { count: NUMBER, width: NUMBER, depth: NUMBER, length: NUMBER, fill: { type: ['number', 'null'], description: 'The length the row fills, in metres; null when each room has its own width.' }, rooms: listSchema(STRING) },
   required: ['count', 'width', 'depth', 'length', 'fill', 'rooms'],
 }
 
@@ -40,10 +40,10 @@ export const respaceRowTool: GridTool = {
   outputSchema: objectSchema({
     written: STRING,
     dryRun: { type: 'boolean' },
-    row: STRING,
+    row: { type: 'string', description: 'The row given the new count, by its id.' },
     count: NUMBER,
     rows: listSchema(objectSchema({ line: NUMBER, floor: { type: ['string', 'null'] }, before: FIGURES, after: FIGURES })),
-    breaks: listSchema(STRING),
+    breaks: { ...listSchema(STRING), description: 'What the new count breaks, one sentence each: a line naming a room the row no longer has, rooms narrower, a row longer, and every problem of the text.' },
   }),
   run(args, context) {
     const { project, file, loaded } = readPlan(context, args['plan'])
