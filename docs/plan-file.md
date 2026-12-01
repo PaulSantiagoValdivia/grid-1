@@ -769,6 +769,9 @@ none reads exactly as before.
   a storey. It has no net area and no gross internal area until its walls are drawn, and nothing
   inside it is checked: it gives no `floor/unclaimed` and no `floor/empty-top`, and a plan of
   outlines only is not `plan/empty`. The plan of a floor draws its outline as a line round it.
+  In 3D (ARE-92) it is a solid block from its floor to its ceiling, over its slab, storey by
+  storey, and the camera frames every outline a floor states as well as the walls.
+  `grid_shape_outline` moves, turns and resizes the outlines of a building's massing floors at once.
 - **With walls inside it.** The outline is joined with what the floor's walls enclose: the slab,
   the roof and the gross external area cover both, and floor inside the outline that no wall
   encloses, a wing still to draw, is floor no room claims (`floor/unclaimed`), in the gross

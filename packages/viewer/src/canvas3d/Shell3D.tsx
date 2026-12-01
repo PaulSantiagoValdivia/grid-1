@@ -81,3 +81,21 @@ export function Shell3D({
     </group>
   )
 }
+
+/**
+ * ARE-92: a massing floor's block (`Scene3D.massing`), solid from its floor to its ceiling, or to
+ * the plan's cut when the floor is shown as a cutaway.
+ */
+export function Massing3D({ block, cut, color, castShadow = false, glow = 0 }: { block: SceneSolid; cut: number | null; color: string; castShadow?: boolean; glow?: number }): JSX.Element {
+  const geometries = useMemo(() => shellGeometries(cut === null ? block : { ...block, top: Math.min(block.top, cut) }), [block, cut])
+  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries])
+  return (
+    <group name="massing">
+      {geometries.map((geometry, i) => (
+        <mesh key={`massing:${i}`} geometry={geometry} castShadow={castShadow} receiveShadow>
+          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} roughness={0.85} metalness={0} />
+        </mesh>
+      ))}
+    </group>
+  )
+}

@@ -13,7 +13,7 @@ import { Stair3D } from './Stair3D'
 import { Column3D } from './Column3D'
 import { Item3D } from './Item3D'
 import { Opening3D } from './Opening3D'
-import { Shell3D } from './Shell3D'
+import { Massing3D, Shell3D } from './Shell3D'
 import { Divider3D } from './Divider3D'
 import { RoomMarker3D } from './RoomMarker3D'
 import { Interior3D } from './Interior3D'
@@ -241,6 +241,7 @@ export function Storey3D({
         <Divider3D key={`divider:${divider.wallId}`} divider={divider} color={workColour(divider.wallId) ?? colors.gridSection} />
       ))}
       {interior !== null && <Interior3D interior={interior} ceilings={ceilings} ceilingColor={colors.wallInterior} tone={tone} phases={phases} glow={glow} />}
+      {scene.massing !== undefined && <Massing3D block={scene.massing} cut={storey.cut} color={palette.wallExterior} castShadow={shadows} glow={glow} />}
       {scene.shell !== null && <Shell3D shell={scene.shell} roof={roof} color={palette.floor} {...(colors.roof === undefined ? {} : { roofColor: tone(colors.roof) })} castShadow={shadows} glow={glow} />}
       {scene.slabs
         .filter((slab) => slab.roomId === highlightRoom)

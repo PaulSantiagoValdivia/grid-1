@@ -52,6 +52,7 @@ import { setPlanTool } from './planTool'
 import { STAIR_TOOLS } from './stairTools'
 import { BUILDING_TOOLS } from './buildingTools'
 import { moveTool } from './moveTool'
+import { shapeOutlineTool } from './outlineTool'
 import { setLevelsTool } from './levelsTool'
 import { linkTool } from './linkTools'
 import { ITEM_TOOLS } from './itemTools'
@@ -123,6 +124,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...BUILDING_TOOLS,
   // CMD-65: buildings, flats or rooms moved by an offset or to a line, after placing a copy of one.
   moveTool,
+  // ARE-92: massing floors' outlines moved, turned and resized on every floor, after a building moved.
+  shapeOutlineTool,
   // LVL-24: the floors' floor-to-floor, stacked as their levels.
   setLevelsTool,
   // LVL-37: typical floors and unit types linked, so a change reaches every copy.

@@ -53,6 +53,7 @@ import { openingParts } from './openingParts'
 import { openingAxis, openingsCutting, runGuests, type AxisPoint } from './openingRun'
 import { statedKind } from './openingKinds'
 import { openingGlazed, wallGlazed } from './partTypes'
+import { massingBlock } from './massingScene'
 
 /** A point in model space: XY is the plan, Z is height. */
 export interface Vec3 {
@@ -480,6 +481,11 @@ export interface Scene3D {
   readonly items?: readonly SceneItem[]
   /** The slab under this floor and the roof over its parts with nothing above (LVL-4), or null. */
   readonly shell: SceneShell | null
+  /**
+   * ARE-92: a massing floor (C17, an outline and no walls) as one solid block from its floor to
+   * its ceiling (`massingBlock`); absent on any other floor.
+   */
+  readonly massing?: SceneSolid
   /** Plan envelope, for framing the camera. */
   readonly bounds: Bounds
   /** Height of the tallest wall. */
@@ -696,6 +702,8 @@ export interface SceneOptions {
    * to be lighter or finer (`ARC_SEGMENTS_RANGE`); left out, as many as the plan is traced with.
    */
   readonly arcSegments?: number
+  /** ARE-92: the massing block, when the caller has worked it out already (`massingBlock`). */
+  readonly massing?: SceneSolid | null
 }
 
 export function buildScene(stated: FloorPlan, options: SceneOptions = {}): Scene3D {
@@ -815,5 +823,7 @@ export function buildScene(stated: FloorPlan, options: SceneOptions = {}): Scene
   const order = new Map(plan.openings.map((o, i) => [o.id, i] as const))
   openings.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
 
-  return { walls, openings, slabs, dividers, stairs, columns, items, shell, bounds: computeBounds(extent), height, issues }
+  const massing = options.massing !== undefined ? options.massing : massingBlock(stated)
+
+  return { walls, openings, slabs, dividers, stairs, columns, items, shell, ...(massing === null ? {} : { massing }), bounds: computeBounds(extent), height, issues }
 }
