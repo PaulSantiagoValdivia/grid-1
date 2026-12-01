@@ -475,7 +475,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/query.ts': [73, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
-  'packages/cli/src/quantities/seats.ts': [4, 'notYet'],
+  // CNT-71: one more, the count of seating sets.
+  'packages/cli/src/quantities/seats.ts': [5, 'notYet'],
   // CNT-27: one more, the CSV's column for the rows in no total.
   // MSG-34: four fewer, the CSV heads name their length unit.
   'packages/cli/src/quantities/schedule.ts': [12, 'notYet'],
@@ -584,7 +585,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
   // CMD-76: three more, what repeatSame decides.
   // CNT-66: eleven more, what the clinical entries' clear zones decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [518, 'developer'],
+  // CNT-71: four more, what seatAtTable decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [522, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

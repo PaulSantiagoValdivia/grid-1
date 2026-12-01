@@ -130,6 +130,7 @@ is not asked whether it was typed in feet.
 | `seatRowSpacing` | limit | 0.9 m | Grid's own size, not a code figure: how far apart `grid_lay_seats` lays seat rows, back to back, when the call gives no spacing (CNT-65) |
 | `seatAisle` | limit | 1.2 m | Grid's own size, not a code figure: how wide each aisle `grid_lay_seats` cuts across the rows is, and the floor it keeps clear between the seats and the walls, when the call gives none (CNT-65) |
 | `seatFrontClear` | limit | 2 m | Grid's own size, not a code figure: how far the first row's front stands from the edge the rows follow, when the call gives no distance (CNT-65) |
+| `seatAtTable` | tolerance | 0.5 m | How far from a table, a desk or a counter a chair or a stool may stand and still be at it, one seating set with it: the seat stands in no clear floor of its own set, and the set keeps its clear floor past its seats (CNT-71) |
 | `useOpenLeaf` | limit | 0.05 m | Grid's own size, not a code figure: what an open door leaf and its stop take of a doorway; the clear width a door leaves is its hole less this (CNT-13) |
 | `useApproachDepth` | limit | 0.3 m | Grid's own size, not a code figure: a fixture within this of a doorway's or a window's hole, across its width, stands in front of it (`item/blocks-doorway`, `item/blocks-window`) |
 | `windowGlassKept` | limit | 1.2 m | Grid's own size, not a code figure: how much of a window's height must stay clear above a fixture in front of it; a fixture higher than the sill leaving less than this blocks it (`item/blocks-window`, CNT-29) |

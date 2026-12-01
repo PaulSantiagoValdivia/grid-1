@@ -974,6 +974,10 @@ export const TOLERANCES = {
     value: 0.9,
     unit: 'm',
     decides:
+      'How far from the footprint of a table, a desk or a counter a chair or a stool may stand and ' +
+      'still be at it, one seating set with it: the seat stands in no clear ' +
+      'floor of its own set, and the set keeps its clear floor past its seats. The same reach makes a ' +
+      'seat at a table a cover in the seats count.',
       'Grid\'s own size, not a code figure. How far apart seat rows are laid, from one row\'s back ' +
       'to the next row\'s back, when the person gives no spacing.',
     basis: own
@@ -994,6 +998,8 @@ export const TOLERANCES = {
     decides:
       'Grid\'s own size, not a code figure. How far the first seat row\'s front stands from the ' +
       'edge the rows follow, when the person gives no distance.',
+  // CNT-71: a chair or a stool at a table, a desk or a counter, one seating set with it.
+  seatAtTable: {
     basis: own
   },
 

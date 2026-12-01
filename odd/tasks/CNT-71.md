@@ -16,8 +16,8 @@ clear floor. `grid_measure what=seats` lists the sets.
   - `seatingSets(entries)` pairs each seat (a `chair` or a `stool`) with the table, desk or
     counter (`table`, `desk`, `counter`) it stands at: on the same floor, its footprint within the
     new tolerance `seatAtTable` (0.5 m, the same reach the seats count already takes for a cover)
-    of the host's, and, for a chair, the host ahead of it (a chair turned away is not at it). The
-    nearest host wins; ties go to the plan's order. Items hung above the cut take no part.
+    of the host's, whichever way the seat is turned (chairs are often drawn unturned, and the
+    cover count reads no turn either). The nearest host wins; ties go to the plan's order. Items hung above the cut take no part.
   - `setClearanceZones(host, seatFootprints, zonesOf)` gives the host's clear floor moved out past
     its seats: on each side where it keeps clear floor, the seats that stand in that side's zone
     (and a counter's own drawn `stools`) set how far out the zone starts. A curved host keeps its
@@ -41,7 +41,7 @@ clear floor. `grid_measure what=seats` lists the sets.
 - `geometry/__tests__/seatingSets.test.ts`: bar stools in a bar's 1.20 m front clear floor, a
   chair at a desk in its clear floor and chairs tucked under a dining table are not named; a wall
   inside the set's outer clear floor (past the stools) is; a stool in another counter's clear
-  floor and a chair turned away from a table are still named; two chairs of one set in each other
+  floor and a chair beyond the reach in a desk's clear floor are still named; two chairs of one set in each other
   are still named. These fail before the change.
 - The seats answer test lists the sets.
 - vitest on the touched folders, `ownWords`, `tolerances` and the contract test; type check,
