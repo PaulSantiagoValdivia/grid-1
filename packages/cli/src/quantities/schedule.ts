@@ -14,6 +14,7 @@ import { flatOfRoom, planFlatTypes, planFlats } from '@ongrid/floorplan/geometry
 import { HEIGHT_RULE, roomHeight } from './measure'
 import { valueWords, type DoorAcross, type Value } from './query'
 import { joinStates, type AreaState, type NumberState } from './state'
+import { FRONTAGE_RULE, roomFrontage } from './roomFrontage'
 import { roomCalled, sideNames, surveyPlan, type Survey } from './survey'
 import { csv, csvLengths, csvLengthUnit, sqFt } from './units'
 import type { Display } from '@ongrid/floorplan/types/units'
@@ -126,6 +127,19 @@ export interface RoomScheduleRow {
    * shaft, a void, outdoor space): why, as grid_areas counts it. The rows without it add up to the totals.
    */
   readonly notCounted?: RoomNotCounted
+  /**
+   * ARE-111, only when asked: the length of the room's outline against each neighbouring room and
+   * against the outside (`to` null, `name` "outside"), longest first.
+   */
+  readonly frontage?: readonly RoomScheduleFrontage[]
+}
+
+/** One neighbour in a room's frontage (ARE-111): a room, or the outside when `to` is null. */
+export interface RoomScheduleFrontage {
+  readonly to: string | null
+  readonly name: string
+  /** In metres. */
+  readonly length: number
 }
 
 /** A zone of a room in the room schedule (CNT-8). */
@@ -227,7 +241,7 @@ function floorOrder(facts: PlanFacts, floors: readonly string[] | undefined): Fl
     .sort((a, b) => a.level - b.level || compareIds(a.id, b.id))
 }
 
-export function roomSchedule(survey: Survey, options: { floors?: readonly string[] } = {}): RoomSchedule {
+export function roomSchedule(survey: Survey, options: { floors?: readonly string[]; frontage?: boolean } = {}): RoomSchedule {
   const order = floorOrder(survey.facts, options.floors)
   const areas = planAreas(survey, { floors: order.map((f) => f.id) })
   const numbered = roomNumbers(survey.plan, order.map((f) => f.id))
@@ -277,6 +291,7 @@ export function roomSchedule(survey: Survey, options: { floors?: readonly string
         ...(listsTenures ? { tenure: own.get(id)?.tenure ?? null } : {}),
         ...(zones.length === 0 ? {} : { zones }),
         ...(why === null ? {} : { notCounted: { why, ...(room.countedWith === undefined ? {} : { with: room.countedWith }) } }),
+        ...(options.frontage === true ? { frontage: frontageOf(survey, room.id) } : {}),
       })
     }
     floors.push({ floor: floor.id, floorName: floor.name ?? floor.id, rooms: counted.length, area: figures.net, state: figures.states.net })
@@ -285,8 +300,15 @@ export function roomSchedule(survey: Survey, options: { floors?: readonly string
     rows,
     floors,
     total: { floor: null, floorName: null, rooms: rows.filter((row) => row.notCounted === undefined).length, area: areas.net, state: areas.states.net },
-    rules: [ROOM_SCHEDULE_RULE, AREA_RULES.net, HEIGHT_RULE],
+    rules: [ROOM_SCHEDULE_RULE, AREA_RULES.net, HEIGHT_RULE, ...(options.frontage === true ? [FRONTAGE_RULE] : [])],
   }
+}
+
+/** ARE-111: a room's frontage with its neighbours' names; the outside is named `outside`. */
+function frontageOf(survey: Survey, id: string): RoomScheduleFrontage[] {
+  const room = survey.byId.get(id)
+  if (room === undefined) return []
+  return roomFrontage(survey, room).map(({ to, length }) => ({ to, name: to === null ? 'outside' : roomCalled(survey.byId.get(to)!.facts), length }))
 }
 
 const TYPE_ORDER = { door: 0, opening: 1, window: 2 } as const
@@ -613,6 +635,8 @@ export function roomScheduleCsv(schedule: RoomSchedule, display?: Pick<Display, 
   const left = schedule.rows.some((r) => r.notCounted !== undefined)
   // CMD-77: where a room states its number, `number` holds the stated numbers alone and Grid's running count has a column of its own.
   const stated = schedule.rows.some((r) => r.roomNumber !== null)
+  // ARE-111: a frontage column only when it was asked for.
+  const frontage = schedule.rows.some((r) => r.frontage !== undefined)
   const rows: Cell[][] = schedule.rows.map((r, i) => {
     const n = i + 1
     const area = numberCell(name, n, 'area', r.area, r.state === 'not-looked-at')
@@ -624,14 +648,15 @@ export function roomScheduleCsv(schedule: RoomSchedule, display?: Pick<Display, 
       ...(types ? [r.roomType ?? null] : []),
       ...(tenures ? [r.tenure ?? null] : []),
       ...(left ? [r.notCounted?.why ?? null] : []),
+      ...(frontage ? [(r.frontage ?? []).map((f) => `${f.name} ${Math.round(csvLengths(display, [f.length])[0]! * 1000) / 1000}`).join('; ')] : []),
       ...factCells(r.properties, columns),
     ]
   })
   const totals = [...schedule.floors, schedule.total].map((t): Cell[] => {
     const area = numberCell(name, rows.length + 1, 'total area', t.area, false)!
-    return [null, ...(stated ? [null] : []), '', t.floor === null ? 'Total, all floors' : `Total, ${t.floorName}`, null, area, sqFt(area), null, t.floorName ?? 'all', t.state.state, ...(flats ? [null] : []), ...(types ? [null] : []), ...(tenures ? [null] : []), ...(left ? [null] : []), ...columns.map(() => null)]
+    return [null, ...(stated ? [null] : []), '', t.floor === null ? 'Total, all floors' : `Total, ${t.floorName}`, null, area, sqFt(area), null, t.floorName ?? 'all', t.state.state, ...(flats ? [null] : []), ...(types ? [null] : []), ...(tenures ? [null] : []), ...(left ? [null] : []), ...(frontage ? [null] : []), ...columns.map(() => null)]
   })
-  return csv(['number', ...(stated ? ['count'] : []), 'room id', 'name', 'use', 'area m2', 'area sq ft', `height ${csvLengthUnit(display)}`, 'floor', 'state', ...(flats ? ['flat'] : []), ...(types ? ['room type'] : []), ...(tenures ? ['tenure'] : []), ...(left ? ['not in totals'] : []), ...columns], [...rows, ...totals])
+  return csv(['number', ...(stated ? ['count'] : []), 'room id', 'name', 'use', 'area m2', 'area sq ft', `height ${csvLengthUnit(display)}`, 'floor', 'state', ...(flats ? ['flat'] : []), ...(types ? ['room type'] : []), ...(tenures ? ['tenure'] : []), ...(left ? ['not in totals'] : []), ...(frontage ? [`frontage ${csvLengthUnit(display)}`] : []), ...columns], [...rows, ...totals])
 }
 
 /** The opening schedule as CSV: one row per opening, each listed once. */

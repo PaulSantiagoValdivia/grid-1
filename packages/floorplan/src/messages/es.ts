@@ -2430,6 +2430,9 @@ export const es: Messages = {
   // CNT-57: a room's room type and tenure in the room schedule.
   'tool.schedule.room.type': ", tipo de estancia {type}",
   'tool.schedule.room.tenure': ", régimen {tenure}",
+  // ARE-111: a room's frontage in the room schedule.
+  'tool.schedule.room.frontage': "; frente: {parts}",
+  'tool.schedule.room.frontage.none': "ninguna: no se dibuja el contorno de la estancia",
   'tool.schedule.room.countedWith': "; en ningún total: contada una sola vez con {room} en {floor}",
   'tool.schedule.room.inNoTotal': "; en ningún total: {why}",
   'tool.schedule.notCounted.zone': "zona de una estancia, contada con la estancia",

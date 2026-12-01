@@ -30,7 +30,7 @@ import { keptFor } from '@ongrid/floorplan/geometry/kept'
 import { ALONG_WALL_SINE, planFacts, type OpeningFacts, type PlanFacts, type RoomFacts } from '../describe/facts'
 
 /** How far a side of the outline may be from a wall's face and still lie on it, in metres. */
-const ON_FACE_M = 0.02
+export const ON_FACE_M = 0.02
 
 /** One side of a room's inside outline. */
 export interface RoomEdge {

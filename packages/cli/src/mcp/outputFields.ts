@@ -212,6 +212,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   from: `The place or value it starts from: text, or a figure in the unit its tool names (a count, metres or a position in the list).`,
   fromText: 'True when the types come from units the plan states (placed or repeated), false when Grid found them by comparing rooms.',
   front: 'A fixture\'s front set out from the wall face behind it: the wall\'s id, the distance in metres and the gap in metres between its back and that face; null when no wall stands behind it.',
+  frontage: LIST('a room\'s neighbours along its outline, each a room (to its id, name its name) or the outside (to null, name outside) with the length of the outline against it in metres, longest first'),
   gable: `The gable's height. ${M}`,
   givenUp: 'What was given up, with why.',
   glazed: 'True when it has glass.',
