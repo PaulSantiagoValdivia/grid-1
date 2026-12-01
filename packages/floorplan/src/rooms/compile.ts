@@ -90,6 +90,9 @@
  *                for a wall running north-south): `height` at its start, `heightEnd` at its end
  *                top <level> [to <level>]  the same as levels in the floors' datum, less the floor's
  *                stated elevation (or 0 at level 0; refused when it is not known)
+ *       WRT-97, on either: face [<room>]  the wall placed by its face toward that room (an outside
+ *                wall's own room; between two, the one named first unless one is named): written by
+ *                that face (`face`), so a thickness changed later grows away from the room
  *   wall <room> <side> curve radius <r> [inward] [<t>] [kind] [height <h>]   the room's one straight
  *       side facing that way bowed out (or in) to an arc of that radius (WRT-78)
  *   door|window|opening <id> ["<name>"] between <room> and <room>, <place>, <w> wide [...]
@@ -203,6 +206,9 @@
  *   raw bay { ... }   raw ramp { ... }                  the plan's bays and ramps (CNT-46): `parking.ts`
  *   bay in <room> <side>, [<m> from <end>,] <w> wide, <d> deep, curved | canted [<deg>] [, windows <n> [<w> wide]]
  *                                                      a bay window on the room's side (WRT-88): `bayWindows.ts`
+ *   taped <room> <side> <length> [within <m>] [id <id>]
+ *   taped <room> <corner> to <corner> <length> [within <m>] [id <id>]   raw taped { ... }
+ *                                                      lengths taped on site, kept as checks (WRT-97): `taped.ts`
  *
  * An opening pattern (LVL-8) is not rooms text, in a unit or out of one: a `pattern` line is
  * refused with where a pattern goes instead (`patternLine`). It lives in the plan file's
@@ -214,7 +220,7 @@
  *
  * Pure: text in, a plan and a report out. Nothing here reads or writes a file.
  */
-import { BUILDING_TYPES, DEFAULT_FLOOR_ID, DOOR_KINDS, OPENING_KINDS, OUTDOOR_KINDS, ROOM_TENURES, ROOM_USES, WALL_DEFAULTS, WINDOW_KINDS, WallKindSchema, readBuilding, readUse, type BuildingType, type FloorPlan, type Opening, type OpeningKind, type Room, type OutdoorKind, type RoomTenure, type RoomUse, type Wall, type WallKind, factKey, safeParseFloorPlan } from '../types/floorplan'
+import { BUILDING_TYPES, DEFAULT_FLOOR_ID, DOOR_KINDS, OPENING_KINDS, OUTDOOR_KINDS, ROOM_TENURES, ROOM_USES, WALL_DEFAULTS, WINDOW_KINDS, WallKindSchema, faceFromCentre, readBuilding, readUse, type BuildingType, type FloorPlan, type Opening, type OpeningKind, type Room, type OutdoorKind, type RoomTenure, type RoomUse, type Wall, type WallFace, type WallKind, factKey, safeParseFloorPlan } from '../types/floorplan'
 import { doorKindOf, kindFits, sweepsFloor } from '../geometry/openingKinds'
 import { hingeSeenFrom } from '../geometry/handing'
 import { indexPlan } from '../geometry/plan'
@@ -243,6 +249,7 @@ import { ITEM_LINE_WORDS, ItemLines, RAW_ITEM_KINDS } from './items'
 import { readRowLine, ROW_LINE_WORDS } from './rows'
 import { foldRowGuesses, ROOM_ROW_LINE_WORDS, roomRowLines, roomRowOfWords } from './roomRows'
 import { NOTE_LINE_WORDS, NoteLines } from './notes'
+import { TAPED_LINE_WORDS, TapedLines } from './taped'
 import { BASE_LINE_WORDS, BaseLine, restOnBase, type BasePlan } from './base'
 import { edgeWords, mirroredSide, OPEN_SIDES, outdoorWordKind, outsideEdge, type EdgeWord } from './edges'
 import { countedLabel, hasLevelMark, withLevel } from './levels'
@@ -265,7 +272,7 @@ type WrittenWall = Omit<Wall, 'height' | 'unstated'> & { height?: number }
 export const RAW_FLOOR_KEYS: readonly string[] = ['roof', 'parapet', 'outline', 'homes', 'parking']
 
 /** WRT-68: the kinds a `raw` line takes, written after it in small letters. */
-const RAW_KINDS: readonly string[] = ['wall', 'room', 'opening', 'floor', 'stair', ...RAW_ITEM_KINDS, 'bay', 'ramp', 'note', 'sketch', 'column', 'grid']
+const RAW_KINDS: readonly string[] = ['wall', 'room', 'opening', 'floor', 'stair', ...RAW_ITEM_KINDS, 'bay', 'ramp', 'note', 'sketch', 'column', 'grid', 'taped']
 
 /**
  * WRT-48: where a part a `raw` line cannot hold goes instead, by the word written after `raw`:
@@ -334,7 +341,7 @@ type Box = readonly [number, number, number, number]
 
 const KINDS: readonly WallKind[] = WallKindSchema.options
 /** WRT-89: the words a wall line knows besides a kind and a thickness, so a word after 'retaining' that is none of them names a room. */
-const WALL_SAY_WORDS: ReadonlySet<string> = new Set(['virtual', 'railing', 'height', 'top', 'to', 'id', 'reversed', 'retaining'])
+const WALL_SAY_WORDS: ReadonlySet<string> = new Set(['virtual', 'railing', 'height', 'top', 'to', 'id', 'reversed', 'retaining', 'face'])
 const USES: readonly string[] = ROOM_USES
 const TENURES: readonly string[] = ROOM_TENURES
 const BUILDINGS: readonly string[] = BUILDING_TYPES
@@ -622,6 +629,8 @@ interface WallSay {
   heightTo?: number
   /** WRT-89: the wall holds earth back: on the side of the room named, or, with none, `true`. */
   retaining?: string | true
+  /** WRT-97: the wall is placed by its face toward the room named (the line's first room with none, `true`). */
+  face?: string | true
   line: number
 }
 
@@ -999,6 +1008,8 @@ interface RawWall {
   heightTo?: number
   /** WRT-89: the way toward the earth it holds back, across it. */
   earth?: P
+  /** WRT-97: the way toward the face it is placed by, across it. */
+  faced?: P
   wantId: string | null
   reversed: boolean
   rooms: RoomDraft[]
@@ -1025,6 +1036,7 @@ interface DerivedWall {
   railing?: boolean
   heightTo?: number
   earth?: P
+  faced?: P
   base: P
   a: P
   b: P
@@ -1159,6 +1171,10 @@ class Compiler {
   private readonly itemLines = new ItemLines()
   /** SHT-22: writing on the drawing and the sketch, from their own lines and `raw note|sketch`. */
   private readonly noteLines = new NoteLines()
+  /** WRT-97: the lengths taped on site, from their own lines and `raw taped`. */
+  private readonly tapedLines = new TapedLines()
+  /** WRT-97: the walls written by a face, by their record, set once every step has read their centre lines. */
+  private readonly byFace = new WeakMap<WrittenWall, WallFace>()
   /** WRT-75: the base plan a fit-out names (`base.ts`). */
   readonly baseLine = new BaseLine()
   /** WRT-88: the clear runs of each floor's walls, by floor and wall, for its bay windows (`bayFit`). */
@@ -1220,6 +1236,8 @@ class Compiler {
         else if (kind === 'note' || kind === 'sketch') this.noteLines.raw(kind, rest, at)
         else if (kind === 'column') this.columnLines.raw(rest, at)
         else if (kind === 'grid') this.gridLines.raw(rest, at)
+        // WRT-97: a length taped on site, as the plan file holds it.
+        else if (kind === 'taped') this.tapedLines.raw(rest, at)
         else this.rawKind(kind, at)
         continue
       }
@@ -1512,6 +1530,8 @@ class Compiler {
     if (ROW_LINE_WORDS.includes(kw)) return readRowLine(this.itemLines, t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
     // SHT-22: writing on the drawing and the sketch (`notes.ts`), on the floor of the block it is under.
     if (NOTE_LINE_WORDS.includes(kw)) return this.noteLines.read(quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
+    // WRT-97: a length taped on site (`taped.ts`), set on the rooms once they are drawn.
+    if (TAPED_LINE_WORDS.includes(kw)) return this.tapedLines.read(t, at, this.plain, this.cur?.id ?? null)
     // WRT-75: the base plan a fit-out is written on (`base.ts`).
     if (BASE_LINE_WORDS.includes(kw)) return this.baseLine.read(this.lines[at - 1] ?? '', at)
     // WRT-88: a bay window on a room's side (`bayWindows.ts`); a parking bay line never has 'in' after 'bay'.
@@ -2760,6 +2780,15 @@ class Compiler {
           say.retaining = next
           i++
         }
+      } else if (w === 'face') {
+        // WRT-97: 'face [<room>]', the wall placed by its face toward that room.
+        say.face = true
+        i++
+        const next = words[i]
+        if (next !== undefined && !WALL_SAY_WORDS.has(next) && !KINDS.includes(next as WallKind) && !isNumberWord(next)) {
+          say.face = next
+          i++
+        }
       } else if (w === 'id' && i + 1 < words.length) {
         say.id = words[i + 1]!
         i += 2
@@ -2775,6 +2804,7 @@ class Compiler {
       }
     }
     if (say.retaining !== undefined && (say.kind === 'virtual' || say.railing === true)) this.stop('rooms/syntax', at, english(said('rooms.wall.retainingOpen', { line: at })))
+    if (say.face !== undefined && say.kind === 'virtual') this.stop('rooms/syntax', at, english(said('rooms.wall.faceOpen', { line: at })))
     return say
   }
 
@@ -2942,6 +2972,9 @@ class Compiler {
       // 'wall between a and b east': the wall on a's east side, where a and b share more than one.
       const side = t[5] !== undefined && Object.hasOwn(COMPASS, t[5]) ? t[5] : null
       const say = this.wallSay(t.slice(side === null ? 5 : 6), at)
+      // WRT-97: a bare 'face' is the face toward the room named first.
+      if (say.face === true) say.face = t[2]!
+      if (say.face !== undefined && say.face !== t[2] && say.face !== t[4]) this.stop('rooms/syntax', at, english(said('rooms.wall.faceRoom', { line: at, room: say.face, a: t[2]!, b: t[4]! })))
       if (side !== null) fl.betweenSide.set(`${pairKey(t[2]!, t[4]!)}\u0000${t[2]}\u0000${side}`, say)
       else fl.between.set(pairKey(t[2]!, t[4]!), say)
       if (say.kind === 'virtual') fl.open.add(pairKey(t[2]!, t[4]!))
@@ -2949,7 +2982,10 @@ class Compiler {
     } else if (t.length >= 4 && Object.hasOwn(DIRS, t[2]!) && t[3] === 'curve') {
       this.curveSide(fl, t, at)
     } else if (t.length >= 3 && Object.hasOwn(COMPASS, t[2]!)) {
-      fl.extover.push({ room: t[1]!, side: t[2]!, say: this.wallSay(t.slice(3), at) })
+      const say = this.wallSay(t.slice(3), at)
+      // WRT-97: an outside wall is placed by its face toward its own room.
+      if (say.face !== undefined && say.face !== true && say.face !== t[1]) this.stop('rooms/syntax', at, english(said('rooms.wall.faceOwn', { line: at, own: t[1]! })))
+      fl.extover.push({ room: t[1]!, side: t[2]!, say })
     } else {
       this.stop(
         'rooms/syntax',
@@ -4146,6 +4182,8 @@ class Compiler {
           ...(spec !== undefined && spec.height !== null ? { stated: true } : {}),
           ...(spec?.heightTo !== undefined && !virtual ? { heightTo: spec.heightTo } : {}),
           ...(spec !== undefined && !virtual && spec.retaining !== undefined ? { earth: this.earthBetween(spec, A, B, e.n)! } : {}),
+          // WRT-97: toward the room it is placed by the face of: A lies against the side's inward way.
+          ...(spec?.face !== undefined && spec.face !== true && !virtual ? { faced: spec.face === A.id ? mul(e.n, -1) : e.n } : {}),
           wantId: spec?.id ?? null,
           reversed: spec?.reversed ?? false,
           rooms: [A, B],
@@ -4194,6 +4232,8 @@ class Compiler {
           // WRT-89: a sloping top, and the earth outside an outside wall holding it back.
           ...(say?.heightTo !== undefined && !side.virtual ? { heightTo: say.heightTo } : {}),
           ...(say?.retaining !== undefined && !side.virtual ? { earth: e.n } : {}),
+          // WRT-97: an outside wall placed by its face is placed by the room's own.
+          ...(say?.face !== undefined && !side.virtual ? { faced: mul(e.n, -1) } : {}),
           wantId: say?.id ?? null,
           reversed: say?.reversed ?? false,
           rooms: [A],
@@ -4553,10 +4593,12 @@ class Compiler {
         if (cur !== null && ((joins && sameName && !this.split) || named)) {
           cur.hi = Math.max(cur.hi, r.hi!)
           cur.raws.push(r)
+          // WRT-97: a wall one of whose stretches a line places by its face is placed by that face.
+          if (cur.faced === undefined && r.faced !== undefined) cur.faced = r.faced
           curId = curId ?? r.wantId
         } else {
           curId = r.wantId
-          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), ...(r.heightTo !== undefined ? { heightTo: r.heightTo } : {}), ...(r.earth !== undefined ? { earth: r.earth } : {}), base: rs[0]!.a } as DerivedWall
+          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), ...(r.heightTo !== undefined ? { heightTo: r.heightTo } : {}), ...(r.earth !== undefined ? { earth: r.earth } : {}), ...(r.faced !== undefined ? { faced: r.faced } : {}), base: rs[0]!.a } as DerivedWall
           walls.push(cur)
         }
       }
@@ -4689,6 +4731,8 @@ class Compiler {
         ...(this.explicitFloors ? { floor: fl.id } : {}),
         ...Compiler.wallTop(w, fix),
       }
+      // WRT-97: the face it is placed by, written once every step has read its centre line (`writtenByFace`).
+      if (w.faced !== undefined && !w.virtual) this.byFace.set(json, cross(sub(w.end, w.start), w.faced) > 0 ? 'left' : 'right')
       w.json = json
     }
     return walls
@@ -5806,6 +5850,7 @@ class Compiler {
     this.emitItems(plan)
     this.emitParking(plan)
     this.emitNotes(plan)
+    this.emitTaped(plan)
     if (this.problems.length > 0) return null
     this.askSizes(plan)
     const wallIds = new Set(plan.walls.map((w) => w.id))
@@ -5823,6 +5868,7 @@ class Compiler {
       }
     }
     this.rawFacts(plan)
+    this.writtenByFace(plan)
     return plan
   }
 
@@ -5981,6 +6027,29 @@ class Compiler {
     this.guesses.push(...made.guesses)
     if (made.annotations !== undefined) plan.annotations = made.annotations
     if (made.sketch !== undefined) plan.sketch = made.sketch
+  }
+
+  /** WRT-97: the taped lines into the plan's `taped`, set on the rooms as drawn. */
+  private emitTaped(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }): void {
+    if (!this.tapedLines.written) return
+    const made = this.tapedLines.finish(this.problems.length > 0 ? null : safeParseFloorPlan(plan))
+    this.problems.push(...made.problems)
+    this.guesses.push(...made.guesses)
+    if (made.taped !== undefined) plan.taped = made.taped
+  }
+
+  /**
+   * WRT-97: each wall a line places by its face written by that face: its ends moved half its
+   * thickness onto it, and `face` saying which, as a survey's file states it (C1, reopened by
+   * HND-11). Done last, so every step before reads the centre lines; the reading moves them back.
+   */
+  private writtenByFace(plan: { walls: WrittenWall[] }): void {
+    plan.walls = plan.walls.map((wall) => {
+      const face = this.byFace.get(wall)
+      if (face === undefined) return wall
+      const [start, end] = faceFromCentre(wall.start, wall.end, face, wall.thickness, wall.arc)
+      return { ...wall, start: [this.fix(start[0]), this.fix(start[1])], end: [this.fix(end[0]), this.fix(end[1])], face }
+    })
   }
 
   /**
