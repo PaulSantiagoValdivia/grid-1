@@ -317,7 +317,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-29: one more, the brise-soleil line in the roofs example.
   // WRT-94: twelve more, the topic of homes on several floors.
   // WRT-95: fourteen more, the topic of units inside units.
-  'packages/cli/src/mcp/roomsGrammar.ts': [164, 'tools'],
+  // WRT-96: four more, the topic of rows of rooms.
+  'packages/cli/src/mcp/roomsGrammar.ts': [168, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
@@ -345,6 +346,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
+  // WRT-96: grid_respace_row, its description, arguments and refusals.
+  'packages/cli/src/mcp/roomRowTool.ts': [15, 'tools'],
   // CNT-45: the item tools' help and refusals. CNT-47: twelve more, the row and side-clearance arguments. CNT-48: two more, a typical room's usual fixtures.
   // CNT-52: one more, the facts argument's help.
   // CNT-55: one more, the elevation argument's help.

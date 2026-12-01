@@ -423,6 +423,21 @@ the ids it had.
   corridor) and that runs past an end of that room is said once, first among the warnings and
   first among the problems when the text is refused, with how much narrower each unit makes it
   end with the room (`rooms/row-overrun`); so is a room of a fixed length placed beside a row.
+- A row of single rooms needs no unit (WRT-96, [Rows of rooms](#rows-of-rooms)):
+  `rooms cub 20 "Cubicle {n}" - * x 3 north of corridor fill corridor door to corridor 0.9 wide`
+  writes twenty cubicles, `cub-1` to `cub-20`, each as wide as the corridor's length and the 19
+  walls between them leave, each with its door `cub-<k>-door` to the corridor. Written `2.6 x 3`
+  in place of `* x 3 ... fill corridor`, each is 2.6 m wide and the row as long as that makes it;
+  a row that then runs past the corridor is said as `rooms/row-overrun` is for a repeat. The answer
+  says each row's count, its rooms' inside width and depth and its length. Raising the row to 26
+  is one word on its line, or `grid_respace_row row=cub count=26`, which answers with the width
+  each room gets, the row's length before and after, and what the new count breaks: each line
+  naming a room the row no longer has, rooms narrower than before, a row longer than its corridor
+  and every problem of the text, which is then refused. `keep=width` keeps each room as wide (the
+  row grows), `keep=length` keeps the row as long (each room narrows); `dry_run` measures and
+  writes nothing. The rooms keep their ids, so a row that grows keeps every room it had. The text
+  the plan was written from is kept with it, so the read-back gives the line again; a plan
+  changed room by room since is read back room by room.
 - A wing not square to the drawing is a unit written square and turned (WRT-92): `place wing as
   a at 0,0 turn 30 [clockwise] [about x,y]` places the unit as the line says and then turns it,
   about the point written, else the point `at` names, else the south-west corner of the box round
@@ -850,7 +865,7 @@ columns pier ring 8 radius 4.5 round 0.4
 
 ### Repeats
 
-unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of rooms this way, never line by line or by a script.
+unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of units this way, and a row of single rooms as one rooms line (Rows of rooms); never line by line or by a script.
 
 ```rooms
 unit cell w=3.0
@@ -861,6 +876,17 @@ end
 repeat cell 4 east as 101 at 0,0
 room corridor "Corridor" corridor * x 1.5 north of 101 until 104
 repeat cell 4 east as 105 north of corridor mirror north-south
+```
+
+### Rows of rooms
+
+rooms <id> <n> "<name>" <use|-> <width> x <depth> <where> [runs <north|east|south|west>] [fill <length> | fill <room>] [open to <room>] [door to <room> <w> wide ...] writes n rooms side by side, <id>-1 to <id>-<n>, {n} in the name their number (a name without it takes the number after it): the first where <where> says, each next one beside the one before, the way runs says (left out: east for a row placed north or south of a room or at x,y, north for one placed east or west of a room; a row running west or south starts at that room's far end). * for the size along the row with fill <length> works each room's width out so the rooms and the walls between them are that long; fill <room> makes the row as long as that room. open to <room> opens each room to it with no wall; door to <room> and a door line's words give each room its door, <id>-<k>-door, centred unless placed, the row's id in them naming each room (opens into <id>). Every other word of a room line holds for each room, and the row's id names the whole row (north of <id>). grid_respace_row gives a row a new count and answers with the width each room gets and what it breaks. Write cubicles, bedrooms along a hall or classrooms this way, never one line a room.
+
+```rooms
+walls outside 0.3 inside 0.1 height 2.7
+room corridor "Corridor" corridor 40 x 2 at 0,0
+rooms cub 14 "Cubicle {n}" - * x 3 north of corridor fill corridor door to corridor 1.2 wide
+rooms bed 10 "Bedroom {n}" bedroom 3.4 x 3.6 south of corridor runs west door to corridor 0.9 wide, 0.2 from east, opens into bed
 ```
 
 ### Homes on several floors
