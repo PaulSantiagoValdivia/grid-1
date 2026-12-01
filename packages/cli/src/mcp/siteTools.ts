@@ -282,8 +282,8 @@ export const changeSiteTool: GridTool = {
     // VEW-91: a pond's or lake's levels, slope and shelf. ARE-90: any thing's level.
     level: number('Water: its normal water level. Any other thing: its level (paving, a deck, a lawn or a path flat at it, a pool\'s edge). From the ground floor\'s floor level.', [-1.2], -LARGEST, LARGEST),
     // ARE-90: steps and ramps between two levels, a retaining wall's sides, a pool's depth.
-    from_level: number('Steps, or a path as a ramp: the level at its first point, with to_level.', [-0.6], -LARGEST, LARGEST),
-    to_level: number('Steps, or a path as a ramp: the level at its last point, with from_level.', [0], -LARGEST, LARGEST),
+    from_level: number('Steps, or a ramp: the level at its first point, with to_level.', [-0.6], -LARGEST, LARGEST),
+    to_level: number('Steps, or a ramp: the level at its last point, with from_level.', [0], -LARGEST, LARGEST),
     risers: number('Steps: how many risers, when the person says; else worked out as a stair\'s are.', [4], 1, 1000, false),
     left_level: number('A retaining wall: the ground on its left, walking from its first point, with right_level.', [0.4], -LARGEST, LARGEST),
     right_level: number('A retaining wall: the ground on its right, with left_level.', [-0.6], -LARGEST, LARGEST),
