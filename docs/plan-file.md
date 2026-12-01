@@ -2168,6 +2168,21 @@ Taped against drawn (4; 1 differs): each length taped on site, set against the d
 | `room/taped-differs` | A length taped and the same length drawn are further apart than its tolerance: both figures, and by how much the drawing is longer or shorter |
 | `plan/taped-not-measured` | A taped length that names a room or a wall the plan does not have, a wall that is not one of the room's, two walls that make no corner of it, or a room that cannot be drawn |
 
+Rooms text writes them by the room's sides and corners, not the walls' ids (WRT-97,
+[rooms-first.md](rooms-first.md#survey)): `taped kitchen north 4.215` is the kitchen's side
+facing north, `taped kitchen sw to ne 5.12 within 0.01 id d1` the diagonal between two of its
+corners, a corner `ne`, `nw`, `se` or `sw`, or its two sides with a slash (`north.2/east`); the
+words are set on the plan as drawn and the record keeps the walls' ids. `raw taped {...}` writes
+the record as it is. `grid_record_taped` records them, by the same words, in a plan already
+written, and takes them off by id or by place (`#2`). The read-back (`grid describe --as rooms`,
+`grid_describe as=rooms`) writes each again as its words, or raw when the words would not give
+back the very record.
+
+A wall the tape placed by its face says so on its wall line in rooms text, `face [<room>]`:
+`wall kitchen north face` is written by the kitchen's face of that wall, `wall between kitchen
+and hall face hall` by the hall's, so the file holds that face (`face`) and a thickness changed
+later grows away from the room.
+
 ## A trace image under the plan
 
 A scan, a photo, a sketch or a page of a PDF can be traced over (HND-10, C31). The plan names it
