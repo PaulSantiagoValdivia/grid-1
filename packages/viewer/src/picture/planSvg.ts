@@ -21,6 +21,7 @@ import {
   limit,
   marksExtent,
   floorAbove,
+  flowKindOf,
   isPointKind,
   openingSymbol,
   planAreaFigures,
@@ -592,7 +593,9 @@ export function planPicture(plan: FloorPlan, options: PictureOptions = {}): Pict
   const numbered = numberedNotes(on('notes') ? drawing.notes : drawing.notes.filter((note) => note.kind !== 'note'))
   // CNT-52: so does a drawing with points or tags with words: a point's symbol, a tag's number in the key.
   const keyedItems = drawing.items.some((item) => isPointKind(item.kind)) || numbered.some((note) => note.kind === 'tag')
-  const keyed = show.key === true || (show.key !== false && (keyedItems || painted.length > 0 || drawing.notes.some((note) => note.kind === 'key') || drawing.walls.some((wall) => wall.phase !== undefined) || shownUses.length > 0 || shownFinishes.length > 0 || shownMaterials.length > 0))
+  // CMD-99: and a drawing that shows a named flow, keyed by its kind.
+  const flows = on('sketch') && drawing.sketch.some((item) => flowKindOf(item.category) !== null)
+  const keyed = show.key === true || (show.key !== false && (keyedItems || flows || painted.length > 0 || drawing.notes.some((note) => note.kind === 'key') || drawing.walls.some((wall) => wall.phase !== undefined) || shownUses.length > 0 || shownFinishes.length > 0 || shownMaterials.length > 0))
   const marked = on('warnings') && faults.length > 0
   const tags = keyed ? tagKeyEntries(numbered, words) : []
   const entries = keyed ? keyEntries(drawing, look.colors, { swings: on('swings'), sketch: on('sketch'), uses: shownUses, marks: marked, above: (above?.lines.length ?? 0) > 0, painted, phases: look.phases, walls: look.walls.fill, useFills: look.tints.uses, finishes: shownFinishes, materials: shownMaterials, tags }, words) : []

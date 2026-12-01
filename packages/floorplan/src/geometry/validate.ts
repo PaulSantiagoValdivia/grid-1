@@ -67,6 +67,7 @@ import { buildingIssues } from './buildings'
 import { typeIssues } from './partTypes'
 import { columnIssues } from './columns'
 import { columnClashIssues } from './columnClash'
+import { flowIssues } from './flows'
 import { parkingIssues } from './parking'
 import { moduleIssues } from './modules'
 import { bayPlaceIssues } from './bayChecks'
@@ -1518,6 +1519,8 @@ function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions):
   issues.push(...columnIssues(plan))
   // CNT-21: a column standing in another column or in an item.
   issues.push(...columnClashIssues(plan, broken))
+  // CMD-99: a door flows of different kinds pass through.
+  issues.push(...flowIssues(plan, index))
   issues.push(...gridIssues(plan))
   // CNT-19 (C29): the parking bays' own faults, and what is worth a look on them. The ramps' are
   // said with the stairs': a ramp is laid out from the floors' levels, which read this check

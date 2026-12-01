@@ -1047,6 +1047,18 @@ export const TOLERANCES = {
     basis: own
   },
 
+  // CMD-99: a named flow passing through a door.
+  flowAtDoor: {
+    kind: 'tolerance',
+    value: 0.05,
+    unit: 'm',
+    decides:
+      'How close a named flow\'s line must come to a door\'s or a doorless opening\'s width, on ' +
+      'its wall\'s axis, to pass through it: the doors flows of different kinds share are named ' +
+      '(`plan/flows-share-door`).',
+    basis: own
+  },
+
   // ── Use indicators round the fixtures (CNT-13) ────────────────────────────────────────────
   // Measured on the plan, never a rule: each answer says what it measured and the width it set
   // it against, the person's own or one of these, named as Grid's own indicator.

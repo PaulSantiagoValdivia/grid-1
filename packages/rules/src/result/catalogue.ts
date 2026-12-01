@@ -568,6 +568,9 @@ export const CODES = {
   'plan/ramp-unknown-point': {},
   'plan/ramp-level-only-floor': {},
   'plan/ramp-slope-differs': {},
+  // --- Named flows between rooms (CMD-99) ---------------------------------------------------
+  // A door that flows of different kinds pass through, worth a look. The found is the check's own sentence.
+  'plan/flows-share-door': {},
   // --- Volumetric modules (LVL-33) -------------------------------------------------------------
   // A module's own faults leave it out of every view, count and export; two that overlap and two
   // closer than their joint are worth a look and kept. The found is the check's own sentence.

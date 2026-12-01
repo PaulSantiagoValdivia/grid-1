@@ -186,6 +186,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/edit/items.ts': [27, 'notYet'],
   // SHT-22: the receipts and refusals of placing writing on the drawing.
   'packages/cli/src/edit/annotate.ts': [7, 'notYet'],
+  // CMD-99: the receipts and refusals of drawing a named flow.
+  'packages/cli/src/edit/flows.ts': [23, 'notYet'],
   'packages/cli/src/edit/square.ts': [11, 'notYet'],
   'packages/cli/src/edit/stretch.ts': [10, 'notYet'],
   // CMD-75: a zone marked in an open room, drawn anew or taken out, its answer and refusals.
@@ -437,6 +439,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/areasByAnswer.ts': [2, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
   'packages/cli/src/mcp/annotateTool.ts': [23, 'tools'],
+  // CMD-99: grid_draw_flow, its description, arguments and refusals.
+  'packages/cli/src/mcp/flowTool.ts': [13, 'tools'],
   // VEW-67: the trace image's tool.
   'packages/cli/src/mcp/traceTool.ts': [26, 'tools'],
   // WRT-36: grid tidy on the tool server, its description, arguments, answer and refusals.
@@ -650,7 +654,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-106: three more, what sightlineOverlap decides.
   // ARE-113: two more, what the large hall's area and seats decide.
   // ARE-117: two more, what walkableLift decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [562, 'developer'],
+  // CMD-99: two more, what flowAtDoor decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [564, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

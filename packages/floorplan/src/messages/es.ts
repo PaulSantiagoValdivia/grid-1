@@ -4160,6 +4160,13 @@ export const es: Messages = {
   'drawing.key.above': 'Encima: la planta superior',
   'drawing.key.use': 'Estancia: {use}',
   'drawing.key.sketch': '{category}',
+  // CMD-99: flujos con nombre entre recintos.
+  'drawing.key.flow': 'flujo {kind}',
+  'issue.part.flow': 'el flujo {kind} {flow}',
+  'issue.plan/flows-share-door': 'Por la puerta {door} pasan flujos de distintos tipos: {flows}. Cada tipo de flujo se mantiene en puertas propias.',
+  'line.plan/flows-share-door.says': 'Flujos de distintos tipos pasan por una misma puerta',
+  'line.plan/flows-share-door.needed': 'cada tipo de flujo por puertas por las que no pasa un flujo de otro tipo',
+  'line.plan/flows-share-door.fix': 'Dibuja uno de los flujos por otra puerta (grid_draw_flow), o añade una puerta para él.',
   // CNT-52: un tipo de punto mostrado, por su símbolo, y una etiqueta por su número.
   'drawing.key.point.extinguisher': 'Extintor',
   'drawing.key.point.aed': 'Desfibrilador (DEA)',

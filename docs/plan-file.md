@@ -1794,6 +1794,24 @@ on the tool server (SHT-22): `tag "You are here" at 3,4`, `tag "FE" in kitchen`,
 three points draw an arrowhead at its end, a V back up its last leg, at most 0.4 m long, so
 every drawing and the DXF show the arrow; the read-back writes such a line as a `route` again.
 
+### Named flows
+
+A route whose category is `flow-<kind>` is a named flow (CMD-99): a clean, dirty, staff or
+material flow, or one of the person's own word, through the rooms and doors it passes. Its id is
+its name. `grid_draw_flow` draws one from the rooms and doors named, room to room through each
+door's middle; rooms text writes it as any route, `route flow-dirty 7.5,1.5 6,1.5 4.5,1.5 id
+dirty-out`. The plan gains no field: what a flow passes is read from where it is drawn, the doors
+and doorless openings its line crosses on their wall's axis (within `flowAtDoor`) and the rooms
+its points stand in.
+
+Every plan picture draws a flow in its kind's own colour and dash, a little heavier than a
+sketch line, and the key lists it by kind ("clean flow"). `grid_check` names each door that flows
+of two or more kinds pass through:
+
+| Code | When |
+|---|---|
+| `plan/flows-share-door` | Flows of different kinds pass through one door or doorless opening; the line names the door and each flow by kind (a warning) |
+
 ## Facts of your own, and room numbers
 
 A wall, a door, a window, a doorless opening, a room, a floor and an item (CNT-52: an
