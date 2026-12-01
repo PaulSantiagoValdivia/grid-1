@@ -12,8 +12,9 @@ import { FALL_TOWARD, LANE_DIRECTIONS, SITE_THING_KINDS, type FallToward, type L
 import { groundLineOfWords, NORTH_WAYS, setbackOfWords, streetsOfWords, type SetbackWords } from '@ongrid/floorplan/rooms'
 import { siteThingsText } from '@ongrid/floorplan/geometry'
 import { LengthRefused, readLength } from '@ongrid/floorplan/types/units'
-import { changeSiteThing, setSite, SITE_ACTIONS, SITE_FIELDS, WATER_KIND, type SiteAction, type SiteField } from '../edit/site'
+import { changeSiteThing, setSite, SITE_ACTIONS, SITE_FIELDS, WATER_KIND, type SiteAction, type SiteField, type ThingRequest } from '../edit/site'
 import { siteAnswer } from '../quantities/site'
+import { EditRefused } from '../edit/refused'
 import { displayFor } from '../quantities/units'
 import { NAME_MAX } from '../command/planText'
 import { DECIMAL_IN_ARG, listSchema, PLAN_ARG, readPlan, STRING, ToolRefusal, type GridTool } from './toolkit'
@@ -231,6 +232,23 @@ export const setSiteTool: GridTool = {
   },
 }
 
+/** ARE-90: the garden's levels a call gives, two by two where they come in pairs. */
+function levelArgs(args: Record<string, unknown>): Pick<ThingRequest, 'levels' | 'risers' | 'sides' | 'depth'> {
+  const pair = (a: string, b: string): [number, number] | undefined => {
+    if (args[a] === undefined && args[b] === undefined) return undefined
+    if (args[a] === undefined || args[b] === undefined) throw new EditRefused(`Give ${a} and ${b} together: the levels it joins.`)
+    return [args[a] as number, args[b] as number]
+  }
+  const levels = pair('from_level', 'to_level')
+  const sides = pair('left_level', 'right_level')
+  return {
+    ...(levels === undefined ? {} : { levels }),
+    ...(sides === undefined ? {} : { sides: { left: sides[0], right: sides[1] } }),
+    ...(args['risers'] === undefined ? {} : { risers: args['risers'] as number }),
+    ...(args['depth'] === undefined ? {} : { depth: args['depth'] as number }),
+  }
+}
+
 export const changeSiteTool: GridTool = {
   name: 'grid_change_site',
   title: 'Add, move, resize or remove a tree, path, pool, pond, fence, lawn, car park or other site thing',
@@ -239,6 +257,7 @@ export const changeSiteTool: GridTool = {
     'Use this when the person asks to change what stands on the site, outside the building: "move the tree 2 m east", "widen the path to 3 m", "add a gate in the fence", "a pool behind the house", "take the old fence out", "an 80 m jetty". '
     + 'One call is one change of one thing: action add (kind, and points or at), move (id, and by: how far, or to: where its middle goes), resize (id, and its new width, canopy, height, points, at or label) or remove (id). A fence is a line through points, a gate the two posts it hangs between, a path its middle line through points with its width (a jetty or boardwalk is a path), paving and a pool a shape through three or more points, and a tree its trunk at a point with its canopy across. '
     + 'The rest of the ground is its own kind, never a room behind thin walls: parking (with bays, the bays it holds), bike-store, lawn, courtyard, planting, deck, steps, pergola and pond are shapes; road and street a middle line with its width; hedge, kerb, edging and retaining-wall lines; light and assembly-point a point at; other anything else, with its label. A vehicle lane (a ferry\'s or lorry park\'s marshalling lane, a drive-through queue) is kind lane: its centre line through points, its width, direction one-way (along its points) or two-way, and vehicle, the length of the vehicle it queues; a stop line or lane line painted on the ground is kind marking, a line; grid_measure what=lanes gives each lane\'s length and how many vehicles it holds. '
+    + 'Levels (from the ground floor\'s floor level): level on any thing (a sunken terrace\'s paving, a deck, a lawn, a path) and the ground is cut or filled flat to it; steps or a path (a ramp) take from_level and to_level, the levels at their first and last point (steps may be their walking line through points with a width), and the answer works out the risers as a stair\'s, or the ramp\'s slope; a retaining-wall takes left_level and right_level, the ground either side; a pool takes depth, drawn as a hollow in the sections. '
     + 'A pond, lake or basin is kind water: points round its shoreline at its normal water level, level (that water level, from the ground floor\'s floor level), and when known bank (the top of its bank), bottom, slope (metres across per metre up or down its sides: 3 for 3:1) and shelf_width with shelf_depth (a shelf under the water round its edge); it is drawn as water in the site plan, the sections and 3D, and grid_measure what=site gives its area, shoreline, shelf band, area inside the top of its bank and volumes, so a lake is never drawn as a room. '
     + 'Things add no wall, room or floor area: grid_measure what=site measures them for the external works (fences in metres, paving in square metres, the bays) and the soft remainder of the plot, and grid_check says one under the building or past the boundary. It answers with what changed, and says when a thing stands outside the plot\'s boundary. '
     + 'Do not use for the plot, its streets, set-backs or north (grid_set_site), or for a terrace or deck that is outdoor space of the building (a room, outdoor). It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
@@ -260,8 +279,15 @@ export const changeSiteTool: GridTool = {
     direction: { type: 'string', enum: LANE_DIRECTIONS, description: 'Lane: one-way, driven from its first point to its last, or two-way (the default).', examples: ['one-way'] },
     vehicle: number('Lane: the length of the vehicle it queues, which grid_measure what=lanes counts its capacity by unless asked for another.', [4.5, 16.5], 0.5, 100),
     label: { type: 'string', maxLength: NAME_MAX, description: 'The person\'s word for it.', examples: ['Old oak', 'Jetty'] },
-    // VEW-91: a pond's or lake's levels, slope and shelf.
-    level: number('Water: its normal water level, from the ground floor\'s floor level.', [-1.2], -LARGEST, LARGEST),
+    // VEW-91: a pond's or lake's levels, slope and shelf. ARE-90: any thing's level.
+    level: number('Water: its normal water level. Any other thing: its level (paving, a deck, a lawn or a path flat at it, a pool\'s edge). From the ground floor\'s floor level.', [-1.2], -LARGEST, LARGEST),
+    // ARE-90: steps and ramps between two levels, a retaining wall's sides, a pool's depth.
+    from_level: number('Steps, or a path as a ramp: the level at its first point, with to_level.', [-0.6], -LARGEST, LARGEST),
+    to_level: number('Steps, or a path as a ramp: the level at its last point, with from_level.', [0], -LARGEST, LARGEST),
+    risers: number('Steps: how many risers, when the person says; else worked out as a stair\'s are.', [4], 1, 1000, false),
+    left_level: number('A retaining wall: the ground on its left, walking from its first point, with right_level.', [0.4], -LARGEST, LARGEST),
+    right_level: number('A retaining wall: the ground on its right, with left_level.', [-0.6], -LARGEST, LARGEST),
+    depth: number('A pool: how deep it is under its level.', [1.5], 0.05, 1000),
     bank: number('Water: the level of the top of its bank, at or above its water.', [-0.2], -LARGEST, LARGEST),
     bottom: number('Water: the level of its bottom, below its water.', [-3.5], -LARGEST, LARGEST),
     slope: number('Water: its sides\' slope, metres across per metre up or down (3 for 3:1); upright when left out.', [3, 4], 0, 1000, false),
@@ -294,6 +320,7 @@ export const changeSiteTool: GridTool = {
         ...(args['direction'] === undefined ? {} : { direction: args['direction'] as LaneDirection }),
         ...(args['vehicle'] === undefined ? {} : { vehicle: args['vehicle'] as number }),
         ...(args['label'] === undefined ? {} : { label: args['label'] as string }),
+        ...levelArgs(args),
       })
     )
     const { loaded } = readPlan(context, changed.data['written'])

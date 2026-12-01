@@ -41,6 +41,7 @@ import type { Vec2 } from './vec2'
 import { boundaryEdgeCount, type FallToward } from '../types/floorplan'
 import { spotGround, type GroundFacet, type GroundProfile, type SpotPoint } from './groundSpots'
 import { pointInPolygon } from './innerPoint'
+import { thingGround } from './siteLevels'
 
 /** CNT-49: where a stated level is: a side of the building, an edge of the plot, the fall's middle or the site's ground. */
 export type GroundSource =
@@ -53,6 +54,8 @@ export type GroundSource =
   | { readonly kind: 'breakline'; readonly line: number }
   /** LVL-30: a corner of a level pad, by its number in `site.pads` (from 1). */
   | { readonly kind: 'pad'; readonly pad: number }
+  /** ARE-90: a point of a site thing that states its level, by the thing's id. */
+  | { readonly kind: 'thing'; readonly thing: string }
 
 /** One stated level at a point of the plan. */
 export interface GroundControl {
@@ -112,10 +115,15 @@ export function statesSlope(plan: FloorPlan): boolean {
   return site !== undefined && (site.groundSides !== undefined || site.fall !== undefined || (site.groundEdges ?? []).length > 0 || statesSpots(plan))
 }
 
-/** VEW-86: whether the plan states spot levels, so its ground passes through them. LVL-30: or breaklines or pads. */
+/** VEW-86: whether the plan states spot levels, so its ground passes through them. LVL-30: or breaklines or pads. ARE-90: or a site thing's level. */
 export function statesSpots(plan: FloorPlan): boolean {
   const site = plan.site
-  return (site?.spotLevels ?? []).length > 0 || (site?.breaklines ?? []).length > 0 || (site?.pads ?? []).length > 0
+  return (site?.spotLevels ?? []).length > 0 || (site?.breaklines ?? []).length > 0 || (site?.pads ?? []).length > 0 || thingsOfGround(plan).parts.length > 0
+}
+
+/** ARE-90: the site things' part of the ground; none beside a fall, which gives the ground one even slope. */
+export function thingsOfGround(plan: FloorPlan): ReturnType<typeof thingGround> {
+  return plan.site === undefined || plan.site.fall !== undefined ? { parts: [], setAside: [] } : thingGround(plan.site)
 }
 
 /** LVL-30: a pad's corners as points of the plan, the last left off when it repeats the first. */
@@ -143,7 +151,8 @@ function insidePad(p: Vec2, ring: readonly Vec2[]): boolean {
  */
 function groundShape(plan: FloorPlan, controls: readonly GroundControl[]): { points: SpotPoint[]; lines: SpotPoint[][] } {
   const site = plan.site
-  const rings = (site?.pads ?? []).map(padRing)
+  const things = thingsOfGround(plan).parts
+  const rings = [...(site?.pads ?? []).map(padRing), ...things.flatMap((part) => part.pads.map((pad) => [...pad.ring]))]
   const kept = (p: Vec2): boolean => !rings.some((ring) => insidePad(p, ring))
   const points = controls.filter((c) => kept(c.at)).map((c) => ({ at: c.at, level: c.level }))
   const lines: SpotPoint[][] = []
@@ -155,6 +164,11 @@ function groundShape(plan: FloorPlan, controls: readonly GroundControl[]): { poi
     const ring = rings[i]!
     if (ring.length >= 3) lines.push([...ring, ring[0]!].map((at) => ({ at, level: pad.level })))
   })
+  // ARE-90: the things' lines and the edges of their pads. A line inside a pad is left out, as a breakline's is.
+  for (const part of things) {
+    for (const line of part.lines) if (line.every((p) => kept(p.at))) lines.push(line.map((p) => ({ at: p.at, level: p.level })))
+    for (const pad of part.pads) lines.push([...pad.ring, pad.ring[0]!].map((at) => ({ at, level: pad.level })))
+  }
   return { points, lines }
 }
 
@@ -219,6 +233,23 @@ export function groundControls(plan: FloorPlan): GroundControl[] {
   // LVL-30: every point of a breakline, and every corner of a pad at its level.
   site.breaklines?.forEach((line, i) => line.points.forEach((p) => out.push({ at: { x: p[0], y: p[1] }, level: p[2], from: { kind: 'breakline', line: i + 1 } })))
   site.pads?.forEach((pad, i) => padRing(pad).forEach((at) => out.push({ at, level: pad.level, from: { kind: 'pad', pad: i + 1 } })))
+  // ARE-90: every point of a site thing that states its level. When nothing else gives the ground
+  // its shape, the building's corners stand on the site's one ground level, so a sunken terrace
+  // does not take the whole site down with it.
+  const things = thingsOfGround(plan).parts
+  if (things.length > 0 && out.length === 0) {
+    const points = buildingPoints(plan)
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    for (const at of [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]) out.push({ at, level: site.ground ?? 0, from: { kind: 'ground' } })
+  }
+  for (const part of things) {
+    const from = { kind: 'thing', thing: part.thing } as const
+    for (const pad of part.pads) for (const at of pad.ring) out.push({ at, level: pad.level, from })
+    for (const line of part.lines) for (const p of line) out.push({ at: p.at, level: p.level, from })
+    for (const p of part.points) out.push({ at: p.at, level: p.level, from })
+  }
   if (site.ground !== undefined && Number.isFinite(site.ground) && (out.length > 0 || site.fall !== undefined)) {
     out.push({ at: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }, level: site.ground, from: { kind: 'ground' } })
   }

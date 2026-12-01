@@ -434,8 +434,17 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
     const fallback = (): SvgNode[] => halo(name, { x: (room.from + room.to) / 2, y: room.floorLevel + room.height / 2 }, 4, roomWords)
     roomNodes.push(el('g', attrs, one ?? fallback()))
   }
+  // ARE-90: each site thing the line runs through, named over it with its level, where its name fits.
+  const thingNodes: SvgNode[] = []
+  for (const thing of section.things ?? []) {
+    const text = `${thing.label} ${levelText(thing.level, units)}`
+    if (estimateTextWidth(text, TEXT_PX.dimension) + 4 > (thing.to - thing.from) / mpp) continue
+    const attrs = { 'text-anchor': 'middle', fill: look.colors.labelSoft, 'font-family': look.colors.font, 'font-size': TEXT_PX.dimension }
+    thingNodes.push(el('g', { 'data-part': 'section-thing', 'data-id': thing.id, 'data-kind': thing.kind, 'data-level': n(thing.level), 'data-stated': String(thing.stated) }, halo(text, { x: (thing.from + thing.to) / 2, y: thing.level }, -4, attrs)))
+  }
   nodes.push(el('g', { 'data-part': 'section-room-halos' }, haloNodes))
   nodes.push(el('g', { 'data-part': 'section-rooms' }, roomNodes))
+  if (thingNodes.length > 0) nodes.push(el('g', { 'data-part': 'section-things' }, thingNodes))
 
   // The levels beside the building (VEW-84), each on a datum line back to what it marks.
   const building = buildingOf(section)

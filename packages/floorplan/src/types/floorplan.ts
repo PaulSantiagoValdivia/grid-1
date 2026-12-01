@@ -146,6 +146,11 @@
  *   it is drawn on the ground floor's plan, and the building is measured to it from its outside
  *   face, every floor at or above the ground floor seen from above. All four are optional and
  *   never defaulted (version 1).
+ *   ARE-90: a thing MAY state its `level` in C7's ground datum (an area or a path flat at it, a
+ *   line along it, a point on it: the ground passes through it as through a pad, a breakline or a
+ *   spot level); steps and a path the `levels` at the first and last point of their walking line
+ *   (a path between two levels is a ramp), and steps their `risers`; a retaining wall the ground's
+ *   level on its two `sides`; a pool its `depth`. Optional and never defaulted (version 1).
  *
  * C14 · What needs to be accessible (CNT-17, lab EL-15, C-14, J-15)
  *   A plan MAY say which rooms and routes need to be accessible, in `accessible`: `rooms`, by id,
@@ -2229,6 +2234,9 @@ function withKnownThingKind(input: unknown): unknown {
   return { ...thing, kind: 'other', label: thing['label'] ?? kind }
 }
 
+/** ARE-90: a retaining wall's ground on each side, looking from its first point to its second. */
+export const RetainedSidesSchema = z.object({ left: finite(), right: finite() })
+
 /**
  * BRF-3 (C13): one thing on the site. A `fence` is a line through `points` (two or more), a
  * `gate` the line between its two posts (two points), a `path` a line (two or more) with its
@@ -2240,6 +2248,15 @@ function withKnownThingKind(input: unknown): unknown {
  * ARE-89: a lane's `direction`, `one-way` along its points (first to last) or `two-way` (unstated:
  * two-way), and `vehicle`, the length in metres of the vehicle it queues, which its capacity is
  * counted by unless the measure is asked for another. Both are for a lane only.
+ *
+ * ARE-90: the garden's levels, in the site's ground datum (metres from the ground floor's floor
+ * level). `level` on any thing: an area or a path flat at it (the ground is cut or filled to it, as
+ * on a pad), a line along it, a point on it. `levels` on steps or a path: the level at the first and
+ * at the last point of its walking line, so a path between two levels is a ramp; `risers`, the
+ * steps' number of risers when the person states it. Steps may be drawn by their walking line: two
+ * or more points with a `width`. `sides` on a retaining wall: the ground's level on its left and on
+ * its right, looking from its first point to its second. `depth` on a pool: how deep it is under
+ * its level.
  */
 export const SiteThingSchema = z.preprocess(
   withKnownThingKind,
@@ -2257,20 +2274,37 @@ export const SiteThingSchema = z.preprocess(
       direction: z.enum(LANE_DIRECTIONS).optional(),
       vehicle: finite().positive().optional(),
       label: text('name').optional(),
+      // ARE-90: the garden's levels (see above).
+      level: finite().optional(),
+      levels: z.tuple([finite(), finite()]).optional(),
+      risers: z.number().int().min(1).max(1000).optional(),
+      sides: RetainedSidesSchema.optional(),
+      depth: finite().positive().optional(),
     })
     .superRefine((thing, ctx) => {
       const need = (ok: boolean, message: string, path: string): void => {
         if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `a ${thing.kind} needs ${message}`, path: [path] })
       }
+      const only = (field: 'levels' | 'risers' | 'sides' | 'depth', kinds: readonly SiteThingKind[]): void => {
+        if (thing[field] !== undefined && !kinds.includes(thing.kind)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `is for ${kinds.join(' or ')} only, not a ${thing.kind}`, path: [field] })
+      }
       const points = thing.points?.length ?? 0
       const shape = SITE_THING_SHAPES[thing.kind]
+      // ARE-90: steps drawn by their walking line, with their width.
+      const walked = thing.kind === 'steps' && thing.width !== undefined
       if (thing.kind === 'gate') need(points === 2, 'points, its two posts', 'points')
       else if (shape === 'line') need(points >= 2, 'points, two or more, along its line', 'points')
       if (shape === 'strip') {
         need(points >= 2, 'points, two or more, along its middle', 'points')
         need(thing.width !== undefined, 'its width', 'width')
       }
-      if (shape === 'area') need(points >= 3, 'points, three or more, round its edge', 'points')
+      if (walked) need(points >= 2, 'points, two or more, along its walking line', 'points')
+      else if (shape === 'area') need(points >= 3, 'points, three or more, round its edge', 'points')
+      only('levels', ['steps', 'path'])
+      only('risers', ['steps'])
+      only('sides', ['retaining-wall'])
+      only('depth', ['pool'])
+      if (thing.level !== undefined && thing.levels !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'is stated with levels: give one level, or the two it joins', path: ['level'] })
       if (thing.kind === 'tree') need(thing.at !== undefined, 'at, where its trunk stands', 'at')
       else if (shape === 'point') need(thing.at !== undefined, 'at, where it stands', 'at')
       if (shape === 'any') need(thing.at !== undefined || points >= 2, 'at, a point, or points, two or more', 'points')

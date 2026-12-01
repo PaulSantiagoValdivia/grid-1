@@ -1681,6 +1681,13 @@ export const TOLERANCES = {
     decides: 'How many points the ground\'s triangles may add, on the middles of the breaklines and pad edges they miss, to make every one of them an edge of a triangle; past it a piece still missed is crossed by the triangles as it lies (LVL-30).',
     basis: own
   },
+  retainingWallDrawn: {
+    kind: 'limit',
+    value: 0.25,
+    unit: 'm',
+    decides: 'How thick a retaining wall on the site that states no width is taken to be: the ground on each of its sides runs up to its face, so the ground steps down across it (ARE-90). It is drawn only, never measured.',
+    basis: own
+  },
 
   // ── The presentation look of a 3D still (VEW-93) ──────────────────────────────────────────
   porchPostSize: {

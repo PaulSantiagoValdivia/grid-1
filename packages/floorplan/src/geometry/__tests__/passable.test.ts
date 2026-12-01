@@ -153,3 +153,28 @@ describe('the size a person passes through', () => {
     )
   })
 })
+
+describe('a full-height gap in a low wall (ARE-90)', () => {
+  /** The two rooms with the wall between them a metre high, and a gap in it. */
+  const low = (gap: Opening): FloorPlan => {
+    const plan = house(front, gap)
+    return { ...plan, walls: plan.walls.map((w) => (w.id === 'mid' ? { ...w, height: 1 } : w)) }
+  }
+  const gap = (height: number, sill = 0): Opening => ({ id: 'gap', wall: 'mid', type: 'door', offset: 0.6, width: 2, height, sill })
+
+  it('is open to the sky over it, so a person passes however low the wall is', () => {
+    const graph = floorGraph(low(gap(1)))
+    expect(graph.tooSmall).toEqual([])
+    expect(graph.links).toEqual([{ rooms: ['bed', 'hall'], via: 'gap' }])
+    expect(shortOf(gap(1), { height: 1 })).toBeNull()
+  })
+
+  it('is still too low with the top of the wall left over it', () => {
+    expect(floorGraph(low(gap(0.8))).tooSmall).toEqual([{ opening: 'gap', rooms: ['bed', 'hall'], short: 'height' }])
+    expect(shortOf(gap(1)), 'read without its wall').toBe('height')
+  })
+
+  it('is no gap with a sill: the wall stands under it', () => {
+    expect(shortOf(gap(0.6, 0.4), { height: 1 })).toBe('sill')
+  })
+})

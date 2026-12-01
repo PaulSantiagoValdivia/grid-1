@@ -2369,6 +2369,43 @@ wall, no area, no note and no storey height, and the roof stays where the walls 
 A thing of a kind Grid does not know is read as `other`, its word kept as its `label`, so it is
 drawn and measured instead of being left out (WRT-90).
 
+The garden's levels (ARE-90), each in the ground's datum (metres from the ground floor's floor
+level), all optional:
+
+| Field | On | What it says |
+|---|---|---|
+| `level` | any thing | Its level. An area (paving, a deck, a lawn, a pool's edge) or a path's strip is flat at it, a pad in the ground; a line (a kerb, a fence's foot) a breakline along it; a point (a tree, a lighting point) a spot level |
+| `levels` | `steps`, `path` | `[first, last]`: the levels at the first and the last point of its walking line. A path between two levels is a ramp: the ground runs along its two edges from one level to the other |
+| `risers` | `steps` | How many risers, when the person says; else worked out as a stair's are |
+| `sides` | `retaining-wall` | `{ "left": m, "right": m }`: the ground on each side, looking from its first point to its second. The ground runs up to each face (its `width`, else `retainingWallDrawn`) and steps down across it |
+| `depth` | `pool` | How deep it is under its level |
+
+Steps may be drawn by their walking line: `points`, two or more, with a `width`. A thing's levels
+are part of the ground with the spot levels, breaklines and pads: the sections, the elevations,
+the 3D ground and the ground-floor rule read them. When nothing else gives the ground a shape, the
+corners of the building stand on the site's `ground` (else 0), so a sunken terrace takes only
+itself down. A thing whose lines cross a breakline, a pad's edge or a thing's before it is left out
+of the ground and named by `grid_measure what=site`; beside a `fall` the things' levels are drawn
+only. `level` beside `levels`, and a field on a kind it is not for, are refused.
+
+Steps between two levels climb in risers worked out as a stair's are: the number that brings twice
+the riser plus the going nearest `stairStepLength`, one flight, its last riser onto the top, over
+their run (the walking line's length; steps drawn as a shape, along their longest edge). A ramp's
+slope is its rise over its length. `grid_measure what=site` gives both, and each retaining wall's
+height held back, under "The garden's levels" (data `levels`: `steps`, `retainingWalls`,
+`setAside`); it judges no riser, going or slope.
+
+The ground floor's plan marks each spot level and each thing's level (a cross and its level;
+steps' and a ramp's at their two ends), and an open outdoor space stating no `floorOffset` at the
+ground under its label, not at the floor's level. A section names each thing it runs through with
+its level (`things`), and draws a pool as a hollow: its water at its `level` (else the ground at
+its middle) down to its `depth` (else `waterDrawnDepth`), as a pond's.
+
+A gap in a low wall from its foot to its top (a garden wall, a retaining wall drawn as a wall) has
+nothing over it: however low the wall, the gap is a way through when it is wide enough, never "too
+small for a person". Between two outdoor spaces at different levels its drop is a step, as at any
+opening between rooms at two levels (LVL-7, LVL-17).
+
 The site is the ground: it is drawn on the ground floor's plan, in every look, in its own style:
 the boundary in a long dash and a dot, its street edges heavier, paving and paths a pale fill, a
 pool its water, a tree its crown, a fence a fine line and a gate its posts, all under the building.

@@ -9,7 +9,9 @@
  * Sides are the drawing's, as in rooms text and every edit (C4: north is up the drawing); the
  * reading of them is rooms text's own (`rooms/site.ts`), so the two read a side the same way.
  */
-import { areaText, groundSurface, metresText, pointInPolygon, SITE_THING_WORDS, tolerance, waterFigures } from '@ongrid/floorplan/geometry'
+import { areaText, groundSurface, levelText, metresText, pointInPolygon, SITE_THING_WORDS, tolerance, waterFigures } from '@ongrid/floorplan/geometry'
+import { METRES } from '@ongrid/floorplan/types/units'
+import { levelsAnswer } from '../quantities/site'
 import { northWordsOf, plotCorners, siteEdges, type SetbackWords } from '@ongrid/floorplan/rooms'
 import { SiteSchema, SiteThingSchema, WaterBodySchema, boundaryEdgeCount, type FallToward, type FloorPlan, type LaneDirection, type Site, type SiteThing, type SiteThingKind, type WaterBody } from '@ongrid/floorplan/types/floorplan'
 import { english, name, said as sentence } from '@ongrid/floorplan/messages'
@@ -327,6 +329,36 @@ export interface ThingRequest {
   readonly direction?: LaneDirection
   readonly vehicle?: number
   readonly label?: string
+  /** ARE-90: the garden's levels: steps' and a path's two, steps' risers, a retaining wall's sides and a pool's depth. */
+  readonly levels?: readonly [number, number]
+  readonly risers?: number
+  readonly sides?: { readonly left: number; readonly right: number }
+  readonly depth?: number
+}
+
+/** ARE-90: a thing's levels as the request gives them, for the file. */
+function levelFields(request: ThingRequest): Record<string, unknown> {
+  return {
+    ...(request.level === undefined ? {} : { level: request.level }),
+    ...(request.levels === undefined ? {} : { levels: [request.levels[0], request.levels[1]] }),
+    ...(request.risers === undefined ? {} : { risers: request.risers }),
+    ...(request.sides === undefined ? {} : { sides: { left: request.sides.left, right: request.sides.right } }),
+    ...(request.depth === undefined ? {} : { depth: request.depth }),
+  }
+}
+
+/** ARE-90: a thing's levels in the receipt, the steps or ramp worked out and the wall's held height after it. */
+function levelWords(plan: FloorPlan, thing: SiteThing): string[] {
+  const told = [
+    ...(thing.level === undefined ? [] : [`level ${levelText(thing.level)}`]),
+    ...(thing.levels === undefined ? [] : [`levels ${levelText(thing.levels[0])} to ${levelText(thing.levels[1])}`]),
+    ...(thing.sides === undefined ? [] : [`ground ${levelText(thing.sides.left)} left and ${levelText(thing.sides.right)} right`]),
+    ...(thing.depth === undefined ? [] : [`${M(thing.depth)} deep`]),
+  ]
+  if (told.length === 0) return []
+  const site = { ...(plan.site ?? {}), things: [...(plan.site?.things ?? []).filter((t) => t.id !== thing.id), thing] }
+  const worked = levelsAnswer({ ...plan, site } as FloorPlan, METRES, thing.id).lines.map((line) => line.trim())
+  return [`Its levels: ${told.join(', ')}.`, ...worked]
 }
 
 const word = (kind: SiteThingKind): string => SITE_THING_WORDS[kind][0]
@@ -376,9 +408,10 @@ function checkedThing(thing: Record<string, unknown>): SiteThing {
 export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
   const plan = survey.plan
   // VEW-91: a pond or lake is the site's water, beside its things.
-  const waterFields = [request.level, request.bank, request.bottom, request.slope, request.shelfWidth, request.shelfDepth].some((v) => v !== undefined)
+  // ARE-90: a level is any thing's; the rest are a pond's or lake's alone.
+  const waterFields = [request.bank, request.bottom, request.slope, request.shelfWidth, request.shelfDepth].some((v) => v !== undefined)
   if (request.kind === WATER_KIND || (request.action !== 'add' && (plan.site?.water ?? []).some((w) => w.id === request.id))) return changeWater(plan, request)
-  if (waterFields) throw new EditRefused('level, bank, bottom, slope, shelf_width and shelf_depth are a pond\'s or lake\'s: give kind water, or the id of one.')
+  if (waterFields) throw new EditRefused('bank, bottom, slope, shelf_width and shelf_depth are a pond\'s or lake\'s: give kind water, or the id of one.')
   if (request.kind === undefined && request.action === 'add') throw new EditRefused(`To add a thing, give its kind: ${[...Object.keys(SITE_THING_WORDS), WATER_KIND].join(', ')}.`)
   const kind = request.kind as SiteThingKind | undefined
   const things = plan.site?.things ?? []
@@ -417,9 +450,10 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.direction === undefined ? {} : { direction: request.direction }),
       ...(request.vehicle === undefined ? {} : { vehicle: request.vehicle }),
       ...(request.label === undefined ? {} : { label: request.label }),
+      ...levelFields(request),
     })
     const size = (thing.width !== undefined ? `, ${M(thing.width)} wide` : thing.canopy !== undefined ? `, its canopy ${M(thing.canopy)} across` : '') + (thing.direction === undefined ? '' : `, ${thing.direction}`)
-    return { ...emptyPatch(after(thing, `Added the ${word(thing.kind)} ${thing.id} ${placeText(thing)}${size}.`)), plan: withThings([...things, thing]), extra: { thing: id } }
+    return { ...emptyPatch([...after(thing, `Added the ${word(thing.kind)} ${thing.id} ${placeText(thing)}${size}.`), ...levelWords(plan, thing)]), plan: withThings([...things, thing]), extra: { thing: id } }
   }
 
   const thing = named()
@@ -448,8 +482,9 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.direction === undefined ? {} : { direction: request.direction }),
       ...(request.vehicle === undefined ? {} : { vehicle: request.vehicle }),
       ...(request.label === undefined ? {} : { label: request.label }),
+      ...levelFields(request),
     }
-    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, bays, direction, vehicle, points, at or label: what changes.')
+    if (Object.keys(change).length === 0) throw new EditRefused('To resize a thing, give its width, canopy, height, bays, direction, vehicle, points, at, label or levels: what changes.')
     const was = (key: 'width' | 'canopy' | 'height' | 'vehicle'): string => (thing[key] === undefined ? 'none' : M(thing[key]!))
     const parts = [
       ...(request.width === undefined ? [] : [`width ${was('width')} to ${M(request.width)}`]),
@@ -459,11 +494,13 @@ export function changeSiteThing(survey: Survey, request: ThingRequest): Patch {
       ...(request.vehicle === undefined ? [] : [`vehicle ${was('vehicle')} to ${M(request.vehicle)}`]),
       ...(request.points === undefined && request.at === undefined ? [] : [placeText({ ...thing, ...change } as SiteThing)]),
       ...(request.label === undefined ? [] : ['its label']),
+      ...(Object.keys(levelFields(request)).length === 0 ? [] : ['its levels']),
     ]
     line = `Changed the ${word(thing.kind)} ${thing.id}: ${parts.join('; ')}.`
   }
   const next = checkedThing({ ...thing, ...change })
-  return { ...emptyPatch(after(next, line)), parts: new Map([['site.things', new Map([[thing.id, change]])]]), extra: { thing: thing.id } }
+  const levelled = Object.keys(levelFields(request)).length > 0 ? levelWords(plan, next) : []
+  return { ...emptyPatch([...after(next, line), ...levelled]), parts: new Map([['site.things', new Map([[thing.id, change]])]]), extra: { thing: thing.id } }
 }
 
 /** VEW-91: a water body as a line: its id, its level and its figures. */
