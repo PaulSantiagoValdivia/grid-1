@@ -1663,6 +1663,17 @@ is a number.
 - A ramp opens the slab of its upper floor over the whole of it, where the slab is (an opening of
   kind `ramp`, as a stair opens its), so the 3D view, the IFC's slab and `grid_takeoff`'s slab area
   leave the hole.
+- VEW-101: a section cuts a ramp as a sloping slab, from its lower floor's level to its upper
+  floor's, `rampDrawnThickness` (0.2 m) thick under its top, each turn a level square, and draws
+  the ramp past the cut; the list under it says the thickness is Grid's. The 3D view and every
+  still draw that slab, and each bay as its painted lines (`bayLineDrawn`, 0.1 m wide). The OBJ and
+  GLB hold `ramp_<id>` and `bay_<id>` ([3d-files.md](3d-files.md)); the IFC an `IfcRamp` per ramp
+  on its lower floor's storey, of an `IfcRampFlight` per straight stretch and an `IfcSlab`
+  (`LANDING`) per turn, with a `Grid_Ramp` set (its floors, rise, length and slope), and each bay as
+  an `IfcBuildingElementProxy` of type `parking bay`, named by its number, with a
+  `Grid_ParkingBay` set (its number and kind), never a space; the DXF puts the bays (outline,
+  number, kind's mark) on `GRID-PARKING-BAYS` and the ramps (outline, middle line, arrow, slope)
+  on `GRID-RAMPS`, the categories `parking-bays` and `ramps` of a layer profile.
 - Each bay is drawn as its marking, its number in its middle; each ramp on both floors it joins,
   its outline, its middle line ending in an arrow head pointing up, and its slope written halfway
   along. Both looks draw them, so they are on the screen, in every picture, on the sheet and in

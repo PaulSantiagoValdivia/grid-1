@@ -43,6 +43,8 @@ would give one name.
 | `stair_<stair id>` | A stair's treads and landings |
 | `column_<column id>` | A column, once, whole |
 | `item_<item id>` | A fixture or a piece of furniture, as plain blocks |
+| `ramp_<ramp id>` | A ramp between two floors, on its lower floor: a sloping slab from that floor's level to the other's, `rampDrawnThickness` thick, a level square at each turn (VEW-101) |
+| `bay_<bay id>` | A parking bay's painted lines, `bayLineDrawn` wide inside its footprint, a thin ring on the floor (VEW-101) |
 | `frame_<opening id>`, `leaf_<opening id>`, `glass_<opening id>` | A door's or window's frame, its leaves and its glass |
 | `slab_<floor id>`, `roof_<floor id>`, `parapet_<floor id>` | The slab a floor stands on, its roof and the parapet round it |
 | `ground_site` | The ground, cut to the plot, over every pool and over the floors that go down into it (GLB of the whole building, with a plot stated) |
@@ -56,6 +58,7 @@ In a GLB of the whole building the root node is `building`, with a child node pe
 the floor's id (`extras.gridFloor`, `extras.gridElevation`), and each floor's parts under it,
 grouped by kind (VEW-82): `walls_<floor>`, `rooms_<floor>`, `linings_<floor>`, `ceilings_<floor>`, `stairs_<floor>`, `columns_<floor>`,
 `items_<floor>`, `doors_<floor>`, `windows_<floor>`, `shell_<floor>` (slab, roof, parapet) and, when asked, `walkable_<floor>`, each
+`items_<floor>`, `ramps_<floor>`, `bays_<floor>`, `doors_<floor>`, `windows_<floor>` and `shell_<floor>` (slab, roof, parapet), each
 with `extras.gridFloor` and `extras.gridKind`, and only the kinds the floor has. A GLB of one floor
 has that floor's node as its root. CNT-60: a GLB of the whole building holds
 the site too, in one node `site` under `building`, at the datum: the ground at the site's level
@@ -77,7 +80,7 @@ A GLB carries what Grid knows of each part in its node's `extras` (VEW-82), whic
 | Key | What it is |
 |---|---|
 | `gridId` | The part's id in the plan; a door's or window's frame, leaves and glass carry the opening's, a slab, roof or parapet its floor's |
-| `gridKind` | `wall`, `room` (a room's floor), `lining`, `ceiling`, `door`, `window`, `stair`, `column`, `item`, `slab`, `roof` or `parapet` |
+| `gridKind` | `wall`, `room` (a room's floor), `lining`, `ceiling`, `door`, `window`, `stair`, `column`, `item`, `ramp`, `bay`, `slab`, `roof` or `parapet` |
 | `gridFloor` | The floor it stands on |
 | `gridRooms` | The rooms it stands in (a room, an item, a column) or between: a wall's and an opening's as `{ "left": [...], "right": [...] }`, by the wall's faces, `left` the face 90 degrees counter-clockwise from its start to its end |
 | `gridPart` | A door's or window's `frame`, `leaf` or `glass` |
@@ -152,6 +155,8 @@ reaches every part of that kind:
 | `stair` | Stairs |
 | `column` | Columns |
 | `item` | Fixtures and furniture |
+| `ramp` | Ramps between floors |
+| `bay` | Parking bays' painted lines |
 | `ceiling` | Room ceilings that name no finish |
 | `cut` | Party walls (CNT-60: a separating wall, or one with a neighbour beyond it), drawn as cut |
 | `ground` | The ground |
