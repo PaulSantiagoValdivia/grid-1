@@ -101,3 +101,39 @@ export function homesText(plan: FloorPlan, max = BRIEF_LINES_IN_AN_EDIT): string
   if (questions.length > max) out.push(`  ${say('en', 'report.homes.more', { count: questions.length - max })}`)
   return out
 }
+
+/** What the brief beside a plan leaves open: its questions and the lines assumed, for the person to confirm. */
+export interface BriefOpen {
+  /** The brief file in the project. */
+  readonly file: string
+  readonly open: readonly { readonly where: string; readonly text: string }[]
+  readonly assumed: readonly { readonly where: string; readonly text: string }[]
+}
+
+/** The open questions and assumed lines of the brief beside `planFile`; null when there is no brief, or it can't be read. */
+export function briefOpenOf(project: Project, planFile: string, plan: FloorPlan): BriefOpen | null {
+  const read = readBrief(project, planFile)
+  if (read.brief === null) return null
+  const lines = briefLines(plan, read.brief).filter((l) => l.where !== null)
+  const pick = (l: BriefLine): { where: string; text: string } => ({ where: l.where!, text: l.text })
+  return { file: read.file, open: lines.filter((l) => l.wish === 'open').map(pick), assumed: lines.filter((l) => l.source === 'assumed' && l.wish !== 'open').map(pick) }
+}
+
+/**
+ * For `grid_describe` and `grid_check`: the brief kept beside the plan, with what it leaves open and
+ * the lines assumed, so a session that only reads the plan still finds them. Empty when there is no
+ * brief, or it can't be read (the check says so itself), and when nothing is open or assumed it is
+ * one line.
+ */
+export function briefOpenText(project: Project, planFile: string, plan: FloorPlan, max = BRIEF_LINES_IN_AN_EDIT): string[] {
+  const found = briefOpenOf(project, planFile, plan)
+  if (found === null) return []
+  const out = [say('en', 'report.brief.kept', { file: JSON.stringify(found.file), open: found.open.length, assumed: found.assumed.length })]
+  const all = [
+    ...found.open.map((o) => `  ${say('en', 'report.brief.openLine', o)}`),
+    ...found.assumed.map((o) => `  ${say('en', 'report.brief.assumedLine', o)}`),
+  ]
+  out.push(...all.slice(0, max))
+  if (all.length > max) out.push(`  ${say('en', 'report.brief.openMore', { count: all.length - max })}`)
+  return out
+}
