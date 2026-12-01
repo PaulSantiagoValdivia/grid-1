@@ -10,11 +10,14 @@
  * so the rest start without it: a 3D still (`grid draw --3d`) brings Three and React, about
  * 1.7 MB, which every other command would otherwise read at start.
  *
+ * CMD-73: the library beside it, `dist/index.mjs`, with its types, `dist/index.d.ts`.
+ *
  * Usage: node build.mjs [--metafile]
  */
 import { build } from 'esbuild'
 import { chmodSync, cpSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { declarationsOf } from './declarations.mjs'
 
 const here = (/** @type {string} */ path) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -47,6 +50,24 @@ const result = await build({
 
 // Runnable as ./dist/grid.mjs too. npm sets this itself when it links the bin.
 chmodSync(here('./dist/grid.mjs'), 0o755)
+
+// CMD-73: the library, `import ... from 'ongrid'`: one module that runs nothing on import, and its
+// types, written whole (declarations.mjs), so they need neither Grid's sources nor zod.
+await build({
+  entryPoints: { index: here('./src/api/index.ts') },
+  outdir: here('./dist'),
+  outExtension: { '.js': '.mjs' },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  external: ['@napi-rs/canvas'],
+  define: { 'process.env.NODE_ENV': '"production"' },
+  legalComments: 'eof',
+  minify: true,
+  logLevel: 'warning',
+})
+writeFileSync(here('./dist/index.d.ts'), declarationsOf(here('./src/api/index.ts'), here('./tsconfig.json')))
 
 // CMD-7: the plan's structure as a JSON Schema, worked out from the code on every build, beside
 // grid.mjs and in the package.

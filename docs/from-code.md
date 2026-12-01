@@ -1,10 +1,11 @@
 # Using Grid from code
 
-Read this before writing a program that uses Grid: how to start its tool server from Python or
-Node, which commands answer in JSON, what a failure looks like, and how to get many answers
-quickly.
+Read this before writing a program that uses Grid: how to import it in Node, how to start its
+tool server from Python or Node, which commands answer in JSON, what a failure looks like, and how
+to get many answers quickly.
 
 - [Two ways in](#two-ways-in)
+- [Importing Grid in Node](#importing-grid-in-node)
 - [The tool server over standard input and output](#the-tool-server-over-standard-input-and-output)
 - [Python](#python)
 - [Node](#node)
@@ -17,7 +18,9 @@ quickly.
 
 ## Two ways in
 
-A program in any language runs Grid as a process of its own, in one of two ways:
+A program in TypeScript or JavaScript on Node imports Grid and calls it in memory
+([importing Grid in Node](#importing-grid-in-node)). A program in any language runs Grid as a
+process of its own, in one of two ways:
 
 - **The tool server**: start `grid mcp` once, write requests to its standard input and read the
   answers from its standard output. It has every tool ([the tool server](tool-server.md)) and
@@ -25,11 +28,61 @@ A program in any language runs Grid as a process of its own, in one of two ways:
 - **One command at a time**: run `grid <command> --json` and read what it prints
   ([commands](commands.md)). It suits a shell script or a build step.
 
-This page describes no library to import. Grid needs Node 22. The package is not published yet,
-so there is nothing to install with `pip` or from the npm registry: build a copy of the repository
-(`npm ci`, then `npm run build`) and run the file it makes, `node packages/cli/dist/grid.mjs`.
-Where the `grid` command is installed, `grid mcp` starts the same server. Do not let `npx` fetch a
-package by that name until Grid is published.
+Grid needs Node 22. The package is not published yet, so there is nothing to install with `pip`
+or from the npm registry: build a copy of the repository (`npm ci`, then `npm run build`) and run
+the file it makes, `node packages/cli/dist/grid.mjs`, or install the package it packs
+(`npm run pack:local --workspace ongrid`, then `npm install <the .tgz>`). Where the `grid` command
+is installed, `grid mcp` starts the same server. Do not let `npx` fetch a package by that name
+until Grid is published.
+
+## Importing Grid in Node
+
+The package `ongrid` is a library as well as the command. Importing it starts no process, reads
+and writes no file, and runs nothing on import; each call takes a plan in memory and answers in
+memory. Its types are in the package (`index.d.ts`) and need nothing else installed.
+
+```ts
+import { checkPlan, compileRooms, mergeRooms, planAreas, planToSvg } from 'ongrid'
+
+const written = compileRooms(`
+room living "Living room" living 4.4 x 4.2
+room kitchen "Kitchen" kitchen 4.4 x 3.0 north of living
+door d-kitchen between living and kitchen, centred, 0.9 wide, opens into kitchen
+`)
+if (!written.ok) throw new Error(`${written.error.code}: ${written.error.message}`)
+
+const check = checkPlan(written.file)            // grid_check's record: count, lines, label
+const areas = planAreas(written.file)            // grid_areas's figures, per floor and room
+const svg = planToSvg(written.file, { width: 800 })
+const merged = mergeRooms(written.file, { room: 'living', with: 'kitchen', use: 'living' })
+if (merged.ok) console.log(merged.said, merged.file) // keep merged.file: it is the plan now
+```
+
+- A plan is passed as its file holds it (the object `JSON.parse` gives), as Grid read it, or as
+  the file's JSON text. Grid never changes the object it is given.
+- A refusal is returned, never thrown: `{ ok: false, error }`, where `error` is the
+  [error record](result-contract.md#the-error-record) the tool server gives. Anything else is
+  `{ ok: true, ... }`. A fault inside Grid is thrown, as a bug.
+- A change gives back `file`, the plan as its file would hold it, to keep and pass to the next
+  call; `plan`, Grid's reading of it, every default filled in, frozen; and `said`, `guessed` and
+  `couldNotKeep`, the lines `grid_<change>` answers with.
+- `checkPlan` is never refused: a plan it cannot read gives a record with `read: false`.
+
+| Function | What it does, as |
+|---|---|
+| `compileRooms(text)` | Writes [rooms text](rooms-first.md) as a new plan, as `grid_write_rooms` into an empty file |
+| `readPlan(plan)` | Grid's reading of a plan and its drawing's problems, or why it cannot be read |
+| `checkPlan(plan, options)` | The [result record](result-contract.md) of `grid_check` |
+| `planAreas(plan, options)` | The areas of `grid_areas` |
+| `planToSvg(plan, options)` | One floor drawn as SVG, as `grid draw` writes it |
+| `planJsonSchema()` | The plan file's structure as a JSON Schema; also the file `ongrid/plan.schema.json` |
+| `mergeRooms`, `splitRoom`, `addRoom`, `renameRoom`, `moveRoomSide` | The room changes, as `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_rename_room`, `grid_move_room_side` |
+| `changeOpening`, `addOpening` | A door or window changed or added, as `grid_change_opening`, `grid_add_opening` |
+| `setFields`, `moveParts` | Any other field of parts set, parts moved, as `grid_set`, `grid_move` |
+
+The library does not read a plan's files: a fit-out, whose base plan is a file, is refused, and a
+trace image is neither followed nor drawn. It draws no PNG, which needs the optional canvas; the
+command and the tool server do. For everything else, use the tool server.
 
 ## The tool server over standard input and output
 

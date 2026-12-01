@@ -260,8 +260,10 @@ export function loadPlan(project: Project, file: string, options: LoadOptions = 
 /**
  * Reads a plan from its text, as `loadPlan` reads a file's: an earlier version of `file` kept in
  * a start marker or in git (WRT-8). `real` is the path it is named by in what is said of it.
+ * CMD-73: with no project (`null`), as the library reads a plan in memory, no file is looked at:
+ * the trace image is not followed and a base is not read in (the library refuses a fit-out first).
  */
-export function loadPlanText(project: Project, file: string, text: string, real: string, options: LoadOptions = {}): LoadedPlan {
+export function loadPlanText(project: Project | null, file: string, text: string, real: string, options: LoadOptions = {}): LoadedPlan {
   // MSG-6: the text first, for a merge left unfinished, NaN and a decimal comma.
   const read = readPlanText(text)
   if (!read.ok && read.fault.kind === 'unfinished-merge') {
@@ -311,9 +313,9 @@ export function loadPlanText(project: Project, file: string, text: string, real:
     const more = rest.length > 0 ? ` (and ${rest.length} more)` : ''
     throw new PlanRefused(`${file} has a part Grid would leave out or read otherwise: ${faultText(first!)}${more}. grid check names each; correct them first.`)
   }
-  const trace = traceImageCheck(project, parts.plan)
+  const trace = project === null ? null : traceImageCheck(project, parts.plan)
   // CNT-10: a fit-out is read with its base's walls and openings in it, as existing.
-  const based = parts.plan.base === undefined || options.asBase === true ? null : readBase(project, file, parts.plan)
+  const based = project === null || parts.plan.base === undefined || options.asBase === true ? null : readBase(project, file, parts.plan)
   const plan = based?.plan ?? parts.plan
   // LVL-8: what kept a pattern's openings from being placed is checked on the plan as stated. A
   // command that writes the plan back keeps it as stated, so its patterns stay patterns.

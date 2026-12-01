@@ -244,6 +244,11 @@ Notes for agents and people changing this repository.
   Page and agent share one record beside the plan, `<plan>.preview.json` (`src/preview/record.ts`):
   what is shown, the camera, what the person selected, the ids picked out and the room framed. A
   click on the 3D picture is met in the core (`pickInModel`, `geometry/pick.ts`).
+- The library (CMD-73, `packages/cli/src/api/`): `import { compileRooms, checkPlan } from 'ongrid'`,
+  each call in memory with no project folder (`loadPlanText` given no project) and a refusal
+  returned as its error record. A change runs `writeChange`'s steps without the file
+  (`api/change.ts`). `npm run build` bundles it into `dist/index.mjs` and writes its types whole,
+  with no import of Grid's sources or `zod`, into `dist/index.d.ts` (`declarations.mjs`).
 - `grid mcp` is the same server under the name agents start it by: `npx -y ongrid mcp` (CMD-9).
   `src/mcp/protocol.ts` answers both eras of the protocol: `initialize` for older clients, and
   for 2026-07-28 clients the version in each request's `_meta` and `server/discover`; a version

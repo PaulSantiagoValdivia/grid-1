@@ -68,8 +68,11 @@ export function packageManifest(version: string): Record<string, unknown> {
     license: LICENSE,
     type: 'module',
     bin: { grid: 'grid.mjs', ongrid: 'grid.mjs' },
+    // CMD-73: the library, `import ... from 'ongrid'`, and its types, which need nothing else installed.
+    exports: { '.': { types: './index.d.ts', import: './index.mjs' }, './plan.schema.json': './plan.schema.json', './package.json': './package.json' },
+    types: './index.d.ts',
     // CMD-7: the guide for agents and the plan's JSON Schema travel with the command.
-    files: ['grid.mjs', 'chunks/', 'fonts/', 'docs/', 'guide.md', 'plan.schema.json', 'README.md', 'LICENSE', 'NOTICE'],
+    files: ['grid.mjs', 'index.mjs', 'index.d.ts', 'chunks/', 'fonts/', 'docs/', 'guide.md', 'plan.schema.json', 'README.md', 'LICENSE', 'NOTICE'],
     engines: { node: '>=22' },
     mcpName: MCP_NAME,
     repository: { type: 'git', url: `git+${REPOSITORY}.git`, directory: 'packages/cli' },

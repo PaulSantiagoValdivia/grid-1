@@ -31,6 +31,10 @@ const WHY = {
 
 /** Each file that still holds English sentences, with how many and why. */
 const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
+  // CMD-73: the library's refusals of what a program passes it, read by the program's author.
+  'packages/cli/src/api/change.ts': [1, 'developer'],
+  'packages/cli/src/api/index.ts': [4, 'developer'],
+  'packages/cli/src/api/read.ts': [3, 'developer'],
   'packages/cli/src/apps/cadApps.ts': [1, 'developer'],
   'packages/cli/src/brief/answer.ts': [2, 'notYet'],
   // ARE-67: six more, the seats, desks and covers targets' refusals and figures.

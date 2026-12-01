@@ -68,6 +68,12 @@ describe('the package an install unpacks', () => {
     expect(manifest['engines']).toEqual({ node: '>=22' })
   })
 
+  it('is a library too: its module and its types, and the plan\'s JSON Schema (CMD-73)', () => {
+    expect(manifest['exports']).toEqual({ '.': { types: './index.d.ts', import: './index.mjs' }, './plan.schema.json': './plan.schema.json', './package.json': './package.json' })
+    expect(manifest['types']).toBe('./index.d.ts')
+    expect(manifest['files']).toEqual(expect.arrayContaining(['grid.mjs', 'index.mjs', 'index.d.ts', 'plan.schema.json']))
+  })
+
   it('is set to publish with provenance, public, from this repository (QAR-10)', () => {
     expect(manifest['publishConfig']).toEqual({ access: 'public', provenance: true })
     expect(manifest['repository']).toMatchObject({ type: 'git', url: `git+${REPOSITORY}.git` })

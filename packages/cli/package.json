@@ -4,6 +4,15 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./plan.schema.json": "./dist/plan.schema.json",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
   "bin": {
     "grid": "bin/grid.mjs",
     "ongrid": "bin/grid.mjs"

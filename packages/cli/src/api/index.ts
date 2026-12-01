@@ -1,0 +1,252 @@
+/**
+ * CMD-73: Grid as a library, imported and called in memory: `import { compileRooms } from 'ongrid'`.
+ * No process to start, no project folder, no file read or written, and nothing runs on import.
+ * `npm run build` bundles this file into `dist/index.mjs` and writes its types, `dist/index.d.ts`,
+ * which need nothing else installed (`declarations.mjs`).
+ *
+ * Every function takes a plan as its file holds it (an object), as Grid read it, or as JSON text,
+ * and never changes it. A refusal is returned, never thrown: `{ ok: false, error }`, `error` the
+ * record the tool server gives in `structuredContent.error` (docs/result-contract.md). A fault
+ * inside Grid is thrown, as a bug. A change gives back the plan to keep, `file`, a new object.
+ *
+ * The names are the tool server's, in the words of code: `compileRooms` is `grid_write_rooms`
+ * on a new plan, `checkPlan` is `grid_check`, `planAreas` is `grid_areas`, `planToSvg` is `grid draw`'s SVG.
+ */
+import type { FloorPlan } from '@ongrid/floorplan/types/floorplan'
+import { compileRoomsText, everyProblem, languageOfText, problemLines, stampFor, writtenSite } from '@ongrid/floorplan/rooms'
+import { FloorPlanSchema, statedItem, statedOpening, statedWall } from '@ongrid/floorplan/types/floorplan'
+import { planJsonSchema as schemaOfPlan } from '@ongrid/floorplan/types/planSchema'
+import { deepFreeze } from '@ongrid/floorplan/geometry/kept'
+import type { Language } from '@ongrid/floorplan/messages'
+import { inspectPlan, type GridResult } from '@ongrid/rules'
+import { fileLookOf, pictureToSvg, planPicture } from '@ongrid/viewer/src/picture'
+import { planTextProblem } from '../command/planText'
+import { planAreas as areasOfSurvey, type PlanAreas } from '../quantities/areas'
+import { surveyPlan } from '../quantities/survey'
+import { addOpening as addOpeningPatch, type AddOpeningRequest } from '../edit/addOpening'
+import { addRoom as addRoomPatch, type AddRoomRequest } from '../edit/addRoom'
+import { changeOpening as changeOpeningPatch, moveRoomSide as moveRoomSidePatch, type OpeningChangeRequest } from '../edit/edits'
+import { mergeRooms as mergeRoomsPatch, type MergeRequest } from '../edit/merge'
+import { moveParts as movePartsPatch, type MoveRequest } from '../edit/move'
+import { renameRoom as renameRoomPatch } from '../edit/rename'
+import { setFields as setFieldsPatch, type SetRequest } from '../edit/set'
+import { splitRoom as splitRoomPatch, type SplitRequest } from '../edit/split'
+import { changeInMemory, type ChangeOptions, type Changed } from './change'
+import { partNamed, readInMemory, refused, type PlanFile, type PlanInput, type Refused } from './read'
+
+export type { Changed, ChangeOptions, FloorPlan, GridResult, PlanAreas, PlanFile, PlanInput, Refused }
+export type { RefusalRecord } from '../refusal/record'
+export type { AddOpeningRequest, AddRoomRequest, MergeRequest, MoveRequest, OpeningChangeRequest, SetRequest, SplitRequest }
+
+/** A plan read: Grid's reading of it, frozen, with what the drawing check found. */
+export interface PlanRead {
+  readonly ok: true
+  /** The plan as Grid reads it, every default filled in and its opening patterns expanded. */
+  readonly plan: FloorPlan
+  /** The drawing's problems and notes, as `grid_check` counts them under "problems in the drawing". */
+  readonly issues: readonly { readonly code: string; readonly severity: string; readonly id: string; readonly message: string }[]
+}
+
+/** Reads a plan and gives Grid's reading of it, or the refusal `grid_check` would answer it with. */
+export function readPlan(plan: PlanInput): PlanRead | Refused {
+  try {
+    const loaded = readInMemory(plan)
+    return { ok: true, plan: loaded.plan, issues: loaded.issues.map((issue) => ({ code: issue.code, severity: issue.severity, id: issue.id, message: issue.message })) }
+  } catch (error) {
+    return refused(error, 'call/plan-not-read')
+  }
+}
+
+/** Rooms text written as a new plan. */
+export interface RoomsWritten {
+  readonly ok: true
+  /** The plan as its file would hold it: keep this one. */
+  readonly file: PlanFile
+  /** The plan as Grid reads it. Frozen. */
+  readonly plan: FloorPlan
+  /** What the text left open and Grid chose. */
+  readonly guesses: readonly string[]
+  /** What Grid wrote but would have the writer look at again, each with its line. */
+  readonly warnings: readonly { readonly code: string; readonly line: number | null; readonly message: string }[]
+}
+
+/**
+ * Writes rooms text as a new plan, as `grid_write_rooms` writes one into an empty file
+ * (docs/rooms-first.md). A text with a problem is refused with its record (`rooms/syntax` and the
+ * others), whose `line` is the text's line. A `base` line names a file, and is refused.
+ */
+export function compileRooms(text: string): RoomsWritten | Refused {
+  try {
+    if (typeof text !== 'string') throw new RangeError(`Rooms text is a string, not ${typeof text}.`)
+    const spoken = languageOfText(text.normalize('NFC'))
+    const result = compileRoomsText(spoken.text)
+    if (result.plan === null) {
+      const lines = problemLines(everyProblem(spoken.text, result))
+      const first = result.problems[0]
+      throw Object.assign(new RangeError(lines.join(' | ') || 'The rooms text could not be read.'), { code: first?.code ?? 'rooms/syntax', line: first?.line ?? null })
+    }
+    const problem = planTextProblem(result.plan as unknown as Record<string, unknown>)
+    if (problem !== null) throw Object.assign(new RangeError(`${problem}.`), { code: 'rooms/text-limit' })
+    const parsed = FloorPlanSchema.safeParse(result.plan)
+    if (!parsed.success) throw Object.assign(new RangeError(parsed.error.issues[0]?.message ?? 'invalid'), { code: 'rooms/schema' })
+    const plan = parsed.data
+    if (plan.rooms.length === 0) throw Object.assign(new RangeError('The rooms text has no rooms.'), { code: 'rooms/empty' })
+    if (plan.base !== undefined) throw Object.assign(new RangeError(`The base plan ${JSON.stringify(plan.base)} is a file, which the library does not read.`), { code: 'rooms/base' })
+    // The plan file as `grid write` writes a new one: what the text states, and nothing more.
+    const file: Record<string, unknown> = { version: '1', units: 'm' }
+    for (const key of ['floors', 'building', 'display', 'flatTypes', 'flats', 'north', 'stairs', 'columns', 'grids', 'buildings', 'bays', 'ramps', 'annotations', 'sketch'] as const) {
+      if (plan[key] !== undefined) file[key] = plan[key]
+    }
+    if (plan.flats !== undefined) file['flatTypes'] = plan.flatTypes ?? []
+    if (spoken.language !== null) file['display'] = { ...((file['display'] as Record<string, unknown> | undefined) ?? {}), language: spoken.language }
+    file['walls'] = plan.walls.map(statedWall)
+    file['rooms'] = plan.rooms
+    file['openings'] = plan.openings.map(statedOpening)
+    if (plan.site !== undefined) file['site'] = writtenSite(undefined, plan.site)
+    if (plan.items !== undefined) file['items'] = plan.items.map((item) => statedItem(item))
+    if (result.name !== null && result.name !== '') file['name'] = result.name
+    file['written'] = stampFor(plan, text.normalize('NFC'))
+    const copy = JSON.parse(JSON.stringify(file)) as PlanFile
+    const read = readInMemory(copy)
+    return {
+      ok: true,
+      file: copy,
+      plan: read.plan,
+      guesses: [...result.guesses],
+      warnings: result.warnings.map((warning) => ({ code: warning.code, line: warning.line ?? null, message: warning.message })),
+    }
+  } catch (error) {
+    return refused(error, 'call/arguments')
+  }
+}
+
+/** What `checkPlan` takes: where the plan will be built, and the language of the record's words. */
+export interface CheckPlanOptions {
+  /** A country's name or code on Grid's list (`US`, `Spain`), in place of the plan's own `site.country`. */
+  readonly country?: string
+  /** `en`, the default. Another language's words must be loaded first. */
+  readonly language?: Language
+  readonly decimal?: 'point' | 'comma'
+}
+
+/**
+ * Checks a plan: the result record `grid_check` gives (docs/result-contract.md), with its
+ * `count`, `lines` and `label`. Never refused: a plan that cannot be read gives a record with
+ * `read: false` whose lines say why.
+ */
+export function checkPlan(plan: PlanInput, options: CheckPlanOptions = {}): GridResult {
+  return inspectPlan(typeof plan === 'string' ? plan : JSON.parse(JSON.stringify(plan)), options)
+}
+
+/** What `planAreas` takes. */
+export interface PlanAreasOptions {
+  /** The floors to measure, by id; every floor when left out. */
+  readonly floors?: readonly string[]
+  /** The country whose way of measuring the gross area is used, by name or code. */
+  readonly country?: string
+}
+
+/** The plan's areas, as `grid_areas` gives them: per floor, per room, per flat and per use, each with its rule. */
+export function planAreas(plan: PlanInput, options: PlanAreasOptions = {}): ({ readonly ok: true; readonly areas: PlanAreas }) | Refused {
+  try {
+    const loaded = readInMemory(plan)
+    return { ok: true, areas: deepFreeze(areasOfSurvey(surveyPlan(loaded.plan), { ...(options.floors === undefined ? {} : { floors: options.floors }), ...(options.country === undefined ? {} : { country: options.country }) })) }
+  } catch (error) {
+    return refused(error, 'call/plan-not-read')
+  }
+}
+
+/** What `planToSvg` takes. */
+export interface PlanToSvgOptions {
+  /** The floor's id; the ground floor when left out. */
+  readonly floor?: string
+  /** In pixels: 1200 wide when left out, the height following the plan's shape. */
+  readonly width?: number
+  readonly height?: number
+  /** `working` (the default) or `technical`, black on white in pen weights for paper. */
+  readonly look?: 'working' | 'technical'
+  /** The technical look's scale, 1:N (50, 100 or 200). */
+  readonly paperScale?: number
+  /** Dimensions on the drawing; on when left out. */
+  readonly showDimensions?: boolean
+  /** The label in a band under the drawing; on when left out. */
+  readonly label?: boolean
+}
+
+/** One floor of the plan drawn as SVG text, as `grid draw` writes it: on light paper, with the label. */
+export function planToSvg(plan: PlanInput, options: PlanToSvgOptions = {}): ({ readonly ok: true; readonly svg: string }) | Refused {
+  try {
+    const loaded = readInMemory(plan)
+    const { label = true, ...asked } = options
+    const picture = planPicture(loaded.plan, { ...asked, look: fileLookOf(asked.look) })
+    return { ok: true, svg: pictureToSvg(picture, 1, { label }) }
+  } catch (error) {
+    return refused(error, 'call/arguments')
+  }
+}
+
+/** The plan file's structure as a draft-07 JSON Schema, as `plan.schema.json` holds it. */
+export function planJsonSchema(): Record<string, unknown> {
+  return schemaOfPlan() as Record<string, unknown>
+}
+
+/** A room the call names, by id. */
+const roomArg = (plan: FloorPlan, room: string, what = 'room'): string => partNamed(plan.rooms.map((r) => r.id), room, what)
+/** A door, window or opening the call names, by id. */
+const openingArg = (plan: FloorPlan, opening: string): string => partNamed(plan.openings.map((o) => o.id), opening, 'opening')
+
+// --- The changes. Each answers as `grid_<name>` does, with the plan to keep in `file`. ---
+
+/** Knocks two rooms into one, as `grid_merge_rooms`: `room` takes in `with`. */
+export function mergeRooms(plan: PlanInput, request: { readonly room: string; readonly with: string } & MergeRequest & ChangeOptions): Changed | Refused {
+  const { room, with: other, correction, ...rest } = request
+  return changeInMemory(plan, { correction }, (survey) => mergeRoomsPatch(survey, roomArg(survey.plan, room), roomArg(survey.plan, other, 'with room'), rest))
+}
+
+/** Splits a room in two, as `grid_split_room`: the new room takes `size` metres off its `side`. */
+export function splitRoom(plan: PlanInput, request: { readonly room: string } & SplitRequest & ChangeOptions): Changed | Refused {
+  const { room, correction, ...rest } = request
+  return changeInMemory(plan, { correction }, (survey) => splitRoomPatch(survey, roomArg(survey.plan, room), rest))
+}
+
+/** Adds a room against a side of another, as `grid_add_room`. */
+export function addRoom(plan: PlanInput, request: AddRoomRequest & ChangeOptions): Changed | Refused {
+  const { correction, ...rest } = request
+  return changeInMemory(plan, { correction }, (survey) => addRoomPatch(survey, { ...rest, against: roomArg(survey.plan, rest.against, 'against room') }))
+}
+
+/** What `renameRoom` takes: its new name, use, finishes or whether it is heated. */
+export type RenameRequest = Parameters<typeof renameRoomPatch>[2]
+
+/** Renames a room or changes its use, as `grid_rename_room`. */
+export function renameRoom(plan: PlanInput, request: { readonly room: string } & RenameRequest): Changed | Refused {
+  const { room, ...rest } = request
+  return changeInMemory(plan, {}, (survey) => renameRoomPatch(survey, roomArg(survey.plan, room), rest))
+}
+
+/** Moves one side of a room out (a positive `by`, in metres) or in, as `grid_move_room_side`. */
+export function moveRoomSide(plan: PlanInput, request: { readonly room: string; readonly side: string; readonly by: number } & ChangeOptions): Changed | Refused {
+  return changeInMemory(plan, { correction: request.correction }, (survey) => moveRoomSidePatch(survey, roomArg(survey.plan, request.room), request.side, request.by))
+}
+
+/** Changes a door or window, or takes it out, as `grid_change_opening`. */
+export function changeOpening(plan: PlanInput, request: { readonly opening: string } & OpeningChangeRequest & ChangeOptions): Changed | Refused {
+  const { opening, correction, ...rest } = request
+  return changeInMemory(plan, { correction }, (survey) => changeOpeningPatch(survey, openingArg(survey.plan, opening), rest))
+}
+
+/** Adds a door, window or opening to a room's side or between two rooms, as `grid_add_opening`. */
+export function addOpening(plan: PlanInput, request: AddOpeningRequest & ChangeOptions): Changed | Refused {
+  const { correction, ...rest } = request
+  return changeInMemory(plan, { correction }, (survey) => addOpeningPatch(survey, { ...rest, room: roomArg(survey.plan, rest.room) }))
+}
+
+/** Sets any other field of parts by id, as `grid_set`. */
+export function setFields(plan: PlanInput, request: SetRequest): Changed | Refused {
+  return changeInMemory(plan, {}, (_survey, _problemsOf, stated) => setFieldsPatch(stated, request))
+}
+
+/** Moves buildings, flats or rooms by an offset or to a line, as `grid_move`. */
+export function moveParts(plan: PlanInput, request: MoveRequest): Changed | Refused {
+  return changeInMemory(plan, {}, (survey) => movePartsPatch(survey, request))
+}
