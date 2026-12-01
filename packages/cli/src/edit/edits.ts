@@ -125,6 +125,8 @@ export interface Patch {
    * as the file has it. A list left with nothing is taken out of the file.
    */
   readonly lists?: ReadonlyMap<string, { readonly remove: ReadonlySet<string>; readonly add: readonly RawRecord[] }>
+  /** LVL-37: the change is made on the parts named only, never carried to their copies (`edit/linked.ts`). */
+  readonly notCarried?: true
 }
 
 /**

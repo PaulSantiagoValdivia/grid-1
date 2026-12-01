@@ -362,6 +362,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/levelsTool.ts': [10, 'tools'],
   // ARE-91: grid_set_datums, its description, arguments and refusals.
   'packages/cli/src/mcp/datumsTool.ts': [11, 'tools'],
+  'packages/cli/src/mcp/linkTools.ts': [13, 'tools'],
   // CMD-65: grid_move, its description, arguments and refusals.
   'packages/cli/src/mcp/moveTool.ts': [10, 'tools'],
   // WRT-96: grid_respace_row, its description, arguments and refusals.
@@ -478,7 +479,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-52: one more, an item's facts.
   // CNT-59: four more, another tool's identity of a wall, an opening, a room and a floor.
   // LVL-33: two more, the module types and the modules not on the sheet yet.
-  'packages/cli/src/sheet/coverage.ts': [37, 'developer'],
+  // LVL-37: two more, the typical floors and unit types not on the sheet yet.
+  'packages/cli/src/sheet/coverage.ts': [39, 'developer'],
   // SHT-6: the refusal of a floor too large for the paper.
   'packages/cli/src/sheet/drawingSheet.ts': [3, 'command'],
   // CMD-72: the options sheet's own lines.
@@ -563,7 +565,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-35: three more, what stairGoingLeast decides.
   // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
   // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [501, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [504, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -616,7 +618,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-30: four more, the refusals of a fall beside breaklines or pads, a pad with no area and crossing lines.
   // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
   // ARE-91: one more, a second datum with one id.
-  'packages/floorplan/src/types/floorplan.ts': [83, 'notYet'],
+  // LVL-37: three more, the typical floors' and unit types' refusals.
+  'packages/floorplan/src/types/floorplan.ts': [86, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],

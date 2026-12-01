@@ -125,6 +125,13 @@ Notes for agents and people changing this repository.
   narrower than its types state) and the schedule by type (`moduleSchedule`), which
   `grid_schedule of=modules` (`cli/src/mcp/moduleAnswer.ts`) words and the IFC writes as one
   assembly per module.
+- Typical floors and unit types (LVL-37, `floorTypes` and `unitTypes` in the plan): the parts stay
+  whole in the plan's lists and a type says which are copies of which. `geometry/linked.ts` finds a
+  part's copies by where they stand (on a unit, carried box to box and mirrored), and
+  `packages/cli/src/edit/linked.ts` makes every change written through `writeChange` on each copy,
+  so no edit carries copies of its own; a patch marked `notCarried` is made where it says only.
+  `grid_link` (`mcp/linkTools.ts`, its change `edit/linkTypes.ts`) names the types over floor ranges
+  (`floorsInRange`: `l04-l33`), keeps parts as a copy's own and takes rooms out of some copies.
 - `packages/floorplan/src/types/facts.ts` (CNT-9): facts of the person's own, in `properties` on
   walls, openings, rooms and floors (C9 in `types/floorplan.ts`), and a room's stated `number`. Grid
   checks nothing against a fact. A field that carries one is listed in `FACT_FIELDS`, and the
