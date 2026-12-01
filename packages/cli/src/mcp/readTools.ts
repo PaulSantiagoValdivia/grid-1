@@ -12,7 +12,8 @@ import { CAMERA_FITS, CameraRefused, framedCamera, lensProblem, settingOfCamera,
 import { PATH_MAX, PathRefused, quoted } from '../fs/projectFiles'
 import { PictureOutRefused, pictureExtension, pngSize, pngToPdf, writePicture } from '../draw/pictureFiles'
 import type { PictureSize, WorldBounds } from '../draw/views'
-import { PAPER_SCALE_WORDS, checkPaperFits, paperScaleOf } from './paperScale'
+import { PAPER_SCALE_WORDS, checkPaperFits, paperOf, paperScaleOf } from './paperScale'
+import { PAPER_NAMES } from '../sheet/drawingPapers'
 import type { PixelTransform } from '../draw/pictureTransform'
 import { version } from '../../package.json'
 import { GENERAL_GUIDANCE_LABEL, confirmedFigure, figureUsedSaid, holdsOnFloor, inspectPlan, isFirmLine, type ResultLine } from '@ongrid/rules'
@@ -3465,8 +3466,10 @@ function viewSizeOf(args: Record<string, unknown>, ext: string | null): PictureS
   if (across > most || (aspect !== undefined && across / aspect > most)) throw new ToolRefusal(`That picture would be ${Math.round(across)} × ${aspect === undefined ? 'more' : Math.round(across / aspect)} px; no side may pass ${most} px: ask a smaller width or scale.`)
   // VEW-92: an elevation or a section at a paper scale, for a set drawn alike.
   const paperScale = paperScaleOf(args)
-  if (width === undefined && scale === undefined && aspect === undefined && paperScale === undefined) return undefined
-  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }) }
+  // VEW-105: a floor plan on a paper.
+  const paper = paperOf(args)
+  if (width === undefined && scale === undefined && aspect === undefined && paperScale === undefined && paper === undefined) return undefined
+  return { ...(width === undefined ? {} : { width }), ...(scale === undefined ? {} : { scale }), ...(aspect === undefined ? {} : { aspect }), ...(paperScale === undefined ? {} : { paperScale }), ...(paper === undefined ? {} : { paper }) }
 }
 
 /** VEW-93: what the presentation look drew, for the answer. */
@@ -3502,7 +3505,8 @@ const viewTool: GridTool = {
     width: { type: 'number', description: `The picture's width in pixels, ${limit('pictureNarrowest')} to ${limit('pictureLongestSide')}: the drawing is laid out again at that width, its labels keeping their size. 1200 when left out. Not with scale.`, examples: [1080, 2400], minimum: limit('pictureNarrowest'), maximum: limit('pictureLongestSide') },
     scale: { type: 'number', description: `For a png: pixels per picture pixel, 1 to ${limit('pictureScaleMost')}: the same drawing, sharper and larger. No side may pass ${limit('pictureLongestSide')} px. 1 when left out. Not with width or format=svg.`, examples: [2, 3] , minimum: 1, maximum: limit('pictureScaleMost') },
     aspect: { type: 'string', enum: VIEW_ASPECTS, description: 'The whole picture\'s shape, width to height, its key and label band included: 1:1 (square), 4:5 (portrait), 16:9 or 3:2 (landscape). The drawing is framed to fill it; a 3d camera is framed for it. Each picture\'s own shape when left out.', examples: ['1:1', '4:5'] },
-    paper_scale: { type: 'string', enum: PAPER_SCALE_WORDS, description: 'For facade and section: draw it at this paper scale, 1:50, 1:100 or 1:200, as a sheet does, with its title (such as "North (front) elevation 1:100") and a scale bar under it. Every elevation and section drawn at one paper_scale has the same pixels per metre, so a set can be laid side by side and measured; pass the same one to each. Not with width or aspect.', examples: ['1:100', '1:50'] },
+    paper_scale: { type: 'string', enum: PAPER_SCALE_WORDS, description: 'For plan, facade and section: draw it at this paper scale, 1:50, 1:100 or 1:200, as a sheet does, with that scale\'s pen set and its title (such as "Ground floor plan 1:100" or "North (front) elevation 1:100") and a scale bar under it, a plan with its north point beside the bar. Every plan, elevation and section drawn at one paper_scale has the same pixels per metre, so a set can be laid side by side, printed and measured; pass the same one to each. Not with width or aspect.', examples: ['1:100', '1:50'] },
+    paper: { type: 'string', enum: PAPER_NAMES, description: 'For plan: the paper to print it on, A4 to A0. With paper_scale, the floor must fit it at that scale (either way round, inside a 10 mm margin) or is refused naming what fits; without, it is drawn at the largest of 1:50, 1:100 and 1:200 that fits. The answer says the pixels to the inch it prints at to measure true. Not with width or aspect.', examples: ['A3', 'A4'] },
     side: { type: 'string', enum: FACADE_SIDES, description: 'For facade: the side of the drawing whose facade to draw: north (its top), east, south or west. Required for facade.', examples: ['south', 'east'] },
     floor: { ...FLOOR_ARG, description: 'For plan: the floor to draw, the lowest when left out; all draws every floor side by side, the lowest on the left, at one scale, each named and framed to the same part of the plan (with look and dimensions only). For 3d: that floor cut away, the whole building when left out (with room, on a plan of several floors, that room\'s floor).' },
     frame: { type: 'string', enum: ['building', 'floor'], description: say('en', 'view.frame.argument'), examples: ['building', 'floor'] },
@@ -3644,7 +3648,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     if (kind !== '3d' && args['look'] === 'presentation') throw new ToolRefusal(`look=presentation is for kind=3d; kind=${kind} takes working, simple, large or technical.`)
     // VEW-74: every floor side by side, for a plan only, with its look and sizes.
     if (allFloors && kind !== 'plan') throw new ToolRefusal(`floor=all draws every floor's plan side by side: it is for kind=plan. kind=${kind} takes one floor's id.`)
-    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'colours', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
+    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'colours', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect', 'paper_scale', 'paper'].filter((key) => args[key] !== undefined) : []
     if (besideAll.length > 0) throw new ToolRefusal(`floor=all takes look and dimensions, not ${besideAll.join(', ')}: name one floor for those.`)
     const plan = survey.plan
     // MSG-34: always the language worked out, so English asked on a plan in another language is English.
@@ -3684,6 +3688,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const asked = (args['look'] as LookName | undefined) ?? 'working'
       const look = asked === pictureLook(asked) ? asked : `${pictureLook(asked)} (asked as ${asked})`
       const { planView } = await import('../draw/views')
+      const { planPaperPixels, PaperDoesNotFit } = await import('../draw/planPaper')
       const withIds = args['ids'] === true
       // ARE-99: a route walked on the free floor, drawn on its floor as a route line.
       const routed = args['route'] === undefined ? null : routeOnPlan(loaded.plan, survey, args['route'] as string[])
@@ -3747,15 +3752,20 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const frame = crop ? cropFrame(crop.parts, 2, margin ?? CROP_MARGIN) : box ? cropBoxFrame(box, margin ?? 0) : tiling.frame ?? buildingFrame
       const framedWords = crop ? `, cropped to ${crop.words}` : box ? `, cropped to x ${box.minX.toFixed(2)} to ${box.maxX.toFixed(2)} and y ${box.minY.toFixed(2)} to ${box.maxY.toFixed(2)} m` : ''
       const marginWords = crop || box ? (margin ?? (crop ? CROP_MARGIN : 0)) > 0 ? ` with ${metres(margin ?? CROP_MARGIN)} m round it` : '' : ''
-      const view = await planView(stated, { floor: shown, look: asked, dimensions, ids: withIds, faults, show: shownParts.show, ...inTongue, ...(display ? { display } : {}), ...(frame ? { frame } : {}), ...(marksOnPlan ? { marks: marksOnPlan } : {}), ...(trace.picture ? { trace: trace.picture } : {}), ...(withSite ? { site: true } : {}), ...(size === undefined ? {} : { size }) })
+      const viewAsked = { floor: shown, look: asked, dimensions, ids: withIds, faults, show: shownParts.show, ...inTongue, ...(display ? { display } : {}), ...(frame ? { frame } : {}), ...(marksOnPlan ? { marks: marksOnPlan } : {}), ...(trace.picture ? { trace: trace.picture } : {}), ...(withSite ? { site: true } : {}), ...(size === undefined ? {} : { size }) }
+      // VEW-105: at a paper scale, a floor too large for a picture is refused before it is drawn; one too large for its paper names what fits.
+      if (size?.paperScale !== undefined) checkPaperFits(size.paperScale, (paperScale) => planPaperPixels(stated, { floor: shown, look: pictureLook(asked), showDimensions: dimensions, ...(frame ? { frame } : {}), ...(marksOnPlan ? { marks: marksOnPlan } : {}) }, paperScale, size.paper), size.scale)
+      const view = await planView(stated, viewAsked).catch((error: unknown) => { throw error instanceof PaperDoesNotFit ? new ToolRefusal(error.message) : error })
       const work = planHasPhases(stated) ? phaseCounts(stated) : null
       // VEW-76: a look for people says what it shows instead of the working drawing's sizes.
       const people = peopleLook(pictureLook(asked))
       const sizeWords = people !== null ? people : args['dimensions'] === false ? ', without sizes' : ', with inside sizes'
-      const lines = [`Plan of floor ${q(shown)}${framedWords}${marginWords}${tiling.piece === null ? '' : `, piece ${tiling.piece} of ${tiling.tiles.length} along its length`}, ${look}${sizeWords}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. ${plan.north === undefined ? 'North is the top of the drawing; the plan holds no real north.' : `The north arrow in its top-right corner points to the north the plan states, ${northWords(wrapDegrees(plan.north))}; the sides named in other answers are the drawing's, north at the top.`} Look at the picture before you describe it.`]
+      const lines = [`Plan of floor ${q(shown)}${framedWords}${marginWords}${tiling.piece === null ? '' : `, piece ${tiling.piece} of ${tiling.tiles.length} along its length`}, ${look}${sizeWords}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px.${view.paperLines !== undefined ? '' : ` ${plan.north === undefined ? 'North is the top of the drawing; the plan holds no real north.' : `The north arrow in its top-right corner points to the north the plan states, ${northWords(wrapDegrees(plan.north))}; the sides named in other answers are the drawing's, north at the top.`}`} Look at the picture before you describe it.`]
+      if (view.paperLines !== undefined) lines.push(...view.paperLines)
       if (shared) lines.push(say(language, 'view.frame.shared'))
       if (withSite) lines.push((await import('./siteAnswer')).withSiteLine(stated))
-      lines.push(...tiling.lines)
+      // VEW-105: a floor at a paper scale is drawn at it, never in pieces to read.
+      if (view.paperLines === undefined || tiling.piece !== null) lines.push(...tiling.lines)
       const ids = withIds ? idsOnFloor(stated, shown) : []
       const undecided = view.undecidedDoors ?? []
       if (undecided.length > 0) {

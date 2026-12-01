@@ -144,7 +144,7 @@ export function noteNodes(notes: readonly PlanNote[], labelAt: ReadonlyMap<strin
 }
 
 /** SHT-7's north symbol, in pixels round its middle, pointing up: an arrowhead and an N over it. */
-function northShape(look: PlanLook): SvgNode[] {
+export function northShape(look: PlanLook): SvgNode[] {
   const words: Attrs = { fill: look.label, 'font-family': look.font, 'font-size': TEXT_PX.note, 'text-anchor': 'middle' }
   const ink: Attrs = { fill: look.label, stroke: look.paper, 'stroke-width': 1 }
   return [el('path', { d: 'M0,-14L6,6L0,2L-6,6Z', ...ink }), el('text', { y: '-17', ...words }, ['N'])]

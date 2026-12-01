@@ -693,7 +693,7 @@ No side of a picture may pass 4096 px, its scale included; a larger one is refus
 drawn when its size is known, and after when its height follows the plan's shape. `floor` `all`
 takes none of the four.
 
-### Elevations and sections at a paper scale
+### Elevations, sections and plans at a paper scale
 
 An elevation (`kind=facade`) or a section (`kind=section`) takes `paper_scale` (VEW-92): `1:50`,
 `1:100` or `1:200`. It is laid out at that scale as a sheet lays it out, one picture pixel 0.6 pt
@@ -706,6 +706,20 @@ faces by the plan's stated north, and names the front when the plan's front face
 the drawing's north side"). A section is "Section A–A 1:100". The facade answer gives the title
 with or without a paper scale. `paper_scale` does not go with `width` or `aspect`, and a drawing
 too large for a picture at that scale is refused with the scales at which it fits.
+
+A floor plan (`kind=plan`) takes `paper_scale` too (VEW-105), and `paper`, `A4` to `A0`. At a
+paper scale the floor is laid out at the same pixels per metre as the elevations and sections at
+that scale, and the technical look draws it with that scale's pen set, never the one its fitted
+size would take. Under the drawing it carries its title with the scale ("Ground floor plan 1:100",
+"Ground floor plan 1:100 on A3" with a paper), a scale bar, and the north point beside them,
+turned to the north the plan states; the corner arrow of a fitted picture is not drawn as well.
+With no north stated the band says so instead. With `paper` and no `paper_scale`, the largest of
+1:50, 1:100 and 1:200 at which the whole picture fits the paper, either way round inside the
+sheet's 10 mm margin, is taken; with both, a picture that does not fit is refused, naming the
+scales that fit on that paper or the smallest paper that takes it at that scale. The answer says
+the scale, the pixels per metre, the paper and its way round, and the pixels to the inch it
+prints at to measure true (120 at `scale` 1). `paper` is for `kind=plan` only; neither goes with
+`width`, `aspect` or `floor` `all`. `grid draw` takes the same as `--paper-scale` and `--paper`.
 
 Left to its own shape (no `width`, `aspect` or `paper_scale`), an elevation or a section is
 framed no taller than 1600 px (`drawingReadableSide`), so a tower's drawing stays short enough
