@@ -2463,6 +2463,55 @@ export const TOLERANCES = {
     decides: 'How far apart the ground is read along each outside face of a building when a height limit is measured from the average finished ground round it; a face shorter than this is read at its middle (ARE-100).',
     basis: own
   },
+  mapResolution: {
+    kind: 'limit',
+    value: 0.05,
+    unit: 'm',
+    decides: 'The side of one cell of a robot map (grid_map) when the call states no resolution (VEW-103).',
+    basis: own
+  },
+  mapResolutionFinest: {
+    kind: 'limit',
+    value: 0.01,
+    unit: 'm',
+    decides: 'The finest resolution a robot map is written at; a finer one is refused (VEW-103).',
+    basis: own
+  },
+  mapResolutionCoarsest: {
+    kind: 'limit',
+    value: 1,
+    unit: 'm',
+    decides: 'The coarsest resolution a robot map is written at; a coarser one is refused (VEW-103).',
+    basis: own
+  },
+  mapMargin: {
+    kind: 'limit',
+    value: 0.5,
+    unit: 'm',
+    decides: 'The unknown border a robot map keeps round the building when the call states no origin (VEW-103).',
+    basis: own
+  },
+  mapCellsMost: {
+    kind: 'limit',
+    value: 25_000_000,
+    unit: 'count',
+    decides: 'The most cells one floor of a robot map holds; a map larger than this is refused with the resolution it fits at (VEW-103).',
+    basis: own
+  },
+  mapOccupiedShare: {
+    kind: 'limit',
+    value: 0.65,
+    unit: 'ratio',
+    decides: 'The occupied threshold a robot map\'s YAML states: a cell darker than this share is read as occupied (VEW-103).',
+    basis: own
+  },
+  mapFreeShare: {
+    kind: 'limit',
+    value: 0.196,
+    unit: 'ratio',
+    decides: 'The free threshold a robot map\'s YAML states: a cell lighter than this share is read as free, and the grey of an unknown cell is just darker (VEW-103).',
+    basis: own
+  },
 
   // ── Arithmetic: rounding noise, not adjustable ────────────────────────────────────────────
   noLength: {

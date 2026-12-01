@@ -35,6 +35,7 @@ const ORDER = [
   'grid_preview_sync',
   'grid_export',
   'grid_sheet',
+  'grid_map',
   'grid_mark_start',
   'grid_mark_seen',
   'grid_write_brief',
@@ -258,7 +259,9 @@ describe('tools/list', () => {
     // lists, but no tool could write, so agents said every figure was confirmed.
     // 87 since WRT-107: which rooms and routes need to be accessible, which the access measure reads
     // but no tool could write, so agents said Grid had none.
-    expect((await listed()).length).toBeLessThanOrEqual(87)
+    // 88 since VEW-103: a robot map, an occupancy grid, which agents asked for a map never looked
+    // for in Grid, taking its exports for drawings and models only.
+    expect((await listed()).length).toBeLessThanOrEqual(88)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
@@ -372,6 +375,7 @@ describe('the tools on a two-bedroom flat', () => {
     grid_preview_sync: { look: 'working' },
     grid_export: { plan: 'plan.json', format: 'dxf' },
     grid_sheet: { plan: 'plan.json', layout: 'check' },
+    grid_map: { plan: 'plan.json' },
     grid_mark_start: { plan: 'noted.json' },
     grid_mark_seen: { plan: 'noted.json', line: 1, code: 'plan/unknown-field', reason: 'Kept for our own tool', by: 'Owner' },
     grid_write_brief: { plan: 'plan.json', brief: { rooms: [{ name: 'Bathroom', area: 4.5, level: 'must', source: 'given', quote: 'a bathroom of 4.5 square metres' }], figures: { door_width: { value: 0.8, level: 'must', source: 'given', quote: 'doors of 80 cm' } } } },

@@ -157,6 +157,8 @@ const COMMAND_SLOTS: Readonly<Record<string, readonly CommandSlot[]>> = {
   export: [
     { label: 'the plan', args: (p) => ['export', p, '--format', 'dxf'], given: asIs },
     { label: '--out', args: (p) => ['export', PLAN, '--format', 'dxf', '--out', `${p}.dxf`], given: (p) => `${p}.dxf` },
+    // VEW-103: a robot map's YAML, its image beside it.
+    { label: '--out (map)', args: (p) => ['export', PLAN, '--format', 'map', '--out', `${p}.yaml`], given: (p) => `${p}.yaml` },
   ],
   sheet: [
     { label: 'the plan', args: (p) => ['sheet', p, '--layout', 'check'], given: asIs },
@@ -194,6 +196,8 @@ const COMMAND_SLOTS: Readonly<Record<string, readonly CommandSlot[]>> = {
   // Its brief is the plan's name beside the plan, never a path of its own.
   brief: [{ label: 'the plan', args: (p) => ['brief', p], given: asIs }],
   // HND-9: its occupancy file is the plan's name beside the plan, never a path of its own.
+  // VEW-103: seats is its name now, occupancy its earlier one.
+  seats: [{ label: 'the plan', args: (p) => ['seats', p], given: asIs }],
   occupancy: [{ label: 'the plan', args: (p) => ['occupancy', p], given: asIs }],
   // VEW-4: the plan is refused before the page's server starts; its preview record is the plan's name beside it.
   preview: [{ label: 'the plan', args: (p) => ['preview', p, '--port', '0'], given: asIs }],
@@ -283,6 +287,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'out', call: (p) => ({ name: 'grid_export', arguments: { plan: PLAN, format: 'dxf', out: `${p}.dxf` } }), given: (p) => `${p}.dxf` },
   ],
   grid_sheet: [{ arg: 'plan', call: tool('grid_sheet', { plan: '@', layout: 'check' }), given: asIs }],
+  // VEW-103: a robot map, its YAML at out and its image beside it.
+  grid_map: [
+    { arg: 'plan', call: tool('grid_map', { plan: '@' }), given: asIs },
+    { arg: 'out', call: (p) => ({ name: 'grid_map', arguments: { plan: PLAN, out: `${p}.yaml` } }), given: (p) => `${p}.yaml` },
+  ],
   grid_mark_start: [{ arg: 'plan', call: tool('grid_mark_start', { plan: '@' }), given: asIs }],
   // MSG-10: its marks file is the plan's name beside the plan, never a path of its own.
   grid_mark_seen: [{ arg: 'plan', call: tool('grid_mark_seen', { plan: '@', line: 1, code: 'room/too-small', reason: 'Seen', by: 'Owner' }), given: asIs }],

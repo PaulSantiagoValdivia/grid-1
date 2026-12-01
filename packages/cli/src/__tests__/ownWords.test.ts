@@ -70,6 +70,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-82: four more, the help of --doors and --walls and their refusals.
   // VEW-83: four more, the help of --what, --csv, --units and --decimal.
   // ARE-117: two more, the help of --walkable and its refusal.
+  // VEW-103: three more, the help of --format map and the map's own options.
   'packages/cli/src/command/export.ts': [44, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
   // MSG-39: one fewer, a word that is no language tag is answered, not refused.
@@ -80,7 +81,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-54: one more, the refusal of --dry-run beside --layout, --scan or --from.
   // CMD-60: one more, grid copy's summary.
   // CMD-68: ten more, the help of --http, --port, --host, --open-to-network and --projects and their refusals.
-  'packages/cli/src/command/main.ts': [78, 'command'],
+  // VEW-103: one more, grid seats's summary.
+  'packages/cli/src/command/main.ts': [79, 'command'],
+  // VEW-103: grid export --format map's refusals.
+  'packages/cli/src/command/mapCommand.ts': [3, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
   // CMD-30: one more, the refusal of an invisible character.
@@ -196,6 +200,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/export/projectExports.ts': [2, 'command'],
   // VEW-83: a workbook's XML parts.
   'packages/cli/src/export/table.ts': [3, 'notWords'],
+  // VEW-103: a robot map's YAML comments and its refusals of an origin and a size.
+  'packages/cli/src/export/robotMap.ts': [4, 'notYet'],
   // ARE-73: one more, the refusal of a zone's width.
   'packages/cli/src/firm/standards.ts': [19, 'command'],
   // CMD-101: the figure packs: the answer of grid_measure what=figures, a pack file's refusals
@@ -391,6 +397,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
   'packages/cli/src/mcp/parkingTools.ts': [52, 'tools'],
   'packages/cli/src/mcp/moduleTools.ts': [24, 'tools'],
+  // VEW-103: grid_map, a robot map: its description, arguments, refusals and answer.
+  'packages/cli/src/mcp/mapTool.ts': [32, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
   // CNT-50: two more, the site's address and its own name.
@@ -507,7 +515,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-117: one more, grid_export's walkable.
   // VEW-102: one more, grid_export's description of what a glb says it holds.
   // VEW-102: the descriptions of a GLB's contents' fields in grid_export's answer.
-  'packages/cli/src/mcp/writeTools.ts': [203, 'tools'],
+  // VEW-103: three more, grid_export's format map and its refusals.
+  'packages/cli/src/mcp/writeTools.ts': [206, 'tools'],
   'packages/cli/src/mcp/glbContents.ts': [9, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
@@ -676,7 +685,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-106: five more, what underStairStrip and underStairShare decide.
   // VEW-101: two more, what rampDrawnThickness and bayLineDrawn decide.
   // WRT-107: two more, what tapedAngleAgree decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [573, 'developer'],
+  // VEW-103: seven more, what the robot map's resolution, margin, cells and thresholds decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [580, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -994,7 +1004,10 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // their output fields and a taped reading's (mcp/outputFields.ts 5), the survey topic (mcp/roomsGrammar.ts 5),
     // a taped reading's refusals (types/floorplan.ts 7) and what tapedAngleAgree decides (geometry/tolerances.ts 2)
     // (odd/tasks/WRT-107.md).
-    expect(left).toBeLessThanOrEqual(2950)
+    // and VEW-103 53: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3), grid export
+    // --format map (command/export.ts 3, command/main.ts 1, command/mapCommand.ts 3), the map's own
+    // words (export/robotMap.ts 4) and what its figures decide (geometry/tolerances.ts 7) (odd/tasks/VEW-103.md).
+    expect(left).toBeLessThanOrEqual(3003)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
