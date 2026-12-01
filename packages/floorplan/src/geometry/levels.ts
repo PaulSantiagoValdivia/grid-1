@@ -142,10 +142,13 @@ const statesElevation = (floor: Floor): boolean => floor.elevation !== undefined
 
 /**
  * Whole levels with no floor between the ground and the farthest floor (lab VE-3: levels 0, 1
- * and 3 stack as 0, 1 and 2, and a flat on level 3 alone stands on the ground). One warning per
- * run of missing levels, unless every floor past it states where it stands.
+ * and 3 stack as 0, 1 and 2). One warning per run of missing levels, unless every floor past it
+ * states where it stands. A plan of one floor alone is never reported (LVL-34).
  */
 function levelGaps(floors: readonly Floor[], issues: Issue[]): void {
+  // LVL-34: a plan of one floor is one floor of an existing building, surveyed alone: nothing below
+  // it is missing, whatever its level.
+  if (floors.length === 1) return
   const levels = floors.map((floor) => floor.level).filter(Number.isFinite)
   if (levels.length === 0) return
   // A whole level k is held when a floor's level lies in [k, k + 1). Only the held ones are

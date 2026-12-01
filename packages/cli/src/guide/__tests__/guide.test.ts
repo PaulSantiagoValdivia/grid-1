@@ -83,3 +83,9 @@ describe('the guide for agents', () => {
     expect(quickStart().split('\n').filter((line) => /^\d\. /.test(line))).toHaveLength(5)
   })
 })
+
+describe('LVL-34 the floor line of the guide', () => {
+  it('shows elevation, so a floor above the ground is written where it stands', () => {
+    expect(agentGuide()).toContain('floor <id> "<name>" level <n> [elevation <m>]')
+  })
+})

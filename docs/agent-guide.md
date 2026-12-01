@@ -200,7 +200,7 @@ One statement per line; `#` starts a comment. A plain number is metres, unless a
 - `*` as a size stretches the room as far as the room named after `until`: `room hall "Hall" corridor 1.3 x * east of living until kitchen`.
 - `walls outside 0.3 inside 0.1 height 2.6` sets the thickness of outside and inside walls and their height; Grid decides which walls are outside. Without it, Grid takes its own defaults and says so.
 - `door <id> between <room> and <room>, <place>, <w> wide` or `door <id> in <room> <side>, <place>, <w> wide`, and the same for `window` and `opening` (a gap with no door). `<place>` is `centred` or `<m> from <side>`. Then `opens into <room>`, `opens in` or `opens out`, and `hinged <side>` or `hinged left|right`; `sill` and `height` for a window; `sliding`, `double`, `pocket` and the other kinds.
-- `floor <id> "<name>" level <n> [height <h>]` starts a floor; every room after it is on that floor. `copy <floor>` starts a floor from another.
+- `floor <id> "<name>" level <n> [elevation <m>] [height <h>]` starts a floor; every room after it is on that floor. `copy <floor>` starts a floor from another. A lone upper floor of an existing building is written at its own level, with its `elevation` in metres when it is known (`floor lounge "Lounge" level 1 elevation 6.5`), and is not reported as a gap.
 - `display ft-in` records that the person reads feet and inches; the file stays in metres.
 - `raw wall|room|opening {...}` writes one part the plan file's way ([The raw-wall form](#the-raw-wall-form)).
 
