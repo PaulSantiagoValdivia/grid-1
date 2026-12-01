@@ -35,7 +35,8 @@ import type { GlbFacts, GlbPartFacts } from './glbFacts'
 import { withContents } from './glbContents'
 import { pieceLabel, wallPieces } from './wallPieces'
 import { NO_SURFACES, floorMaterial, openingPartMaterial, wallMaterial, type PlanMaterial, type StoreySurfaces } from './surfaces'
-import { doorMarker, leafHinge, leafMotion, openAngle, turnAboutUp, type GlbDoorMode, type GlbWallMode, type ViewCamera } from './glbNodes'
+import { doorMarker, leafMotion, turnAboutUp, type GlbDoorMode, type GlbWallMode, type ViewCamera } from './glbNodes'
+import { doorLeaves } from './doorLeaves'
 import { placementExtras, type Placement } from './placement'
 
 export { GLB_DOOR_MODES, GLB_WALL_MODES, type GlbDoorMode, type GlbWallMode } from './glbNodes'
@@ -151,6 +152,8 @@ interface Part {
   readonly pivot?: Vec3
   /** VEW-82: its node's turn about that point (an open leaf), a unit quaternion. */
   readonly rotation?: readonly number[]
+  /** VEW-106: how far its node stands past that point (a slid-open leaf), in the model's frame. */
+  readonly shift?: Vec3
 }
 
 /** VEW-82: the kinds a floor's parts are grouped by, in the order the groups are written, each with its node's word. */
@@ -277,14 +280,12 @@ function gamePartsOf(scene: Scene3D, nameOf: (prefix: string, id: string) => str
     for (const kind of OPENING_PART_KINDS) {
       if (door && ask.doors === 'gaps' && kind !== 'frame') continue
       const extras = (more: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => extrasOf(opening.type, opening.id, floor, own, { ...doorFacts, gridPart: kind, ...more })
-      if (door && kind === 'leaf' && motion === 'swings') {
-        // Each swinging leaf a node of its own, standing on its hinge.
-        for (const leaf of opening.parts.filter((p) => p.part === 'leaf' && p.top > p.bottom)) {
-          const mesh = openingPartMesh({ ...opening, parts: [leaf] }, 'leaf')
-          if (!mesh) continue
-          const hinge = leafHinge(opening, leaf, own?.swing)
-          const turned = ask.doors === 'open' ? { rotation: turnAboutUp(hinge.opens * openAngle()) } : {}
-          parts.push({ name: nameOf('leaf', opening.id), mesh, material: openingPartMaterial(opening, 'leaf', surfaces), group: 'door', pivot: hinge.at, ...turned, extras: extras({ gridMotion: motion, gridOpens: hinge.opens }) })
+      // VEW-106: each swinging or sliding leaf a node of its own, on its hinge or at its foot.
+      const leaves = door && kind === 'leaf' ? doorLeaves(opening, own, ask.doors) : null
+      if (leaves !== null) {
+        for (const leaf of leaves) {
+          const moved = { ...(leaf.rotation === undefined ? {} : { rotation: leaf.rotation }), ...(leaf.shift === undefined ? {} : { shift: leaf.shift }) }
+          parts.push({ name: nameOf('leaf', opening.id), mesh: leaf.mesh, material: openingPartMaterial(opening, 'leaf', surfaces), group: 'door', pivot: leaf.pivot, ...moved, extras: extras(leaf.extras) })
         }
         continue
       }
@@ -641,7 +642,7 @@ function writeParts(parts: readonly Part[], own: readonly PlanMaterial[] = []): 
     nodes.push({
       name,
       mesh: index,
-      ...(part.pivot === undefined ? {} : { translation: yUp(part.pivot) }),
+      ...(part.pivot === undefined ? {} : { translation: yUp(part.shift === undefined ? part.pivot : { x: part.pivot.x + part.shift.x, y: part.pivot.y + part.shift.y, z: part.pivot.z + part.shift.z }) }),
       ...(part.rotation === undefined ? {} : { rotation: part.rotation }),
       ...(extras === undefined ? {} : { extras })
     })
