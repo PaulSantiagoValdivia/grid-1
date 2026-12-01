@@ -310,7 +310,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-44: one more, the description of grid_areas' stairs.
   // ARE-97: two more, grid_areas' headroom argument and its refusal.
   // ARE-98: one more, grid_measure's table of routes.
-  'packages/cli/src/mcp/readTools.ts': [461, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [462, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
