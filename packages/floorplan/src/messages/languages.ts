@@ -22,7 +22,7 @@ export type ShippedLanguage = (typeof LANGUAGES)[number]
  * drawing's key, the sheet's title block), a draft no person has reviewed. A key the file lacks is
  * said in English. `LANGUAGES` stays the languages with every key.
  */
-export const DRAFT_LANGUAGES = ['zh'] as const
+export const DRAFT_LANGUAGES = ['zh', 'de'] as const
 export type DraftLanguage = (typeof DRAFT_LANGUAGES)[number]
 
 /** MSG-43: every language Grid has a file of its words for, whole or in part. */
@@ -53,13 +53,26 @@ export const LANGUAGE_STATUS: Readonly<Record<ShippedLanguage, 'source' | 'draft
 
 /** MSG-43: how far each partial file has been checked: none has been read by a person. */
 export const DRAFT_STATUS: Readonly<Record<DraftLanguage, 'draft translation, not reviewed'>> = {
-  zh: 'draft translation, not reviewed'
+  zh: 'draft translation, not reviewed',
+  de: 'draft translation, not reviewed'
 }
 
-/** The decimal mark a shipped language writes when the plan's display does not choose one. */
-export const LANGUAGE_DECIMAL: Readonly<Record<ShippedLanguage, 'point' | 'comma'>> = {
+/**
+ * MSG-24: a value for each shipped language, and MSG-42: for a draft that has one; read with
+ * `ofLanguage`, which falls back for a language with none.
+ */
+export type ByLanguage<T> = Readonly<Record<ShippedLanguage, T> & Partial<Record<DraftLanguage, T>>>
+
+/** The value a language has in a `ByLanguage` table, if it has one. */
+export function ofLanguage<T>(table: ByLanguage<T>, language: Language): T | undefined {
+  return (table as Readonly<Partial<Record<Language, T>>>)[language]
+}
+
+/** The decimal mark a language Grid has a file for writes when the plan's display does not choose one. */
+export const LANGUAGE_DECIMAL: ByLanguage<'point' | 'comma'> = {
   en: 'point',
-  es: 'comma'
+  es: 'comma',
+  de: 'comma'
 }
 
 /** Whether Grid ships a file of its words for the language. */
@@ -68,11 +81,11 @@ export function isLanguage(value: unknown): value is ShippedLanguage {
 }
 
 /**
- * MSG-24: the decimal mark a language writes when the display does not choose one: a shipped
- * language's own, else a point. It never comes from the plan's words.
+ * MSG-24: the decimal mark a language writes when the display does not choose one: the
+ * language's own where Grid has a file for it, else a point. It never comes from the plan's words.
  */
 export function languageDecimal(language: Language): 'point' | 'comma' {
-  return isLanguage(language) ? LANGUAGE_DECIMAL[language] : 'point'
+  return ofLanguage(LANGUAGE_DECIMAL, language) ?? 'point'
 }
 
 /** A well-formed BCP-47 tag: a primary subtag of two or three letters, then any subtags. */
@@ -94,7 +107,8 @@ export function readLanguage(value: unknown): Language | null {
  * plan's language names it, and a floor the plan names keeps its own name. The Spanish is a draft
  * translation, not reviewed, as the rest of `es.ts` is.
  */
-export const GROUND_FLOOR_NAME: Readonly<Record<ShippedLanguage, string>> = {
+export const GROUND_FLOOR_NAME: ByLanguage<string> = {
   en: 'Ground floor',
-  es: 'Planta baja'
+  es: 'Planta baja',
+  de: 'Erdgeschoss'
 }

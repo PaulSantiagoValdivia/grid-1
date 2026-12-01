@@ -288,7 +288,7 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   // BRF-1: its brief is the plan's name beside the plan, never a path of its own.
   grid_write_brief: [{ arg: 'plan', call: tool('grid_write_brief', { plan: '@', brief: { rooms: [{ name: 'Lounge', area: 20, level: 'must', source: 'assumed' }] } }), given: asIs }],
   // MSG-24: its words go into the plan's own display, never a file of their own.
-  grid_words: [{ arg: 'plan', call: tool('grid_words', { plan: '@', language: 'de', words: { 'join.and': ' und ' } }), given: asIs }],
+  grid_words: [{ arg: 'plan', call: tool('grid_words', { plan: '@', language: 'it', words: { 'join.and': ' und ' } }), given: asIs }],
   // CMD-44: the plan put back as it was; its log and checkpoints are the plan's name beside it, never paths of their own.
   grid_undo: [{ arg: 'plan', call: tool('grid_undo', { plan: '@' }), given: asIs }],
   grid_restore: [{ arg: 'plan', call: tool('grid_restore', { plan: '@', since: 'last' }), given: asIs }],

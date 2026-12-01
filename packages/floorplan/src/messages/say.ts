@@ -104,13 +104,14 @@ export function ownWording(language: Language, key: MessageKey): { readonly text
 }
 
 /**
- * Loads a language's messages, once. English is always there; Spanish is its own file, read only
+ * Loads a language's messages, once. English is always there; Spanish and German are each their own file, read only
  * when it is asked for, so the command starts without it.
  */
 export async function loadLanguage(language: Language): Promise<void> {
   if (hasMessages(language)) return
   if (language === 'es') registerMessages('es', (await import('./es')).es)
   if (language === 'zh') registerMessages('zh', (await import('./zh')).zh)
+  if (language === 'de') registerMessages('de', (await import('./de')).de)
 }
 
 export interface SayOptions {

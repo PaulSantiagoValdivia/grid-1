@@ -7,7 +7,7 @@
  * dining) are read from their labels. A room's name is never a use and never translated: it is
  * the person's own word for the room, and stays as written.
  *
- * The Spanish labels are a draft translation, not reviewed, as the rest of `es.ts` is.
+ * The Spanish and German labels are a draft translation, not reviewed, as the rest of `es.ts` and `de.ts` is.
  *
  * MSG-22: a person writes a use in their own words, in their own language, whether Grid writes
  * that language or not (`USE_WORDS_BY_LANGUAGE`): `cocineta`, `Flur`, `chambre`, `卧室`. Each is a
@@ -17,10 +17,10 @@
  * and `dining` too, as the labels are: the person chose the use in their own words.
  */
 import type { RoomUse } from '../types/floorplan'
-import { isLanguage, type Language, type ShippedLanguage } from './languages'
+import { ofLanguage, type DraftLanguage, type Language, type ShippedLanguage } from './languages'
 import { limit } from '../geometry/tolerances'
 
-export const USE_LABELS: Readonly<Record<ShippedLanguage, Readonly<Record<RoomUse, string>>>> = {
+export const USE_LABELS: Readonly<Record<ShippedLanguage, Readonly<Record<RoomUse, string>>> & Partial<Record<DraftLanguage, Readonly<Record<RoomUse, string>>>>> = {
   en: {
     bedroom: 'bedroom',
     living: 'living',
@@ -132,6 +132,19 @@ export const USE_LABELS: Readonly<Record<ShippedLanguage, Readonly<Record<RoomUs
     cell: 'celda',
     prep: 'preparación de alimentos',
     other: 'otro'
+  },
+  de: {
+    bedroom: 'Schlafzimmer', living: 'Wohnzimmer', dining: 'Esszimmer', kitchen: 'Küche', bathroom: 'Bad', toilet: 'WC',
+    utility: 'Hauswirtschaftsraum', study: 'Arbeitszimmer', office: 'Büro', meeting: 'Besprechungsraum', reception: 'Empfang',
+    retail: 'Verkaufsraum', classroom: 'Klassenraum', treatment: 'Behandlungsraum', waiting: 'Wartebereich', sport: 'Sportraum',
+    changing: 'Umkleide', staff: 'Personalraum', worship: 'Andachtsraum', assembly: 'Versammlungsraum', corridor: 'Flur',
+    stair: 'Treppenhaus', lift: 'Aufzug', storage: 'Abstellraum', plant: 'Technikraum', parking: 'Stellplatz', platform: 'Bahnsteig',
+    concourse: 'Bahnhofshalle', ticketing: 'Fahrkartenschalter', checkin: 'Check-in', security: 'Sicherheitskontrolle',
+    gate: 'Flugsteig', ward: 'Krankenzimmer', operating: 'Operationssaal', anteroom: 'Vorraum', gallery: 'Galerie',
+    auditorium: 'Auditorium', stage: 'Bühne', foyer: 'Foyer', library: 'Bibliothek', cafe: 'Café', bar: 'Bar',
+    breakout: 'Aufenthaltsbereich', print: 'Druckerraum', comms: 'Kommunikationsraum', phonebooth: 'Telefonbox',
+    focus: 'Konzentrationsraum', wellbeing: 'Ruheraum', training: 'Schulungsraum', lab: 'Labor', cleanroom: 'Reinraum',
+    cell: 'Zelle', prep: 'Vorbereitungsraum', other: 'sonstiger Raum'
   }
 }
 
@@ -140,7 +153,7 @@ export const USE_LABELS: Readonly<Record<ShippedLanguage, Readonly<Record<RoomUs
  * a language Grid ships no file for; a room's name, the person's own, is drawn before its use.
  */
 export function labelOfUse(language: Language, use: RoomUse): string {
-  return USE_LABELS[isLanguage(language) ? language : 'en'][use]
+  return (ofLanguage(USE_LABELS, language) ?? USE_LABELS.en)[use]
 }
 
 /**
