@@ -190,6 +190,9 @@
  *                                                     the plan's fixtures and furniture (CNT-45): `items.ts`
  *   row <id> <item words> repeat <n> [every <m>] [, <k> rows [every <m>] [behind]]
  *                                                     items laid out in rows (CNT-47): `rows.ts`
+ *   rooms <id> <n> "<name>" <use|-> <w> x <d> <where> [runs <side>] [fill <length>|fill <room>] [open to <room>] [door to <room> ...]
+ *       WRT-96: a row of n rooms, <id>-1 to <id>-<n>, each written as its room line would be, the
+ *       size along the row '*' to fill a length or a room's: `roomRows.ts`
  *   note|tag "<text>" at x,y | in <room>   symbol north|entrance ...   key [at x,y]
  *   route [<category>] x,y x,y ...   sketch line|shape|rect|arc|text <category> ...   [on <floor>] [id <id>]
  *   raw note|sketch { ...Grid's own JSON... }           writing on the drawing and the sketch (SHT-22): `notes.ts`
@@ -238,6 +241,7 @@ import { STAIR_LINE_WORDS, StairLines } from './stairs'
 import { BuildingLines, isKindLine } from './buildings'
 import { ITEM_LINE_WORDS, ItemLines, RAW_ITEM_KINDS } from './items'
 import { readRowLine, ROW_LINE_WORDS } from './rows'
+import { foldRowGuesses, ROOM_ROW_LINE_WORDS, roomRowLines, roomRowOfWords } from './roomRows'
 import { NOTE_LINE_WORDS, NoteLines } from './notes'
 import { BASE_LINE_WORDS, BaseLine, restOnBase, type BasePlan } from './base'
 import { edgeWords, mirroredSide, OPEN_SIDES, outdoorWordKind, outsideEdge, type EdgeWord } from './edges'
@@ -733,7 +737,7 @@ interface FloorDraft {
   /** WRT-47: the walls line this floor is written by: the one in force when it started, and the line it came from. */
   rule: WallsRule
   /** WRT-55: the rows of units repeated on this floor, so a room placed beside one is held to it. */
-  rows: Array<{ line: number; unit: string; count: number; d: string; rooms: RoomDraft[]; fill: number | null }>
+  rows: Array<{ line: number; unit: string; count: number; d: string; rooms: RoomDraft[]; fill: number | null; roomRow?: true }>
 }
 
 /** LVL-25: a placement's label as written, before its count and its floor's level fill it. */
@@ -913,6 +917,28 @@ export interface RoomsResult {
   readonly raw?: { readonly walls: number; readonly rooms: number; readonly openings: number }
   /** WRT-75: the base plan a fit-out is written on, and the base's walls its rooms rest on. */
   readonly base?: { readonly file: string; readonly restsOn: readonly string[] }
+  /** WRT-96: each row of rooms a `rooms` line wrote; left out when none did. */
+  readonly roomRows?: readonly RoomRowFigures[]
+}
+
+/** WRT-96: a row of rooms as written: how many, which way, and each room's inside size. */
+export interface RoomRowFigures {
+  readonly line: number
+  readonly row: string
+  readonly floor: string
+  readonly count: number
+  readonly runs: string
+  /** Each room's rooms, in order, as the floor names them. */
+  readonly rooms: readonly string[]
+  /** Each room's inside size along the row and across it, in metres. */
+  readonly width: number
+  readonly depth: number
+  /** Each room's size along the row as its line measures it (inside, centre or outside): as written, or worked out to fill. */
+  readonly size: number
+  /** The row along the way it runs, to the faces its sizes measure to. */
+  readonly length: number
+  /** The length it fills, or null when each room has its width. */
+  readonly fill: number | null
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1083,7 +1109,9 @@ class Compiler {
   /** WRT-55: the value worked out for each repeat line's setting written '*', from the round before. */
   private readonly fills: ReadonlyMap<number, number>
   /** WRT-55: each repeat line's setting written '*', as placed this round, and the row's length then. */
-  readonly fillFound = new Map<number, { value: number; length: number; fill: number }>()
+  readonly fillFound = new Map<number, { value: number; length: number; fill: number; row?: string }>()
+  /** WRT-96: each row of rooms written, in the order written. */
+  readonly roomRowFigures: RoomRowFigures[] = []
   /** WRT-55: the rows whose overrun of their street has been said. */
   private readonly overrunSaid = new Set<number>()
   /** WRT-55: the lines whose bare `open` the answer has said the room of. */
@@ -1478,6 +1506,8 @@ class Compiler {
     if (STAIR_LINE_WORDS.includes(kw)) return this.stairLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
     // CNT-45: a fixture or a piece of furniture (`items.ts`), placed once the rooms are drawn.
     if (ITEM_LINE_WORDS.includes(kw)) return this.itemLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
+    // WRT-96: a row of rooms by count (`roomRows.ts`).
+    if (ROOM_ROW_LINE_WORDS.includes(kw)) return this.stRoomRow(t, at)
     // CNT-47: items laid out in rows (`rows.ts`), placed with the item lines.
     if (ROW_LINE_WORDS.includes(kw)) return readRowLine(this.itemLines, t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
     // SHT-22: writing on the drawing and the sketch (`notes.ts`), on the floor of the block it is under.
@@ -1579,7 +1609,7 @@ class Compiler {
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, wall, door, window, opening, unit, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch.`
+          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch.`
         )
     }
   }
@@ -3539,6 +3569,55 @@ class Compiler {
     }
   }
 
+  /**
+   * WRT-96: a row of rooms by count (`roomRows.ts`): each room read as its own room line, each
+   * door as its own opening line, the row named by its id as a unit's label names its rooms. A row
+   * that fills a length has its width worked out over the rounds, as a repeat line's fill is.
+   */
+  private stRoomRow(t: string[], at: number): void {
+    const words = roomRowOfWords(t, at, REPEAT_MAX)
+    const fl = this.floor()
+    if (fl.rooms.has(words.id) || fl.inst.has(words.id)) this.stop('rooms/duplicate-id', at, english(said('rooms.roomRow.idTaken', { line: at, row: words.id, floor: fl.id })))
+    const axis = words.along === 'width' ? 0 : 1
+    let fill: number | null = null
+    if (words.fill !== null) {
+      if ('length' in words.fill) fill = numberOf(words.fill.length, at, this.plain)
+      else {
+        const box = this.lookup(words.fill.room, at, null).box
+        fill = box[axis + 2] - box[axis]
+      }
+    }
+    let value: number | null = null
+    if (fill !== null) {
+      value = this.fills.get(at) ?? (fill - (words.count - 1) * fl.rule.inside) / words.count
+      if (!(fill > 0) || !(value > 0)) this.stop('rooms/size', at, english(said('rooms.roomRow.fillNone', { line: at, row: words.id, count: words.count, length: num(f2(fill)) })))
+      // Not rounded: n rooms each rounded would add up to a row that misses its length.
+      value = Math.round(value * 1e9) / 1e9
+    }
+    const rooms: RoomDraft[] = []
+    for (const line of roomRowLines(words, value === null ? null : String(value))) {
+      const room = this.readRoom([...line.room], at, null)
+      this.addRoom(room, null)
+      rooms.push(room)
+      if (line.opening !== null) fl.openings.push(openingLine([...line.opening], at))
+    }
+    fl.inst.set(words.id, rooms.map((r) => r.id))
+    const row = { line: at, unit: words.id, count: words.count, d: words.runs, rooms, fill, roomRow: true as const }
+    const length = Compiler.rowLength(row)
+    if (fill !== null && value !== null) this.fillFound.set(at, { value, length, fill, row: words.id })
+    // The room the first is placed beside, across the row: the row's street, which it should not run past.
+    const street = words.beside === null ? undefined : fl.rooms.get(words.beside.room)
+    if (street !== undefined) this.rowOverrun(row, street, words.beside!.side, at)
+    fl.rows.push(row)
+    const first = rooms[0]!
+    const width = first.box[axis + 2] - first.box[axis]
+    const depth = first.box[3 - axis] - first.box[1 - axis]
+    const size = value ?? numberOf(words.along === 'width' ? words.width : words.depth, at, this.plain)
+    this.roomRowFigures.push({ line: at, row: words.id, floor: fl.id, count: words.count, runs: words.runs, rooms: rooms.map((r) => r.id), width: r4(width), depth: r4(depth), size, length: r4(length), fill })
+    const values = { line: at, row: words.id, count: words.count, first: first.id, last: rooms[rooms.length - 1]!.id, runs: words.runs, width: num(f2(width)), depth: num(f2(depth)), length: num(f2(length)), fill: num(f2(fill ?? 0)) }
+    this.guesses.push(english(said(fill === null ? 'rooms.roomRow.said' : 'rooms.roomRow.saidFill', values)))
+  }
+
   /** WRT-55: how many units a repeat line places. */
   fillCount(line: number): number {
     return this.floors.flatMap((fl) => fl.rows).find((row) => row.line === line)?.count ?? 1
@@ -3558,7 +3637,7 @@ class Compiler {
    * WRT-55: a row of units that runs past an end of the room it is placed beside (its street, a
    * corridor), said once for the row, first among the warnings: the front steps where it does.
    */
-  private rowOverrun(row: { line: number; unit: string; count: number; d: string; rooms: readonly RoomDraft[] }, street: RoomDraft, side: string, at: number): void {
+  private rowOverrun(row: { line: number; unit: string; count: number; d: string; rooms: readonly RoomDraft[]; roomRow?: true }, street: RoomDraft, side: string, at: number): void {
     if (this.overrunSaid.has(row.line) || row.rooms.length === 0) return
     const axis = DIRS[row.d]![0] === 0 ? 1 : 0
     const lo = Math.min(...row.rooms.map((r) => r.box[axis]!))
@@ -3571,7 +3650,8 @@ class Compiler {
     this.overrunSaid.add(row.line)
     const length = street.box[axis + 2]! - street.box[axis]!
     const values = { line: row.line, count: row.count, unit: row.unit, by: num(f2(past.by)), end: past.end, street: street.id, side, each: num(f2(past.by / row.count)), length: num(f2(length)) }
-    this.warnings.unshift({ code: 'rooms/row-overrun', line: at, message: english(said('rooms.row.overrun', values)) })
+    // WRT-96: a row of rooms is said as one, with the words its line takes.
+    this.warnings.unshift({ code: 'rooms/row-overrun', line: at, message: english(said(row.roomRow === true ? 'rooms.roomRow.overrun' : 'rooms.row.overrun', values)) })
   }
 
   /** The words of a repeat line before 'first' and 'last', and the settings after each. */
@@ -6239,7 +6319,7 @@ function newFloor(id: string, name: string, level: number, rule: WallsRule): Flo
 }
 
 /** The most times one line may repeat a unit: a corridor of rooms, not a city. */
-const REPEAT_MAX = 500
+export const REPEAT_MAX = 500
 
 /** WRT-94: the most storeys one unit may hold: a house or a maisonette, not a tower. */
 const UNIT_FLOORS_MAX = 10
@@ -6421,7 +6501,9 @@ function compiled(text: string, options: CompileOptions): { result: RoomsResult;
   // WRT-55: a row that cannot be made the length it is to fill is refused with what it came out.
   if (stopped === null) {
     for (const [line, got] of c.fillFound) {
-      if (Math.abs(got.length - got.fill) > tolerance('joint')) problems = [...problems, { code: 'rooms/fill', line, message: english(said('rooms.repeat.fillMissed', { line, fill: num(f2(got.fill)), length: num(f2(got.length)) })) }]
+      // WRT-96: a row of rooms says it by its id.
+      const missed = got.row === undefined ? said('rooms.repeat.fillMissed', { line, fill: num(f2(got.fill)), length: num(f2(got.length)) }) : said('rooms.roomRow.fillMissed', { line, row: got.row, fill: num(f2(got.fill)), length: num(f2(got.length)) })
+      if (Math.abs(got.length - got.fill) > tolerance('joint')) problems = [...problems, { code: 'rooms/fill', line, message: english(missed) }]
     }
     if (problems.length > 0) plan = null
   }
@@ -6449,13 +6531,15 @@ function compiled(text: string, options: CompileOptions): { result: RoomsResult;
     // WRT-55: a refused text says first that a row runs past its street.
     problems: [...(problems.length > 0 ? warnings.filter((w) => w.code === 'rooms/row-overrun') : []), ...(offerFixes ? problems.map((p) => withSideFix(text, withAlignmentFix(text, p, problems), problems, c.sideOffers)) : problems)],
     warnings,
-    guesses: c.guesses,
+    // WRT-96: what each room of a row's door did not say is said once for the row.
+    guesses: foldRowGuesses(c.guesses, c.roomRowFigures),
     rooms: c.roomFacts,
     walls: fit === null ? c.wallFacts : c.wallFacts.filter((w) => !fit.rested.has(w.id)),
     openings: c.openingFacts,
     ...(fit === null || fit.problems.length > 0 ? {} : { base: { file: fit.plan.base!, restsOn: fit.restsOn } }),
     sizes: c.sizes,
     ...(c.rawCounts() === null ? {} : { raw: c.rawCounts()! }),
+    ...(c.roomRowFigures.length === 0 ? {} : { roomRows: c.roomRowFigures }),
   }
   return { result, c }
 }
