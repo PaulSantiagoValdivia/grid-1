@@ -54,6 +54,7 @@ import { partyWallArea, toWallOutline, type PartyWallArea, type PartyWallRoom } 
 import { landscapeWalls } from './landscape'
 import { keptFor } from './kept'
 import { keptByContent } from './sameContent'
+import { outsideFaceFirst } from './placeMeasures'
 
 /**
  * The three measures, the floor by headroom band (LVL-6), outdoor space (CNT-7), a flat's area
@@ -158,7 +159,7 @@ export const MEASURES: Readonly<Record<Measure, MeasureRule>> = {
  * any document; it names no standard.
  */
 const INSIDE_FACE: ReadonlySet<string> = new Set([
-  'GB', 'IE', 'FR', 'DE', 'ES', 'PT', 'IT', 'NL', 'BE', 'LU', 'AT', 'CH', 'DK', 'SE', 'NO', 'FI',
+  'GB', 'IE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'LU', 'DK', 'SE', 'NO', 'FI',
   'IS', 'PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RO', 'BG', 'GR', 'CY', 'MT', 'EE', 'LV', 'LT',
 ])
 const OUTSIDE_FACE: ReadonlySet<string> = new Set(['US'])
@@ -176,6 +177,8 @@ export function headroomMeasure(heights?: readonly number[]): MeasureRule {
 /** The gross measure usual where the plan will be built, or null when Grid has none for that place. */
 export function usualGross(country: string | undefined): GrossMeasure | null {
   const code = (country ?? '').trim().toUpperCase()
+  // ARE-116: Germany, Austria and Switzerland quote the outside face first (`placeMeasures.ts`).
+  if (outsideFaceFirst(code)) return 'grossExternal'
   if (INSIDE_FACE.has(code)) return 'grossInternal'
   if (OUTSIDE_FACE.has(code)) return 'grossExternal'
   return null
@@ -1111,9 +1114,12 @@ function readerMeasure(options: AreaOptions): ReaderMeasure {
   const country = options.country === undefined || options.country.trim() === '' ? null : options.country.trim().toUpperCase()
   const usual = usualGross(country ?? undefined)
   // ARE-60: where homes are measured to the outside face, the area under air leads.
-  const underAirFirst = usual === 'grossExternal'
-  if (options.gross === 'both') return { gross: ['grossInternal', 'grossExternal'], chosen: 'asked', country, why: 'Both gross areas were asked for.', underAirFirst }
+  const placeFirst = outsideFaceFirst(country)
+  const underAirFirst = usual === 'grossExternal' && !placeFirst
+  if (options.gross === 'both') return { gross: placeFirst ? ['grossExternal', 'grossInternal'] : ['grossInternal', 'grossExternal'], chosen: 'asked', country, why: 'Both gross areas were asked for.', underAirFirst }
   if (options.gross !== undefined) return { gross: [options.gross], chosen: 'asked', country, why: `${MEASURES[options.gross].name} was asked for.`, underAirFirst }
+  // ARE-116: both, the outside face first, so the inside face's shares stay in the answer.
+  if (placeFirst) return { gross: ['grossExternal', 'grossInternal'], chosen: 'country', country, why: english(said('areas.why.outsideFirst', { country: country ?? '' })), underAirFirst }
   if (usual === 'grossInternal') return { gross: [usual], chosen: 'country', country, why: `For ${country} Grid gives the inside face of the outer walls first; gross external can be asked for.`, underAirFirst }
   if (usual === 'grossExternal') return { gross: [usual], chosen: 'country', country, why: `For homes in ${country} Grid gives the outside face of the walls first; gross internal can be asked for.`, underAirFirst }
   const usualWhere = 'the inside face is usual in the UK and most of Europe, the outside face for homes in the US'
