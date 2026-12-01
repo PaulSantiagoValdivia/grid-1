@@ -1666,6 +1666,16 @@ export const TOLERANCES = {
       'only draws the model.',
     basis: own
   },
+  // VEW-113: what an interior elevation of one wall of a room draws standing in front of it.
+  interiorElevationReach: {
+    kind: 'limit',
+    value: 0.3,
+    unit: 'm',
+    decides:
+      'How far from a wall\'s face inside a room a fixture or piece of furniture may stand and still ' +
+      'be drawn on that wall\'s interior elevation. Further out, as an island, it is left off. It only draws.',
+    basis: own
+  },
   sillProjection: {
     kind: 'limit',
     value: 0.03,
