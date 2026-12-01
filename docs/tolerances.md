@@ -268,6 +268,8 @@ is not asked whether it was typed in feet.
 | `drawingReadableSide` | limit | 1600 count | The most pixels an elevation or a section takes along its longer side from its own shape when no size is asked; a taller drawing is framed shorter, so its words stay readable (VEW-92) |
 | `siteBuildingsListed` | limit | 12 count | The most buildings whose every face and every pair `grid_measure what=site` writes a line each; on a site of more, each building is one line, its nearest face and nearest building, and every face is in the data only (CMD-100) |
 | `footprintShare` | limit | 0.1 ratio | On the picture of a site-sized floor, its flats are drawn as one footprint each, with their names and types, when the middle flat in size is no longer than this share of the longer side drawn (VEW-108) |
+| `minimapPxPerMetre` | limit | 20 count | The pixels per metre a minimap or a bare map is drawn at when the call names none (VEW-109) |
+| `minimapMargin` | limit | 0.5 m | The plan kept round the outside walls of a minimap or a bare map on every side (VEW-109) |
 | `wallThinnest` | limit | 0.02 m | A thinner solid wall is questioned; a line with no substance should be virtual |
 | `wallThickest` | limit | 3 m (1.5 in a home) | A thicker wall is questioned |
 | `wallLowest` | limit | 0.1 m | A lower solid wall is questioned |

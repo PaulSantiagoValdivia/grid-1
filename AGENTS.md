@@ -180,6 +180,8 @@ Notes for agents and people changing this repository.
   the one drawing function, `planScene`, applies to the same geometry: `working` for the screen
   and every picture an agent gets, `technical` for sheets and `grid draw`, black on white with
   line weights in millimetres on paper from a pen set chosen by scale (1:50, 1:100, 1:200).
+  The maps for a program, `minimap` and `bare` (VEW-109, `src/picture/minimap.ts`), are drawn
+  apart from `planScene`, with no text, at a set pixels per metre and with rooms left out as wall.
 - `packages/cli`: the `grid` command (`ongrid` runs the same file): `init`, `write`, `edit`, `mark`, `diff`, `check`,
   `describe`, `draw`, `export`, `sheet`, `tidy`, `preview`, `serve` and `mcp`, in `src/command/`. `write`
   (WRT-2) writes a plan from rooms text, the main way to write one, or with `--scan` from a phone

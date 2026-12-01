@@ -109,9 +109,12 @@ export async function pictureToPng(picture: Picture, options: { readonly scale?:
 
   const canvas = createCanvas(width, height)
   const context = canvas.getContext('2d')
-  // The paper, under the drawing's own, so no corner is ever left transparent.
-  context.fillStyle = picture.look.colors.paper
-  context.fillRect(0, 0, width, height)
+  // The paper, under the drawing's own, so no corner is ever left transparent; VEW-109: but a
+  // picture asked transparent has none.
+  if (picture.plain?.transparent !== true) {
+    context.fillStyle = picture.look.colors.paper
+    context.fillRect(0, 0, width, height)
+  }
   context.drawImage(image, 0, 0, width, height)
   const file = await canvas.encode('png')
   // VEW-17: the label is in the file's own metadata as well as in its caption band.

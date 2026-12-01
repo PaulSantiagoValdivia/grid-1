@@ -207,6 +207,11 @@ export interface Picture {
   readonly language?: Language
   /** What the picture is, for its accessible name: a floor plan's when left out. LVL-8: a facade's; LVL-9: a section's. */
   readonly title?: string
+  /**
+   * VEW-109: a picture for a program to read (`minimap.ts`): no caption band under it, and no
+   * paper behind it when `transparent`. Left out on every other picture.
+   */
+  readonly plain?: { readonly transparent: boolean }
 }
 
 /** The picture's whole height in pixels: the plan and the key under it. */
@@ -660,8 +665,9 @@ const LABEL_PX = 11
 export const CAPTION_PX = LABEL_PX + 15
 
 /** The picture's file height in pixels: the drawing, its key and, with the label (the default), the caption band. */
-export function fileHeight(picture: Pick<Picture, 'height' | 'key'>, label = true): number {
-  return fullHeight(picture) + (label ? CAPTION_PX : 0)
+export function fileHeight(picture: Pick<Picture, 'height' | 'key'> & Pick<Partial<Picture>, 'plain'>, label = true): number {
+  // VEW-109: a plain picture has no caption band.
+  return fullHeight(picture) + (label && picture.plain === undefined ? CAPTION_PX : 0)
 }
 
 /**
@@ -680,7 +686,7 @@ function captionNode(look: Look, language: Language, y: number): SvgNode {
  */
 export function pictureToSvg(picture: Picture, scale = 1, options: PictureFileOptions = {}): string {
   const { view, look, key } = picture
-  const stamp = options.label !== false
+  const stamp = options.label !== false && picture.plain === undefined
   const language = picture.language ?? 'en'
   const words = { ...ENGLISH_WORDS, language }
   if (key || stamp) {
@@ -734,7 +740,8 @@ export function pictureToSvg(picture: Picture, scale = 1, options: PictureFileOp
       role: 'img',
       'aria-label': picture.title ?? drawingText(words, 'drawing.picture', { count: picture.rooms })
     },
-    [paper, ...picture.nodes]
+    // VEW-109: a transparent picture has no paper.
+    picture.plain?.transparent === true ? picture.nodes : [paper, ...picture.nodes]
   )
   return `${toSvg(root)}\n`
 }

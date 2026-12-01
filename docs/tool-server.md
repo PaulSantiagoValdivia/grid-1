@@ -640,6 +640,29 @@ edit and be in every export. A facade or a section asked for in either look is d
 working look, and the answer says so. `grid draw --look simple` and `--look large` write the same
 pictures to a file.
 
+## A map for a program
+
+Read this when the picture is for a program rather than a person: a game's or an app's minimap,
+a robot's occupancy map, a navigation mesh (VEW-109). `grid_view kind=plan look=minimap` draws
+one floor with each room filled by its use, every wall solid, the doorways open in the floor
+colour and the windows drawn as wall, on a transparent background, with no text of any kind: no
+names, numbers, areas, dimensions, title, key or caption band. `look=bare` draws every wall and
+window solid black on white, the rooms and doorways left white, with no text and no symbols, for
+a map a program thresholds. Neither draws fixtures, furniture, stairs, the site or the trace
+image, and both draw the plan as it stands after any work.
+
+- `px_per_metre` sets the scale exactly (20 when left out, `minimapPxPerMetre`); the picture is
+  the floor and 0.5 m round it (`minimapMargin`), rounded up to whole pixels. The answer gives
+  the picture's top-left corner in the plan's metres, and `pixelToMetres` as for every plan.
+- `leave_out` names rooms to keep secret, by id, stated number or unique name: each is drawn as
+  solid wall, and every door, doorless opening and window into it as wall, so no gap, door or
+  name gives it away. The answer names the openings drawn as wall and gives no part boxes. A room
+  on another floor than the one drawn is said and changes nothing.
+- One floor at a time, with `scale` and `format` and `out`; not with `floor=all`, a crop, a
+  tile, `width`, `aspect`, marks, `ids`, `hide`, `colour` or `highlight`.
+- The label "General guidance, not your local rules" is in the answer and in the PNG's
+  metadata, not on the picture.
+
 ## Floor frames and pixel coordinates
 
 Draw each floor with `grid_view kind=plan floor=<id>` to make aligned maps. The default
