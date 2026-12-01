@@ -23,6 +23,7 @@ import { LengthRefused, readLength, type AreaUnit } from '@ongrid/floorplan/type
 import { notCountedRooms, planAreas, roomKey, type RoomNotCounted } from './areas'
 import { roomHeight } from './measure'
 import { roomGroupField } from './roomGroups'
+import { planRepeats } from './repeats'
 import { planSeating, seatingOf, type Seating } from './seats'
 import { surveyPlan, type Survey } from './survey'
 import { doorStateOf, KEPT_FACTS, partGeometry, type Point, type Ring } from './geometry'
@@ -96,6 +97,8 @@ export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'tenure', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'Who the room is for: private, shared, common or commercial, as the plan states it.' },
   { name: 'flat', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The id of the flat the room is in, from the plan\'s flats list; none for a room in no flat.' },
   { name: 'flat type', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The type of the flat the room is in: its name, else its id.' },
+  // CMD-76: the type Grid finds for a room that repeats (`repeats.ts`).
+  { name: 'repeat type', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The type Grid finds for the room, as grid_schedule of=types gives it: the type of its flat or unit, else its own by use, size, openings and finishes; none for a zone, a void or outdoor space.' },
   { name: 'area', type: 'number', unit: 'm²', kinds: ['room', 'floor', 'site'], from: 'grid', about: 'Net floor area, as grid_areas measures it; none for a room Grid could not draw; a site thing\'s ground, as grid_measure what=site gives it.' },
   { name: 'height', type: 'number', unit: 'm', kinds: ['wall', ...OPENINGS, 'room', 'floor', ...STANDING], from: 'grid', about: 'A wall\'s or opening\'s height; a room\'s as grid_measure gives it; a floor\'s stated clear height; an item\'s from the floor to its top; how high a column rises above its own floor.' },
   { name: 'width', type: 'number', unit: 'm', kinds: [...OPENINGS, ...STANDING], from: 'grid', about: 'The opening in the wall, as the plan states it; an item\'s width along its back; a column\'s side, or a round one\'s diameter.' },
@@ -363,6 +366,7 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
       if (name === 'tenure') return room.tenure ?? null
       if (name === 'flat') return flatOf(room.id)?.id ?? null
       if (name === 'flat type') return flatOf(room.id)?.type ?? null
+      if (name === 'repeat type') return planRepeats(survey, stated).typeOfRoom.get(room.id) ?? null
       if (name === 'area') return areaOf(part)
       if (name === 'height') {
         const slice = part.phase === 'demolished' ? planForFloor(beforeWork().plan, part.floor) : storey(part.floor)
@@ -604,6 +608,8 @@ export function fieldOf(asked: Asked, name: string, argument: string): Field {
   if (through !== null) return throughField(asked, through[1]!.toLowerCase() as ThroughSide, through[2]!, argument)
   // CNT-57: a room's group by the word a person uses (`type` for the room type), a fact's name first.
   const group = roomGroupField(wanted)
+  // CMD-76: `type` on a plan where no room states a room type is the type Grid finds.
+  if (group === 'room type' && factKey(wanted) !== factKey(group) && !statesRoomType(asked)) return { from: 'grid', info: GRID_FIELDS.find((f) => f.name === 'repeat type')! }
   if (group !== null) return { from: 'grid', info: GRID_FIELDS.find((f) => f.name === group)! }
   const near = likelyId(wanted, knownNames(asked))
   throw new QueryRefused(`${argument} names no field of the plan and no fact any part carries.${near === null ? '' : ` The nearest is ${JSON.stringify(near)}.`} grid_fields lists them.`)
@@ -684,6 +690,12 @@ export function doorsAcross(asked: Asked, name: string, argument: string): { rea
     })
   }
   return { field, doors: out }
+}
+
+/** CMD-76: whether any room of the plan states a room type. */
+function statesRoomType(asked: Asked): boolean {
+  const field: Field = { from: 'grid', info: GRID_FIELDS.find((f) => f.name === 'room type')! }
+  return asked.parts.some((part) => part.kind === 'room' && typeof asked.value(part, field) === 'string')
 }
 
 /** A field's name as an answer gives it: Grid's own, or the fact's as the plan names it. */

@@ -222,7 +222,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-97: two more, grid_record_taped's fields.
   // CMD-75: two more, a zone and its desks and covers.
   // ARE-92: one more, the outlines' centre.
-  'packages/cli/src/mcp/outputFields.ts': [465, 'tools'],
+  // CMD-76: three more, the types that repeat.
+  'packages/cli/src/mcp/outputFields.ts': [468, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -290,7 +291,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-93: five more, grid_view's look=presentation, its two refusals and its answer's lines.
   // ARE-89: three more, grid_measure's vehicle and gap and the refusal of from without to for lanes.
   // CMD-74: four more, the through fields and across in grid_find's, grid_count's and grid_schedule's descriptions and across refused.
-  'packages/cli/src/mcp/readTools.ts': [451, 'tools'],
+  // CMD-76: one more, grid_areas' by=type argument.
+  // CMD-76: the types schedule's CSV head.
+  'packages/cli/src/mcp/readTools.ts': [452, 'tools'],
+  'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
@@ -461,7 +465,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-90: two more, the site thing's kind and bays fields.
   // ARE-87: three more, the opening kind, opening type and side fields.
   // CMD-74: nine more, the from room and into room fields, a field read through a door and its refusals.
-  'packages/cli/src/quantities/query.ts': [72, 'tools'],
+  // CMD-76: one more, the repeat type field.
+  'packages/cli/src/quantities/query.ts': [73, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   'packages/cli/src/quantities/seats.ts': [4, 'notYet'],
@@ -571,7 +576,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-35: three more, what stairGoingLeast decides.
   // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
   // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [504, 'developer'],
+  // CMD-76: three more, what repeatSame decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [507, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -863,6 +869,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/outlineTool.ts 11) (odd/tasks/ARE-92.md).
     // and ARE-93 3: grid_change_opening's onto_ground and front (mcp/writeTools.ts 3), within the ceiling
     // (odd/tasks/ARE-93.md).
+    // and CMD-76 6: the types that repeat (mcp/readTools.ts 1, mcp/repeatsAnswer.ts 1, quantities/query.ts 1,
+    // geometry/tolerances.ts 3), within the ceiling (odd/tasks/CMD-76.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

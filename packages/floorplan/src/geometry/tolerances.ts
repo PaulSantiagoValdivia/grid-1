@@ -1152,6 +1152,17 @@ export const TOLERANCES = {
       'them, is not the floor over it.',
     basis: own
   },
+  // ── Rooms that repeat (CMD-76) ───────────────────────────────────────────────────────────
+  repeatSame: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'Two rooms of the same use, finishes and kinds of opening are one type when each of their ' +
+      'sides, ordered by length, and each of their openings\' sizes differs by no more than this, ' +
+      'and their areas by no more than this times half the room\'s perimeter (CMD-76).',
+    basis: own
+  },
   floorOffsetLargest: {
     kind: 'limit',
     value: 1.5,

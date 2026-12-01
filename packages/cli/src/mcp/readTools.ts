@@ -79,6 +79,7 @@ import {
 import { WALKED_RULE, type WalkGap } from '../quantities/walked'
 import { moduleScheduleAnswer } from './moduleAnswer'
 import { FARTHEST_RULE, farthestOnFloor, farthestPoint, roomAtPoint, type Farthest } from '../quantities/farthest'
+import { areasByType, TYPES_SCHEDULE_OUTPUT, typesSchedule } from './repeatsAnswer'
 import { factsText, flatSchedule, flatScheduleCsv, openingSchedule, openingScheduleCsv, openingTypeSchedule, openingTypeScheduleCsv, planSchedule, roomSchedule, roomScheduleCsv, scheduleMarkLabels, shownNumber } from '../quantities/schedule'
 import { fixtureCountText, fixturesLeftOut, fixturesLeftOutLine, FIXTURE_RULES, planFixtures } from '../quantities/fixtures'
 import { FACING_RULE, facingAnswer, northWords } from '../quantities/facing'
@@ -433,7 +434,7 @@ const areasTool: GridTool = {
     + 'It lists every room with its inside size and net area, the totals by floor and by use, the area of each flat the plan lists (and of the rooms in no flat), and the gross areas, each with a sentence saying what it measures, what it does not take off and what the plan cannot say. '
     + 'The plan\'s own site.country is read as grid_check reads it; pass country to override it for the gross measure the reader there usually means (the inside face of the outer walls in the UK and most of Europe, the outside face for US homes), or gross to ask for one or both. '
     + 'It gives the living area under air (conditioned: the rooms heated or cooled, to the outside face of their walls, a garage out) and the total under roof (underRoof: the gross external area, garage in, plus roofed outdoor space) on every floor and in all; for a US plan they lead the answer. Mark a room heated or not with grid_rename_room conditioned. For a plan built in Spain it also gives the useful area and the built area without and with the shared parts, per flat; for a US plan, the area under air above the ground, a heated basement out (local). '
-    + 'It gives the lettable area (the net of the rooms a tenant or buyer has the use of: by a room\'s stated tenure, else every use but stair, lift, plant, corridor and parking, or the uses and tenures you choose), the core (stair, lift and plant rooms) with its share of each floor plate, and efficiency, lettable over gross internal, per floor, per floor type and in all: quote it, not net to gross, which holds the core and corridors. With people (pupils, covers, keys, beds, capacity), or the brief\'s, it gives the area per one: gross internal per pupil, net per key, per cover. as_written gives each room\'s area to its walls\' centre lines beside its net, for stands and modules sold by nominal size. '
+    + 'It gives the lettable area (the net of the rooms a tenant or buyer has the use of: by a room\'s stated tenure, else every use but stair, lift, plant, corridor and parking, or the uses and tenures you choose), the core (stair, lift and plant rooms) with its share of each floor plate, and efficiency, lettable over gross internal, per floor, per floor type and in all: quote it, not net to gross, which holds the core and corridors. With people (pupils, covers, keys, beds, capacity), or the brief\'s, it gives the area per one: gross internal per pupil, net per key, per cover. as_written gives each room\'s area to its walls\' centre lines beside its net, for stands and modules sold by nominal size. by=type adds the net by the types of room and block that repeat (module types, studios by size), as grid_schedule of=types finds them. '
     + 'On a plan that lists flats it gives each flat\'s area to the middle of its party walls too, and where fixtures stand the free floor beside the floor area, per room, zone, flat, floor and in all. Outdoor space is left out of every total unless outdoor_rules states a rule that counts part of it, and the answer says which. '
     + 'Rooms named in outside_rooms (a balcony, a terrace, a garage) are the outside, as outdoor space is: the walls round them face outside, they are listed apart and are in no net, gross internal or gross external figure; a room Grid could not draw is named and left out of every figure. Do not use for wall lengths, plaster or skirting (grid_takeoff), or to compare plans (grid_compare). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
@@ -464,6 +465,8 @@ const areasTool: GridTool = {
     lettable_tenures: LETTABLE_TENURES_ARG,
     people: PEOPLE_ARG,
     as_written: { type: 'boolean', description: 'true to give each room\'s area as written, to the middle of every wall it lies on, beside its net: the nominal size of a stand or a module. false when left out.', examples: [true] },
+    // CMD-76: the net by the types Grid finds (grid_schedule of=types).
+    by: { type: 'string', enum: ['type'], description: 'type to add the net by type: the rooms and blocks (flats, units) that repeat, grouped as grid_schedule of=types groups them, each with its count, its net each and in all. Left out, no such table.', examples: ['type'] },
     state: stateArg('gives the area table of the work: each room, use, floor and the net and gross totals before the work (existing), after it (proposed) and the change, with the figures after the work in the data and the table in work', 'the building after the work'),
     units: UNITS_ARG,
     decimal: DECIMAL_ARG,
@@ -523,7 +526,10 @@ const areasTool: GridTool = {
     work: objectSchema({ rooms: { type: 'array' }, byUse: { type: 'object' }, floors: { type: 'array' }, net: { type: 'object' }, grossInternal: { type: 'object' }, grossExternal: { type: 'object' }, rule: STRING }),
     // ARE-79: the figures quoted where the plan will be built (ES, US); only there.
     local: { type: 'object' },
-  }), ['flats', 'notInFlats', 'notInFlatsToPartyWalls', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local']),
+    // CMD-76: only with by=type.
+    byType: { type: 'array' },
+    byTypeRule: STRING,
+  }), ['flats', 'notInFlats', 'notInFlatsToPartyWalls', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local', 'byType', 'byTypeRule']),
   run(args, context) {
     const { survey, floor, file, stated, asRead } = load(context, args['plan'], args['floor'], args['state'])
     const outside = (args['outside_rooms'] as string[] | undefined) ?? []
@@ -557,6 +563,8 @@ const areasTool: GridTool = {
       ...briefPeopleOf(context, file),
     })
     const written = args['as_written'] === true ? asWrittenAreas(survey) : null
+    // CMD-76: the net by the types Grid finds.
+    const byType = args['by'] === 'type' ? areasByType(survey, stated, floor, units, speakerFor(language, units.decimal)) : null
     // ARE-79: the figures quoted where the plan will be built.
     const local = localAreas(survey.plan, areas)
     // LVL-23: each building measured from its own ground, with its own storeys; ARE-76: the ground its height is measured from, and its split levels.
@@ -603,6 +611,7 @@ const areasTool: GridTool = {
       ...(letting.people.length === 0 ? {} : { people: letting.people }),
       ...(args['state'] === undefined ? {} : { state: args['state'] as string }),
       ...(local === null ? {} : { local: localAreaData(local) }),
+      ...(byType === null ? {} : byType.data),
     }
     // ARE-75: both, the area table of the work, with the figures after it in the data.
     if (args['state'] === 'both') {
@@ -615,6 +624,8 @@ const areasTool: GridTool = {
       // CNT-4: each flat, then the rooms in no flat, after the rooms and before the totals.
       for (const flat of areas.flats) rows.push([flat.floors.join(' '), flat.id, flat.name, flat.typeName ?? flat.type ?? '', null, null, flat.net, sqFt(flat.net), 'flat', flat.state.state])
       if (areas.notInFlats !== null) rows.push(['all', '', 'In no flat', '', null, null, areas.notInFlats, sqFt(areas.notInFlats), 'not in a flat', areas.states.net.state])
+      // CMD-76: each type's net in all, after the flats.
+      for (const t of byType?.data.byType ?? []) rows.push(['all', '', t.name, t.of, null, null, t.total, sqFt(t.total), `type of ${t.count}`, ''])
       rows.push(['all', '', 'Net total', '', null, null, areas.net, sqFt(areas.net), '', areas.states.net.state])
       if (areas.grossInternal !== null) rows.push(['all', '', 'Gross internal', '', null, null, areas.grossInternal, sqFt(areas.grossInternal), '', areas.states.grossInternal.state])
       if (areas.grossExternal !== null) rows.push(['all', '', 'Gross external', '', null, null, areas.grossExternal, sqFt(areas.grossExternal), '', areas.states.grossExternal.state])
@@ -706,6 +717,7 @@ const areasTool: GridTool = {
     for (const [key, groups] of [['tool.areas.byRoomType', areas.byRoomType], ['tool.areas.byTenure', areas.byTenure]] as const) {
       if (groups !== undefined) lines.push(s.say(key, { groups: Object.entries(groups).map(([group, area]) => `${group} ${areaText(area, units)}`).join(', ') }))
     }
+    if (byType !== null) lines.push(...byType.lines)
     // ARE-60: the living area under air and the total under roof, each with its rule; first for a US plan.
     const airLines = !areas.underAir.shown ? [] : (['conditioned', 'underRoof'] as const).map((m) => {
       const value = areas[m]
@@ -1454,6 +1466,8 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
   properties: { rows: { type: 'array' } },
   required: ['rows'],
   anyOf: [
+    // of=types (CMD-76): the rooms and blocks that repeat, as types.
+    TYPES_SCHEDULE_OUTPUT,
     // No `of`: the openings grouped by kind and size, and the fixtures.
     objectSchema({
       rows: listSchema(objectSchema({ type: STRING, kind: NULLABLE_STRING, width: NUMBER, height: NUMBER, sill: NUMBER, count: NUMBER, items: { type: 'array' } }, ['type', 'width', 'height', 'sill', 'count', 'items'])),
@@ -1521,12 +1535,12 @@ const scheduleTool: GridTool = {
   description:
     'Use this when the person asks for the doors and windows by size, how many of each, a door schedule or window schedule, which doors are narrower than a width, how many toilets, basins, showers, baths or kitchen runs there are and where, a list of the extinguishers, cameras or other points with their facts, or for the flats, the area of each flat or the unit mix. '
     + 'It groups every door, window and doorless opening by type, kind (sliding, double, fixed… when the plan states one) and size, each listed once with the two rooms it joins. Sizes are the hole in the wall: the plan holds no frame, so a clear width is not known. '
-    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with across (of=openings or of=doors), a room field or fact on each door\'s two sides by the way it opens and the difference into less from, a pressure cascade; with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind; with of=modules, the module count and the module schedule a modular supplier needs: each module type with its size, its wall, floor and ceiling thickness, its joint, how many there are on each floor, and its gross area (the outside footprint) and net area (inside its own walls) each and in all, never counting a joint as area. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
+    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with across (of=openings or of=doors), a room field or fact on each door\'s two sides by the way it opens and the difference into less from, a pressure cascade; with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind; with of=modules, the module count and the module schedule a modular supplier needs: each module type with its size, its wall, floor and ceiling thickness, its joint, how many there are on each floor, and its gross area (the outside footprint) and net area (inside its own walls) each and in all, never counting a joint as area; with of=types, the rooms and blocks of rooms (flats, units placed by place or repeat lines) that repeat, grouped into types the same in size, use, openings and finishes, each named by Grid (never make module types up), with its count on each floor, where each one is and its net area: ask it for module types, the studios by size per floor or how many of each room there are. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
     + 'Do not use for wall or plaster quantities (grid_takeoff). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
     floor: FLOOR_ARG,
-    of: { type: 'string', enum: ['rooms', 'openings', 'flats', 'doors', 'windows', 'finishes', 'fixtures', 'items', 'modules'], description: 'modules for the volumetric modules: the module count and the schedule by type, each type with its size, count, gross and net area and its modules by floor, fixtures for every fixture and piece of furniture with its kind, room and size (as types=fixture), items for every item, points too (an extinguisher, a camera, an exit), numbered, with its kind, room, place on the plan and facts, and the count of each kind, rooms for the room schedule, openings for one row per door, window and opening, flats for the flats and the unit mix by type, doors or windows for the door or window schedule by type with each type\'s marks, finishes for each room\'s floor, wall, ceiling and skirting finishes with their quantities and each finish\'s total. Grouped by type and size when left out.', examples: ['rooms', 'openings', 'flats', 'doors', 'finishes'] },
+    of: { type: 'string', enum: ['rooms', 'openings', 'flats', 'doors', 'windows', 'finishes', 'fixtures', 'items', 'modules', 'types'], description: 'types for the rooms and blocks that repeat, as types with their count per floor and where each is, modules for the volumetric modules: the module count and the schedule by type, each type with its size, count, gross and net area and its modules by floor, fixtures for every fixture and piece of furniture with its kind, room and size (as types=fixture), items for every item, points too (an extinguisher, a camera, an exit), numbered, with its kind, room, place on the plan and facts, and the count of each kind, rooms for the room schedule, openings for one row per door, window and opening, flats for the flats and the unit mix by type, doors or windows for the door or window schedule by type with each type\'s marks, finishes for each room\'s floor, wall, ceiling and skirting finishes with their quantities and each finish\'s total. Grouped by type and size when left out.', examples: ['rooms', 'openings', 'flats', 'doors', 'finishes'] },
     types: { type: 'array', description: 'Only these kinds: door, window, opening, or fixture for the toilets, basins, showers, baths and kitchen runs. All of them when left out.', examples: [['door'], ['door', 'opening'], ['fixture']], items: { enum: ['door', 'window', 'opening', 'fixture'] }, minItems: 1, maxItems: 4 },
     narrower_than: { type: 'number', length: true, description: 'Only openings narrower than this many metres, for example 0.8.', examples: [0.8, 0.9], minimum: 0.1, maximum: 10 },
     across: { type: 'string', maxLength: 120, description: 'With of=openings or of=doors: a room field or fact of the person\'s own, by name as grid_fields lists it, given for each door on the side it opens from and the side it opens into, by the swing the plan states, with the difference into less from: a pressure cascade (pressure), a cleanliness grade.', examples: ['pressure', 'cleanliness class'] },
@@ -1548,7 +1562,7 @@ const scheduleTool: GridTool = {
     const units = displayFor(args['units'], args['decimal'], survey.plan, language)
     const s = speakerFor(language, units.decimal)
     const told = <A extends Answer>(answer: A): A => withStateLine(answer, stateLine(read.plan, args['state'], s), args['state'], args['format'] === 'csv')
-    const of = args['of'] as ScheduleOf | 'fixtures' | 'items' | 'modules' | undefined
+    const of = args['of'] as ScheduleOf | 'fixtures' | 'items' | 'modules' | 'types' | undefined
     // CMD-74: a room field or fact across each door, for the schedules that list each door.
     if (args['across'] !== undefined && of !== 'openings' && of !== 'doors') throw new ToolRefusal('across goes with of=openings or of=doors, the schedules that list each door.')
     const across = args['across'] === undefined ? undefined : asked(() => doorsAcross(askPlan(survey), args['across'] as string, 'across'))
@@ -1558,6 +1572,8 @@ const scheduleTool: GridTool = {
       if (of === 'items') return told(itemSchedule(survey, floor, units, args['format'] === 'csv', s))
       // LVL-33: the volumetric modules, counted and scheduled by type.
       if (of === 'modules') return told(moduleScheduleAnswer(survey.plan, floor, units, args['format'] === 'csv', s))
+      // CMD-76: the rooms and blocks that repeat, as types.
+      if (of === 'types') return told(typesSchedule(survey, read.plan, floor, units, args['format'] === 'csv', s))
       if (of !== 'fixtures') return told(listSchedule(survey, loaded.plan, of, floor, units, args['format'] === 'csv', s, across))
     }
     // CNT-45: of=fixtures is the fixtures and furniture alone.
@@ -1831,7 +1847,7 @@ const countTool: GridTool = {
     floor: FLOOR_ARG,
     room: ROOM_IN_ARG,
     where: WHERE_ARG,
-    by: { type: 'string', maxLength: 120, description: 'The field or fact to group by, by name, as grid_fields lists it: one group per value, and one for the parts that state none. Rooms group by room type (type), tenure, flat or flat type, or by a fact of the person\'s own such as a household, department or zone (set with grid_set_facts). An area groups as it prints. One group of all of them when left out.', examples: ['department', 'type', 'household', 'fire rating', 'phase'] },
+    by: { type: 'string', maxLength: 120, description: 'The field or fact to group by, by name, as grid_fields lists it: one group per value, and one for the parts that state none. Rooms group by room type (type; on a plan whose rooms state none, type is the repeat type), the repeat type Grid finds for rooms and blocks that repeat (repeat type, as grid_schedule of=types names them), tenure, flat or flat type, or by a fact of the person\'s own such as a household, department or zone (set with grid_set_facts). An area groups as it prints. One group of all of them when left out.', examples: ['department', 'type', 'repeat type', 'household', 'fire rating', 'phase'] },
     sum: { type: 'array', description: 'Fields or facts of numbers to add up in each group, by name: area, width, head count.', examples: [['area'], ['area', 'head count']], items: { maxLength: 120 }, minItems: 1, maxItems: 10 },
     stairs: { type: 'string', enum: ['once', 'per floor'], description: 'once counts a stair or lift drawn as a room on floor after floor once, on the floor it rises from, as grid_areas does; per floor counts its room on every floor, with its area. once when left out.', examples: ['once', 'per floor'] },
   },
