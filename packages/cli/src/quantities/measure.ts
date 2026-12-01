@@ -8,6 +8,7 @@
  * fixtures, radiators or door leaves, and says so.
  */
 import { outdoorIds } from '@ongrid/floorplan/geometry/outdoor'
+import { isKeptOut } from './keptOut'
 import type { SiteThing } from '@ongrid/floorplan/types/floorplan'
 import {
   cross,
@@ -224,6 +225,8 @@ export function wayGraph(survey: Survey, floor: string, out = false): { next: Ma
   const oneWay: ReadonlySet<string> = out ? new Set() : new Set(graph.exitOnly)
   const join = (a: string, b: string, via: string): void => {
     if (oneWay.has(via)) return
+    // ARE-107: no step into a room the route keeps out of.
+    if (isKeptOut(b)) return
     if (!next.has(a)) next.set(a, [])
     next.get(a)!.push({ room: b, via })
   }
@@ -442,7 +445,7 @@ function routeSearch(survey: Survey, from: string, to: string, acrossFloors: boo
       // ARE-78: off the floor it starts on only by the stair or lift asked for.
       if (across !== null && at.floor === fromFloor && join.via !== across.onlyJoin) continue
       for (const [a, b] of [[join.lower, join.upper], [join.upper, join.lower]] as const) {
-        if (a.floor === at.floor && a.room === at.room) onward.push({ node: b, via: join.via, stair: true })
+        if (a.floor === at.floor && a.room === at.room && !isKeptOut(b.room)) onward.push({ node: b, via: join.via, stair: true })
       }
     }
     for (const step of onward) {
