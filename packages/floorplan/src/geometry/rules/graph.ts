@@ -281,6 +281,16 @@ export function levelsAcross(opening: string, a: Room | undefined, b: Room | und
   return { opening, lower: lower.id, lowerAt: roomFloorOffset(lower), upper: upper.id, upperAt: roomFloorOffset(upper), rise }
 }
 
+/**
+ * ARE-104: a door or doorless opening its state closes (`locked`, `out-of-use`), with the rooms on
+ * its sides in id order. None of them is in `links`, `exits` or the rest: nobody passes it.
+ */
+export interface ClosedDoor {
+  readonly opening: string
+  readonly rooms: readonly string[]
+  readonly state: 'locked' | 'out-of-use'
+}
+
 /** Two rooms a person can move between, in id order, and the opening or virtual wall between them. */
 export interface RouteLink {
   readonly rooms: readonly [string, string]
@@ -357,6 +367,13 @@ export interface FloorGraph {
    * step, neither of them a stair. None of them is in `links`.
    */
   readonly betweenLevels: readonly BetweenLevels[]
+  /** ARE-104: doors and doorless openings their state closes. None of them is in `links`, `exits` or the rest. */
+  readonly closed: readonly ClosedDoor[]
+  /**
+   * ARE-104: the doors and doorless openings (by id) stated `exit-only`. They stay in `links`,
+   * `exits` and the rest, as a way out takes them; a way in or between two rooms leaves them out.
+   */
+  readonly exitOnly: readonly string[]
 }
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
@@ -386,6 +403,8 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
   const obstacles = (plan.items ?? []).filter((item) => isItemKind(item.kind) && !liesUnderfoot(item.kind)).map((item) => ({ id: item.id, outline: itemFootprint(item) }))
   const closedCourts: OneSided[] = []
   const betweenLevels: BetweenLevels[] = []
+  const closed: ClosedDoor[] = []
+  const exitOnly: string[] = []
   const roomsById = new Map(plan.rooms.map((room) => [room.id, room] as const))
   // CNT-6: which flat each room is in (CNT-4), so a home is never left through another.
   const flatOf = flatOfRoom(planFlats(plan))
@@ -475,6 +494,13 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
       betweenLevels.push(levels)
       continue
     }
+    // ARE-104: a door's state, read here and nowhere else: closed, it is no way through at all.
+    if (opening.state === 'locked' || opening.state === 'out-of-use') {
+      const rooms = [...new Set(sides.filter((room): room is string => room !== null))].sort(byText)
+      if (rooms.length > 0) closed.push({ opening: opening.id, rooms, state: opening.state })
+      continue
+    }
+    if (opening.state === 'exit-only') exitOnly.push(opening.id)
     passage(wall, opening.id, opening.offset + opening.width / 2, sides)
   }
   // A virtual wall is an open side all along its length (MSG-14): each stretch of it joins the
@@ -520,7 +546,9 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
     blocked: blocked.sort((a, b) => byText(a.rooms[0]!, b.rooms[0]!) || byText(a.opening, b.opening)),
     tooSmall: tooSmall.sort((a, b) => byText(a.rooms[0]!, b.rooms[0]!) || byText(a.opening, b.opening)),
     closedCourts: once(closedCourts, (u) => `${u.room}|${u.opening}`).sort(bySide),
-    betweenLevels: betweenLevels.sort((a, b) => byText(a.lower, b.lower) || byText(a.upper, b.upper) || byText(a.opening, b.opening))
+    betweenLevels: betweenLevels.sort((a, b) => byText(a.lower, b.lower) || byText(a.upper, b.upper) || byText(a.opening, b.opening)),
+    closed: closed.sort((a, b) => byText(a.rooms[0]!, b.rooms[0]!) || byText(a.opening, b.opening)),
+    exitOnly: exitOnly.sort(byText)
   }
 }
 

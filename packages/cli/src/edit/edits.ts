@@ -47,6 +47,8 @@ export type OpeningChange = Partial<{ [K in 'offset' | 'type' | 'hinge' | 'swing
   properties?: Readonly<Record<string, string | number | boolean>> | null
   /** ARE-93: the level of the ground it opens onto; null takes it out. */
   ontoGround?: number | null
+  /** ARE-104: locked, out of use or exit only; null takes it out, so it is in use. */
+  state?: Opening['state'] | null
 }
 
 /** A change to one room. `null` takes a key out. `partOf` makes it a zone of that room (CNT-8). */

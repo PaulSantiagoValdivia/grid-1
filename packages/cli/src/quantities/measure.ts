@@ -46,7 +46,7 @@ import {
   type Wall,
 } from '@ongrid/floorplan/geometry'
 import { checkPlanSanity, drawable } from '@ongrid/floorplan/geometry/rules/check'
-import { floorGraph, roomOutlines, type BlockedBy } from '@ongrid/floorplan/geometry/rules/graph'
+import { floorGraph, roomOutlines, type BlockedBy, type ClosedDoor } from '@ongrid/floorplan/geometry/rules/graph'
 import { compassOf, type Compass } from '../describe/facts'
 import { ringSides, type RoomForm } from '../describe/sides'
 import { roomCalled, type Survey, type SurveyRoom } from './survey'
@@ -211,13 +211,19 @@ export const OUTSIDE = '\u0000outside'
 /**
  * The ways from room to room on one floor: for each room, the rooms (or `OUTSIDE`) a door, a
  * doorless opening or a dividing line (`via`) leads to, as the way-out check reads them.
+ *
+ * ARE-104: a door its state closes is no way at all (`closed`, kept to say why). An exit-only door
+ * (`exitOnly`) is a way on only with `out`, for a way out; without it, as every way in and
+ * between two rooms is read, it is none.
  */
-export function wayGraph(survey: Survey, floor: string): { next: Map<string, Array<{ room: string; via: string }>>; openings: Map<string, Opening>; blocked: readonly BlockedBy[]; common: ReadonlyArray<{ room: string; via: string }> } {
+export function wayGraph(survey: Survey, floor: string, out = false): { next: Map<string, Array<{ room: string; via: string }>>; openings: Map<string, Opening>; blocked: readonly BlockedBy[]; common: ReadonlyArray<{ room: string; via: string }>; closed: readonly ClosedDoor[]; exitOnly: readonly string[] } {
   const { storey, leftOut } = drawable(planForFloor(survey.plan, floor))
   const graph = floorGraph(storey, leftOut.rooms)
   const openings = new Map(storey.openings.map((o) => [o.id, o]))
   const next = new Map<string, Array<{ room: string; via: string }>>()
+  const oneWay: ReadonlySet<string> = out ? new Set() : new Set(graph.exitOnly)
   const join = (a: string, b: string, via: string): void => {
+    if (oneWay.has(via)) return
     if (!next.has(a)) next.set(a, [])
     next.get(a)!.push({ room: b, via })
   }
@@ -228,9 +234,9 @@ export function wayGraph(survey: Survey, floor: string): { next: Map<string, Arr
   for (const exit of graph.exits) join(exit.room, OUTSIDE, exit.opening)
   // ARE-70: the doors and open sides onto the common parts, as the way-out check reads them: no
   // step in `next`, the way out only when no door to the open air is reached (`routeBetween`).
-  const common = [...graph.common.map((c) => ({ room: c.room, via: c.opening })), ...graph.openEdges.filter((e) => e.beyond === 'common').map((e) => ({ room: e.room, via: e.edge }))]
+  const common = [...graph.common.map((c) => ({ room: c.room, via: c.opening })), ...graph.openEdges.filter((e) => e.beyond === 'common').map((e) => ({ room: e.room, via: e.edge }))].filter((w) => !oneWay.has(w.via))
   // ARE-46: a doorway an item leaves no clear width in is no way; it is kept to say why.
-  return { next, openings, blocked: graph.blocked, common }
+  return { next, openings, blocked: graph.blocked, common, closed: graph.closed, exitOnly: graph.exitOnly }
 }
 
 /** A door a person comes in by: into `room` from outside, straight, or `through` an outdoor space that reaches outside (ARE-36). */
@@ -331,7 +337,7 @@ function weighedWays(survey: Survey, from: string, to: string, acrossFloors: boo
   // shortest walked is the answer and the others are listed, not the one met first.
   const doors = new Set<string>()
   for (const floor of planFloors(survey.plan)) {
-    const graph = wayGraph(survey, floor.id)
+    const graph = wayGraph(survey, floor.id, true)
     if (common) for (const w of graph.common) doors.add(w.via)
     else for (const ways of graph.next.values()) for (const w of ways) if (w.room === OUTSIDE) doors.add(w.via)
   }
@@ -395,7 +401,8 @@ function routeSearch(survey: Survey, from: string, to: string, acrossFloors: boo
   const floorsToo = (out || across !== null) && acrossFloors
   const graphs = new Map<string, ReturnType<typeof wayGraph>>()
   const graphOf = (floor: string): ReturnType<typeof wayGraph> => {
-    if (!graphs.has(floor)) graphs.set(floor, wayGraph(survey, floor))
+    // ARE-104: a way out takes the exit-only doors; a way to a room does not.
+    if (!graphs.has(floor)) graphs.set(floor, wayGraph(survey, floor, out))
     return graphs.get(floor)!
   }
   // ARE-93: a door out is read by its own ground first (`wayOutBy`): a street door up a hillside is a way out.

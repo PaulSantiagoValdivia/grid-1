@@ -160,6 +160,8 @@ function floorFindings(
     ...graph.betweenLevels.flatMap((b) => [b.lower, b.upper]),
     // ARE-46: a room whose door an item blocks has a door: it is a room no route reaches, not one without a door.
     ...graph.blocked.flatMap((b) => b.rooms),
+    // ARE-104: so does a room whose door is locked or out of use.
+    ...graph.closed.flatMap((b) => b.rooms),
     ...graph.rooms.filter((room) => joined.has(at(floor.id, room)))
   ])
   // A floor that is one open room and that no stair joins is reached by a stair the plan does
@@ -187,7 +189,7 @@ function routeFindings(
   /** The floors the way out is checked from: the ground floors among them. */
   ground: readonly FloorRoutes[],
   roomName: (id: string) => string,
-  /** ARE-50: the doors in an outside wall of a floor that nobody can pass (too small, or blocked). */
+  /** ARE-50: the doors in an outside wall of a floor that nobody can pass (too small, blocked, or closed by their state, ARE-104). */
   cannotPass: (floor: FloorRoutes) => string[]
 ): { findings: RuleFinding[]; wayOutNotDrawn: boolean } {
   const findings: RuleFinding[] = []
@@ -715,7 +717,7 @@ export function checkPlanSanity(plan: FloorPlan, options: SanityOptions = {}): R
       members.filter((m) => startsHere(m.id)),
       roomName,
       (member) =>
-        [...member.graph.tooSmall, ...member.graph.blocked]
+        [...member.graph.tooSmall, ...member.graph.blocked, ...member.graph.closed]
           .map((door) => door.opening)
           .filter((id) => {
             const wall = plan.walls.find((w) => w.id === plan.openings.find((o) => o.id === id)?.wall)

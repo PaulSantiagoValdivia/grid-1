@@ -1131,6 +1131,22 @@ counted no longer do:
   has no route out. A door from or into a room used as a `stair` is a way through whatever the
   levels: the stair is how a person climbs between them. A dividing line between two such rooms
   is still an open side.
+- **A door locked, out of use or exit only** (ARE-104). A door or doorless opening MAY state
+  `state`: `locked` or `out-of-use` (closed for a time: works, a stair shut for repairs), which
+  nobody passes either way, or `exit-only`, which a way out passes and a way in or a route between
+  two rooms does not. Unstated, it is in use; a window's state is read as nothing. The route graph
+  alone reads it, so the way-out check, `grid_measure what=route` and the walk all follow it: a
+  room whose only door is locked has a door and no route out (`room/no-route-out`), a floor whose
+  doors out are all locked has no door out that a person can pass (`floor/no-exit`), and an
+  exit-only door is a way out for the check as any door is. A route says which doors on its
+  floors it left out for their state (`doorStates`). It is not tied to the way a door swings.
+  `grid_set_door_state` sets it and takes it off (`in-use`), so a door is never deleted to close
+  it. Rooms text has no word for it yet: read back, a door with a state is given in Grid's own
+  terms, so nothing is lost.
+
+  ```json
+  { "id": "stair-n-g", "wall": "core-n", "type": "door", "offset": 0.4, "width": 0.9, "height": 2.1, "state": "out-of-use" }
+  ```
 
 **Rooms to let.** A let is a [flat](#flats-and-flat-types), or a room whose `tenure` is `private`
 in no flat when the plan marks some room `common` or `shared` (a house of rooms to let, student
