@@ -81,6 +81,8 @@ const PHASE_KINDS: readonly PartKind[] = ['wall', ...OPENINGS, 'room']
 const GEOMETRY_KINDS: readonly PartKind[] = ['room', 'wall', ...OPENINGS, ...ITEMS]
 /** CMD-53: what stands in a room, asked of by the room: the items and the columns. */
 const STANDING: readonly PartKind[] = [...ITEMS, 'column']
+/** CMD-74: the parts a room is read through: a door, the one opening with a direction. */
+const THROUGH_KINDS: readonly PartKind[] = ['door']
 
 /** The fields Grid states or works out, in the order `grid_fields` lists them. */
 export const GRID_FIELDS: readonly FieldInfo[] = [
@@ -145,7 +147,21 @@ export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'opening type', type: 'text', unit: null, kinds: ['door', 'window'], from: 'grid', about: 'The name of the door or window type it takes (its id when the type has no name); none when it takes none. Asked also as door type or window type.' },
   { name: 'side', type: 'text', unit: null, kinds: OPENINGS, from: 'grid', about: 'The side of the building it faces, as grid_measure what=facing gives it: north, north-east, east and so on; none for an opening not in an outside wall.' },
   { name: 'door state', type: 'text', unit: null, kinds: ['door'], from: 'grid', about: 'Whether it is normally open, closed, automatic or held open, as the fact door state the person sets with grid_set_facts gives it.' },
+  // CMD-74: the rooms on a door's two sides by its direction, and any room field or fact read through it.
+  { name: 'from room', type: 'text', unit: null, kinds: THROUGH_KINDS, from: 'grid', about: 'The id of the room on the side the door opens from, by the swing the plan states; "outside" where no room is; none for a door that states no swing. Read a room field or fact through it as from.<name>.' },
+  { name: 'into room', type: 'text', unit: null, kinds: THROUGH_KINDS, from: 'grid', about: 'The id of the room the door opens into, by the swing the plan states. Read a room field or fact through it as into.<name>, and the difference into less from as across.<name>: across.pressure.' },
 ]
+
+/**
+ * CMD-74: a room field or fact read through a door: the room it opens from (`from.<name>`), the
+ * room it opens into (`into.<name>`), or the value into less the value from (`across.<name>`).
+ */
+export interface Through {
+  readonly side: ThroughSide
+  readonly field: Field
+}
+export type ThroughSide = 'from' | 'into' | 'across'
+const THROUGH_SIDES: readonly ThroughSide[] = ['from', 'into', 'across']
 
 /** One part of the plan, as the query tools see it. */
 export interface Part {
@@ -179,7 +195,7 @@ export interface Asked {
 }
 
 /** A field as a question names it: one Grid works out, or a fact of the person's own. */
-export type Field = { readonly from: 'grid'; readonly info: FieldInfo } | { readonly from: 'yours'; readonly name: string }
+export type Field = { readonly from: 'grid'; readonly info: FieldInfo; readonly through?: Through } | { readonly from: 'yours'; readonly name: string }
 
 function openingKind(type: 'door' | 'window' | 'opening'): PartKind {
   return type
@@ -421,31 +437,77 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
       return named?.name ?? id
     }
     if (name === 'side') return part.phase === 'demolished' ? null : sideOf(opening.id)
-    if (name === 'rooms') {
-      const state = part.phase === 'demolished' ? beforeWork() : survey
-      const sides = state.facts.openings.get(opening.id)?.sides
-      if (sides === undefined) return []
-      return sides.map((side) => (typeof side === 'object' ? side.room : side))
-    }
+    if (name === 'rooms') return openingSides(part)
+    if (name === 'from room' || name === 'into room') return doorWay(part)?.[name === 'from room' ? 'from' : 'into'] ?? null
     return null
+  }
+
+  // An opening's two sides: each room's id, else what lies there (`outside`).
+  const openingSides = (part: Part): string[] => {
+    const state = part.phase === 'demolished' ? beforeWork() : survey
+    const sides = state.facts.openings.get(part.id)?.sides
+    if (sides === undefined) return []
+    return sides.map((side) => (typeof side === 'object' ? side.room : side))
+  }
+  // CMD-74: a door's two sides by the swing the plan states, as the schedule's handing reads it
+  // (`handingInRooms`): the side its normal points at when it swings left, else the other. A door
+  // that states no swing has no direction, and Grid does not guess one.
+  const doorWay = (part: Part): { readonly from: string; readonly into: string } | null => {
+    if (part.kind !== 'door') return null
+    const swing = openings.get(part.id)?.swing
+    const sides = openingSides(part)
+    if (swing === undefined || sides.length !== 2) return null
+    const [left, right] = sides as [string, string]
+    return swing === 'left' ? { from: right, into: left } : { from: left, into: right }
+  }
+  // The room part a side names, on the door's own floor first; none past a face with no room.
+  const roomParts = new Map(parts.filter((p) => p.kind === 'room').map((p) => [`${p.floor}\u0000${p.id}`, p] as const))
+  const roomPartsById = new Map(parts.filter((p) => p.kind === 'room').map((p) => [p.id, p] as const))
+  const roomPart = (id: string, floor: string): Part | null => roomParts.get(`${floor}\u0000${id}`) ?? roomPartsById.get(id) ?? null
+  const throughValue = (part: Part, through: Through): Value => {
+    const way = doorWay(part)
+    if (way === null) return null
+    const read = (side: 'from' | 'into'): Value => {
+      const room = roomPart(way[side], part.floor)
+      return room === null ? null : value(room, through.field)
+    }
+    if (through.side !== 'across') return read(through.side)
+    const from = amountOf(read('from'))
+    const into = amountOf(read('into'))
+    if (from === null || into === null || from.unit !== into.unit) return null
+    return into.amount - from.amount
+  }
+
+  const value = (part: Part, field: Field): Value => {
+    if (field.from === 'yours') return factOf({ properties: part.facts }, field.name) ?? null
+    if (!field.info.kinds.includes(part.kind)) return null
+    const key = `${part.kind}\u0000${part.id}\u0000${field.info.name}`
+    if (cache.has(key)) return cache.get(key)!
+    const found = field.through === undefined ? gridValue(part, field.info.name) : throughValue(part, field.through)
+    cache.set(key, found)
+    return found
   }
 
   return {
     survey,
     parts,
-    value(part, field) {
-      if (field.from === 'yours') return factOf({ properties: part.facts }, field.name) ?? null
-      if (!field.info.kinds.includes(part.kind)) return null
-      const key = `${part.kind}\u0000${part.id}\u0000${field.info.name}`
-      if (cache.has(key)) return cache.get(key)!
-      const value = gridValue(part, field.info.name)
-      cache.set(key, value)
-      return value
-    },
+    value,
     counting(part) {
       return part.kind === 'room' ? measured().left.get(roomKey(part.floor, part.id)) ?? null : null
     },
   }
+}
+
+/**
+ * CMD-74: a value as an amount for a difference: a number, or text that is a number with a unit
+ * after it (`"15 Pa"`), its unit kept so two amounts in different units are never taken apart.
+ */
+export function amountOf(value: Value): { readonly amount: number; readonly unit: string } | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? { amount: value, unit: '' } : null
+  if (typeof value !== 'string') return null
+  const read = /^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([^\d\s.+-][^\d]*)?$/.exec(value)
+  if (read === null) return null
+  return { amount: Number(read[1]), unit: fold(read[2] ?? '') }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -538,11 +600,90 @@ export function fieldOf(asked: Asked, name: string, argument: string): Field {
   if (grid !== undefined) return { from: 'grid', info: grid }
   const fact = factInfos(asked).find((f) => factKey(f.name) === factKey(wanted))
   if (fact !== undefined) return { from: 'yours', name: fact.name }
+  const through = /^(from|into|across)\.(.+)$/i.exec(wanted)
+  if (through !== null) return throughField(asked, through[1]!.toLowerCase() as ThroughSide, through[2]!, argument)
   // CNT-57: a room's group by the word a person uses (`type` for the room type), a fact's name first.
   const group = roomGroupField(wanted)
   if (group !== null) return { from: 'grid', info: GRID_FIELDS.find((f) => f.name === group)! }
   const near = likelyId(wanted, knownNames(asked))
   throw new QueryRefused(`${argument} names no field of the plan and no fact any part carries.${near === null ? '' : ` The nearest is ${JSON.stringify(near)}.`} grid_fields lists them.`)
+}
+
+/**
+ * CMD-74: a room field or a fact read through a door (`from.pressure`, `into.area`,
+ * `across.pressure`). What follows the dot is named as any field is; one a room does not have, a
+ * field of coordinates, a second reading through, or a difference of what is not a number is refused.
+ */
+function throughField(asked: Asked, side: ThroughSide, name: string, argument: string): Field {
+  const field = fieldOf(asked, name, argument)
+  const shownName = JSON.stringify(fieldName(field))
+  if (field.from === 'grid') {
+    if (field.through !== undefined) throw new QueryRefused(`${argument} reads through a door twice: after ${THROUGH_SIDES.map((s) => `${s}.`).join(', ')} name one room field or fact.`)
+    if (!field.info.kinds.includes('room')) throw new QueryRefused(`${argument} reads ${shownName} through a door, but a room has no such field: name a room field or fact, as grid_fields kind=room lists them.`)
+    if (isGeometryField(field)) throw new QueryRefused(`${argument} reads ${shownName} through a door, which holds coordinates: ask for it of the rooms instead.`)
+  }
+  const type = fieldType(asked, field)
+  if (side === 'across' && type !== 'number' && type !== 'mixed' && !(field.from === 'yours' && type === 'text')) {
+    throw new QueryRefused(`${argument} takes a difference of ${shownName}, which holds ${type === 'list' ? 'a list' : type === 'yes-no' ? 'yes or no' : 'text'}: read it on each side with from. and into. instead.`)
+  }
+  const info: FieldInfo = {
+    name: `${side}.${fieldName(field)}`,
+    type: side === 'across' ? 'number' : type,
+    unit: unitOf(field),
+    kinds: THROUGH_KINDS,
+    from: 'grid',
+    about: side === 'across' ? 'The value of the room the door opens into less that of the room it opens from.' : `The value of the room the door opens ${side}.`,
+  }
+  return { from: 'grid', info, through: { side, field } }
+}
+
+/** CMD-74: one door's two sides by its direction, a room field or fact on each and the difference. */
+export interface DoorAcross {
+  /** The field or fact as the answer names it. */
+  readonly field: string
+  /** The room it opens from and that room's value; null for a door that states no swing. */
+  readonly from: { readonly room: string; readonly value: Value } | null
+  readonly into: { readonly room: string; readonly value: Value } | null
+  /** Into less from; null when either is not a number, or they are in different units. */
+  readonly difference: number | null
+  /** The unit of a field Grid works out (`m`, `m²`); null for a fact of the person's own. */
+  readonly unit: 'm' | 'm²' | null
+}
+
+/**
+ * CMD-74: for the door schedule, each door's sides and a room field or fact read on both, by the
+ * same fields grid_find reads (`from.<name>`, `into.<name>`, `across.<name>`). A field of text has
+ * no difference, and is not refused for it here.
+ */
+export function doorsAcross(asked: Asked, name: string, argument: string): { readonly field: string; readonly doors: Map<string, DoorAcross> } {
+  const fromField = fieldOf(asked, `from.${name}`, argument)
+  const intoField = fieldOf(asked, `into.${name}`, argument)
+  let acrossField: Field | null
+  try {
+    acrossField = fieldOf(asked, `across.${name}`, argument)
+  } catch (error) {
+    if (!(error instanceof QueryRefused)) throw error
+    acrossField = null
+  }
+  const field = fieldName((fromField as { through: Through }).through.field)
+  const fromRoom: Field = { from: 'grid', info: GRID_FIELDS.find((f) => f.name === 'from room')! }
+  const intoRoom: Field = { from: 'grid', info: GRID_FIELDS.find((f) => f.name === 'into room')! }
+  const out = new Map<string, DoorAcross>()
+  for (const part of asked.parts) {
+    if (part.kind !== 'door') continue
+    const from = asked.value(part, fromRoom)
+    const into = asked.value(part, intoRoom)
+    const way = typeof from === 'string' && typeof into === 'string'
+    const difference = acrossField === null ? null : asked.value(part, acrossField)
+    out.set(part.id, {
+      field,
+      from: way ? { room: from, value: shown(asked.value(part, fromField)) } : null,
+      into: way ? { room: into, value: shown(asked.value(part, intoField)) } : null,
+      difference: typeof difference === 'number' ? (shown(difference) as number) : null,
+      unit: unitOf(fromField),
+    })
+  }
+  return { field, doors: out }
 }
 
 /** A field's name as an answer gives it: Grid's own, or the fact's as the plan names it. */

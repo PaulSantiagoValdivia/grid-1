@@ -108,6 +108,8 @@ import { columnRule, earthRule, parkingRule, planTakeoff, takeoffCounts, TAKEOFF
 import { FINISH_RULE, FINISH_SURFACES, FINISH_UNITS, WALL_TYPE_RULE, planFinishes, wallTypeRuns, type FinishSurface } from '../quantities/finishes'
 import {
   askPlan,
+  doorsAcross,
+  type DoorAcross,
   checkCondition,
   checkSums,
   factInfos,
@@ -1259,7 +1261,7 @@ function kindIn(s: Speaker, type: 'door' | 'window' | 'opening', kind: OpeningKi
 }
 
 /** ARE-12: the room schedule or the opening schedule, from one set of rows, as text or CSV. MSG-34: in the speaker's language. */
-function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: string | undefined, units: Display, asCsv: boolean, s: Speaker = ENGLISH_SPEAKER): Answer {
+function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: string | undefined, units: Display, asCsv: boolean, s: Speaker = ENGLISH_SPEAKER, across?: { readonly field: string; readonly doors: ReadonlyMap<string, DoorAcross> }): Answer {
   const floors = floor === undefined ? undefined : [floor]
   const several = survey.facts.floors.length > 1
   const wordOfUse = (use: string): string => (s.language === 'en' ? use : labelOfUse(s.language, use as RoomUse))
@@ -1294,7 +1296,9 @@ function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: 
     // ARE-15: the door or window schedule by type (kind and size), each type with its openings' marks.
     const type = of === 'doors' ? 'door' : 'window'
     const t = openingTypeSchedule(survey, type, { ...(floors === undefined ? {} : { floors }), stated })
-    const data = { rows: t.rows, count: t.count, rule: t.rule }
+    // CMD-74: each door of a type gains the room field or fact across it.
+    const typeRows = across === undefined ? t.rows : t.rows.map((r) => ({ ...r, items: r.items.map((item) => ({ ...item, across: across.doors.get(item.id) ?? null })) }))
+    const data = { rows: typeRows, count: t.count, rule: t.rule }
     if (asCsv) return { text: openingTypeScheduleCsv(t, units), data }
     const size = (w: number, h: number): string => s.say('tool.schedule.size', { width: lengthText(w, units), height: lengthText(h, units) })
     // CNT-53: the types still standing are counted; the openings to be removed are listed after them.
@@ -1311,6 +1315,11 @@ function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: 
       lines.push(`${r.number}. ${r.count} × ${named}${kindIn(s, type, r.kind)} ${size(r.width, r.height)}${part}${sills}${material} ${s.say('tool.schedule.typeKey', { key: r.key })}: ${r.marks.join(', ')} (${r.phase})`)
     }
     if (t.rows.length === 0) lines.push(s.say(floor === undefined ? `tool.schedule.none.${of}` : `tool.schedule.none.${of}.floor`))
+    const acrossDoors = across === undefined ? [] : t.rows.flatMap((r) => r.items.flatMap((item) => (across.doors.has(item.id) ? [{ mark: item.mark, door: across.doors.get(item.id)! }] : [])))
+    if (acrossDoors.length > 0) {
+      lines.push(s.say('tool.schedule.across.heading', { field: q(across!.field) }))
+      for (const { mark, door } of acrossDoors) lines.push(`  ${mark}: ${acrossText(s, survey, units, door)}`)
+    }
     lines.push(s.text(t.rule))
     return { text: lines.join('\n'), data }
   }
@@ -1361,13 +1370,15 @@ function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: 
     return { text: lines.join('\n'), data }
   }
   const o = openingSchedule(survey, { ...(floors === undefined ? {} : { floors }), stated })
-  const data = { rows: o.rows, counts: o.counts, rule: o.rule }
-  if (asCsv) return { text: openingScheduleCsv(o, units), data }
+  // CMD-74: each door's row gains the room field or fact across it; every other row null.
+  const rowsAcross = across === undefined ? o.rows : o.rows.map((r) => ({ ...r, across: r.type === 'door' ? across.doors.get(r.id) ?? null : null }))
+  const data = { rows: rowsAcross, counts: o.counts, rule: o.rule }
+  if (asCsv) return { text: openingScheduleCsv(o, units, across), data }
   // CNT-14: its kind, the part that opens and its handing, where the plan states them.
   const partOf = (r: (typeof o.rows)[number]): string =>
     `${r.opens === null ? '' : s.say('tool.schedule.opens', { width: lengthText(r.opens.width, units), height: lengthText(r.opens.height, units) })}${r.handing === null ? '' : `, ${r.handingSaid !== null && s.language !== 'en' ? s.value(r.handingSaid) : r.handing}`}`
   // ARE-15: each opening's mark, as the drawing shows it (grid_view marks schedule).
-  const line = (r: (typeof o.rows)[number]): string => `${r.number}. ${r.mark} ${kindIn(s, r.type, r.kind)} ${q(r.id)}, ${q(r.floorName)}: ${s.say('tool.schedule.size', { width: lengthText(r.width, units), height: lengthText(r.height, units) })}${r.type === 'window' ? s.say('tool.schedule.sill', { sill: lengthText(r.sill, units, 'height') }) : ''}${partOf(r)}, ${sideIn(s, r.between[0])} ↔ ${sideIn(s, r.between[1])} (${r.phase})${Object.keys(r.properties).length === 0 ? '' : `; ${factsText(r.properties)}`}`
+  const line = (r: (typeof o.rows)[number]): string => `${r.number}. ${r.mark} ${kindIn(s, r.type, r.kind)} ${q(r.id)}, ${q(r.floorName)}: ${s.say('tool.schedule.size', { width: lengthText(r.width, units), height: lengthText(r.height, units) })}${r.type === 'window' ? s.say('tool.schedule.sill', { sill: lengthText(r.sill, units, 'height') }) : ''}${partOf(r)}, ${sideIn(s, r.between[0])} ↔ ${sideIn(s, r.between[1])} (${r.phase})${Object.keys(r.properties).length === 0 ? '' : `; ${factsText(r.properties)}`}${r.type === 'door' && across?.doors.has(r.id) === true ? `; ${acrossText(s, survey, units, across.doors.get(r.id)!)}` : ''}`
   // CNT-53: the openings to be removed after the rest, under their own heading.
   const lines = o.rows.filter((r) => r.phase !== 'demolished').map(line)
   const removals = o.rows.filter((r) => r.phase === 'demolished')
@@ -1376,6 +1387,18 @@ function listSchedule(survey: Survey, stated: FloorPlan, of: ScheduleOf, floor: 
   if (removals.length > 0) lines.push(s.say('schedule.openings.removals'), ...removals.map(line))
   lines.push(s.text(o.rule))
   return { text: lines.join('\n'), data }
+}
+
+/** CMD-74: a door's two sides by its direction, a room field or fact on each and the difference into less from. */
+function acrossText(s: Speaker, survey: Survey, units: Display, door: DoorAcross): string {
+  const field = q(door.field)
+  if (door.from === null || door.into === null) return s.say('tool.schedule.across.noWay', { field })
+  // A room by its name with its value; past a face with no room, what lies there, with none.
+  const room = (side: { readonly room: string; readonly value: Value }): string => (survey.facts.rooms.has(side.room) ? `${q(roomCalled(survey.facts.rooms.get(side.room)!))} ${said(side.value)}` : sideIn(s, side.room))
+  const amount = (value: number): string => (door.unit === 'm' ? lengthText(value, units) : door.unit === 'm²' ? areaText(value, units) : String(value))
+  const said = (value: Value): string => (value === null || (Array.isArray(value) && value.length === 0) ? s.say('tool.schedule.across.notStated') : typeof value === 'number' ? amount(value) : typeof value === 'string' ? q(value) : valueWords(value))
+  const difference = door.difference === null ? '' : s.say('tool.schedule.across.difference', { difference: `${door.difference > 0 ? '+' : ''}${amount(door.difference)}` })
+  return s.say('tool.schedule.across', { field, from: room(door.from), into: room(door.into), difference })
 }
 
 /** MSG-34: an opening's side in the speaker's language: a room's name as written, the outside in its word. */
@@ -1421,7 +1444,9 @@ const FACTS_OUTPUT = { type: 'object' } as const
 const STATE_OUTPUT = { type: ['string', 'object'] } as const
 const roomTotal = objectSchema({ floor: NULLABLE_STRING, floorName: NULLABLE_STRING, rooms: NUMBER, area: NUMBER, state: STATE_OUTPUT }, ['floor', 'floorName', 'rooms', 'area'])
 const OPENING_PHASE_OUTPUT = { type: 'string', enum: PHASES } as const
-const typeItem = objectSchema({ mark: STRING, id: STRING, floor: STRING, floorName: STRING, sill: NUMBER, handing: NULLABLE_STRING, between: listSchema(STRING) })
+// CMD-74: a door's two sides by its direction, with a room field or fact on each, when the call names one in across.
+const ACROSS_OUTPUT = { type: ['object', 'null'] } as const
+const typeItem = objectSchema({ mark: STRING, id: STRING, floor: STRING, floorName: STRING, sill: NUMBER, handing: NULLABLE_STRING, between: listSchema(STRING), across: ACROSS_OUTPUT }, ['mark', 'id', 'floor', 'floorName', 'sill', 'handing', 'between'])
 const SCHEDULE_OUTPUT: Record<string, unknown> = {
   type: 'object',
   // The one key every variant has, for a host that reads the root's properties.
@@ -1453,7 +1478,7 @@ const SCHEDULE_OUTPUT: Record<string, unknown> = {
     }, ['rows', 'floors', 'total', 'rules']),
     // of=openings (ARE-12): one row for each door, window and doorless opening.
     objectSchema({
-      rows: listSchema(objectSchema({ number: NUMBER, mark: STRING, typeKey: NULLABLE_STRING, phase: OPENING_PHASE_OUTPUT, id: STRING, type: STRING, floor: STRING, floorName: STRING, width: NUMBER, height: NUMBER, sill: NUMBER, kind: NULLABLE_STRING, opens: { type: ['object', 'null'] }, handing: NULLABLE_STRING, handingSaid: { type: ['object', 'null'] }, between: listSchema(STRING), properties: FACTS_OUTPUT }, ['number', 'mark', 'id', 'type', 'phase', 'floor', 'floorName', 'width', 'height', 'sill', 'between', 'properties'])),
+      rows: listSchema(objectSchema({ number: NUMBER, mark: STRING, typeKey: NULLABLE_STRING, phase: OPENING_PHASE_OUTPUT, id: STRING, type: STRING, floor: STRING, floorName: STRING, width: NUMBER, height: NUMBER, sill: NUMBER, kind: NULLABLE_STRING, opens: { type: ['object', 'null'] }, handing: NULLABLE_STRING, handingSaid: { type: ['object', 'null'] }, between: listSchema(STRING), properties: FACTS_OUTPUT, across: ACROSS_OUTPUT }, ['number', 'mark', 'id', 'type', 'phase', 'floor', 'floorName', 'width', 'height', 'sill', 'between', 'properties'])),
       counts: objectSchema({ door: NUMBER, window: NUMBER, opening: NUMBER }),
       rule: STRING,
     }, ['rows', 'counts', 'rule']),
@@ -1487,7 +1512,7 @@ const scheduleTool: GridTool = {
   description:
     'Use this when the person asks for the doors and windows by size, how many of each, a door schedule or window schedule, which doors are narrower than a width, how many toilets, basins, showers, baths or kitchen runs there are and where, a list of the extinguishers, cameras or other points with their facts, or for the flats, the area of each flat or the unit mix. '
     + 'It groups every door, window and doorless opening by type, kind (sliding, double, fixed… when the plan states one) and size, each listed once with the two rooms it joins. Sizes are the hole in the wall: the plan holds no frame, so a clear width is not known. '
-    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
+    + 'With of=rooms it gives the room schedule instead: every room numbered in one order whatever the file\'s order, with its name, use, net area, height, floor and, on a plan that lists flats, its flat, and the totals for each floor and for all floors, a room in no total (a stair or lift over the lowest room of its shaft, a void, outdoor space) marked with why; with of=openings, every door, window and doorless opening once, numbered, with its size, its kind, the part that opens and its handing where the plan states them, and the rooms on its two sides; with of=flats, every flat the plan lists with its type, rooms, bedrooms, beds and net area, and the unit mix by type (how many of each, how many mirrored, their bedrooms, beds, area and area per bed); with across (of=openings or of=doors), a room field or fact on each door\'s two sides by the way it opens and the difference into less from, a pressure cascade; with of=doors or of=windows, the door or window schedule a supplier needs: the doors, or the windows, grouped into types (the plan\'s own named types first, with their names and materials, then by kind and size and the part that opens), each type with its count and the marks of its openings; with of=finishes, the finishes plan: each room\'s floor, wall, ceiling and skirting finish with its quantity, a zone with its own finish as its part of its room, and each finish\'s total; with of=items, every fixture, piece of furniture and point (an extinguisher, an AED, a camera, an exit) numbered, with its kind, room, place on the plan and facts of the person\'s own, and how many of each kind. Every room and opening has a mark (the room\'s number; D1, W1, O1 for openings) that grid_view kind=plan with marks schedule draws on the plan, one mark for each row, with phases and a removal section for the opening, door and window schedules. All as text or CSV. '
     + 'Do not use for wall or plaster quantities (grid_takeoff). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
@@ -1495,6 +1520,7 @@ const scheduleTool: GridTool = {
     of: { type: 'string', enum: ['rooms', 'openings', 'flats', 'doors', 'windows', 'finishes', 'fixtures', 'items'], description: 'fixtures for every fixture and piece of furniture with its kind, room and size (as types=fixture), items for every item, points too (an extinguisher, a camera, an exit), numbered, with its kind, room, place on the plan and facts, and the count of each kind, rooms for the room schedule, openings for one row per door, window and opening, flats for the flats and the unit mix by type, doors or windows for the door or window schedule by type with each type\'s marks, finishes for each room\'s floor, wall, ceiling and skirting finishes with their quantities and each finish\'s total. Grouped by type and size when left out.', examples: ['rooms', 'openings', 'flats', 'doors', 'finishes'] },
     types: { type: 'array', description: 'Only these kinds: door, window, opening, or fixture for the toilets, basins, showers, baths and kitchen runs. All of them when left out.', examples: [['door'], ['door', 'opening'], ['fixture']], items: { enum: ['door', 'window', 'opening', 'fixture'] }, minItems: 1, maxItems: 4 },
     narrower_than: { type: 'number', length: true, description: 'Only openings narrower than this many metres, for example 0.8.', examples: [0.8, 0.9], minimum: 0.1, maximum: 10 },
+    across: { type: 'string', maxLength: 120, description: 'With of=openings or of=doors: a room field or fact of the person\'s own, by name as grid_fields lists it, given for each door on the side it opens from and the side it opens into, by the swing the plan states, with the difference into less from: a pressure cascade (pressure), a cleanliness grade.', examples: ['pressure', 'cleanliness class'] },
     state: stateArg('is the building after the work, with the openings to be demolished listed apart as removals', 'as both'),
     units: UNITS_ARG,
     decimal: DECIMAL_ARG,
@@ -1514,11 +1540,14 @@ const scheduleTool: GridTool = {
     const s = speakerFor(language, units.decimal)
     const told = <A extends Answer>(answer: A): A => withStateLine(answer, stateLine(read.plan, args['state'], s), args['state'], args['format'] === 'csv')
     const of = args['of'] as ScheduleOf | 'fixtures' | 'items' | undefined
+    // CMD-74: a room field or fact across each door, for the schedules that list each door.
+    if (args['across'] !== undefined && of !== 'openings' && of !== 'doors') throw new ToolRefusal('across goes with of=openings or of=doors, the schedules that list each door.')
+    const across = args['across'] === undefined ? undefined : asked(() => doorsAcross(askPlan(survey), args['across'] as string, 'across'))
     if (of !== undefined) {
       const stray = ['types', 'narrower_than'].filter((name) => args[name] !== undefined)
       if (stray.length > 0) throw new ToolRefusal(`of=${of} takes no ${stray.join(' or ')}.`)
       if (of === 'items') return told(itemSchedule(survey, floor, units, args['format'] === 'csv', s))
-      if (of !== 'fixtures') return told(listSchedule(survey, loaded.plan, of, floor, units, args['format'] === 'csv', s))
+      if (of !== 'fixtures') return told(listSchedule(survey, loaded.plan, of, floor, units, args['format'] === 'csv', s, across))
     }
     // CNT-45: of=fixtures is the fixtures and furniture alone.
     const types = of === 'fixtures' ? ['fixture' as const] : (args['types'] as ('door' | 'window' | 'opening' | 'fixture')[] | undefined)
@@ -1717,6 +1746,7 @@ const findTool: GridTool = {
   description:
     'Use this when the person asks which parts of the plan have, lack or match something (parking bays, and column totals: grid_takeoff): "which doors have no fire rating", "rooms of the Sales department", "windows lower than 900 mm", "walls rated EI 60 on the first floor". '
     + 'It returns the ids of the walls, doors, windows, openings, rooms, floors, fixtures, furniture or columns (kind=fixture, kind=furniture: "the beds in the plan", "every WC on the first floor"; kind=column, where room use = meeting: "the columns in the meeting rooms") that meet every condition, with only the fields you name, and a view argument to pass to grid_view so they are shown picked out. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
+    + 'A door reads the rooms on its two sides by its swing: from room, into room, and any room field or fact through it as from.<name>, into.<name> and across.<name> (into less from): "doors where across.pressure < 10". '
     + 'Call grid_fields first for the names. Do not use for how many or how much by group (grid_count), for areas (grid_areas) or for a door schedule (grid_schedule). Lengths are metres, areas square metres.',
   args: {
     plan: PLAN_ARG,
@@ -1781,6 +1811,7 @@ const countTool: GridTool = {
   description:
     'Use this when the person asks how many or how much, grouped by a field or a fact of their own (parking bays, and column sizes: grid_takeoff): "area per department", "how many doors of each fire rating", "head count by floor", "total window width on each floor", "how many beds in each room" (kind=furniture, by item kind or room), "how many extinguishers on each floor" (kind=point, where item kind = extinguisher, by floor), "how many basins in each toilet" (kind=fixture, where item kind = basin, by room), "columns by room" (kind=column, by room). '
     + 'It groups the parts that meet every condition by the field named in by, and gives each group its count, the sum of each field named in sum, and its ids, with a view argument to pass to grid_view so each group is shown in its own colour. Facts of the person\'s own are as the plan gives them: Grid checks nothing against them. '
+    + 'A door groups by a room field or fact through it, as grid_find names it: by across.pressure. '
     + 'Rooms are counted as grid_areas counts them, so an area sum is its net: a zone with its room, a stair or lift drawn on floor after floor once, on the floor it rises from (stairs=per floor counts it on each floor), and no void or outdoor space; the answer lists each room left out, with why. '
     + 'Call grid_fields first for the names. Do not use for the list of parts itself (grid_find), for the plan\'s areas by use (grid_areas) or for a door schedule (grid_schedule). Areas are square metres, lengths metres.',
   args: {

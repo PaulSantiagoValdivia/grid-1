@@ -2227,6 +2227,12 @@ export const es: Messages = {
   'tool.schedule.count.flat.one': "{count} vivienda",
   'tool.schedule.sill': ", antepecho {sill}",
   'tool.schedule.opens': ", abre {width} × {height}",
+  // CMD-74: a room field or fact across each door, in the door schedule.
+  'tool.schedule.across': "{field}: desde {from} hacia {into}{difference}",
+  'tool.schedule.across.difference': ", una diferencia de {difference}",
+  'tool.schedule.across.noWay': "{field}: la puerta no indica hacia dónde abre, así que ningún lado es el de origen",
+  'tool.schedule.across.notStated': "sin indicar",
+  'tool.schedule.across.heading': "{field} a través de cada puerta, la sala hacia la que abre menos la sala desde la que abre:",
   'tool.schedule.materialNotStated': "material sin indicar",
   'tool.schedule.glazed': ", acristalada",
   'tool.schedule.typeKey': "(tipo {key})",
