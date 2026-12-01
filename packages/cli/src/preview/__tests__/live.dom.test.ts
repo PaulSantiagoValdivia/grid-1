@@ -80,7 +80,8 @@ describe('the preview page drawing the model itself (VEW-110)', { timeout: 20_00
     // Every floor, uncut, heads the floor list.
     const options = [...(page.window.document.getElementById('floor') as HTMLSelectElement).options].map((o) => o.textContent)
     expect(options[0]).toBe('All floors')
-    expect(fake.draws()).toBeGreaterThan(0)
+    // Drawn on the next frame.
+    await until('a frame drawn', () => fake.draws() > 0)
   })
 
   it('selects the part a click on the model meets, by its plan id, and the agent reads it', async () => {
