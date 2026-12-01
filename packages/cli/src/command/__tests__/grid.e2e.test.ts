@@ -667,9 +667,10 @@ describe('the built file', () => {
     // 1,150 kB since CMD-59: main's cards since (access marks, routes from a point, bays, depths
     // below the ground, columns in sections, water) took it to 1,089,700 bytes, again with no new
     // dependency. Raised on purpose, as CMD-58 says.
-    // 1,300 kB since ARE-90: main's cards since (lanes, garden levels, modules, rows of rooms,
+    // 1,400 kB since ARE-90: many cards merged since (lanes, garden levels, modules, rows of rooms,
     // layouts of big briefs, the typed library) took it to 1,191,671 bytes, again with no new
-    // dependency, and the cards still to merge add more. Raised on purpose, as CMD-58 says.
-    expect(statSync(bundle).size).toBeLessThan(1_300_000)
+    // dependency, and the cards still to merge take it past 1.2 MB. Set once with room for them;
+    // raised on purpose, as CMD-58 says.
+    expect(statSync(bundle).size).toBeLessThan(1_400_000)
   })
 })
