@@ -271,10 +271,12 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
       } else if (drawn3d) {
         // VEW-110: the model, drawn and turned in the page; looked at through the record's camera when new.
         if (drawing.model !== modelShown) {
+          // A plan changed while the person looks keeps their view; the first model opens at the record's camera.
+          const first = modelShown === null
           view3d!.load(drawing.model!, typeof drawing.eyeHeight === 'number' ? drawing.eyeHeight : 0)
           modelShown = drawing.model
           cutShown = undefined
-          if (drawing.camera) view3d!.look(drawing.camera as unknown as LiveCamera)
+          if (first && drawing.camera) view3d!.look(drawing.camera as unknown as LiveCamera)
         }
         camera = drawing.camera ?? null
         stage2d.hidden = true
