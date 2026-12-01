@@ -20,6 +20,7 @@ import { signedArea } from '@ongrid/floorplan/geometry/vec2'
 import type { MessageKey } from '@ongrid/floorplan/messages'
 import type { BuildingType, FloorPlan, RoomUse } from '@ongrid/floorplan/types/floorplan'
 import type { PlanAreas } from '../quantities/areas'
+import { guestBedroom, keysShown, planKeys } from '../quantities/keys'
 import { roomSchedule } from '../quantities/schedule'
 import type { Survey } from '../quantities/survey'
 import type { SheetFigure, SheetUnits, Words } from './pages'
@@ -28,15 +29,15 @@ import type { SheetFigure, SheetUnits, Words } from './pages'
 export const COVER_FIGURES_MAX = 6
 
 /** A count the cover may give, by what it counts. */
-type Count = 'homes' | 'bedrooms' | 'guestRooms' | 'beds' | 'theatres' | 'platforms' | 'gates' | 'classrooms' | 'seats' | 'docks' | 'cells' | 'spaces'
+type Count = 'homes' | 'keys' | 'bedrooms' | 'guestRooms' | 'beds' | 'theatres' | 'platforms' | 'gates' | 'classrooms' | 'seats' | 'docks' | 'cells' | 'spaces'
 /** A cover figure of a kind: a count, or the clear height of its tallest hall or room. */
 type KindFigure = Count | 'hall' | 'tallest'
 
 /** Each kind's own figures, in the order the cover gives them. */
 const KIND_FIGURES: Readonly<Record<BuildingType, readonly KindFigure[]>> = {
   home: ['bedrooms'],
-  flats: ['homes', 'bedrooms'],
-  hotel: ['guestRooms'],
+  flats: ['homes', 'keys', 'bedrooms'],
+  hotel: ['keys', 'guestRooms'],
   health: ['beds', 'theatres', 'bedrooms'],
   transport: ['platforms', 'gates'],
   school: ['classrooms'],
@@ -55,7 +56,7 @@ const KIND_FIGURES: Readonly<Record<BuildingType, readonly KindFigure[]>> = {
 }
 
 /** With no kind stated: every count, each shown only where it is more than none. */
-const ANY_KIND: readonly KindFigure[] = ['homes', 'bedrooms', 'platforms', 'gates', 'beds', 'theatres', 'classrooms', 'seats', 'docks', 'cells', 'spaces']
+const ANY_KIND: readonly KindFigure[] = ['homes', 'keys', 'bedrooms', 'platforms', 'gates', 'beds', 'theatres', 'classrooms', 'seats', 'docks', 'cells', 'spaces']
 
 /** The kinds whose bedrooms are shown even when there are none: a studio is a home. */
 const HOMES: ReadonlySet<BuildingType> = new Set(['home', 'flats'])
@@ -63,14 +64,15 @@ const HOMES: ReadonlySet<BuildingType> = new Set(['home', 'flats'])
 /** The rooms a hall's clear height is read from, by use. */
 const HALL_USES: ReadonlySet<string> = new Set<RoomUse>(['auditorium', 'assembly', 'worship', 'gallery', 'stage', 'sport', 'foyer'])
 
-/** Rooms counted by use. */
+/** Rooms counted by use. ARE-108: bedrooms and guest rooms are counted apart, staff rooms left out (`guestBedroom`). */
 const BY_USE: Readonly<Partial<Record<Count, RoomUse>>> = {
-  bedrooms: 'bedroom', guestRooms: 'bedroom', theatres: 'operating', platforms: 'platform', gates: 'gate', classrooms: 'classroom', cells: 'cell',
+  theatres: 'operating', platforms: 'platform', gates: 'gate', classrooms: 'classroom', cells: 'cell',
 }
 
 /** The figure's label, one and many. */
 const COUNT_LABELS: Readonly<Record<Count, readonly [MessageKey, MessageKey]>> = {
   homes: ['sheet.figure.homes.one', 'sheet.figure.homes.many'],
+  keys: ['sheet.figure.keys.one', 'sheet.figure.keys.many'],
   bedrooms: ['sheet.figure.bedrooms.one', 'sheet.figure.bedrooms.many'],
   guestRooms: ['sheet.figure.guestRooms.one', 'sheet.figure.guestRooms.many'],
   beds: ['sheet.figure.beds.one', 'sheet.figure.beds.many'],
@@ -91,7 +93,7 @@ export function statedKinds(survey: Survey): BuildingType[] {
 }
 
 /** Each count, from the plan after the work. */
-function counts(survey: Survey): Readonly<Record<Count, number>> {
+function counts(survey: Survey, stated: readonly BuildingType[]): Readonly<Record<Count, number>> {
   const plan = survey.plan
   const rooms = (use: RoomUse): number => plan.rooms.filter((room) => room.use === use).length
   const items = (kind: string): number => (plan.items ?? []).filter((item) => item.kind === kind).length
@@ -103,7 +105,10 @@ function counts(survey: Survey): Readonly<Record<Count, number>> {
   }).length
   const homes = (plan.flats ?? []).length || (plan.floors ?? []).reduce((sum, floor) => sum + (floor.homes ?? 0), 0)
   const spaces = (plan.bays ?? []).length || (plan.floors ?? []).reduce((sum, floor) => sum + (floor.parking ?? 0), 0)
-  const out = { homes, beds: items('bed'), seats: items('chair'), docks, spaces } as Record<Count, number>
+  // ARE-108: a hotel's keys, or any plan's whose flat types state them; a staff room is no guest's bedroom.
+  const keys = keysShown(plan) || ((plan.flats ?? []).length > 0 && stated.includes('hotel')) ? planKeys(survey).total : 0
+  const guests = plan.rooms.filter(guestBedroom).length
+  const out = { homes, keys, bedrooms: guests, guestRooms: guests, beds: items('bed'), seats: items('chair'), docks, spaces } as Record<Count, number>
   for (const [count, use] of Object.entries(BY_USE) as [Count, RoomUse][]) out[count] = rooms(use)
   return out
 }
@@ -135,7 +140,7 @@ export interface CoverFigures {
 export function coverFigures(survey: Survey, areas: PlanAreas, headline: readonly SheetFigure[], units: SheetUnits, w: Words): CoverFigures {
   const plan = survey.plan
   const kinds = statedKinds(survey)
-  const counted = counts(survey)
+  const counted = counts(survey, kinds)
   const figures: SheetFigure[] = [...headline]
   const count = (what: Count, always: boolean): void => {
     const n = counted[what]

@@ -183,7 +183,8 @@ export function curvesCarriedSaid(ids: readonly string[]): string[] {
  * WRT-74: `floors`, whose facts a change sets.
  */
 /** CMD-65: notes, sketch lines and context shapes too, moved with what they stand on. */
-export type PartList = 'columns' | 'grids' | 'bays' | 'stairs' | 'ramps' | 'patterns' | 'site.things' | 'floors' | 'annotations' | 'sketch' | 'context'
+/** ARE-108: `flatTypes`, whose fields grid_set sets. */
+export type PartList = 'columns' | 'grids' | 'bays' | 'stairs' | 'ramps' | 'patterns' | 'site.things' | 'floors' | 'annotations' | 'sketch' | 'context' | 'flatTypes'
 
 export function emptyPatch(said: string[]): Patch {
   return { walls: new Map(), openings: new Map(), removeOpenings: new Set(), rooms: new Map(), said }

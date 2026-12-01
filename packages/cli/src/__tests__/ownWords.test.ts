@@ -313,7 +313,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-97: two more, grid_areas' headroom argument and its refusal.
   // ARE-98: one more, grid_measure's table of routes.
   // ARE-106: one more, the refusal of a sightline with no opening.
-  'packages/cli/src/mcp/readTools.ts': [463, 'tools'],
+  // ARE-108: four more, the descriptions of a flat type's keys and of the staff bedrooms.
+  'packages/cli/src/mcp/readTools.ts': [467, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.

@@ -9,6 +9,7 @@ import { english, said, type Said } from '@ongrid/floorplan/messages'
 import { planFacts, type FloorFacts, type OpeningFacts, type PlanFacts } from '../describe/facts'
 import { AREA_RULES, FLAT_RULE, notCounted, planAreas, type RoomNotCounted } from './areas'
 import { bedsIn, planBeds } from './beds'
+import { guestBedroom } from './keys'
 import { flatOfRoom, planFlatTypes, planFlats } from '@ongrid/floorplan/geometry'
 import { HEIGHT_RULE, roomHeight } from './measure'
 import { valueWords, type DoorAcross, type Value } from './query'
@@ -748,7 +749,8 @@ export function flatSchedule(survey: Survey, options: { floors?: readonly string
   const order = floorOrder(survey.facts, options.floors)
   const areas = planAreas(survey, { floors: order.map((f) => f.id) })
   const names = new Map(order.map((f) => [f.id, f.name] as const))
-  const uses = new Map(survey.plan.rooms.map((room) => [room.id, room.use] as const))
+  // ARE-108: a flat's bedrooms are its guests' or household's, never a staff room's.
+  const bedrooms = new Set(survey.plan.rooms.filter(guestBedroom).map((room) => room.id))
   const counted = planBeds(survey)
   const rows: FlatScheduleRow[] = [...areas.flats]
     .sort((a, b) => compareIds(a.id, b.id))
@@ -761,7 +763,7 @@ export function flatSchedule(survey: Survey, options: { floors?: readonly string
       mirrored: flat.mirrored,
       floors: flat.floors.map((id) => names.get(id) ?? id),
       rooms: flat.rooms.length,
-      bedrooms: flat.rooms.filter((id) => uses.get(id) === 'bedroom').length,
+      bedrooms: flat.rooms.filter((id) => bedrooms.has(id)).length,
       beds: bedsIn(counted, flat.rooms),
       area: flat.net,
       state: flat.state.state,

@@ -932,6 +932,7 @@ state each kind of flat once, in `flatTypes`:
 | Field | What it states |
 |---|---|
 | `flatTypes[].id`, `name` | A kind of flat, stated once and placed many times |
+| `flatTypes[].keys` | How many keys a flat of the type is, 1 or more (a suite with a lock-off room is 2); unstated, one (ARE-108) |
 | `flats[].id`, `name` | The flat; its name is read as its id when it states none |
 | `flats[].type` | The flat type it is, by id |
 | `flats[].rooms` | Its rooms, by id, at least one; on one floor or on several, for a duplex |
@@ -944,7 +945,13 @@ never read from the rooms' names. What reads it:
   them, floor by floor for a duplex, and the rooms in no flat apart, each also to the middle of
   its party walls (ARE-14, [areas.md](areas.md#a-flat-to-the-middle-of-its-party-walls)).
 - **Schedules.** `grid_schedule of=flats` lists each flat with its type, rooms, bedrooms and area,
-  and the mix by type; the room schedule says each room's flat.
+  and the mix by type; the room schedule says each room's flat. On a hotel, or where a flat type
+  states its `keys`, it gives the keys: one per flat unless its type states another, in all and
+  per type, each type with its flats' net and outdoor area (ARE-108). A bedroom used, named or
+  typed as a staff or back-of-house room ("Staff accommodation", "BOH dormitory", room type
+  `staff`) is no guest's bedroom: it is in no flat's bedrooms and not on the sheet's cover, and
+  the schedule names it. `grid_set kind=flatType` states a type's keys, and rooms text written
+  again keeps them.
 - **The drawing.** Each flat's outline is drawn on its floors: a chain line along the middle of
   the walls round its rooms, in the paper's colour over the walls, so one line runs between two
   flats and a doorway breaks it.

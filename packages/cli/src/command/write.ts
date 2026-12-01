@@ -435,7 +435,9 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   // CNT-4: the flats a text places (a unit that is a flat type) replace the file's; a text that
   // places none keeps the file's, as it keeps its opening patterns.
   if (plan.flats !== undefined) {
-    next['flatTypes'] = plan.flatTypes ?? []
+    // ARE-108: a type's keys, which rooms text does not write, stay with the type of that id.
+    const hadKeys = new Map((Array.isArray(raw['flatTypes']) ? (raw['flatTypes'] as Record<string, unknown>[]) : []).flatMap((type) => (typeof type['id'] === 'string' && typeof type['keys'] === 'number' ? [[type['id'], type['keys']] as const] : [])))
+    next['flatTypes'] = (plan.flatTypes ?? []).map((type) => (type.keys === undefined && hadKeys.has(type.id) ? { ...type, keys: hadKeys.get(type.id) } : type))
     next['flats'] = plan.flats
   }
   // CNT-41: the site lines set what they write of the plot, north and the site's things; the rest
