@@ -10,6 +10,7 @@ import { compileRoomsText, everyProblem, languageOfText, planRevision, problemLi
 import { safeParseFloorPlan, statedItem, statedOpening, statedWall } from '@ongrid/floorplan/types/floorplan'
 import type { Survey } from '../quantities/survey'
 import { buildingNamed, buildingPlan, buildingParts, freeId, idOnFloor, movedBy, ON_A_FLOOR, OTHER_LISTS, planIdsIn, refuseTaken, renamedIds, type BuildingParts, type RawRecord } from './buildingParts'
+import { english, name as sayName, said } from '@ongrid/floorplan/messages'
 import { emptyPatch, listed, type Patch } from './edits'
 import { EditRefused } from './refused'
 
@@ -196,7 +197,8 @@ export function writeBuildingText(survey: Survey, request: BuildingTextRequest):
 // A storey added on top
 
 export interface StoreyRequest {
-  readonly building: string
+  /** CMD-91: left out on a plan with no building record, whose floors are then the building's. */
+  readonly building?: string
   /** The floor it is laid out like: the building's top floor when left out. */
   readonly like?: string
   readonly id?: string
@@ -221,14 +223,18 @@ function nextFloorId(top: string, taken: Set<string>): string {
  */
 export function addStorey(survey: Survey, request: StoreyRequest): Patch {
   const plan = survey.plan
-  const building = buildingNamed(plan, request.building)
-  const parts = buildingParts(plan, request.building)
+  // CMD-91: with no building named, the plan's floors are one building's, when it records none.
+  const whole = request.building === undefined
+  const named = planBuildings(plan)
+  if (whole && named.length > 0) throw new EditRefused(english(said('edit.storey.nameBuilding', { buildings: listed(named.map((b) => b.id), 8) })))
+  const building = whole ? null : buildingNamed(plan, request.building!)
+  const parts = whole ? { floors: planFloors(plan).map((f) => f.id), lists: new Map([['stairs', new Set(listOf(plan, 'stairs').map(idOf))]]) } : buildingParts(plan, request.building!)
   const records = new Map((plan.floors ?? []).map((f) => [f.id, f] as const))
   const ordered = planFloors(plan).filter((f) => parts.floors.includes(f.id))
   const top = ordered[ordered.length - 1]
   if (top === undefined) throw new EditRefused(`Building ${request.building} has no floor to add a storey to.`)
   const like = request.like ?? top.id
-  if (!parts.floors.includes(like)) throw new EditRefused(`Floor ${like} is not one of building ${request.building}'s: ${listed([...parts.floors], 8)}. A storey is laid out like one of its own floors.`)
+  if (!parts.floors.includes(like)) throw new EditRefused(`Floor ${like} is not one of building ${request.building ?? ''}'s: ${listed([...parts.floors], 8)}. A storey is laid out like one of its own floors.`)
   const taken = planIdsIn(plan)
   // Floors are named apart from the parts: a floor a1 and a door a1 are two things.
   const floorIds = new Set(planFloors(plan).map((f) => f.id))
@@ -238,14 +244,20 @@ export function addStorey(survey: Survey, request: StoreyRequest): Patch {
   const source = records.get(like)
   const topRecord = records.get(top.id)
   // The new floor: the like floor's record, at the next level, stacked on top (no elevation of its own), with the top's roof.
-  const made: RawRecord = { ...(source ?? { name: like }) as unknown as RawRecord, id, name: request.name ?? `${building.name} level ${level}`, level }
+  const made: RawRecord = { ...(source ?? { name: like }) as unknown as RawRecord, id, name: request.name ?? (building === null ? english(said('edit.storey.level', { level })) : `${building.name} level ${level}`), level }
   for (const key of ['elevation', 'roof', 'parapet', 'above'] as const) delete made[key]
   if (topRecord?.roof !== undefined) made['roof'] = topRecord.roof
   if (topRecord?.parapet !== undefined) made['parapet'] = topRecord.parapet
   if (topRecord?.above !== undefined) made['above'] = topRecord.above
   if (made['below'] !== undefined) delete made['below']
   const lists = listChanges()
-  if (topRecord !== undefined) {
+  // CMD-91: a floor the plan only implies (no floors list) is written as a floor, so the new one stacks on it.
+  const implied = whole ? ordered.filter((f) => !records.has(f.id) && f.id !== top.id).map((f) => ({ id: f.id, name: f.name, level: f.level })) : []
+  if (implied.length > 0) lists.of('floors').add.push(...implied)
+  const impliedTop = whole && topRecord === undefined
+  if (impliedTop) implied.push({ id: top.id, name: top.name, level: top.level })
+  if (impliedTop) lists.of('floors').add.push({ id: top.id, name: top.name, level: top.level }, made)
+  else if (topRecord !== undefined) {
     const lowered: RawRecord = { ...(topRecord as unknown as RawRecord) }
     for (const key of ['roof', 'parapet', 'above'] as const) delete lowered[key]
     lists.of('floors').remove.add(top.id)
@@ -316,13 +328,20 @@ export function addStorey(survey: Survey, request: StoreyRequest): Patch {
     return next
   }))
   lists.of('flats').add.push(...flats.map((f) => renamedIds(f, map)))
-  lists.of('buildings').remove.add(request.building)
-  const record = (plan.buildings ?? []).find((b) => b.id === request.building)!
-  lists.of('buildings').add.push({ ...record, floors: [...record.floors, id] })
+  if (!whole) {
+    lists.of('buildings').remove.add(request.building!)
+    const record = (plan.buildings ?? []).find((b) => b.id === request.building)!
+    lists.of('buildings').add.push({ ...record, floors: [...record.floors, id] })
+  }
   const cores = [risen.walls > 0 ? plural(risen.walls, 'wall') : '', risen.columns > 0 ? plural(risen.columns, 'column') : '', risen.stairs > 0 ? plural(risen.stairs, 'stair flight', 'stair flights') : ''].filter((s) => s !== '')
   return {
     ...emptyPatch([
-      `Added storey ${id} ("${made['name'] as string}") on top of building ${request.building}, at level ${level} over ${top.id}, laid out like ${like}: ${plural(walls.length, 'wall')}, ${plural(rooms.length, 'room')}, ${plural(openings.length, 'opening')}${items.length === 0 ? '' : `, ${plural(items.length, 'item')}`}${flats.length === 0 ? '' : `, ${plural(flats.length, 'flat')}`}, each with an id on ${id}. It stacks on ${top.id}${topRecord?.roof !== undefined || topRecord?.parapet !== undefined ? `, and ${top.id}'s roof is on it now` : ''}.`,
+      ...(whole
+        ? [
+            english(said('edit.storey.whole', { id: sayName(id), name: sayName(made['name'] as string), level, top: sayName(top.id), like: sayName(like), walls: walls.length, rooms: rooms.length, openings: openings.length, items: items.length })),
+            ...(implied.length === 0 ? [] : [english(said('edit.storey.records', { floors: listed(implied.map((f) => f.id), 8) }))]),
+          ]
+        : [`Added storey ${id} ("${made['name'] as string}") on top of building ${request.building}, at level ${level} over ${top.id}, laid out like ${like}: ${plural(walls.length, 'wall')}, ${plural(rooms.length, 'room')}, ${plural(openings.length, 'opening')}${items.length === 0 ? '' : `, ${plural(items.length, 'item')}`}${flats.length === 0 ? '' : `, ${plural(flats.length, 'flat')}`}, each with an id on ${id}. It stacks on ${top.id}${topRecord?.roof !== undefined || topRecord?.parapet !== undefined ? `, and ${top.id}'s roof is on it now` : ''}.`]),
       cores.length === 0 ? 'No wall, column or stair rose to the old top floor, so no core goes up with it.' : `The cores go up with it: ${cores.join(', ')} now reach ${id}.`,
     ]),
     walls: wallChanges,

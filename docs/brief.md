@@ -294,6 +294,9 @@ the plan as it now is: each edit tool, `grid edit`, `grid_write_rooms` and `grid
 answer's data holds the lines as `brief`: `{ file, problem, lines }`, each line with its `state`,
 `wish`, `level`, `source`, `quote`, `asked`, `drawn`, `unit`, the `parts` it is about and its
 `text`, and `where`, its wish's place in the brief (ARE-69). An edit lists 12 lines, missed first; `grid_write_brief` with no `brief` lists them all.
+CMD-91: an edit tool's text lists only the lines the change moved (a line whose state or words
+are not what they were before it), and counts the rest in one line, with how many of them are
+met and missed; a change that moved none says so in one line. Its data keeps every line.
 
 ```text
 The brief ("plan.brief.json"), each line measured as the drawing is: …

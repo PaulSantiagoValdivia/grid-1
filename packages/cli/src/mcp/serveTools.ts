@@ -48,6 +48,7 @@ import { markAccessibleTool } from './accessibleTool'
 import { setFinishesTool } from './finishesTool'
 import { markZoneTool } from './zoneTool'
 import { setDoorStateTool } from './doorStateTool'
+import { changeRoomsTool } from './batchTool'
 import { setTool } from './setTool'
 import { SITE_TOOLS } from './siteTools'
 import { setDatumsTool } from './datumsTool'
@@ -137,6 +138,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   markZoneTool,
   // ARE-104: doors marked locked, out of use or exit only, and in use again, which routes and the check follow.
   setDoorStateTool,
+  // CMD-91: one change over many rooms, picked as grid_find picks them, after the finishes of many rooms.
+  changeRoomsTool,
   // LVL-21: a stair between two floors, added, changed or removed: the last of the building's changes.
   ...STAIR_TOOLS,
   // LVL-23: which floors are each building's, and the ground each stands on.

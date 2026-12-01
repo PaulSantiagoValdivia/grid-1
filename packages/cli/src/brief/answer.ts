@@ -6,7 +6,7 @@
  */
 import { planInState, roomsNamedAsNoHome, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { figureMessages } from '@ongrid/rules'
-import { say } from '@ongrid/floorplan/messages'
+import { name as sayName, say } from '@ongrid/floorplan/messages'
 import type { Project } from '../fs/projectFiles'
 import { FIGURES, readBrief } from './brief'
 import { homeQuestions } from '../quantities/homes'
@@ -41,20 +41,42 @@ export function kindAskText(plan: FloorPlan): string | null {
  * Every change's answer takes its text from here, so the question about the building's kind
  * (`kindAskText`) leads it.
  */
-export function briefAnswer(project: Project, planFile: string, plan: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
+export function briefAnswer(project: Project, planFile: string, plan: FloorPlan, before?: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
   const ask = kindAskText(plan)
-  const answer = briefOnly(project, planFile, plan)
+  const answer = briefOnly(project, planFile, plan, before)
   return ask === null ? answer : { ...answer, text: [`${ask}.`, ...answer.text] }
 }
 
-function briefOnly(project: Project, planFile: string, plan: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
+/** CMD-91: a line is as it was when its wish, its place in the brief and its words are the same. */
+const lineKey = (line: BriefLine): string => `${line.wish}\u0000${line.where ?? ''}\u0000${line.state}\u0000${line.text}`
+
+/**
+ * CMD-91: the text of a change's brief lines, given the plan before it: only the lines the change
+ * moved, and one line counting the rest, with how many of them are met and missed.
+ */
+function changedText(lines: readonly BriefLine[], beforeLines: readonly BriefLine[], file: string | null): string[] {
+  const was = new Set(beforeLines.map(lineKey))
+  const changed = lines.filter((line) => !was.has(lineKey(line)))
+  const same = lines.filter((line) => was.has(lineKey(line)))
+  if (same.length === 0) return briefText(lines, file, { max: BRIEF_LINES_IN_AN_EDIT })
+  const counts = { count: same.length, met: same.filter((line) => line.state === 'met').length, missed: same.filter((line) => line.state === 'missed').length }
+  if (changed.length === 0) return [file === null ? say('en', 'brief.unchanged.sizes', counts) : say('en', 'brief.unchanged.all', { ...counts, file: sayName(file) })]
+  const out = briefText(changed, file, { max: BRIEF_LINES_IN_AN_EDIT })
+  const rest = `  ${say('en', 'brief.unchanged.some', counts)}`
+  if (file === null) out.push(rest)
+  else out.splice(out.length - 1, 0, rest)
+  return out
+}
+
+function briefOnly(project: Project, planFile: string, plan: FloorPlan, before?: FloorPlan): { readonly text: readonly string[]; readonly data: BriefData } {
   const read = readBrief(project, planFile)
   if (read.problem !== null) {
     return { text: [`The brief beside the plan was not read, so no line is checked: ${read.problem}.`], data: { file: read.file, problem: read.problem, lines: [] } }
   }
   const lines = briefLines(plan, read.brief)
   const file = read.brief === null ? null : read.file
-  return { text: briefText(lines, file, { max: BRIEF_LINES_IN_AN_EDIT }), data: { file, problem: null, lines } }
+  const text = before === undefined ? briefText(lines, file, { max: BRIEF_LINES_IN_AN_EDIT }) : changedText(lines, briefLines(before, read.brief), file)
+  return { text, data: { file, problem: null, lines } }
 }
 
 /**

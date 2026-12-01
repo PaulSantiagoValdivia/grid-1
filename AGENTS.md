@@ -237,6 +237,9 @@ Notes for agents and people changing this repository.
   tools in `src/mcp/editTools.ts` and the verbs of `grid edit` (`src/command/edit.ts`), made
   from the tools' own arguments. `edit/__tests__/requests.test.ts` replays the lab's six flat
   requests (WR-2) against the hand-made versions in `packages/floorplan/fixtures/edits/`.
+  `batch.ts` (CMD-91) gives many rooms or openings, picked as `grid_find` picks, the same change
+  in one patch, step by step through `thenPatch` (`grid_change_rooms`, `src/mcp/batchTool.ts`;
+  `grid_change_opening` with `openings` or `where`).
 - The brief (BRF-1, `packages/cli/src/brief/`): what the person asked for, in `<plan>.brief.json`
   beside the plan. `brief.ts` reads and writes it (each wish with a level, a quote and `given` or
   `assumed`; the person's own figures under their heading, an unknown one refused with the known

@@ -138,13 +138,14 @@ export const addStoreyTool: GridTool = {
   title: 'Add a storey on top of a building',
   hint: 'change-plan',
   description:
-    'Use this when the person asks for another storey on one building of the plan: "add a floor to block B", "put a third storey on the townhouses like the second". '
+    'Use this when the person asks for another storey or floor on top: "add a floor to block B", "put a third storey on the townhouses like the second", "add a floor like the first floor" on a plan of one building. '
     + 'It adds a floor on top of the building, laid out like one of its floors (its top floor when like is left out): its walls, rooms, doors and windows, items, columns, bays and flats copied with ids of the new floor, stacked on the old top floor. '
     + 'The building\'s record takes the new floor, and its cores go up with it: a wall or column that rises through the old top floor rises through the new one, a stair that reaches the old top floor gets a flight on to the new one, and the old top floor\'s roof and parapet go up to the new top. Notes and sketch lines are not copied. '
-    + 'Do not use for a plan of one building with no building record (grid_write_rooms with a copy line), nor for a floor put in between (it adds on top only). It replaces the plan file unless out is given.',
+    + 'On a plan with no building record, leave building out: the storey goes on top of the plan\'s floors, laid out like the one like names, and floors the plan only implied are written as floors. '
+    + 'Do not use for a floor put in between (it adds on top only). It replaces the plan file unless out is given.',
   args: {
     plan: PLAN_ARG,
-    building: { type: 'string', id: true, required: true, description: 'The building to add the storey to, by id.', examples: ['block-b'] },
+    building: { type: 'string', id: true, description: 'The building to add the storey to, by id. Left out on a plan with no building record: the plan\'s floors.', examples: ['block-b'] },
     like: { type: 'string', id: true, description: 'The floor of the building the new storey is laid out like. The building\'s top floor when left out.', examples: ['b2'] },
     id: { type: 'string', id: true, description: 'The new floor\'s id. The top floor\'s id counted up (b3 after b2) when left out.', examples: ['b3'] },
     name: { type: 'string', maxLength: NAME_MAX, description: 'The new floor\'s name. The building\'s name and the level when left out.', examples: ['Third floor'] },
@@ -154,7 +155,7 @@ export const addStoreyTool: GridTool = {
   run(args, context) {
     return writeChange(context, args, (survey) =>
       addStorey(survey, {
-        building: args['building'] as string,
+        ...(args['building'] === undefined ? {} : { building: args['building'] as string }),
         ...(args['like'] === undefined ? {} : { like: args['like'] as string }),
         ...(args['id'] === undefined ? {} : { id: args['id'] as string }),
         ...(args['name'] === undefined ? {} : { name: (args['name'] as string).normalize('NFC') }),
