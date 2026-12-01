@@ -79,7 +79,7 @@ export const recordTapedTool: GridTool = {
     length: { type: 'number', length: true, minimum: 0.001, maximum: 10_000, description: 'The length taped, in metres, or text with its unit.', examples: [4.215] },
     within: { type: 'number', length: true, minimum: 0.0001, maximum: 10, description: 'How far the drawing may be from this length and agree; Grid\'s own when left out.', examples: [0.01] },
     id: { type: 'string', id: true, description: 'The entry\'s own id, for the person\'s reference and for remove.', examples: ['d1'] },
-    lines: { type: 'array', items: { maxLength: LINE_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Many entries at once, each a rooms text line: taped <room> <side> <length> [within <m>] [id <id>]; taped <room> <corner> to <corner> <length> [within <m>] [id <id>]; raw taped {...}, the plan file\'s own record.', examples: [['taped kitchen north 4.215', 'taped kitchen sw to ne 5.12 id d1']] },
+    lines: { type: 'array', items: { maxLength: LINE_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Many entries at once, each a rooms text line: taped <room> <side> <length> [within <m>] [id <id>]; taped <room> <corner> to <corner> <length> [within <m>] [id <id>]; raw taped {...}, the record as the plan keeps it.', examples: [['taped kitchen north 4.215', 'taped kitchen sw to ne 5.12 id d1']] },
     remove: { type: 'array', items: { maxLength: WORD_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Entries to take off first, by id or by place in the list from 1 (#2).', examples: [['d1', '#2']] },
     replace: { type: 'boolean', description: 'Take off every taped length the plan keeps before recording these.', examples: [true] },
     out: OUT_ARG,
