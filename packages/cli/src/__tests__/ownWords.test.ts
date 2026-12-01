@@ -79,6 +79,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/command/init.ts': [18, 'command'],
   // MSG-39: one fewer, a word that is no language tag is answered, not refused.
   'packages/cli/src/command/language.ts': [1, 'command'],
+  // CMD-98: grid batch's help and refusals.
+  'packages/cli/src/command/batch.ts': [6, 'command'],
   // CMD-43: three more, the --from refusals.
   // CMD-52: one more, the help of --tools.
   // VEW-83: three more, a table's refusals of options of the other kind and of no --what.
@@ -86,8 +88,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-60: one more, grid copy's summary.
   // CMD-68: ten more, the help of --http, --port, --host, --open-to-network and --projects and their refusals.
   // VEW-103: one more, grid seats's summary.
-  'packages/cli/src/command/main.ts': [79, 'command'],
   // VEW-103: grid export --format map's refusals.
+  // CMD-98: two more, grid batch's usage and summary.
+  'packages/cli/src/command/main.ts': [81, 'command'],
   'packages/cli/src/command/mapCommand.ts': [3, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],

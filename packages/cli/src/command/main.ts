@@ -39,6 +39,7 @@ import { CHECK_OPTIONS, checkFailOn, checkFails, checkJson, checkPlan, checkText
 import { readSeen, SeenRefused } from '../seen/marks'
 import { firmForCheck } from '../firm/measure'
 import { briefMissedText } from '../brief/answer'
+import { BATCH_OPTIONS, runBatch } from './batch'
 import { EDIT_SUMMARY, EDIT_USAGE, EditCommandRefused, runEdit } from './edit'
 import { isReadCommand, READ_COMMANDS, ReadCommandRefused, runRead } from './read'
 import { isTableFormat, isTableWhat, TABLE_WHATS, writeTable, type TableFormat, type TableWhat } from '../mcp/tableExport'
@@ -83,6 +84,8 @@ export interface CommandIo {
   /** Whether standard output is a terminal, where a PNG's bytes would be noise. */
   readonly stdoutIsTerminal: boolean
   readonly cwd: string
+  /** CMD-98: standard input, which `grid batch` reads its calls from. */
+  readonly stdin?: NodeJS.ReadableStream
 }
 
 /** Why a file could not be written. The message is one line. */
@@ -204,6 +207,12 @@ const COMMANDS = {
     usage: 'grid serve [--project <folder>] [--tools <groups>] [--http [--port <n>] [--host <address>] [--projects <folder>]]',
     summary: "Starts Grid's tool server on standard input and output, for an agent's host to talk to.",
     options: SERVE_OPTIONS,
+  },
+  // CMD-98: tool calls read from standard input, one JSON line each.
+  batch: {
+    usage: 'grid batch [--project <folder>] [--tools <groups>]  < calls.jsonl',
+    summary: 'Reads one JSON tool call per line on standard input ({"tool": "grid_check", "arguments": {}}) and writes one JSON answer per line: the tool server without the handshake, for shells and CI. Exit 1 when any call failed.',
+    options: BATCH_OPTIONS,
   },
   mcp: {
     usage: 'grid mcp [--project <folder>] [--tools <groups>] [--http [--port <n>] [--host <address>] [--projects <folder>]]',
@@ -365,6 +374,12 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
   }
 
   const projectOption = textOf(parsed, '--project')
+
+  if (name === 'batch') {
+    if (parsed.positionals.length > 0) throw new UsageError(`batch takes no arguments: got ${parsed.positionals.join(', ')}. Its calls come from standard input.`)
+    const worked = await runBatch({ project: projectOption, tools: textOf(parsed, '--tools'), cwd: io.cwd, stdin: io.stdin, out: (text) => io.stdout(text) })
+    return worked ? EXIT_OK : EXIT_REFUSED
+  }
 
   if (name === 'serve' || name === 'mcp') {
     if (parsed.positionals.length > 0) throw new UsageError(`${name} takes no arguments: got ${parsed.positionals.join(', ')}.`)
