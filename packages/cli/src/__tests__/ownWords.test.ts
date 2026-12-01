@@ -39,8 +39,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/brief/answer.ts': [2, 'notYet'],
   // ARE-67: six more, the seats, desks and covers targets' refusals and figures.
   // ARE-69: fifteen more, the refusals of totals, scopes, the three figures and a change by place.
-  'packages/cli/src/brief/brief.ts': [79, 'agent'],
   // CMD-72: twenty-one more, a big brief's layout in bars and its options.
+  // CNT-66: four more, the bed side and bed foot figures' names and measures.
+  'packages/cli/src/brief/brief.ts': [83, 'agent'],
   'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
@@ -192,7 +193,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-30: one more, the refusal of a read-only file.
   // CMD-41: one more, a lock that is a folder.
   'packages/cli/src/fs/projectFiles.ts': [51, 'command'],
-  'packages/cli/src/library/answer.ts': [9, 'notYet'],
+  // CNT-66: one fewer, the clear floor in front and at the sides said in one line.
+  'packages/cli/src/library/answer.ts': [8, 'notYet'],
   'packages/cli/src/library/office.ts': [6, 'notYet'],
   'packages/cli/src/fs/textEncoding.ts': [5, 'command'],
   // CMD-7: the guide for agents, its shared paragraphs and its two resources, written for the agent.
@@ -226,7 +228,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/outputFields.ts': [468, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
-  'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
+  // CNT-66: two more, what the bed side and bed foot figures' values are.
+  'packages/cli/src/mcp/briefTool.ts': [90, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
   'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
@@ -579,7 +582,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-35: nine more, what stairGoingLeast, ladderRung and escalatorTruss decide.
   // CNT-65: six more, what the seat rows' spacing, aisle and front distance decide.
   // CMD-76: three more, what repeatSame decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [507, 'developer'],
+  // CNT-66: eleven more, what the clinical entries' clear zones decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [518, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

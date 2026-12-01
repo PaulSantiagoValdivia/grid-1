@@ -94,6 +94,9 @@ export const FIGURES = {
   efficiency: { what: 'efficiency', most: false, unit: '%', least: 0, top: 100, site: false, measures: 'the lettable area over the gross internal area of the whole plan, as grid_areas gives it' },
   homes: { what: 'homes', most: false, unit: 'homes', least: 0, top: SEATING_TOP, site: false, measures: 'the flats the plan lists, else the homes its floors state' },
   storeys: { what: 'storeys', most: false, unit: 'storeys', least: 0, top: 500, site: false, measures: 'the floors at or above the ground floor, exactly' },
+  // CNT-66: the clear floor the person wants at each side and at the foot of every bed (`quantities/bedClear.ts`).
+  bed_side_clear: { what: 'bed side clear', most: false, unit: 'm', least: 0, top: 100, site: false, measures: 'the clear floor square out from each side of each bed, over its whole length, as grid_measure what=beds gives it' },
+  bed_foot_clear: { what: 'bed foot clear', most: false, unit: 'm', least: 0, top: 100, site: false, measures: 'the clear floor square out from the foot of each bed, over its whole width, as grid_measure what=beds gives it' },
 } as const
 export type FigureName = keyof typeof FIGURES
 export const FIGURE_NAMES = Object.keys(FIGURES) as FigureName[]
@@ -108,7 +111,7 @@ export const COUNTED_FIGURES: readonly FigureName[] = ['homes', 'storeys']
 export const EXACT_FIGURES: readonly FigureName[] = ['storeys']
 
 /** ARE-69: the figures measured room by room or door by door, which may be scoped to some rooms, uses, a fact or routes. */
-export const SCOPED_FIGURES: readonly FigureName[] = ['door_width', 'corridor_width', 'turning_circle', 'step', 'ceiling_height']
+export const SCOPED_FIGURES: readonly FigureName[] = ['door_width', 'corridor_width', 'turning_circle', 'step', 'ceiling_height', 'bed_side_clear', 'bed_foot_clear']
 
 /** ARE-69: a fact of the person's own a wish is for: the rooms carrying it (`department`, `ward`), with this value when given. */
 export interface FactScope {

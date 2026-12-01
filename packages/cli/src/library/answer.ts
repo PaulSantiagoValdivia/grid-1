@@ -11,7 +11,7 @@ import { quoted } from '../fs/projectFiles'
 import { ToolRefusal } from '../mcp/toolkit'
 
 export const LIBRARY_RULE =
-  'The library is Grid\'s own sizes (each says "Grid\'s own size, not a code figure"), the office\'s files in the library folder beside the plan, and the entries the plan holds itself, looked for in that order from the plan\'s own: a size is the library\'s, not a rule. clearance is the clear floor kept in front of an item, as wide as it is.'
+  'The library is Grid\'s own sizes (each says "Grid\'s own size, not a code figure"), the office\'s files in the library folder beside the plan, and the entries the plan holds itself, looked for in that order from the plan\'s own: a size is the library\'s, not a rule. clearance is the clear floor kept in front of an item, as wide as it is; clearSides the same at its left and right (as deep as it is) and behind it.'
 
 const n2 = (value: number): string => value.toFixed(2)
 
@@ -21,9 +21,16 @@ function fromText(found: FoundItem | FoundRoom): string {
   return "Grid's own size, not a code figure"
 }
 
+/** CNT-66: the clear floor an entry keeps at its sides and behind it, as a list after its front's. */
+function sidesText(entry: FoundItem['entry']): string {
+  const sides = entry.clearSides ?? {}
+  const said = (['left', 'right', 'back'] as const).filter((side) => (sides[side] ?? 0) > 0).map((side) => `${n2(sides[side]!)} m ${side === 'back' ? 'behind' : `at its ${side}`}`)
+  return said.length === 0 ? '' : `, ${said.join(', ')}`
+}
+
 function itemLine(name: string, found: FoundItem): string {
   const { entry } = found
-  const clear = entry.clearance === undefined || entry.clearance === 0 ? '' : `, ${n2(entry.clearance)} m clear in front`
+  const clear = `${entry.clearance === undefined || entry.clearance === 0 ? '' : `, ${n2(entry.clearance)} m clear in front`}${sidesText(entry)}`
   const source = found.from === 'grid' ? '' : `; ${entry.source ?? 'no source stated'}`
   return `${quoted(name)}: ${itemKindWord(entry.kind)}${entry.label === undefined ? '' : ` "${entry.label}"`}, ${n2(entry.size[0])} × ${n2(entry.size[1])} m, ${n2(entry.height)} m high${clear} (${fromText(found)}${source})`
 }
@@ -42,6 +49,7 @@ const itemData = (name: string, found: FoundItem): Record<string, unknown> => ({
   size: found.entry.size,
   height: found.entry.height,
   clearance: found.entry.clearance ?? null,
+  clearSides: found.entry.clearSides ?? null,
   from: found.from,
   file: found.file,
   source: found.entry.source ?? null,
@@ -97,7 +105,7 @@ export function libraryBox(library: Library, name: string): { readonly name: str
   const item = library.items.get(name)
   const said =
     box.what === 'item' && item !== undefined
-      ? `${quoted(name)} is ${n2(item.entry.size[0])} × ${n2(item.entry.size[1])} m${item.entry.clearance ? ` with ${n2(item.entry.clearance)} m clear in front` : ''} (${fromText(item)}), so the box tried is ${n2(box.width)} × ${n2(box.depth)} m.`
+      ? `${quoted(name)} is ${n2(item.entry.size[0])} × ${n2(item.entry.size[1])} m${item.entry.clearance ? ` with ${n2(item.entry.clearance)} m clear in front` : ''}${sidesText(item.entry)} (${fromText(item)}), so the box tried is ${n2(box.width)} × ${n2(box.depth)} m.`
       : `${quoted(name)} is a typical room of ${n2(box.width)} × ${n2(box.depth)} m (${fromText(library.rooms.get(name)!)}).`
   return { name, width: box.width, depth: box.depth, said }
 }

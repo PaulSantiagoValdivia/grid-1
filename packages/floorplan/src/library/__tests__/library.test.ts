@@ -321,7 +321,7 @@ describe('CNT-66: clinical beds and the clear floor at their sides', () => {
         { id: 't', kind: 'table', at: [8.2, 1.3], size: [0.6, 0.6], height: 0.75 },
       ],
     }).issues.filter((i) => i.entity === 'item' && i.id === 'bed')
-    expect(issues.map((i) => [i.code, i.hits])).toEqual([['item/clearance-blocked', ['t']]])
+    expect(issues.map((i) => [i.code, (i as { hits?: readonly string[] }).hits])).toEqual([['item/clearance-blocked', ['t']]])
     expect(issues[0]!.message).toContain('table "t"')
   })
 

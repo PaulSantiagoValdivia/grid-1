@@ -25,8 +25,11 @@ import { corridorNarrowestOf, entranceOf } from '../quantities/access'
 import { entryWays, OUTSIDE, wayGraph } from '../quantities/measure'
 import { doorClearanceOf, doorLeavesSaid, doorWidthFor, DOOR_MEASURE_NAMES, DOOR_MEASURE_RULES } from '../quantities/doorWidth'
 import { surveyPlan, type Survey } from '../quantities/survey'
+import { bedClearances, boundSaid, type BedFigures } from '../quantities/bedClear'
+import { fixturesOf } from '../quantities/use'
+import { itemNameSaid } from '@ongrid/floorplan/geometry'
 import { METRES } from '@ongrid/floorplan/types/units'
-import { say } from '@ongrid/floorplan/messages'
+import { said, say } from '@ongrid/floorplan/messages'
 import { isSiteFigure, siteLimits } from '../quantities/limits'
 import { planSeating, type Seating } from '../quantities/seats'
 import { homeLacks, planHomes, usesInName, type UsualRoom } from '../quantities/homes'
@@ -179,10 +182,9 @@ interface Context {
 
 const key = (floor: string, id: string): string => `${floor}\u0000${id}`
 
-function contextOf(plan: FloorPlan): Context {
-  const survey = surveyPlan(plan)
+function contextOf(plan: FloorPlan, survey: Survey = surveyPlan(plan), withAreas = true): Context {
   const areas = new Map<string, RoomArea>()
-  for (const floor of planAreas(survey).floors) for (const room of floor.rooms) areas.set(key(floor.floor, room.id), room)
+  if (withAreas) for (const floor of planAreas(survey).floors) for (const room of floor.rooms) areas.set(key(floor.floor, room.id), room)
   let seating: Seating | null = null
   const ways = new Map<string, ReadonlyMap<string, ReadonlyArray<{ readonly room: string; readonly via: string }>>>()
   const waysOn = (floor: string) => {
@@ -698,6 +700,23 @@ function wholePlanLine(c: Context, wish: FigureWish): BriefLine {
   return line(holds ? 'met' : 'missed', wish, wish.figure, `${figure.what} ${asked}, drawn ${shown} (${figure.measures}).`, { asked: limit, drawn: unit === '%' ? drawn.toFixed(1) : String(drawn), unit })
 }
 
+/**
+ * CNT-66: the person's own figures for the sides and the foot of the beds, as grid_measure
+ * what=beds sets each bed against them: a figure holds for a bed standing in a room it is for
+ * (its rooms, uses, fact or routes), or for every bed when it names none.
+ */
+export function bedFigures(survey: Survey, wishes: readonly FigureWish[]): BedFigures {
+  const own = wishes.filter((w) => w.figure === 'bed_side_clear' || w.figure === 'bed_foot_clear')
+  if (own.length === 0) return () => null
+  const c = contextOf(survey.plan, survey, false)
+  const held = own.map((wish) => {
+    const scope = figureScope(c, wish)
+    const roomIn = (id: string): boolean => scope === null || scope.rooms?.has(id) === true || scope.routeRooms?.has(id) === true
+    return { kind: wish.figure === 'bed_foot_clear' ? 'foot' : 'side', value: wish.value, roomIn }
+  })
+  return (kind, rooms) => held.find((h) => h.kind === kind && rooms.some(h.roomIn))?.value ?? null
+}
+
 function figureLines(c: Context, wish: FigureWish): BriefLine[] {
   return figureWishLines(c, wish).map((l) => ({ ...l, where: `figures.${wish.figure}` }))
 }
@@ -787,6 +806,22 @@ function figureWishLines(c: Context, wish: FigureWish): BriefLine[] {
         const above = (own !== null && own.from !== 'front' ? own.height : (ground.above.get(entrance.floor) ?? 0)) + (room === undefined ? 0 : roomFloorOffset(room))
         if (Math.abs(above) <= wish.value + eps) continue
         miss(`${c.survey.facts.openings.get(e.via)?.type ?? 'door'} ${q(e.via)} step ${asked}, drawn ${n2(Math.abs(above))} m ${above > 0 ? 'up' : 'down'} from the ground outside to the floor inside.`, Math.abs(above), { kind: 'opening', id: e.via })
+      }
+    }
+  } else if (wish.figure === 'bed_side_clear' || wish.figure === 'bed_foot_clear') {
+    // CNT-66: every bed's sides (or foot) in the rooms the figure is for, as grid_measure what=beds measures them.
+    const kind = wish.figure === 'bed_foot_clear' ? 'foot' : 'side'
+    const found = bedClearances(c.survey, (k, rooms) => (k === kind && rooms.some(roomIn) ? wish.value : null))
+    const measured = found.beds.filter((bed) => bed.sides.some((s) => s.from === 'person'))
+    if (measured.length === 0) return [...short, line('open', wish, wish.figure, say('en', 'brief.bed.none', { what: figure.what, asked }), { asked: limit, unit: 'm' })]
+    const { itemById } = fixturesOf(c.survey)
+    for (const bed of measured) {
+      const item = itemById.get(bed.id)
+      for (const s of bed.sides) {
+        if (!s.short || s.from !== 'person') continue
+        const drawn = n2(s.clear ?? 0)
+        const body = say('en', 'brief.bed.short', { bed: item === undefined ? { name: bed.id } : itemNameSaid(item), room: { name: c.survey.byId.get(bed.bay)?.facts.name ?? bed.bay }, side: said(`bedClear.side.${s.side}`), what: figure.what, asked, drawn, bound: boundSaid(c.survey, s.bound) })
+        short.push(line('missed', wish, wish.figure, body, { asked: limit, drawn, unit: 'm', parts: [{ kind: 'room', id: bed.bay }] }))
       }
     }
   } else if (wish.figure === 'ceiling_height') {
