@@ -11,8 +11,8 @@ in one stage and taken out in a later one is temporary over the whole work. The 
 work no longer mixes into the first's, and nobody writes a script to roll the first stage into
 the existing building.
 
-The reading tools take a `stage`: `grid_areas`, `grid_describe`, `grid_find`, `grid_view`,
-`grid_export` and `grid_schedule openings` read the building as the work of that stage finds
+The reading tools take a `stage`: `grid_areas`, `grid_describe`, `grid_find`, `grid_view` and
+`grid_schedule` read the building as the work of that stage finds
 it and leaves it, with `state` (before, after, both) choosing the side as they do for the
 plan's phases today. `grid_diff stage=<stage>` compares the building before that stage's work
 with after it. `grid_stages` lists the stages in order, with what each builds, takes out and
@@ -56,7 +56,7 @@ after it (existing and new parts). Stages are built on that, never beside it.
   `grid_diff` takes `stage` and compares through the same phase comparison as `since=phase`.
 - Words go in `packages/floorplan/src/messages/en.ts` (and `es.ts`) under `tool.stages.*`.
 
-Not in this change: a plan file field for the stages (the convention, for a person to
+Not in this change: `stage` on `grid_export`, which reads its plan without `readPlan`; a plan file field for the stages (the convention, for a person to
 decide); rooms text lines for stages; edits that file a new part under a stage by
 themselves (an agent names the parts with `grid_set_stages`).
 
