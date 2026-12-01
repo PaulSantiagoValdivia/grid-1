@@ -8,6 +8,9 @@
  * key covers longer ones, so `demolish` prices every demolition line), a quantity, its rule in
  * one sentence and no price. Pure: a plan in, lines out.
  *
+ * ARE-102: the slabs and roofs the work builds and takes away, and a new room's floor only where it
+ * is new (`changeShell.ts`).
+ *
  * ARE-71: a new opening in a wall that stays is cut through it: the hole taken out
  * (`demolish:cut:<kind>:<thickness>`), its reveals and a lintel (`new:lintel:<kind>:<thickness>`,
  * in metres, assumed: the plan holds no lintels).
@@ -33,9 +36,8 @@ import { say } from '@ongrid/floorplan/messages'
 import { FloorPlanSchema, type Phase } from '@ongrid/floorplan/types/floorplan'
 import { phasedPlanFrom } from '../edit/phaseMarks'
 import { EditRefused } from '../edit/refused'
-import { planAreas } from './areas'
+import { changeFloors, changeSlabsAndRoofs } from './changeShell'
 import type { Estimate, EstimateLine, QuantityUnit } from './estimate'
-import { surveyPlan } from './survey'
 
 /** The three lists of a change, in the order the work is done. */
 export const CHANGE_LISTS = ['demolish', 'make good', 'new'] as const
@@ -53,7 +55,6 @@ export const CHANGE_RULES = {
   newWall: 'Each new wall, by the kind and thickness the plan states: its centre-line length times its height, less the openings in it.',
   newOpening: 'Each new door, window and doorless opening, counted once by the size of its hole.',
   lintel: `Assumed: a lintel over each new door, window and doorless opening cut through a wall that stays whose head is below the wall's top, by the wall's kind and thickness, its width and ${limit('lintelBearing')} m bearing at each end, because the plan holds no lintels.`,
-  newFloor: 'The net floor area of the new rooms of this use, as grid_areas measures it after the work; the plan holds no finishes, so which finish goes down is the person\'s.',
 } as const
 
 /** A line of a change: an estimate line with the list it is in. */
@@ -193,14 +194,10 @@ export function planChange(plan: FloorPlan, options: { floors?: readonly string[
     }
   }
 
-  // The new rooms' floors, by use, measured after the work.
-  const areas = planAreas(surveyPlan(plan), options.floors === undefined ? {} : { floors: options.floors })
-  for (const floor of areas.floors) {
-    for (const room of floor.rooms) {
-      if (phase(room.id) !== 'new' || room.net === null || room.countedWith !== undefined) continue
-      const use = room.use ?? 'no-use'
-      add({ key: `new:floor:${use}`, what: `Floor finish of new rooms, ${use === 'no-use' ? 'no use stated' : use}`, unit: 'm2', rule: CHANGE_RULES.newFloor, list: 'new', order: [9, use] }, room.net)
-    }
+  // ARE-102: the slabs and roofs built and taken away, and the new rooms' floor that is new.
+  for (const line of [...changeSlabsAndRoofs(plan, options.floors), ...changeFloors(plan, phase, options.floors)]) {
+    const { key, what, unit, rule, list, order, quantity } = line
+    add({ key, what, unit, rule, list, order, ...(line.assumed ? { assumed: true as const } : {}) }, quantity)
   }
 
   const compare = (a: readonly (number | string)[], b: readonly (number | string)[]): number => {
@@ -214,7 +211,7 @@ export function planChange(plan: FloorPlan, options: { floors?: readonly string[
   }
   const rank = (b: Bucket): number =>
     CHANGE_LISTS.indexOf(b.list) * 10 +
-    (b.key.includes(':wall:') || b.key.startsWith('make_good:floor') ? 0 : b.key.startsWith('make_good:wall_end') ? 1 : b.key.includes(':infill:') ? 2 : b.key.startsWith('make_good:reveals') ? 3 : b.key.startsWith('new:floor') ? 6 : b.key.includes(':cut:') || b.key.includes(':lintel:') ? 5 : 4)
+    (b.key.includes(':wall:') || b.key.startsWith('make_good:floor') ? 0 : b.key.startsWith('make_good:wall_end') ? 1 : b.key.includes(':infill:') ? 2 : b.key.startsWith('make_good:reveals') ? 3 : b.key.startsWith('new:floor') ? 6 : b.key.includes(':slab:') || b.key.includes(':roof:') ? 7 : b.key.includes(':cut:') || b.key.includes(':lintel:') ? 5 : 4)
   const lines: ChangeLine[] = [...buckets.values()]
     .filter((b) => b.quantity > tolerance('areaEqual'))
     .sort((a, b) => rank(a) - rank(b) || compare(a.order, b.order) || a.key.localeCompare(b.key))

@@ -467,8 +467,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/quantities/access.ts': [49, 'notYet'],
   'packages/cli/src/quantities/areas.ts': [9, 'notYet'],
   // ARE-94: six, the refusals of a boundary edge named as a measure's target.
+  // ARE-102: two fewer, the new floor's rule and words now come from the message files.
   'packages/cli/src/quantities/boundaryEdge.ts': [6, 'notYet'],
-  'packages/cli/src/quantities/change.ts': [22, 'notYet'],
+  'packages/cli/src/quantities/change.ts': [20, 'notYet'],
   'packages/cli/src/quantities/compare.ts': [25, 'notYet'],
   // CNT-31: three more, the roof edges' rule and line and why a roof is left out.
   'packages/cli/src/quantities/estimate.ts': [41, 'notYet'],
