@@ -16,23 +16,39 @@ export interface GlbHeld extends GlbContents {
 const POINT = { type: 'array', items: { type: 'number' } } as const
 
 /** The output schema's entry for `contents`: a list, one record per GLB written. */
-export const GLB_CONTENTS_SCHEMA = listSchema(
-  objectSchema(
-    {
+export const GLB_CONTENTS_SCHEMA = {
+  ...listSchema(
+    objectSchema({
       written: STRING,
-      bytes: NUMBER,
+      bytes: { ...NUMBER, description: "The file's length, a count of bytes." },
       units: STRING,
-      upAxis: STRING,
+      upAxis: { ...STRING, description: 'The axis that points up in the file: Y.' },
       north: { type: ['object', 'null'] },
       origin: objectSchema({ x: NUMBER, y: NUMBER }, ['x', 'y']),
-      bounds: { anyOf: [{ type: 'null' }, objectSchema({ min: POINT, max: POINT, size: POINT }, ['min', 'max', 'size'])] },
-      nodes: objectSchema({ total: NUMBER, byKind: { type: 'object', additionalProperties: { type: 'number' } } }, ['total', 'byKind']),
+      bounds: {
+        description: "How far the model reaches, in metres in the file's axes (x east, y up, z the plan's -y); null for a file with no mesh.",
+        anyOf: [
+          { type: 'null' },
+          objectSchema(
+            {
+              min: { ...POINT, description: 'The lowest point on each axis, in metres.' },
+              max: { ...POINT, description: 'The highest point on each axis, in metres.' },
+              size: POINT,
+            },
+            ['min', 'max', 'size']
+          ),
+        ],
+      },
+      nodes: {
+        description: 'The parts the file holds: how many in all, and how many of each kind (wall, room, door, window, stair, column, item and so on).',
+        ...objectSchema({ total: NUMBER, byKind: { type: 'object', description: 'Parts by kind, a count each.', additionalProperties: { type: 'number' } } }, ['total', 'byKind']),
+      },
       materials: listSchema(STRING),
-      leftOut: objectSchema({ count: NUMBER, byKind: { type: 'object', additionalProperties: { type: 'number' } } }, ['count', 'byKind']),
-    },
-    ['written', 'bytes', 'units', 'upAxis', 'north', 'origin', 'bounds', 'nodes', 'materials', 'leftOut']
-  )
-)
+      leftOut: objectSchema({ count: NUMBER, byKind: { type: 'object', description: 'Parts the file leaves out by kind, a count each.', additionalProperties: { type: 'number' } } }, ['count', 'byKind']),
+    })
+  ),
+  description: 'One record for each GLB written (empty for another format): what the file holds, the same as its asset.extras.gridContents, so its binary need not be opened.',
+}
 
 const point = (p: readonly number[]): string => `(${p.join(', ')})`
 
