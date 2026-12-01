@@ -244,6 +244,12 @@ Notes for agents and people changing this repository.
   from CNT-13's, LVL-3's, LVL-4's and LVL-7's measures. Numbers are set only against the brief's
   figures, said as "your figure", and a code's once `confirmedFigure` (`packages/rules`) gives
   one: a named person checked it. No line says a plan is accessible.
+- Figure packs (CMD-101, `packages/cli/src/figurePacks/`, `grid_measure what=figures`): a
+  document's access or small-home figures, each with its edition and clause, in
+  `figure-packs/<pack>.json` beside the plan, set against the plan by CNT-17's measures and the
+  room height, each "not yet checked" until a named person is listed in its `verifiedBy`. A pack
+  runs only in its `places`, and with `adoptedIn` only where the plan's address names an area.
+  Grid writes nothing to a pack; its two samples hold invented figures. `docs/figure-packs.md`.
 - `grid diff` and `grid mark` (WRT-8, `packages/cli/src/versions/`, tools `grid_diff` and
   `grid_mark_start` in `src/mcp/diffTools.ts`): the plan against a start marker
   (`plan.markers.json` beside it, the latest `MARKERS_MAX`) or a commit, read from the

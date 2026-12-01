@@ -1336,6 +1336,12 @@ it was set against. Each leaf of a pair has its own clear width (`leaves`, and `
 `grid_check` gives a plan that marks anything one line, `plan/not-checked-access`: what is
 marked was not checked, since Grid holds no figure for it that a named person has confirmed.
 
+A document's figures that an agent or a consultant read (CMD-101) are kept in a figure pack
+beside the plan, and `grid_measure what=figures` sets them against the same numbers, each said
+as "a figure from <document edition, clause>, not yet checked" until a named person has checked
+it in the pack; `name=sample-access` or `name=sample-small-home` sets Grid's invented samples
+against the plan instead. See [figure-packs.md](figure-packs.md).
+
 ## Which rooms get the sun: a table of geometry
 
 Read this when the person asks which rooms get the sun, which way the bedroom windows look, how
