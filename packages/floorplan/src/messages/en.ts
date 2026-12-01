@@ -3035,6 +3035,13 @@ export const en = {
   'rooms.unit.storeyPlaced': "Line {line}: storey {k} of unit '{unit}', placed as '{first}', stands on floor '{floor}', moved as its lowest storey was on floor '{below}'.",
   'rooms.unit.storeyPlacedRow': "Line {line}: storey {k} of the {count} units '{unit}', '{first}' to '{last}', stands on floor '{floor}', each moved as its lowest storey was on floor '{below}', so the row keeps one pitch on every storey.",
   'rooms.unit.storeysTurned': "Line {line}: unit '{unit}' holds {floors} storeys and is placed square for now: it cannot be turned or placed round a circle. Place it without 'turn', or write a turned wing as a unit of one storey.",
+  // WRT-95: units inside units.
+  'rooms.unit.holds': "Line {line}: a unit may hold room, wall, door, window, opening, place and repeat lines, not '{word}'.",
+  'rooms.unit.nestedSelf': "Line {line}: unit '{unit}' would be placed inside itself ({chain}). A unit places other units only; write the rooms it repeats as a unit of their own.",
+  'rooms.unit.nestedFloors': "Line {line}: unit '{unit}' holds several storeys, and a unit placed inside unit '{outer}' holds one. Place '{unit}' on a floor, or write its storeys in '{outer}' itself ('floors <n>' on its unit line).",
+  'rooms.unit.nestedFlat': "Line {line}: unit '{unit}' is a flat type, and so is '{outer}' or a unit around it: a flat inside a flat would put its rooms in two flats. Write '{unit}' without 'flat', or place it on a floor.",
+  'rooms.unit.nestedTurn': "Line {line}: inside unit '{outer}', unit '{unit}' is placed square to it: 'turn' and a repeat round an arc are written where '{outer}' is placed, turning it with everything in it.",
+  'rooms.unit.nestedMany': "Line {line}: this line places more than {max} units, counting the units placed inside them. Write fewer, or split the row over several lines.",
   'rooms.row.overrun':
     "Line {line}: the row of {count} '{unit}' runs {by} m past the {end} end of '{street}', the room it is placed {side} of, so the front steps there. To end the row with '{street}', make each unit {each} m narrower, write 'fill {length}' on the repeat line with the setting that sizes the unit written name=*, or make '{street}' {by} m longer.",
   'rooms.gap':
