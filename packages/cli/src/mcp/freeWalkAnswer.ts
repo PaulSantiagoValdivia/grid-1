@@ -4,13 +4,14 @@
  * answers. `readTools.ts` hands these calls over here before its own route; the measuring is in
  * `quantities/freeWalk.ts`, `quantities/wallWalk.ts` and `quantities/wayMap.ts`.
  */
-import { limit, planFloors, type Vec2 } from '@ongrid/floorplan/geometry'
+import { limit, planFloors, type FloorPlan, type Vec2 } from '@ongrid/floorplan/geometry'
+import { ROUTE_CATEGORY, routeHead } from '@ongrid/floorplan/rooms'
 import { freeWalk, type FreeWalk, type FreeWalkRefusal, type UnusedDoorway, type WalkEnd } from '../quantities/freeWalk'
 import { roomCalledById, type Survey } from '../quantities/survey'
 import { displayFor, lengthText } from '../quantities/units'
 import { wallWalk } from '../quantities/wallWalk'
 import { wayMap, type WayMap } from '../quantities/wayMap'
-import { floorArg, idInPlan, nearestIdText, roomArg, ToolRefusal, type Answer, type ArgSpecs } from './toolkit'
+import { floorArg, idInPlan, nearestIdText, roomArg, ToolRefusal, type Answer, type ArgSpec, type ArgSpecs } from './toolkit'
 
 const q = (text: string): string => JSON.stringify(text)
 
@@ -191,4 +192,40 @@ function graphAnswer(args: Readonly<Record<string, unknown>>, survey: Survey, L:
   }
   for (const j of map.joins) lines.push(`${j.kind} ${q(j.via)}: ${name(j.lower.room)} up to ${name(j.upper.room)}.`)
   return { text: [...lines, WAY_MAP_RULE].join('\n'), data: { what: 'graph', answer: map, rule: WAY_MAP_RULE } }
+}
+
+/** grid_view's route: two ends, walked on the free floor and drawn on the plan. */
+export const ROUTE_VIEW_ARG: ArgSpec = {
+  type: 'array',
+  description: 'For plan: a route to draw, [from, to], each a room, door or opening by id, to also "outside": walked on the free floor as grid_measure what=route walk "free floor" walks it, its line drawn with an arrow at its end and the doorways it passes picked out, on its floor unless floor names one. Nothing drawn when left out.',
+  examples: [['office', 'outside'], ['d-west', 'd-east']],
+  items: { id: true },
+  minItems: 2,
+  maxItems: 2,
+}
+
+/** The id the drawn route goes by, kept clear of the plan's own sketch ids. */
+const ROUTE_ID = 'walked-route'
+
+/**
+ * ARE-99: grid_view's route: `plan` with the walk from `ends[0]` to `ends[1]` added as a route
+ * line (a sketch line with its head, as SHT-22 draws a route), drawn only, never written; the
+ * doorways it passes, to pick out; its floor; and the line said under the picture.
+ */
+export function routeOnPlan(plan: FloorPlan, survey: Survey, ends: readonly string[]): { plan: FloorPlan; floor: string; doorways: string[]; line: string } {
+  const from = endOf(survey, ends[0], 'route\'s first id')
+  const to: WalkEnd = ends[1] === 'outside' ? { outside: true } : endOf(survey, ends[1], 'route\'s second id')
+  const answer = freeWalk(survey, from, to)
+  const L: Length = (v) => lengthText(v, displayFor(undefined, undefined, survey.plan))
+  if (answer.walk === null) throw new ToolRefusal(`route: ${refusalText(survey, answer.refused, L)}`)
+  const w = answer.walk
+  const shaft = w.path.map((p): [number, number] => [p.x, p.y])
+  const head = routeHead(shaft) ?? []
+  const taken = new Set((plan.sketch ?? []).map((item) => item.id))
+  let id = ROUTE_ID
+  for (let i = 2; taken.has(id); i++) id = `${ROUTE_ID}-${i}`
+  const line = { id, kind: 'line' as const, category: ROUTE_CATEGORY, floor: w.floor, points: [...shaft, ...head] }
+  const doorways = [...new Set(w.doorways.map((d) => d.via).filter((via) => plan.openings.some((o) => o.id === via)))]
+  const said = `The route ${q(ends[0]!)} to ${q(ends[1]!)} is drawn with an arrow at its end, walked on the free floor: ${L(w.length)}${w.exit === undefined ? '' : ` by ${q(w.exit)}`}${doorways.length === 0 ? '' : `, through ${doorways.map(q).join(', ')}, picked out`}${w.around.length === 0 ? '' : `, round ${w.around.map(q).join(', ')}`}.`
+  return { plan: { ...plan, sketch: [...(plan.sketch ?? []), line] }, floor: w.floor, doorways, line: said }
 }

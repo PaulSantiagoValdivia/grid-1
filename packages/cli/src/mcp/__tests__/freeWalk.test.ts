@@ -116,3 +116,25 @@ describe('grid_measure what=graph (ARE-99)', () => {
     expect(reply.text).toContain('door "d-dock"')
   })
 })
+
+describe('grid_view route (ARE-99)', () => {
+  let b: Bench
+  afterEach(() => b?.close())
+
+  it('draws the walked line on the plan and picks out the doorways it passes', async () => {
+    b = bench({ 'store.json': STORE })
+    const reply = await b.call('grid_view', { plan: 'store.json', kind: 'plan', route: ['office', 'd-dock'] })
+    expect(reply.isError).toBe(false)
+    expect(reply.text).toContain('The route "office" to "d-dock" is drawn with an arrow at its end')
+    expect(reply.text).toContain('round "rack-1"')
+    expect(JSON.stringify(reply.data!['painted'])).toContain('d-office')
+  })
+
+  it('refuses a route on any picture but a plan, and an end the plan does not have', async () => {
+    b = bench({ 'store.json': STORE })
+    expect((await b.call('grid_view', { plan: 'store.json', kind: '3d', route: ['office', 'outside'] })).isError).toBe(true)
+    const unknown = await b.call('grid_view', { plan: 'store.json', kind: 'plan', route: ['offce', 'outside'] })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.text).toContain('"office"')
+  })
+})

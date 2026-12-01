@@ -105,7 +105,7 @@ import { bedFigures } from '../brief/lines'
 import { PER_KIND_ARG } from './activityArg'
 import { FIGURES_HEADING, readBrief } from '../brief/brief'
 import { roomCalled, roomCalledById, surveyPlan, sideNames, type Survey, type SurveyRoom } from '../quantities/survey'
-import { FREE_WALK_ARGS, freeWalkAnswer, isFreeWalkCall } from './freeWalkAnswer'
+import { FREE_WALK_ARGS, freeWalkAnswer, isFreeWalkCall, ROUTE_VIEW_ARG, routeOnPlan } from './freeWalkAnswer'
 import { planEstimate, WHOLE_BUILDING_KEY, type Estimate, type EstimateLine, type QuantityUnit } from '../quantities/estimate'
 import { CHANGE_RATES_ARG, ESTIMATE_CHANGE_PROPERTIES, ESTIMATE_CHANGE_SCHEMA, estimateChangeAnswer, ratesForTool } from './estimateChangeAnswer'
 import { GitUnread } from '../versions/git'
@@ -3347,6 +3347,8 @@ const viewTool: GridTool = {
     hide: { type: 'string', maxLength: 120, description: 'For plan: parts to leave off, joined by commas: title, key, notes, sketch, dimensions, areas, swings, warnings, above (the dashed outline of the floor above). Everything is drawn when left out.', examples: ['areas,swings', 'sketch'] },
     colour: { type: 'string', maxLength: 120, description: 'For plan: use fills each room by its use and lists the uses in the key; any other field or fact, by name as grid_fields lists it (department, fire rating), colours each room, wall, door and window by its value, with a key: grid_count\'s view passes it. One fill for every room when left out.', examples: ['use', 'department', 'phase'] },
     highlight: { type: 'array', description: 'For plan: rooms, walls, doors, windows or openings to pick out, by id, in one colour with a key: grid_find\'s view passes its ids here. Nothing picked out when left out.', examples: [['d1', 'd4'], ['office-2']], items: { id: true }, minItems: 1, maxItems: 2000 },
+    // ARE-99: a route walked on the free floor, drawn.
+    route: ROUTE_VIEW_ARG,
     key: { type: 'boolean', description: 'For plan: true to add a key under the drawing, even where the plan asks for none.', examples: [true] },
     language: LANGUAGE_ARG,
     stand_at: {
@@ -3437,14 +3439,14 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const floor = allFloors ? undefined : floorArg(loaded.plan, args['floor'])
     const kind = args['kind'] as 'plan' | 'facade' | '3d' | 'eye' | 'section' | 'site'
     const allowed: Record<string, readonly string[]> = {
-      plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site'],
+      plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site'],
       facade: ['side', 'look'],
       '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun', 'look'],
       eye: ['room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'lens', 'tilt', 'perspective', 'sun'],
       section: ['cut', 'toward', 'look', 'dimensions'],
       site: ['look'],
     }
-    const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
+    const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
     if (kind === 'eye' && args['from'] !== undefined) throw new ToolRefusal('For kind=eye, at says where to stand (a door or opening of the room, an item, or a corner such as south-west) and stand_at a point; from is for kind=3d.')
     if (stray.length > 0) throw new ToolRefusal(`kind=${kind} takes ${allowed[kind]!.join(', ')}, not ${stray.join(', ')}.`)
     // VEW-93: a 3d view's one look is presentation, and no other kind has it.
@@ -3452,7 +3454,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     if (kind !== '3d' && args['look'] === 'presentation') throw new ToolRefusal(`look=presentation is for kind=3d; kind=${kind} takes working, simple, large or technical.`)
     // VEW-74: every floor side by side, for a plan only, with its look and sizes.
     if (allFloors && kind !== 'plan') throw new ToolRefusal(`floor=all draws every floor's plan side by side: it is for kind=plan. kind=${kind} takes one floor's id.`)
-    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
+    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
     if (besideAll.length > 0) throw new ToolRefusal(`floor=all takes look and dimensions, not ${besideAll.join(', ')}: name one floor for those.`)
     const plan = survey.plan
     // MSG-34: always the language worked out, so English asked on a plan in another language is English.
@@ -3491,9 +3493,11 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       const look = asked === pictureLook(asked) ? asked : `${pictureLook(asked)} (asked as ${asked})`
       const { planView } = await import('../draw/views')
       const withIds = args['ids'] === true
-      const lowest = floor ?? survey.facts.floors[0]?.id ?? 'ground'
+      // ARE-99: a route walked on the free floor, drawn on its floor as a route line.
+      const routed = args['route'] === undefined ? null : routeOnPlan(loaded.plan, survey, args['route'] as string[])
+      const lowest = floor ?? routed?.floor ?? survey.facts.floors[0]?.id ?? 'ground'
       // VEW-14: drawn as stated, as grid draw draws it: parts to be demolished are in the picture.
-      const stated = loaded.plan
+      const stated = routed?.plan ?? loaded.plan
       // VEW-74: a crop of several parts, a flat or a condition; with no floor named, the first floor holding them.
       const box = args['crop_box'] as CropBox | undefined
       if (box !== undefined && args['crop'] !== undefined) throw new ToolRefusal('Pass crop or crop_box, not both: each frames part of the floor.')
@@ -3521,7 +3525,8 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
         throw error
       }
       // CNT-9: parts picked out by id, or coloured by a field or fact, from grid_find's and grid_count's view.
-      const painted = paintOf(survey, shown, colour === 'use' ? undefined : colour, args['highlight'] as string[] | undefined, stated)
+      const picked = routed === null || routed.doorways.length === 0 ? (args['highlight'] as string[] | undefined) : [...new Set([...((args['highlight'] as string[] | undefined) ?? []), ...routed.doorways])]
+      const painted = paintOf(survey, shown, colour === 'use' ? undefined : colour, picked, stated)
       if (painted !== null) shownParts = { ...shownParts, show: { ...shownParts.show, paint: painted.paint, paintKey: painted.key } }
       // CNT-58: the shadow plan: the shadows at that moment, shaded, with their key.
       const sun = sunOfArg(plan, args['sun'])
@@ -3580,6 +3585,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       else if (marked > 0) lines.push(`${marked} of grid_check's lines are about this floor: each has its grid_check number on the part it is about, and all are listed under the drawing. A room that cannot be drawn is the dashed box round its walls.`)
       if (withIds) lines.push(...checkViewText(loaded, shown))
       if (painted !== null) lines.push(...painted.lines)
+      if (routed !== null) lines.push(routed.line)
       if (marksOnPlan !== undefined) lines.push(marksText(marksOnPlan))
       if (sun !== null && shadows !== null) lines.push(...shadowPlanLines(sun, shadows, display ?? displayFor(undefined, undefined, plan, language)))
       return {
