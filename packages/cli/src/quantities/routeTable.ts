@@ -22,11 +22,11 @@ import { routeBetween, type Route, type RouteStep } from './measure'
 import type { Survey } from './survey'
 
 /** Where the routes start or end: rooms by id, every room of a use, or (targets only) the nearest way out. */
-export type RouteEnds = { readonly rooms: readonly string[] } | { readonly use: string; readonly floor?: string } | { readonly outside: true }
+export type RouteTableEnds = { readonly rooms: readonly string[] } | { readonly use: string; readonly floor?: string } | { readonly outside: true }
 
 export interface RouteTableRequest {
-  readonly from: Exclude<RouteEnds, { readonly outside: true }>
-  readonly to: RouteEnds
+  readonly from: Exclude<RouteTableEnds, { readonly outside: true }>
+  readonly to: RouteTableEnds
   /** Each start keeps only its nearest target, by walked length. To outside it is always the nearest way out. */
   readonly nearest: boolean
   /** The person's own longest walk, in metres. */
@@ -88,7 +88,7 @@ function roomsOfUse(survey: Survey, use: string, floor: string | undefined): str
     })
 }
 
-function endsOf(survey: Survey, ends: RouteEnds, side: 'from' | 'to'): string[] {
+function endsOf(survey: Survey, ends: RouteTableEnds): string[] {
   if ('outside' in ends) return ['outside']
   if ('use' in ends) {
     const found = roomsOfUse(survey, ends.use, ends.floor)
@@ -134,8 +134,8 @@ function nearer(a: RouteRow, b: RouteRow): number {
 
 /** The table: every start against every target, or its nearest one. Refused for a room or use not in the plan, or too many routes. */
 export function routeTable(survey: Survey, request: RouteTableRequest): RouteTable {
-  const from = endsOf(survey, request.from, 'from')
-  const to = endsOf(survey, request.to, 'to')
+  const from = endsOf(survey, request.from)
+  const to = endsOf(survey, request.to)
   const pairs = from.reduce((n, f) => n + to.filter((t) => t !== f).length, 0)
   const most = limit('routeTableMost')
   if (pairs > most) throw new RouteTableRefused(say('en', 'route.table.tooMany', { count: pairs, most }))

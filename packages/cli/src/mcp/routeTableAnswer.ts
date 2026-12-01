@@ -9,7 +9,7 @@ import type { Display } from '@ongrid/floorplan/types/units'
 import { drawPlan } from '../draw/drawPlan'
 import { csv, csvLengths, csvLengthUnit, ownLengthText } from '../quantities/units'
 import type { Survey } from '../quantities/survey'
-import { roomNames, routeArrows, routeTable, routeTableHeader, routeTableLines, routeTableRows, RouteTableRefused, type RouteEnds, type RouteTableRequest } from '../quantities/routeTable'
+import { roomNames, routeArrows, routeTable, routeTableHeader, routeTableLines, routeTableRows, RouteTableRefused, type RouteTableEnds, type RouteTableRequest } from '../quantities/routeTable'
 import { floorArg, roomArg, ToolRefusal, type Answer, type ArgSpecs } from './toolkit'
 
 /** The arguments only the table takes. */
@@ -67,7 +67,7 @@ export function routeTableAnswer({ args, survey, units, L }: TableCall): Answer 
   const from: RouteTableRequest['from'] = args['from_use'] !== undefined
     ? { use: args['from_use'] as string, ...(onFloor === undefined ? {} : { floor: onFloor }) }
     : { rooms: args['from_rooms'] !== undefined ? (args['from_rooms'] as string[]).map((id) => roomArg(plan, id, 'from_rooms')) : [roomArg(plan, start, 'room')] }
-  const to: RouteEnds = args['to_use'] !== undefined
+  const to: RouteTableEnds = args['to_use'] !== undefined
     ? { use: args['to_use'] as string }
     : args['to_rooms'] !== undefined
       ? { rooms: (args['to_rooms'] as string[]).map((id) => roomArg(plan, id, 'to_rooms')) }
