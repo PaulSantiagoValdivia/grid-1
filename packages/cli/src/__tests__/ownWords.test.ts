@@ -384,6 +384,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/tapedTool.ts': [22, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
+  // ARE-105: what=capacity, its line in grid_measure's description, its arguments and refusals.
+  'packages/cli/src/mcp/capacityMeasure.ts': [11, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
   'packages/cli/src/mcp/buildingTools.ts': [55, 'tools'],
   // LVL-24: grid_set_levels, its description and arguments.
@@ -614,7 +616,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-67: two more, what setOutBacksOnto decides.
   // ARE-98: one more, routeTableMost.
   // ARE-99: five more, what walkProbe and walkSampleStep decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [537, 'developer'],
+  // ARE-105: twelve more, what Grid's own prayer, seat and desk modules decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [549, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
