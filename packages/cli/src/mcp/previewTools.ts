@@ -9,7 +9,6 @@
  * also comes back as a PNG with its text, so a host that shows no MCP App loses nothing.
  */
 import { createHash } from 'crypto'
-import { liveModel } from '@ongrid/floorplan/geometry/export/live'
 import { cameraRecord, pickInModel, planFloors, resolveFloor, type CameraRecord, type FloorPlan } from '@ongrid/floorplan/geometry'
 import { PREVIEW_RESOURCE_URI, PREVIEW_SYNC_TOOL } from '@ongrid/viewer/src/page/names'
 import { CanvasMissing } from '../draw/canvas'
@@ -407,6 +406,8 @@ export const previewSyncTool: GridTool = {
     const floors = planFloors(plan).map((f) => ({ id: f.id, name: f.name }))
     const onFloor = [...parts.values()].filter((part) => record.view === '3d' || part.floors.includes(shown)).map((part) => ({ id: part.id, kind: part.kind, name: part.name }))
     if (live) {
+      // Loaded when a page first asks for it, as the 2D drawing is: the command starts without it.
+      const { liveModel } = await import('@ongrid/floorplan/geometry/export/live')
       return {
         text: [`The model, for the preview page to draw.`, ...said].join('\n'),
         data: { changed: true, ...base, floors, parts: onFloor, drawing: { view: '3d', floor: camera?.cut ?? shown, camera, model: liveModel(plan), eyeHeight: WALK_EYE_HEIGHT } },
