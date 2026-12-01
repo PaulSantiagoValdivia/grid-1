@@ -276,7 +276,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-91: grid_change_rooms, one change over many rooms.
   'packages/cli/src/mcp/batchTool.ts': [18, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
-  'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
+  // CMD-82: two more, stage's description and its refusal beside since.
+  'packages/cli/src/mcp/diffTools.ts': [27, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
   // CNT-43: +7, grid_place_item's own figures and the width-and-depth refusal.
   // CNT-44: 23 more, grid_fill_room's help.
@@ -362,6 +363,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
   // ARE-75: the state argument the reading tools share, and grid_view's demolition and proposed plans.
+  // CMD-82: the stage argument, and the stages of the work set and listed.
+  'packages/cli/src/mcp/stageArg.ts': [1, 'tools'],
+  'packages/cli/src/mcp/stagesTools.ts': [34, 'tools'],
   'packages/cli/src/mcp/stateArg.ts': [2, 'tools'],
   // ARE-75: the head of the area table of the work as CSV.
   'packages/cli/src/mcp/phaseAreasAnswer.ts': [1, 'tools'],
@@ -614,6 +618,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-12: one more, the heading of the openings that moved with their wall or room.
   // CMD-32: one more, what a floor's change heading left out.
   // CMD-44: one fewer, the versions' names said from the message files.
+  // CMD-82: the stage file's refusals and a stage's refusals against the plan.
+  'packages/cli/src/stages/file.ts': [18, 'agent'],
+  'packages/cli/src/stages/model.ts': [4, 'agent'],
+  'packages/cli/src/stages/read.ts': [4, 'agent'],
   'packages/cli/src/versions/diff.ts': [11, 'notYet'],
   // CMD-44: three more, the refusals of an earlier commit not found and of git~N past the first.
   'packages/cli/src/versions/git.ts': [22, 'notYet'],
