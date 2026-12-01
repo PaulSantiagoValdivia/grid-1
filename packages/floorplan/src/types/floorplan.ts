@@ -162,6 +162,11 @@
  *   spot level); steps and a path the `levels` at the first and last point of their walking line
  *   (a path between two levels is a ramp), and steps their `risers`; a retaining wall the ground's
  *   level on its two `sides`; a pool its `depth`. Optional and never defaulted (version 1).
+ *   ARE-95: `lots`, the lots of a community: each a shape with its id, the person's words for
+ *   its status, type and view, facts of their own (C9) and a `house`, a plan file of the project
+ *   placed on it by reference, turned and mirrored, never copied in. Lots are never rooms: they
+ *   add no wall or floor area, and the ground between them is never asked to be filled.
+ *   Optional and never defaulted (version 1).
  *
  * C14 · What needs to be accessible (CNT-17, lab EL-15, C-14, J-15)
  *   A plan MAY say which rooms and routes need to be accessible, in `accessible`: `rooms`, by id,
@@ -2441,6 +2446,39 @@ export const WaterBodySchema = z
     if (water.shelf !== undefined && water.bottom !== undefined && water.level - water.shelf.depth <= water.bottom) say('shelf', 'is as deep as the bottom or deeper: a shelf lies above it')
   })
 
+/**
+ * ARE-95 (C13): a house on a lot, placed by reference: `plan`, a plan file of the project (its
+ * path from the project folder, as a fit-out's `base` is), never copied into this plan. `mirror`
+ * flips it left to right (across the drawing's up line through the middle of its footprint),
+ * then `turn` turns it, degrees counter-clockwise, about that middle, and `at` is where that
+ * middle stands: the middle of the lot when left out.
+ */
+export const LotHouseSchema = z.object({
+  plan: text('path').pipe(z.string().min(1)),
+  at: Vec2.optional(),
+  turn: finite().min(-360).max(360).optional(),
+  mirror: z.boolean().optional(),
+})
+
+/**
+ * ARE-95 (C13): a lot of the site, never a room: `points` (three or more) its corners in order
+ * round it, either way. `status`, `type` and `view` are the person's words for it ("sold",
+ * "corner", "lake"), kept as written and never read from a fixed list; `label` its name on the
+ * drawing ("Lot 12"); `properties` any other fact of the person's own (C9). `house` is the house
+ * that stands on it (`LotHouseSchema`). Lots may touch and may leave ground between them: neither
+ * is a fault, and they add no wall, room or floor area.
+ */
+export const LotSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  points: z.array(Vec2).min(3).max(BOUNDARY_MAX),
+  label: text('name').pipe(z.string().min(1)).optional(),
+  status: text('name').pipe(z.string().min(1)).optional(),
+  type: text('name').pipe(z.string().min(1)).optional(),
+  view: text('name').pipe(z.string().min(1)).optional(),
+  properties: PropertiesSchema.optional(),
+  house: LotHouseSchema.optional(),
+})
+
 /** BRF-3: who a set-back is from, in WRT-6's words (`MARK_SOURCES`): `given` by the person, or `assumed`, for them to confirm. */
 export const SETBACK_SOURCES = ['given', 'assumed'] as const
 
@@ -2610,6 +2648,8 @@ export function boundaryEdgeCount(points: readonly (readonly [number, number])[]
  * datum, and `datumReference`, the person's own reference with the ground floor's finished floor in
  * it, which changes only how a level is said. Grid sets each floor's finished floor against them
  * (`geometry/datums.ts`) and checks nothing against a code.
+ * ARE-95: `lots`, the lots of a community (`LotSchema`), each with its facts and the house plan
+ * placed on it by reference. Their ids and the things' and water's are one set.
  */
 export const SiteSchema = z
   .object({
@@ -2639,6 +2679,8 @@ export const SiteSchema = z
     things: z.array(SiteThingSchema).max(PARTS_MAX).optional(),
     // VEW-91: the ponds and lakes on the site.
     water: z.array(WaterBodySchema).max(PARTS_MAX).optional(),
+    // ARE-95: the lots of a community, each with its facts and the house on it.
+    lots: z.array(LotSchema).max(PARTS_MAX).optional(),
     // CNT-49: the ground at the building's sides, a fall, and the ground along edges of the plot.
     groundSides: GroundSidesSchema.optional(),
     fall: GroundFallSchema.optional(),
@@ -2731,6 +2773,9 @@ export const SiteSchema = z
     site.datums?.forEach((datum, i) => {
       if (datumIds.has(datum.id)) say(['datums', i, 'id'], 'is the id of another datum: give each its own')
       datumIds.add(datum.id)
+    site.lots?.forEach((lot, i) => {
+      if (ids.has(lot.id)) say(['lots', i, 'id'], 'is the id of another of the site\'s things, water or lots: give each its own')
+      ids.add(lot.id)
     })
   })
 
@@ -3640,6 +3685,8 @@ export type Front = z.infer<typeof FrontSchema>
 export type Site = z.infer<typeof SiteSchema>
 export type SiteThing = z.infer<typeof SiteThingSchema>
 export type WaterBody = z.infer<typeof WaterBodySchema>
+export type Lot = z.infer<typeof LotSchema>
+export type LotHouse = z.infer<typeof LotHouseSchema>
 export type Setback = z.infer<typeof SetbackSchema>
 export type Mark = z.infer<typeof MarkSchema>
 export type View = z.infer<typeof ViewSchema>
