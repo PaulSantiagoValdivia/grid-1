@@ -963,6 +963,18 @@ from its start and its length at its middle, drawn as the plan's own routes are,
 plan that is never written; a route that leaves that floor is listed and not drawn. `width` is set
 against each route's narrowest door or opening only. One table walks at most `routeTableMost`
 routes. `x`, `y`, `start` and `end` are for one route and are refused beside a table.
+ARE-107: `avoid` keeps the way out of rooms: each entry a room id (a zone's id keeps out of its
+room as a whole), a use (`treatment`, every room of it) or a group written `name=value`
+(`zone=clinical`, a room type, a tenure or a fact the rooms carry, read as `grid_find` reads it).
+`keep_to` takes the same entries and keeps the way to the rooms they name. The rooms the route
+starts and ends in are never kept out of: one named by id in `avoid` is refused, and one a use or
+group holds is listed in `keptOut.notKept`. The answer is the route's own, kept out (the way for a
+body too), with `keptOut`: the entries asked, the `rooms` kept out of and the `plain` way, the one
+taken without keeping out, with its `rooms`, `length` and the kept-out rooms it `passed`. When no
+way is left, the answer says which rooms the plain way passed through. `compare` measures other
+routes beside the one asked, each `from>to` by its plain way, and `shared` lists every route
+(`routes`, with `found`, `rooms` and `length`) and each room two or more of them pass with the
+routes that pass it, numbered from 1, the route asked first.
 
 With `to=outside` the way out is the way-out check's (ARE-18): it goes up or down the stairs the
 check reads (a stair the plan states, or stair rooms one over the other; never a lift) and out

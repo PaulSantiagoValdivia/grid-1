@@ -334,6 +334,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-41: based_on's description and planRevision's.
   // CMD-44: one more, the description of who.
   'packages/cli/src/mcp/revisions.ts': [3, 'tools'],
+  // ARE-107: the arguments and refusals of a route kept out of rooms and of compared routes.
+  'packages/cli/src/mcp/routeAround.ts': [10, 'tools'],
   // VEW-89: one more, the line before a section's dimension chains.
   'packages/cli/src/mcp/sectionAnswer.ts': [7, 'tools'],
   // ARE-98: the table of routes' arguments on grid_measure.
