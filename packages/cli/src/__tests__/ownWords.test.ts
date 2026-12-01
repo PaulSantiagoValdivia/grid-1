@@ -40,12 +40,15 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-67: six more, the seats, desks and covers targets' refusals and figures.
   // ARE-69: fifteen more, the refusals of totals, scopes, the three figures and a change by place.
   'packages/cli/src/brief/brief.ts': [79, 'agent'],
-  'packages/cli/src/brief/layout.ts': [12, 'notYet'],
+  // CMD-72: twenty-one more, a big brief's layout in bars and its options.
+  'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
   // ARE-66: the corridor width wording now comes from the message files.
   // ARE-69: one fewer, the footprint that can't be measured now comes from the message files.
   'packages/cli/src/brief/lines.ts': [32, 'notYet'],
+  // CMD-72: a big brief's refusals and the rooms text's first line.
+  'packages/cli/src/brief/wings.ts': [5, 'notYet'],
   // CMD-48: two more, the help and the refusal of --fail-on.
   'packages/cli/src/command/check.ts': [12, 'command'],
   'packages/cli/src/command/describe.ts': [10, 'command'],
@@ -203,7 +206,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
   // CMD-71: nine more, the fields of the free wall and of a change of use.
   // VEW-96: one more, the preview's selection.
-  'packages/cli/src/mcp/outputFields.ts': [444, 'tools'],
+  // CMD-72: six more, a layout's arrangement, added rooms and the brief's lines met, missed and not printed.
+  'packages/cli/src/mcp/outputFields.ts': [450, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -354,6 +358,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // MSG-24: grid_words, its description, arguments, answers, refusals and the hint other answers add.
   // MSG-39: two fewer, the hint other answers add moved to mcp/closingLine.ts.
   'packages/cli/src/mcp/wordsTool.ts': [29, 'tools'],
+  // CMD-72: the options sheet's answer and refusal.
+  'packages/cli/src/mcp/optionsSheetAnswer.ts': [3, 'tools'],
   // MSG-39: the two wordings of that hint, moved from wordsTool.ts.
   'packages/cli/src/mcp/closingLine.ts': [2, 'tools'],
   // MSG-33: one more, the head of a refusal that lists every fault of a call.
@@ -388,7 +394,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-83: nine more, grid_export's tables: what, units, decimal, their refusals and the answer.
   // CMD-54: three more, grid_write_rooms's dry_run, its description and its refusal.
   // SHT-27: one more, grid_sheet's layout access.
-  'packages/cli/src/mcp/writeTools.ts': [184, 'tools'],
+  // CMD-72: ten more, arrangement, floors and options on grid_write_rooms and layout options on grid_sheet.
+  // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
+  'packages/cli/src/mcp/writeTools.ts': [196, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],
@@ -442,6 +450,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/sheet/coverage.ts': [35, 'developer'],
   // SHT-6: the refusal of a floor too large for the paper.
   'packages/cli/src/sheet/drawingSheet.ts': [3, 'command'],
+  // CMD-72: the options sheet's own lines.
+  'packages/cli/src/sheet/optionsSheet.ts': [5, 'notYet'],
   'packages/cli/src/sheet/fonts.ts': [1, 'developer'],
   // SHT-6: nine more, the drawing's refusals, its answer line and its file note.
   'packages/cli/src/sheet/sheetFile.ts': [15, 'command'],
@@ -514,7 +524,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-30: one more, what groundSplitsMost decides.
   // WRT-92: one more, roomsFaceSkew now also decides the stated thickness between angled faces.
   // ARE-89: two more, what the lanes' vehicle length and gap decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [470, 'developer'],
+  // CMD-72: six more, what layoutWingRooms, layoutYard and layoutOptions decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [476, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -779,6 +790,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and ARE-89 7: grid_measure what=lanes's arguments and refusal (mcp/readTools.ts 3), a lane's
     // direction and vehicle (mcp/siteTools.ts 2) and what their defaults decide (geometry/tolerances.ts 2),
     // within the ceiling (odd/tasks/ARE-89.md).
+    // and CMD-72 50: a big brief's layout in bars, its options and the options sheet (brief/layout.ts 21,
+    // brief/wings.ts 5, mcp/writeTools.ts 10, mcp/optionsSheetAnswer.ts 3, sheet/optionsSheet.ts 5,
+    // geometry/tolerances.ts 6) (odd/tasks/CMD-72.md).
     expect(left).toBeLessThanOrEqual(2825)
   })
 

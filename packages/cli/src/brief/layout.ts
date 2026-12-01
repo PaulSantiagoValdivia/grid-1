@@ -6,11 +6,22 @@
  *
  * `grid_write_rooms layout=tidy|sizes` and `grid write --layout tidy|sizes` both come here. The
  * plan is written as any rooms text is: over a plan written some other way only with `replace`.
+ *
+ * CMD-72: a brief of more rooms than `layOut` takes, or one asked for an arrangement or floors, is
+ * laid out in bars along corridors by `wings.ts` (rows, wings or a court); `writeOptions` writes
+ * several of them, each its own arrangement, into option files beside the plan.
  */
+import path from 'node:path'
+import { limit } from '@ongrid/floorplan/geometry/tolerances'
 import { layOut, LayoutRefused, type Layout, type LayoutRoom, type LayoutShape, type PlacedRoom } from '@ongrid/floorplan/rooms'
+import { PLAN_FILE_MAX_BYTES } from '../command/planText'
+import { refusePlanTarget } from '../command/planFile'
 import type { Project } from '../fs/projectFiles'
+import { readRevision, withPlanLock } from '../edit/revision'
+import { recordChange } from '../versions/history'
 import { RoomsRefused, writeRoomsIntoProject, type WriteDone } from '../command/write'
-import { readBrief, type Brief } from './brief'
+import { briefFileOf, readBrief, type Brief } from './brief'
+import { ARRANGEMENTS, layOutWings, WingsRefused, type Arrangement, type WingsLayout } from './wings'
 
 /** A size not kept, in the brief's words, and by how much its area changed (m², more when above 0). */
 export interface NotKept {
@@ -32,6 +43,20 @@ export interface LayoutData {
   /** The rooms of the brief that were not placed, each with why. */
   readonly notPlaced: readonly string[]
   readonly touch: { readonly wished: number; readonly held: number }
+  /** CMD-72: how the bars stand (rows, wings, court), or null for BRF-6's two rows. */
+  readonly arrangement: Arrangement | null
+  /** CMD-72: how many floors the rooms were dealt over. */
+  readonly floors: number
+  /** CMD-72: every room Grid added (corridors, the hall, spare rooms, the court), by id, name and kind. */
+  readonly addedRooms: ReadonlyArray<{ readonly id: string; readonly name: string; readonly kind: string }>
+}
+
+/** CMD-72: how a first layout is asked for, past its shape. */
+export interface LayoutAsked {
+  readonly replace?: boolean
+  readonly brief?: boolean
+  readonly arrangement?: Arrangement
+  readonly floors?: number
 }
 
 const q = (text: string): string => JSON.stringify(text)
@@ -75,13 +100,15 @@ const askedArea = (room: LayoutRoom): number => (room.inside !== null ? room.ins
  * Writes a first layout of the brief beside `planFile` into it. Refused with `RoomsRefused` when
  * there is no brief, it can't be read, or it holds no room to place; and as any rooms text is.
  */
-export function writeLayout(project: Project, planFile: string, shape: LayoutShape, options: { readonly replace?: boolean; readonly brief?: boolean } = {}): { readonly done: WriteDone; readonly layout: LayoutData; readonly lines: readonly string[] } {
+export function writeLayout(project: Project, planFile: string, shape: LayoutShape, options: LayoutAsked = {}): { readonly done: WriteDone; readonly layout: LayoutData; readonly lines: readonly string[] } {
   // The plan's own path first, so a refusal names it, not the brief's beside it.
   project.resolve(planFile)
-  const read = readBrief(project, planFile)
-  if (read.problem !== null) throw new RoomsRefused('rooms/no-brief', `No first layout was written: the brief beside the plan can't be read (${read.problem}).`)
-  if (read.brief === null) throw new RoomsRefused('rooms/no-brief', `No first layout was written: there is no brief beside the plan (${q(read.file)}). Write what the person asked for there first (grid_write_brief writes it), the rooms with their sizes; the layout is made from them.`)
+  const read = briefOf(project, planFile)
   const { rooms, hall, notPlaced } = roomsOf(read.brief)
+  // CMD-72: past the rooms every way of sharing is tried for, or asked for bars or floors, in bars.
+  if (options.arrangement !== undefined || (options.floors ?? 1) > 1 || rooms.length > limit('layoutRooms')) {
+    return writeWings(project, planFile, shape, options, read, { rooms, hall, notPlaced })
+  }
   let layout: Layout
   try {
     layout = layOut({ rooms, hall, touch: read.brief.touch.map((wish) => ({ rooms: wish.rooms, level: wish.level })), shape })
@@ -110,6 +137,158 @@ export function writeLayout(project: Project, planFile: string, shape: LayoutSha
     'The rooms text written, to change and write again:',
     ...layout.text.trimEnd().split('\n').map((line) => `  ${line}`),
   ]
-  const data: LayoutData = { shape, rooms: layout.text, outline: layout.outline, added: layout.added?.name ?? null, notKept, notPlaced, touch: layout.touch }
+  const data: LayoutData = {
+    shape, rooms: layout.text, outline: layout.outline, added: layout.added?.name ?? null, notKept, notPlaced, touch: layout.touch,
+    arrangement: null, floors: 1, addedRooms: layout.added === null ? [] : [{ id: layout.added.id, name: layout.added.name, kind: 'corridor' }],
+  }
   return { done, layout: data, lines: [...done.lines, ...lines] }
+}
+
+/** The brief beside the plan, or the refusal that there is none to lay out. */
+function briefOf(project: Project, planFile: string): { readonly file: string; readonly brief: Brief } {
+  const read = readBrief(project, planFile)
+  if (read.problem !== null) throw new RoomsRefused('rooms/no-brief', `No first layout was written: the brief beside the plan can't be read (${read.problem}).`)
+  if (read.brief === null) throw new RoomsRefused('rooms/no-brief', `No first layout was written: there is no brief beside the plan (${q(read.file)}). Write what the person asked for there first (grid_write_brief writes it), the rooms with their sizes; the layout is made from them.`)
+  return { file: read.file, brief: read.brief }
+}
+
+/** The most sizes not kept, or rooms text lines, an answer lists; the data holds them all. */
+const LISTED = 24
+
+/** CMD-72: the words for how the bars stand. */
+function standing(laid: WingsLayout): string {
+  if (laid.arrangement === 'rows') return laid.bars === 1 ? 'one bar of two rows along a corridor' : `${laid.bars} bars of two rows side by side, an open yard between two, joined by a corridor at their west end`
+  if (laid.arrangement === 'wings') return `${laid.bars} wings of two rows meeting at a central hall`
+  const court = laid.rooms.find((room) => room.added === 'court')
+  return `${laid.bars === 1 ? 'a ring of rooms' : 'two rings of rooms'} round an open court${court === undefined ? '' : ` ${n2(court.width)} x ${n2(court.depth)} m`}`
+}
+
+/** CMD-72: a big brief laid out in bars and written. */
+function writeWings(
+  project: Project,
+  planFile: string,
+  shape: LayoutShape,
+  options: LayoutAsked,
+  read: { readonly file: string; readonly brief: Brief },
+  { rooms, hall, notPlaced }: { rooms: LayoutRoom[]; hall: LayoutRoom | null; notPlaced: string[] },
+): { readonly done: WriteDone; readonly layout: LayoutData; readonly lines: readonly string[] } {
+  const arrangement = options.arrangement ?? 'rows'
+  let laid: WingsLayout
+  try {
+    laid = layOutWings({ rooms, hall, touch: read.brief.touch.map((wish) => ({ rooms: wish.rooms, level: wish.level })), shape, arrangement, floors: options.floors ?? 1 })
+  } catch (error) {
+    if (error instanceof WingsRefused) throw new RoomsRefused('rooms/layout', `No first layout was written: ${error.message}.${notPlaced.length > 0 ? ` Not placed: ${notPlaced.join(' ')}` : ''}`)
+    throw error
+  }
+  const done = writeRoomsIntoProject(project, laid.text, planFile, options)
+  const asked = (room: LayoutRoom): string => (room.inside !== null ? `${n2(room.inside[0])} x ${n2(room.inside[1])} m` : `${n2(room.area!)} m²`)
+  const notKept: NotKept[] = laid.rooms.filter((p) => p.index !== null && !p.kept).map((p) => {
+    const room = rooms[p.index!]!
+    const by = Math.round((p.width * p.depth - askedArea(room)) * 100) / 100
+    return { room: p.id, name: p.name, by, text: `${q(p.name)}: asked ${asked(room)}, drawn ${n2(p.width)} x ${n2(p.depth)} m, ${n2(Math.abs(by))} m² ${by >= 0 ? 'more' : 'less'}.` }
+  })
+  const placed = laid.rooms.filter((p) => p.index !== null).length
+  const added = laid.rooms.filter((p) => p.added !== null)
+  const many = (kind: string, one: string, more: string): string[] => {
+    const of = added.filter((p) => p.added === kind)
+    if (of.length === 0) return []
+    return [of.length === 1 ? `${one} (${q(of[0]!.name)})` : `${of.length} ${more} (${q(of[0]!.name)} to ${q(of[of.length - 1]!.name)})`]
+  }
+  const addedWords = [...many('corridor', 'a corridor', 'corridors'), ...many('hall', 'the central hall', 'central halls'), ...many('spare', 'a spare room', 'spare rooms'), ...many('court', 'the court', 'courts')]
+  const textLines = laid.text.trimEnd().split('\n')
+  const lines = [
+    `First layout from the brief (${q(read.file)}): ${placed} room${placed === 1 ? '' : 's'} in ${standing(laid)}${laid.floors.length > 1 ? `, on ${laid.floors.length} floors alike in outline` : ''}, ${n2(laid.outline[0])} x ${n2(laid.outline[1])} m inside the outside walls. Every row is ${n2(laid.depth)} m deep along corridors ${n2(laid.corridor)} m wide. It places no door, window or stair: add them to the rooms text.`,
+    `Added by Grid (its own sizes, not code figures): ${addedWords.join(', ')}. A spare room closes a row the brief's rooms do not fill.`,
+    ...(laid.touch.wished === 0 ? [] : [`Rooms the brief wants to touch or not: ${laid.touch.held} of ${laid.touch.wished} wishes hold.`]),
+    ...(notKept.length === 0 ? ['Every size asked for is kept.'] : [`Sizes not kept (${notKept.length}):`, ...notKept.slice(0, LISTED).map((x) => `  ${x.text}`), ...(notKept.length > LISTED ? [`  and ${notKept.length - LISTED} more, each in layout.notKept.`] : [])]),
+    ...(notPlaced.length === 0 ? [] : [`Not placed (${notPlaced.length}):`, ...notPlaced.map((x) => `  ${x}`)]),
+    ...(textLines.length <= LISTED ? ['The rooms text written, to change and write again:', ...textLines.map((line) => `  ${line}`)] : [`The rooms text written (${textLines.length} lines) is in layout.rooms: change it and write it again.`]),
+  ]
+  const data: LayoutData = {
+    shape, rooms: laid.text, outline: laid.outline, added: null, notKept, notPlaced, touch: laid.touch,
+    arrangement, floors: laid.floors.length, addedRooms: added.map((p) => ({ id: p.id, name: p.name, kind: p.added! })),
+  }
+  return { done, layout: data, lines: [...done.lines, ...lines] }
+}
+
+/** CMD-72: one option of a brief, written into its own file. */
+export interface OptionData {
+  readonly file: string
+  readonly arrangement: Arrangement
+  readonly shape: LayoutShape
+  readonly outline: readonly [number, number]
+  readonly floors: number
+  readonly rooms: number
+  readonly notKept: number
+  readonly met: number
+  readonly missed: number
+  /** The brief's lines this option misses, in their words. */
+  readonly missedLines: readonly string[]
+}
+
+/** CMD-72: the options of one brief, by count: the arrangement asked (rows when none) first, the others, then the first with the other shape. */
+export function optionsOf(count: number, shape: LayoutShape, first: Arrangement = 'rows'): ReadonlyArray<{ readonly arrangement: Arrangement; readonly shape: LayoutShape }> {
+  const order = [first, ...ARRANGEMENTS.filter((a) => a !== first)].map((arrangement) => ({ arrangement, shape }))
+  return [...order, { arrangement: first, shape: shape === 'tidy' ? ('sizes' as const) : ('tidy' as const) }].slice(0, count)
+}
+
+/** CMD-72: the option files beside the plan: `<plan>-option-a.json` and on. */
+export function optionFile(planFile: string, k: number): string {
+  const ext = path.extname(planFile)
+  return `${planFile.slice(0, planFile.length - ext.length)}-option-${String.fromCharCode(97 + k)}${ext || '.json'}`
+}
+
+/**
+ * CMD-72: `count` options of the brief beside `planFile`, each laid out in its own arrangement and
+ * written into its own file beside the plan with the brief copied beside it, each change logged
+ * in that file's own log. The plan itself is not changed. An option file there already is refused,
+ * before anything is written, unless `replace`.
+ */
+export function writeOptions(
+  project: Project,
+  planFile: string,
+  shape: LayoutShape,
+  count: number,
+  options: LayoutAsked & { readonly made: { readonly tool: string; readonly via: string } },
+): { readonly first: { readonly done: WriteDone; readonly layout: LayoutData }; readonly options: readonly OptionData[]; readonly lines: readonly string[] } {
+  if (!Number.isInteger(count) || count < 2 || count > limit('layoutOptions')) throw new RoomsRefused('rooms/layout', `No options were written: options takes 2 to ${limit('layoutOptions')}, the most an options sheet prints side by side.`)
+  project.resolve(planFile)
+  briefOf(project, planFile)
+  const briefBytes = project.readBytes(briefFileOf(planFile), PLAN_FILE_MAX_BYTES)
+  const files = Array.from({ length: count }, (_, k) => optionFile(planFile, k))
+  for (const file of files) {
+    refusePlanTarget(project, file)
+    if (options.replace !== true && project.exists(file)) throw new RoomsRefused('rooms/layout', `No options were written: ${q(project.relative(project.resolve(file)))} holds a plan already. Pass replace to write the options over it, or name another plan.`)
+  }
+  let first: { readonly done: WriteDone; readonly layout: LayoutData } | null = null
+  const written: OptionData[] = []
+  optionsOf(count, shape, options.arrangement).forEach((variant, k) => {
+    const file = files[k]!
+    withPlanLock(project, file, () => {
+      const before = readRevision(project, file)
+      project.writeFile(briefFileOf(file), briefBytes)
+      const laid = writeLayout(project, file, variant.shape, { replace: true, brief: options.brief, arrangement: variant.arrangement, floors: options.floors })
+      recordChange(project, file, before, options.made)
+      first ??= laid
+      const lines = laid.done.brief.lines
+      written.push({
+        file: laid.done.written,
+        arrangement: variant.arrangement,
+        shape: variant.shape,
+        outline: laid.layout.outline,
+        floors: laid.layout.floors,
+        rooms: laid.done.result.rooms.length,
+        notKept: laid.layout.notKept.length,
+        met: lines.filter((line) => line.state === 'met').length,
+        missed: lines.filter((line) => line.state === 'missed').length,
+        missedLines: lines.filter((line) => line.state === 'missed').map((line) => line.text),
+      })
+    })
+  })
+  const lines = [
+    `${count} options of the brief (${q(project.relative(project.resolve(briefFileOf(planFile))))}), each in its own file with the brief beside it; ${q(project.relative(project.resolve(planFile)))} is not changed:`,
+    ...written.map((o) => `  ${q(o.file)}: ${o.arrangement}${o.shape === 'sizes' ? ', every size kept' : ''}, ${n2(o.outline[0])} x ${n2(o.outline[1])} m${o.floors > 1 ? ` on ${o.floors} floors` : ''}; the brief: ${o.met} met, ${o.missed} missed; ${o.notKept === 0 ? 'every size kept' : `${o.notKept} size${o.notKept === 1 ? '' : 's'} not kept`}.`),
+    'Change one by naming it as plan, compare two with grid_compare, and print them side by side with grid_sheet layout=options.',
+  ]
+  return { first: first!, options: written, lines }
 }
