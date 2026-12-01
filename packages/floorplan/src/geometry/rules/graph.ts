@@ -24,6 +24,7 @@ import { TOLERANCES, limit, tolerance } from '../tolerances'
 import { overFigure, underFigure } from '../rounding'
 import { roomFloorOffset } from '../steps'
 import { doorwayClearance } from '../use'
+import { isOutdoor, placesOfSafety } from '../outdoor'
 import { itemFootprint, standsInPass } from '../items'
 import { isItemKind, liesUnderfoot } from '../itemKinds'
 
@@ -412,6 +413,9 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
   const reader = sideReader(plan, index)
   const outside = reader.outside
   const leadsOut = courtWays(plan, index, outlines, reader)
+  const safe = placesOfSafety(plan, index)
+  /** The room `from` when `to` is a place of safety and `from` is not outdoor space, else null. */
+  const safeBeyond = (from: string, to: string): string | null => (safe.has(to) && roomsById.get(from) !== undefined && !isOutdoor(roomsById.get(from)!) ? from : null)
   const passage = (wall: Wall, via: string, along: number, sides: [string | null, string | null]): void => {
     const [left, right] = sides
     if (left !== null && right !== null) {
@@ -420,6 +424,12 @@ export function floorGraph(plan: FloorPlan, leftOut: ReadonlySet<string> = new S
         const homes = [flatOf.get(left), flatOf.get(right)]
         if (homes[0] !== undefined && homes[1] !== undefined && homes[0] !== homes[1]) betweenHomes.push(pair)
         else links.push(pair)
+        // ARE-115: a door into a place of safety (an outdoor space with an assembly point) is a way out as well.
+        const indoor = safeBeyond(left, right) ?? safeBeyond(right, left)
+        if (indoor !== null) {
+          exits.push({ room: indoor, opening: via })
+          if (wall.virtual === true && via === wall.id) openEdges.push({ room: indoor, edge: via, beyond: 'outside' })
+        }
       }
       return
     }

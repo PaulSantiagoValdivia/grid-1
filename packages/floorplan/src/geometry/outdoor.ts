@@ -19,7 +19,7 @@
 
 import type { FloorPlan, PlanIndex, Room, Wall } from './plan'
 import { indexPlan, roomWallIds } from './plan'
-import { floorOf } from './floors'
+import { floorOf, groundFloor } from './floors'
 import { tryRoomShape } from './room'
 import { ROOFED_BY_KIND, type OutdoorKind } from '../types/floorplan'
 import { wallFrameAt, wallLength } from './wall'
@@ -139,4 +139,27 @@ export function buildingPlan(plan: FloorPlan, index: PlanIndex = indexPlan(plan)
     openings: plan.openings.filter((opening) => !gone.has(opening.wall)),
     rooms: plan.rooms.filter((room) => !isOutdoor(room) || !roomWallIds(room).some((id) => gone.has(id))),
   }
+}
+
+/**
+ * ARE-115: the outdoor spaces that are a place of safety, a way out for people leaving the
+ * building: those that hold an assembly point. The point is an item of that kind on the space's
+ * floor, or the site's own assembly point when the space stands on the ground floor. Empty for a
+ * plan with no outdoor space or no assembly point, so every other plan reads as before.
+ */
+export function placesOfSafety(plan: FloorPlan, index: PlanIndex = indexPlan(plan)): ReadonlySet<string> {
+  const found = new Set<string>()
+  const itemPoints = (plan.items ?? []).filter((item) => item.kind === 'assembly-point')
+  const sitePoints = (plan.site?.things ?? []).flatMap((thing) => (thing.kind === 'assembly-point' && thing.at !== undefined ? [thing.at] : []))
+  if (itemPoints.length === 0 && sitePoints.length === 0) return found
+  const ground = groundFloor(plan).id
+  for (const room of plan.rooms) {
+    if (!isOutdoor(room)) continue
+    const shape = tryRoomShape(room, index)
+    if (shape === null || shape.polygon.length < 3) continue
+    const floor = floorOf(room)
+    const points = [...itemPoints.filter((item) => floorOf(item) === floor).map((item) => item.at), ...(floor === ground ? sitePoints : [])].map(([x, y]): Vec2 => ({ x, y }))
+    if (points.some((p) => inRing(p, shape.polygon) && !shape.holes.some((hole) => inRing(p, hole)))) found.add(room.id)
+  }
+  return found
 }
