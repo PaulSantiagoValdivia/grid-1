@@ -218,7 +218,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-65: one more, the seats and their blocks.
   // WRT-97: two more, grid_record_taped's recorded and tolerance.
   // WRT-97: two more, grid_record_taped's fields.
-  'packages/cli/src/mcp/outputFields.ts': [462, 'tools'],
+  // CMD-75: two more, a zone and its desks and covers.
+  'packages/cli/src/mcp/outputFields.ts': [464, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
