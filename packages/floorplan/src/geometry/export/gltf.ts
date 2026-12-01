@@ -21,7 +21,8 @@
  */
 
 import type { Scene3D } from '../scene3d'
-import { MESH_MATERIALS, OPENING_PART_KINDS, columnMesh, floorMesh, groundMesh, itemMesh, makeNamer, materialOf, openingPartMesh, shellMesh, siteMaterial, siteMesh, stairMesh, wallMesh } from './mesh'
+import { MESH_MATERIALS, OPENING_PART_KINDS, columnMesh, floorMesh, groundMesh, itemMesh, makeNamer, materialOf, openingPartMesh, shellMesh, siteMaterial, siteMesh, stairMesh, walkableMesh, wallMesh } from './mesh'
+import type { WalkablePatch } from '../walkable'
 import type { SceneGround } from '../groundPlane'
 import type { SiteBlock } from '../siteScene'
 import type { Mesh } from './mesh'
@@ -55,6 +56,12 @@ const CHUNK_HEADER_BYTES = 8
 const GENERATOR = 'Grid'
 
 /**
+ * ARE-117: the walkable floor's material, a GLB's only (the OBJ writes no walkable floor): a
+ * see-through green, so the floor under it shows and a person sees where the walkable floor is.
+ */
+const WALKABLE_MATERIAL = { name: 'walkable', colour: [0.3, 0.75, 0.4], opacity: 0.45 } as const
+
+/**
  * VEW-73: a glTF material for each of the kinds (`MESH_MATERIALS`), named by its kind. Not
  * metallic: a primitive with no material gets glTF's default, which is fully metallic and renders
  * dark in several viewers. Not double-sided on purpose, so a winding mistake shows as a missing
@@ -64,7 +71,7 @@ const GENERATOR = 'Grid'
  * as glass, its `extras` saying what it stands for.
  */
 function gltfMaterial(name: string, own: readonly PlanMaterial[]): object {
-  const kind = MESH_MATERIALS.find((m) => m.name === name)
+  const kind = [...MESH_MATERIALS, WALKABLE_MATERIAL].find((m) => m.name === name)
   if (kind !== undefined) {
     const pbr = { baseColorFactor: [...kind.colour, kind.opacity], metallicFactor: 0, roughnessFactor: name === 'glass' ? 0.1 : 1 }
     return kind.opacity < 1 ? { name, pbrMetallicRoughness: pbr, alphaMode: 'BLEND', doubleSided: true } : { name, pbrMetallicRoughness: pbr }
@@ -151,7 +158,9 @@ const GROUPS = [
   ['item', 'items'],
   ['door', 'doors'],
   ['window', 'windows'],
-  ['shell', 'shell']
+  ['shell', 'shell'],
+  // ARE-117: the walkable floor, when it is asked for.
+  ['walkable', 'walkable']
 ] as const
 type GroupKind = (typeof GROUPS)[number][0]
 
@@ -543,7 +552,7 @@ function writeParts(parts: readonly Part[], own: readonly PlanMaterial[] = []): 
   const binary = new Uint8Array(size)
   const view = new DataView(binary.buffer)
   const names = new Set(parts.map((part) => part.material))
-  const used = [...MESH_MATERIALS.map((m): string => m.name), ...own.map((m) => m.name)].filter((name) => names.has(name))
+  const used = [...MESH_MATERIALS.map((m): string => m.name), WALKABLE_MATERIAL.name, ...own.map((m) => m.name)].filter((name) => names.has(name))
 
   const accessors: object[] = []
   const bufferViews: object[] = []
@@ -661,9 +670,30 @@ export interface BuildingGlbOptions extends GlbOptions {
   readonly materials?: readonly PlanMaterial[]
 }
 
+/**
+ * ARE-117: a floor's walkable floor (`walkableFloor`), for a GLB asked for it: its patches, each
+ * at its level, its area and the rooms it reaches.
+ */
+export interface GlbWalkable {
+  readonly patches: readonly WalkablePatch[]
+  readonly area: number
+  readonly rooms: readonly string[]
+}
+
 /** VEW-82: a floor of a building's GLB: its scene, and what its parts' extras say (`glbFacts`). */
 export interface GlbStorey extends StoreyScene {
   readonly facts?: GlbFacts
+  /** ARE-117: its walkable floor, written as `navmesh_<floor>` under `walkable_<floor>`; none when left out. */
+  readonly walkable?: GlbWalkable
+}
+
+/** ARE-117: a floor's walkable floor as a part of its own, or none. */
+function walkablePart(storey: GlbStorey, nameOf: (prefix: string, id: string) => string): Part[] {
+  if (storey.walkable === undefined) return []
+  const mesh = walkableMesh(storey.walkable.patches)
+  if (mesh === null) return []
+  const extras = { gridKind: 'walkable', gridFloor: storey.id, gridArea: Math.round(storey.walkable.area * 1000) / 1000, gridRooms: storey.walkable.rooms }
+  return [{ name: nameOf('navmesh', storey.id), mesh, material: WALKABLE_MATERIAL.name, group: 'walkable', extras }]
 }
 
 
@@ -722,7 +752,10 @@ function translation(x: number, up: number, y: number): { translation?: number[]
 export function toBuildingGlb(storeys: readonly GlbStorey[], options: BuildingGlbOptions): Uint8Array {
   const nameOf = makeNamer()
   const ask = { doors: options.doors ?? 'closed', walls: options.walls ?? 'whole' } as const
-  const perFloor = storeys.map((storey) => gamePartsOf(storey.scene, nameOf, { ...ask, floor: storey.id, surfaces: storey.surfaces ?? NO_SURFACES, ...(storey.facts === undefined ? {} : { facts: storey.facts }) }))
+  const perFloor = storeys.map((storey) => {
+    const own = gamePartsOf(storey.scene, nameOf, { ...ask, floor: storey.id, surfaces: storey.surfaces ?? NO_SURFACES, ...(storey.facts === undefined ? {} : { facts: storey.facts }) })
+    return { ...own, parts: [...own.parts, ...walkablePart(storey, nameOf)] }
+  })
   const asOne = options.root === 'floor' && storeys.length === 1
   const ofSite = options.site === undefined || asOne ? [] : siteParts(options.site, nameOf)
   const parts = [...perFloor.flatMap((floor) => floor.parts), ...ofSite]

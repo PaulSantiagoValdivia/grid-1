@@ -50,11 +50,12 @@ would give one name.
 | `fence_<id>`, `gate_<id>`, `path_<id>`, `paving_<id>` | The site's fences and gates at their height, its paths and paving on the ground |
 | `trunk_<id>`, `crown_<id>` | A tree's trunk and its crown |
 | `water_<id>` | A pool's water, sunk into the ground below its edge |
+| `navmesh_<floor id>` | The floor's walkable floor, a surface facing up (GLB with `--walkable` only, ARE-117) |
 
 In a GLB of the whole building the root node is `building`, with a child node per floor named by
 the floor's id (`extras.gridFloor`, `extras.gridElevation`), and each floor's parts under it,
 grouped by kind (VEW-82): `walls_<floor>`, `rooms_<floor>`, `linings_<floor>`, `ceilings_<floor>`, `stairs_<floor>`, `columns_<floor>`,
-`items_<floor>`, `doors_<floor>`, `windows_<floor>` and `shell_<floor>` (slab, roof, parapet), each
+`items_<floor>`, `doors_<floor>`, `windows_<floor>`, `shell_<floor>` (slab, roof, parapet) and, when asked, `walkable_<floor>`, each
 with `extras.gridFloor` and `extras.gridKind`, and only the kinds the floor has. A GLB of one floor
 has that floor's node as its root. CNT-60: a GLB of the whole building holds
 the site too, in one node `site` under `building`, at the datum: the ground at the site's level
@@ -114,6 +115,17 @@ between two rooms on one face, written `_`) and carries `gridRooms` as `{ left, 
 meets the wall, the cut runs down that wall's centre line. A cut never runs through a door or a
 window, and a stretch shorter than `wallPieceShortest` joins its neighbour. A curved wall stays
 whole. `--walls whole`, the default, keeps every wall one mesh.
+
+### The walkable floor (ARE-117)
+
+`--walkable` (`walkable: true`) writes each floor's walkable floor, the one `grid_measure
+what=walkable` gives ([the tool server](tool-server.md#the-walkable-floor-as-polygons-are-117)), as
+one mesh, `navmesh_<floor>`, in a node `walkable_<floor>` under the floor, for an engine to build
+its navigation from. It faces up, each room's part at that room's floor level and each doorway's at
+the lower of its two rooms, `walkableLift` above the room floor so the two never flicker. Its
+material, `walkable`, is a see-through green, and its extras carry `gridKind` `walkable`,
+`gridFloor`, `gridArea` (m²) and `gridRooms`. It is written only when asked, and never into an
+OBJ: a viewer draws every mesh, so the floor would be drawn twice.
 
 ### Saved views as cameras
 
@@ -214,5 +226,5 @@ set above or below its floor (a stage, a sunken room) is raised from its own lev
   and still reads as round. The file says how far the pieces stand off the curve. Room floors
   along the wall keep the finer outline, which runs into the wall, so no gap shows.
 
-Neither applies to DXF or IFC, and both are refused for them. `--doors` and `--walls` apply to a
-GLB only.
+Neither applies to DXF or IFC, and both are refused for them. `--doors`, `--walls` and `--walkable` apply
+to a GLB only.

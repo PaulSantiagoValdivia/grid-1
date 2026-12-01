@@ -21,7 +21,7 @@
  */
 import type { FloorPlan } from '../types/floorplan'
 import type { ReadFault } from '../types/readParts'
-import { buildFloorPlan, buildScene, sceneGround, siteScene, dxfFactsOf, dxfSheets, floorElevations, inIdOrder, nearOrigin, planFloors, planForFloor, resolveFloor, roomNumbers, shownRoomNumber, toBuildingGlb, toBuildingObj, toDxfFloors, toIfc, withPatterns } from '../geometry'
+import { buildFloorPlan, buildScene, sceneGround, siteScene, dxfFactsOf, dxfSheets, floorElevations, inIdOrder, nearOrigin, planFloors, planForFloor, resolveFloor, roomNumbers, shownRoomNumber, toBuildingGlb, toBuildingObj, toDxfFloors, toIfc, walkableFloor, withPatterns } from '../geometry'
 import { toMtl } from '../geometry/export/obj'
 import type { BuildingGlbOptions, GlbNorth, GlbStorey, GlbSun } from '../geometry/export/gltf'
 import { glbFacts } from '../geometry/export/glbFacts'
@@ -97,6 +97,8 @@ export interface PlanExportOptions {
   readonly doors?: GlbDoorMode
   /** VEW-82: GLB: each straight wall whole or in a piece per stretch between its rooms (`GLB_WALL_MODES`); `whole` when left out. */
   readonly walls?: GlbWallMode
+  /** ARE-117: GLB: true writes each floor's walkable floor (`walkableFloor`) as a mesh of its own. Left out, none. */
+  readonly walkable?: boolean
 }
 
 /** CNT-58: the north and place a GLB carries, when the plan states either. */
@@ -209,7 +211,7 @@ function floorsUp(plan: FloorPlan): string[] {
  * CMD-55: each floor carries its surfaces (`storeySurfaces`): its parts' type and finish materials
  * from `materials`, and its rooms' linings and ceilings at its clear height.
  */
-function storeysOf(plan: FloorPlan, floorIds: readonly string[], near: boolean, materials: readonly PlanMaterial[], asked: Pick<PlanExportOptions, 'roofs' | 'arcSegments'> = {}): { storeys: GlbStorey[]; origin: readonly [number, number] } {
+function storeysOf(plan: FloorPlan, floorIds: readonly string[], near: boolean, materials: readonly PlanMaterial[], asked: Pick<PlanExportOptions, 'roofs' | 'arcSegments' | 'walkable'> = {}): { storeys: GlbStorey[]; origin: readonly [number, number] } {
   const moved = near ? nearOrigin(plan) : { plan, at: [0, 0] as const }
   const levels = floorElevations(moved.plan).floors
   const sceneOf = (slice: FloorPlan): Scene3D => {
@@ -223,7 +225,10 @@ function storeysOf(plan: FloorPlan, floorIds: readonly string[], near: boolean, 
     const level = levels.get(id)
     const scene = sceneOf(slice)
     const surfaces = storeySurfaces(slice, scene, level?.clearHeight ?? DEFAULT_STOREY_HEIGHT, materials)
-    return { id, elevation: level?.floorLevel ?? 0, scene, surfaces, ...(near ? { facts: glbFacts(slice) } : {}) }
+    // ARE-117: the walkable floor, worked out on the moved plan so it lands where the floor does.
+    const walkable = near && asked.walkable === true ? walkableFloor(moved.plan, id) : null
+    const walks = walkable === null ? {} : { walkable: { patches: walkable.patches, area: walkable.area, rooms: walkable.pieces.flatMap((piece) => piece.rooms) } }
+    return { id, elevation: level?.floorLevel ?? 0, scene, surfaces, ...(near ? { facts: glbFacts(slice) } : {}), ...walks }
   })
   return { storeys, origin: moved.at }
 }

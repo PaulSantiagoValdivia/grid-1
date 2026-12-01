@@ -68,7 +68,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-58: one more, sun refused for a format other than glb.
   // VEW-82: four more, the help of --doors and --walls and their refusals.
   // VEW-83: four more, the help of --what, --csv, --units and --decimal.
-  'packages/cli/src/command/export.ts': [39, 'command'],
+  // ARE-117: two more, the help of --walkable and its refusal.
+  'packages/cli/src/command/export.ts': [41, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
   // MSG-39: one fewer, a word that is no language tag is answered, not refused.
   'packages/cli/src/command/language.ts': [1, 'command'],
@@ -472,7 +473,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: ten more, arrangement, floors and options on grid_write_rooms and layout options on grid_sheet.
   // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
   // ARE-93: three more, grid_change_opening's door on a hillside, onto_ground and front.
-  'packages/cli/src/mcp/writeTools.ts': [199, 'tools'],
+  // ARE-117: one more, grid_export's walkable.
+  'packages/cli/src/mcp/writeTools.ts': [200, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],
@@ -632,7 +634,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-105: twelve more, what Grid's own prayer, seat and desk modules decide.
   // ARE-106: three more, what sightlineOverlap decides.
   // ARE-113: two more, what the large hall's area and seats decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [554, 'developer'],
+  // ARE-117: two more, what walkableLift decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [556, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -937,6 +940,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and ARE-100 18: a height limit per building from its datum (quantities/heightLimits.ts 19, quantities/limits.ts -1)
     // (odd/tasks/ARE-100.md).
     // and ARE-104 7: grid_set_door_state (mcp/doorStateTool.ts 7), within the ceiling (odd/tasks/ARE-104.md).
+    // and ARE-117 5: grid_export's and grid export's walkable (mcp/writeTools.ts 1, command/export.ts 2) and
+    // what walkableLift decides (geometry/tolerances.ts 2), within the ceiling (odd/tasks/ARE-117.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

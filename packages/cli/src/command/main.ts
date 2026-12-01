@@ -169,7 +169,7 @@ const COMMANDS = {
     options: DRAW_OPTIONS,
   },
   export: {
-    usage: 'grid export [<plan.json>] --format dxf|ifc|glb|obj|geojson|json|csv|xlsx [--what <table>] [--csv <table>] [--units <unit>] [--decimal point|comma] [--floor <id>] [--scale <n>] [--no-roofs] [--arc-segments <n>] [--doors closed|open|gaps|markers] [--walls whole|rooms] [--out <file>] [--project <folder>]',
+    usage: 'grid export [<plan.json>] --format dxf|ifc|glb|obj|geojson|json|csv|xlsx [--what <table>] [--csv <table>] [--units <unit>] [--decimal point|comma] [--floor <id>] [--scale <n>] [--no-roofs] [--arc-segments <n>] [--doors closed|open|gaps|markers] [--walls whole|rooms] [--walkable] [--out <file>] [--project <folder>]',
     summary: 'Writes the plan as a file for another program, or one of its tables as CSV or XLSX for a spreadsheet, into exports/ beside the plan unless --out names one.',
     options: EXPORT_OPTIONS,
   },
@@ -714,7 +714,7 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
   // VEW-83: a table as a CSV or XLSX file, written by grid_export's own code.
   const tableAsked = tableRequestOf(parsed)
   if (tableAsked !== null) return tableCommand(io, projectOption, planFile, tableAsked)
-  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}) }
+  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}), ...(parsed.values.has('--walkable') ? { walkable: true } : {}) }
   const format = checkExportRequest(request)
   const project = openProject(projectOption, io.cwd)
   if (request.out === undefined) {
@@ -771,7 +771,7 @@ function tableRequestOf(parsed: ReturnType<typeof parseOptions>): { format: Tabl
   }
   if (csvWhat !== undefined && format !== undefined && format !== 'csv') throw new UsageError(`--csv writes CSV, not ${format}: leave --format out, or use --format ${format} --what ${csvWhat}.`)
   if (csvWhat !== undefined && parsed.values.has('--what')) throw new UsageError('--csv names the table already: leave --what out.')
-  const drawingOnly = ['--scale', '--no-roofs', '--arc-segments', '--doors', '--walls', '--date'].filter((option) => parsed.values.has(option))
+  const drawingOnly = ['--scale', '--no-roofs', '--arc-segments', '--doors', '--walls', '--walkable', '--date'].filter((option) => parsed.values.has(option))
   if (drawingOnly.length > 0) throw new UsageError(`${drawingOnly.join(' and ')} ${drawingOnly.length === 1 ? 'is' : 'are'} for drawings and models, not a table: leave ${drawingOnly.length === 1 ? 'it' : 'them'} out.`)
   const what = csvWhat ?? textOf(parsed, '--what')
   if (what === undefined) throw new UsageError(`--format ${format} needs --what: the table, one of ${TABLE_WHATS.join(', ')}.`)

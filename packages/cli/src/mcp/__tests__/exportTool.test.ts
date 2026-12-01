@@ -284,4 +284,23 @@ describe('grid_export: a glb for a game engine or a renderer (VEW-82)', () => {
     const walls = await b.call('grid_export', { plan: 'plan.json', format: 'dxf', walls: 'rooms' })
     expect(walls).toMatchObject({ isError: true, text: 'walls applies to GLB only: leave it out for this format.' })
   })
+
+  // ARE-117: the walkable floor as a mesh of its own, only when asked.
+  it('writes each floor\'s walkable floor with walkable true, and none without', async () => {
+    const reply = await b.call('grid_export', { plan: 'plan.json', format: 'glb', walkable: true, out: 'walk.glb' })
+    expect(reply.isError).toBe(false)
+    const doc = glbJson(readFileSync(join(b.folder, 'walk.glb'))) as unknown as { nodes: Node[]; materials: { name: string }[] }
+    const navmesh = doc.nodes.find((node) => node.name.startsWith('navmesh_'))!
+    expect(navmesh.extras).toMatchObject({ gridKind: 'walkable' })
+    expect(navmesh.extras!['gridArea'] as number).toBeGreaterThan(0)
+    const group = doc.nodes.find((node) => node.name.startsWith('walkable_'))!
+    expect(group.extras).toMatchObject({ gridKind: 'walkable' })
+    expect(doc.materials.map((m) => m.name)).toContain('walkable')
+    expect(nodesOf('game.glb').some((node) => node.name.startsWith('navmesh_') || node.name.startsWith('walkable_'))).toBe(false)
+  })
+
+  it('refuses walkable for another format', async () => {
+    const reply = await b.call('grid_export', { plan: 'plan.json', format: 'dxf', walkable: true })
+    expect(reply).toMatchObject({ isError: true, text: 'walkable applies to GLB only: leave it out for this format.' })
+  })
 })

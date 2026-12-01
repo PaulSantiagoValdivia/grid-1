@@ -128,3 +128,5 @@ export * from './alike'
 export * from './datums'
 // ARE-106: the sightline through an opening.
 export * from './sightline'
+// ARE-117: the walkable floor of each storey, as polygons and as patches for a 3D file.
+export * from './walkable'
