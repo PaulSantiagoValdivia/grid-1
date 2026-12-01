@@ -62,7 +62,7 @@ describe('the kinds registry', () => {
     expect(itemKinds('furniture')).toEqual(['bed', 'table', 'chair', 'sofa', 'storage', 'armchair', 'stool', 'desk', 'rug', 'plant', 'pergola'])
     expect(takesFloor('desk')).toBe(false)
     expect(liesUnderfoot('rug')).toBe(true)
-    expect(ITEM_KINDS.filter(liesUnderfoot)).toEqual(['rug'])
+    expect(ITEM_KINDS.filter(liesUnderfoot)).toEqual(['rug', 'pergola'])
     expect(takesFloor('bath')).toBe(true)
     expect(takesFloor('bed')).toBe(false)
   })
