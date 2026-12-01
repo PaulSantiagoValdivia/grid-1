@@ -48,7 +48,7 @@ export const placeModulesTool: GridTool = {
     type_joint: { type: 'number', length: true, description: 'For a new type: the joint it keeps from the next module.', examples: [0.02], minimum: 0, maximum: 10 },
     out: OUT_ARG,
   },
-  outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), modules: NUMBER, group: STRING, type: STRING, first: STRING, last: STRING, total: NUMBER } },
+  outputSchema: { ...EDIT_OUTPUT, properties: { ...(EDIT_OUTPUT['properties'] as Record<string, unknown>), modules: { type: 'number', description: 'The modules placed. A count.' }, group: STRING, type: STRING, first: STRING, last: STRING, total: NUMBER } },
   run(args, context) {
     const count = args['count'] as number
     if (!Number.isInteger(count)) throw new ToolRefusal('count takes a whole number.')

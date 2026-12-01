@@ -208,7 +208,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-96: one more, the preview's selection.
   // CMD-72: six more, a layout's arrangement, added rooms and the brief's lines met, missed and not printed.
   // CMD-74: one more, a door's across.
-  'packages/cli/src/mcp/outputFields.ts': [451, 'tools'],
+  // LVL-33: seven more, a module type's thicknesses, joint, areas each and its modules.
+  'packages/cli/src/mcp/outputFields.ts': [458, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -320,7 +321,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
-  'packages/cli/src/mcp/moduleTools.ts': [23, 'tools'],
+  'packages/cli/src/mcp/moduleTools.ts': [24, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
   // CNT-50: two more, the site's address and its own name.
