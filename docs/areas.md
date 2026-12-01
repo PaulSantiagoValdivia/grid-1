@@ -414,7 +414,7 @@ again:
 A floor whose gross area is not known has no construction figure, and a massing floor has neither
 a net room floor nor a construction figure; a total over such a floor is not known. A local rule
 may count otherwise, such as part of a balcony or a covered terrace, which only `outdoor_rules`
-counts. In the library: `useGroupTable(areas)` in `packages/cli/src/quantities/useGroups.ts`.
+counts. In the library: `areaTableOf(areas)` in `packages/cli/src/quantities/useGroups.ts`.
 
 ## Free floor
 

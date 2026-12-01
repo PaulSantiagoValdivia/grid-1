@@ -235,7 +235,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-95: three more, the lots of a community and the houses on them.
   // ARE-97: one more, the description of headroomHeights.
   // ARE-111: one more, the description of a room's frontage in the room schedule.
-  'packages/cli/src/mcp/outputFields.ts': [476, 'tools'],
+  // ARE-116: one more, the description of the area table.
+  'packages/cli/src/mcp/outputFields.ts': [477, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -317,7 +318,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-108: four more, the descriptions of a flat type's keys and of the staff bedrooms.
   // ARE-110: one more, grid_describe's word on the brief's open and assumed lines.
   // ARE-113: one more, grid_measure's pointer to what=exits.
-  'packages/cli/src/mcp/readTools.ts': [471, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [472, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.

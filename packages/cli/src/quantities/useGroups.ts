@@ -34,7 +34,7 @@ export const GROUP_USES: Readonly<Record<Exclude<UseGroup, 'usable'>, readonly s
 const NOT_SAID = 'not said'
 
 /** A room use's group, or null when no use is stated. */
-export function useGroup(use: string | null | undefined): UseGroup | null {
+export function groupOfUse(use: string | null | undefined): UseGroup | null {
   if (use === null || use === undefined || use === NOT_SAID) return null
   if (GROUP_USES.technical.includes(use)) return 'technical'
   if (GROUP_USES.circulation.includes(use)) return 'circulation'
@@ -69,7 +69,7 @@ function floorRow(f: FloorAreas): TableRow {
   // A massing floor's unclaimed floor is its outline: no room floor yet, so in no part.
   const parts = { usable: 0, technical: 0, circulation: f.overStairs, notSaid: f.massing ? 0 : f.unclaimed }
   for (const [use, area] of Object.entries(f.byUse)) {
-    const group = useGroup(use)
+    const group = groupOfUse(use)
     if (group === null) parts.notSaid += area
     else parts[group] += area
   }
@@ -79,7 +79,7 @@ function floorRow(f: FloorAreas): TableRow {
 }
 
 /** The table, for a plan built in Germany, Austria or Switzerland; else null. */
-export function useGroupTable(areas: PlanAreas): UseGroupTable | null {
+export function areaTableOf(areas: PlanAreas): UseGroupTable | null {
   const country = outsideFaceFirstPlace(areas.reader.country)
   if (country === null) return null
   const floors = areas.floors.map((f) => ({ floor: f.floor, ...floorRow(f) }))
@@ -97,7 +97,7 @@ export function useGroupTable(areas: PlanAreas): UseGroupTable | null {
 }
 
 /** The table's lines for grid_areas, in the speaker's language: one per floor when there are several, then all of them. */
-export function useGroupLines(table: UseGroupTable, units: Display, s: Speaker): string[] {
+export function areaTableLines(table: UseGroupTable, units: Display, s: Speaker): string[] {
   const names = table.document.names
   const A = (v: number | null): string => (v === null ? s.say('areaTable.notKnown') : areaText(v, units))
   const line = (where: string, row: TableRow): string => {
@@ -114,7 +114,7 @@ export function useGroupLines(table: UseGroupTable, units: Display, s: Speaker):
   const lines = [s.say(HEADINGS[table.country], { document: table.document.document, edition: table.document.edition })]
   if (table.floors.length > 1) for (const row of table.floors) lines.push(line(s.value(name(row.floor)), row))
   lines.push(line(s.say('areaTable.all'), table.total))
-  lines.push(s.say('areaTable.rows', names))
+  lines.push(s.say('areaTable.rows', { ...names }))
   lines.push(s.say('areaTable.uses', { technical: GROUP_USES.technical.join(', '), circulation: GROUP_USES.circulation.join(', '), net: names.net }))
   if (table.overStairs > 0) lines.push(s.say('areaTable.stairs', { net: names.net, area: A(table.overStairs) }))
   lines.push(s.say('areaTable.rule'))
@@ -122,7 +122,7 @@ export function useGroupLines(table: UseGroupTable, units: Display, s: Speaker):
 }
 
 /** The table as data, rounded to the millimetre's square, with the document's record. */
-export function useGroupData(table: UseGroupTable): Record<string, unknown> {
+export function areaTableData(table: UseGroupTable): Record<string, unknown> {
   const r = (v: number | null): number | null => (v === null ? null : Math.round(Number((v * 1e6).toPrecision(12))) / 1e6 + 0)
   const row = (t: TableRow): Record<string, number | null> => ({ gross: r(t.gross), construction: r(t.construction), net: r(t.net), usable: r(t.usable), technical: r(t.technical), circulation: r(t.circulation), notSaid: r(t.notSaid) })
   const { document, edition, publisher, names, read, status } = table.document

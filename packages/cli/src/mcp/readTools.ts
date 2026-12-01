@@ -105,7 +105,7 @@ import { SEPARATION_RULE, SeparationRefusal, separationAnswer } from '../quantit
 import { SIGHTLINE_RULE, SightlineRefused, sightlineAnswer } from '../quantities/sightline'
 import { DEPTH_RULE, depthAnswer } from '../quantities/depth'
 import { localAreaData, localAreaLines, localAreas } from '../quantities/localAreas'
-import { useGroupData, useGroupLines, useGroupTable } from '../quantities/useGroups'
+import { areaTableData, areaTableLines, areaTableOf } from '../quantities/useGroups'
 import { LIMITS_RULE, massingLines, siteLimits, storeysText } from '../quantities/limits'
 import { heightLimitLines, heightLimitRows, limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
 import { figureOf, roomIndicators, USE_RULE, wideRoute, wideRouteLines } from '../quantities/use'
@@ -615,7 +615,7 @@ const areasTool: GridTool = {
     // ARE-79: the figures quoted where the plan will be built.
     const local = localAreas(survey.plan, areas)
     // ARE-116: the area table by use group, where the outside face comes first.
-    const table = useGroupTable(areas)
+    const table = areaTableOf(areas)
     // LVL-23: each building measured from its own ground, with its own storeys; ARE-76: the ground its height is measured from, and its split levels.
     const buildings = areas.buildings.map((b) => {
       const own = heights.get(b.id)
@@ -664,7 +664,7 @@ const areasTool: GridTool = {
       ...(args['state'] === undefined ? {} : { state: args['state'] as string }),
       ...(local === null ? {} : { local: localAreaData(local) }),
       ...(byType === null ? {} : byType.data),
-      ...(table === null ? {} : { areaTable: useGroupData(table) }),
+      ...(table === null ? {} : { areaTable: areaTableData(table) }),
     }
     // ARE-75: both, the area table of the work, with the figures after it in the data.
     if (args['state'] === 'both') {
@@ -794,7 +794,7 @@ const areasTool: GridTool = {
       return `${measureName(m, s)}: ${value === null ? s.say('tool.areas.notKnownWhy', { why: s.text(areas.underAirWhy[m] ?? '') }) : `${areaText(value, units)}${stateText(areas.states[m], several, s)}.`} ${s.text(MEASURES[m].measures)}`
     })
     if (local !== null) lines.push(...localAreaLines(local, units, s))
-    if (table !== null) lines.push(...useGroupLines(table, units, s))
+    if (table !== null) lines.push(...areaTableLines(table, units, s))
     if (areas.underAir.first) lines.push(...airLines)
     // Each figure with the rule it follows, in Grid's words: never a bare number (AR-16).
     lines.push(s.say('tool.areas.net', { area: `${areaText(areas.net, units)}${surenessText(areas.sureness, units, s)}${stateText(areas.states.net, several, s)}`, rule: s.text(AREA_RULES.net) }))
