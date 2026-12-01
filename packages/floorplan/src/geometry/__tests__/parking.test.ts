@@ -208,6 +208,8 @@ describe('bays by kind (ARE-88)', () => {
       expect(() => basementCarPark({ bays: [bay('1', kind)] })).not.toThrow()
     }
     expect(() => basementCarPark({ bays: [bay('1', 'hover')] })).toThrow()
+  })
+})
 
 describe('a ramp end states its own level, the ground or a named point (LVL-39)', () => {
   // A car park entrance from a footway 0.30 m above the ground floor, down to the basement 3 m below it.
