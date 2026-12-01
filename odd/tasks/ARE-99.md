@@ -39,13 +39,16 @@ test holds moves.
   legs by room (a line across an open side split where it crosses), doorways with their steps.
 - `packages/cli/src/quantities/wayMap.ts` (new): `what=graph`, the rooms and doorways in one
   record, from `wayGraph` and `planSteps`.
-- `packages/cli/src/quantities/wallWalk.ts` (new): a room's outline set in by an offset, clear of
-  its fixtures, as a loop.
-- `packages/cli/src/mcp/readTools.ts`: small edits only: the `walk`, `to_x`, `to_y`, `step_limit`
-  and `along_walls` arguments and `graph` in `what`, each handing over to the modules above, and
-  `route` on `grid_view` drawing the line through the plan picture's existing marks.
-- Any new distance (how far a walk keeps from a corner, the offset's default) goes into the
-  tolerances table. No new message code is planned; no change to `types/floorplan.ts`.
+- `packages/cli/src/quantities/wallWalk.ts` (new): a room's floor less a strip the offset wide
+  along every side and round every fixture and column (`cutOutline`), walked round each piece left.
+- `packages/cli/src/mcp/freeWalkAnswer.ts` (new): the arguments and the words of the three
+  measures, and `routeOnPlan` for `grid_view`.
+- `packages/cli/src/mcp/readTools.ts`: small edits only: the arguments spread in, `graph` in
+  `what`, one line handing the calls over before the route's own checks, and `route` on
+  `grid_view`, drawn as a route line (a sketch line with its head, as `grid_annotate` draws a
+  route) added to the plan for the picture only, its doorways picked out with `highlight`'s paint.
+- New tolerances `walkProbe` and `walkSampleStep` in the table; the body's default width is the
+  existing `passableWidth`. No new message code; no change to `types/floorplan.ts`.
 - Decisions: the free-floor walk is opt-in (`walk "free floor"`) because it changes lengths; a
   doorway is still crossed at its middle; an open side may be crossed anywhere along it; the walk
   is on one floor (a route that needs a stair is refused with the plain route named instead).
@@ -57,6 +60,7 @@ test holds moves.
   barrier; the nearer of two doors out is picked by walked length where the fewest-rooms search
   picks the far one; a polyline whose length equals the answer's; a sill over `step_limit` is
   walked round and named.
-- Tests for `what=graph`, `along_walls` and `grid_view route` through the tool server.
+- Tests for `what=graph`, `along_walls` and `grid_view route` through the tool server
+  (`packages/cli/src/mcp/__tests__/freeWalk.test.ts`).
 - The ownWords, tolerances and contract tests pass; typecheck, lint, build and the scoreboard do
   not get worse, and no route length the scoreboard holds moves.
