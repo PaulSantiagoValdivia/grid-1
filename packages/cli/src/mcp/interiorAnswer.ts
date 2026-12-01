@@ -79,7 +79,7 @@ export async function interiorAnswer(plan: FloorPlan, room: string, wall: string
       elevation: {
         room: e.room, name: e.name, asked: e.asked, faces: e.faces, northStated: e.northStated, walls: e.walls,
         left: [e.left.x, e.left.y], right: [e.right.x, e.right.y], width: e.width, height: e.height, heightStated: e.heightStated,
-        openings: e.openings, items: e.items.map(({ blocks: _blocks, ...item }) => item), finishes: e.finishes,
+        openings: e.openings, items: e.items.map((i) => ({ id: i.id, kind: i.kind, words: i.words, depth: i.depth, u0: i.u0, u1: i.u1, bottom: i.bottom, top: i.top })), finishes: e.finishes,
         dimensions: (dimensions ? e.chains : []).map((c) => ({ kind: c.kind, axis: c.axis, figures: c.dimensions.map((d) => (c.axis === 'vertical' ? { value: d.value, from: d.from.y, to: d.to.y, ends: d.ends } : { value: d.value, from: d.from.x, to: d.to.x, ends: d.ends })) })),
       },
     },
