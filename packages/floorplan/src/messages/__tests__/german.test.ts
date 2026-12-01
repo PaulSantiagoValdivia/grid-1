@@ -48,7 +48,7 @@ describe('the German message file (MSG-42)', () => {
 
   it('labels every use and the ground floor in German, and reads the labels back', () => {
     for (const use of ROOM_USES) {
-      expect(USE_LABELS.de[use], use).toBeTruthy()
+      expect(USE_LABELS.de?.[use], use).toBeTruthy()
       expect(roomUseOfLabel(labelOfUse('de', use)), use).toBe(use)
     }
     expect(labelOfUse('de', 'bedroom')).toBe('Schlafzimmer')
