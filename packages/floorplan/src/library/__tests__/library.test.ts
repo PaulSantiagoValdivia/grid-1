@@ -154,6 +154,11 @@ describe('Grid\'s built-in library', () => {
       // CNT-68: shelving.
       shelving: ['shelving', 0.9, 0.3, 2, 0],
       'shelving-double': ['shelving', 0.9, 0.6, 1.5, 0],
+      // CNT-72: the garden's.
+      fountain: ['fountain', 1.5, 1.5, 1, 0],
+      pergola: ['pergola', 4, 3, 2.5, 0],
+      planter: ['planter', 1.2, 0.5, 0.5, 0],
+      'garden-bench': ['bench', 1.5, 0.6, 0.45, 0],
       // CNT-52: the points.
       extinguisher: ['extinguisher', 0.4, 0.4, 1, 0],
       aed: ['aed', 0.4, 0.4, 1.2, 0],

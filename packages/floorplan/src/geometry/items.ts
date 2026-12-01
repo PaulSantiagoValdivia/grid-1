@@ -32,7 +32,7 @@ import { wallPlanSlices, wallSlicePolygon } from './wall'
 import { nearestFloorId } from './levels'
 import { metresText } from './rounding'
 import type { Issue } from './validate'
-import { ITEM_KIND_DEFINITIONS, isInsetKind, isItemKind, isOwnItemKind, isPointKind, itemKindDefinition, itemKinds, liesUnderfoot, takesFloor, type ItemBlock, type ItemSymbol, type SymbolPen } from './itemKinds'
+import { ITEM_KIND_DEFINITIONS, isInsetKind, isItemKind, isOwnItemKind, isPointKind, itemKindDefinition, itemKinds, liesUnderfoot, standsOutdoor, takesFloor, type ItemBlock, type ItemSymbol, type SymbolPen } from './itemKinds'
 import { BUILT_IN_ITEMS, builtInItem } from '../library/builtIn'
 import { likelyId } from '../types/nearest'
 import { sameSeatingSet, seatingSets, setClearanceZones } from './seatingSets'
@@ -616,7 +616,8 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       const key = opening === undefined ? 'issue.item/pass-astray.unknown' : 'issue.item/pass-astray'
       issues.push(hitIssue(item.id, 'item/pass-astray', said(key, { item: noun, opening: name(item.pass) }), opening === undefined ? [] : [opening.id]))
     }
-    if (!point && !inPass && room === null && rooms.some(({ room: r }) => floorOf(r) === floorOf(item))) {
+    // CNT-72: a garden's thing stands in the open, in no room, by design.
+    if (!point && !inPass && room === null && !standsOutdoor(item.kind) && rooms.some(({ room: r }) => floorOf(r) === floorOf(item))) {
       const at = pointSaid(metresText(item.at[0]), metresText(item.at[1]))
       issues.push(issue(item.id, 'item/outside-rooms', said('issue.item/outside-rooms', { item: noun, at }), 'warning'))
     }

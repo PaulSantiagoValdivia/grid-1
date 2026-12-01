@@ -50,7 +50,11 @@
  * not seen. VEW-90: each column (CNT-16) is a face of its own, as wide as it is across the view at
  * its nearest point and as high as it stands (`columnStanding`), left out when the faces in front
  * of it hide it whole, so a column of an open ground floor or a porch is seen and one behind a
- * solid wall is not (`columns` lists those seen).
+ * solid wall is not (`columns` lists those seen). CNT-72: so is each block of a garden's thing standing
+ * in the open, in no room or in outdoor space (a fountain, a pergola, a planter, a bench: an item of an
+ * `outdoor` kind), as a face of kind `item`, drawn over what stands behind it; it hides no face, and
+ * the building's silhouette and the planes its faces are weighted by are the building's alone
+ * (`items` lists those seen).
  *
  * Opening patterns (C12) are expanded first (`withPatterns`). A curved wall (C21) is seen by the
  * straight pieces the outline follows it by, each standing for the wall. Pure, and never throws.
@@ -78,6 +82,9 @@ import { overhangSides } from './roofParts'
 import type { Vec2 } from './vec2'
 import { straightPieces, wallFrameAt, wallPointAt } from './wall'
 import { openingParts } from './openingParts'
+import { itemRoom, itemSolid, roomShapes } from './items'
+import { standsOutdoor } from './itemKinds'
+import { roomFloorOffset } from './steps'
 import { windowKindOf } from './openingKinds'
 import { curveFault, wallCurve } from './arc'
 import { outlineKnown, slabOutline } from './outline'
@@ -100,9 +107,10 @@ const SIDE_DIRECTION: Readonly<Record<FacadeSide, Vec2>> = {
 /**
  * What a face of a facade is: a wall's outside face, the edge of a slab, a roof or a parapet, the
  * surface of a sloped roof's plane (`roof-plane`, LVL-6), or the plinth a floor stands on down to
- * the ground (`plinth`, VEW-16), or a column's front (`column`, VEW-90).
+ * the ground (`plinth`, VEW-16), a column's front (`column`, VEW-90), or a block of a garden's thing
+ * standing in the open (`item`, CNT-72).
  */
-export type FacadeFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'roof-plane' | 'plinth' | 'column'
+export type FacadeFaceKind = 'wall' | 'slab' | 'roof' | 'parapet' | 'roof-plane' | 'plinth' | 'column' | 'item'
 
 /** VEW-71: extend exposed edges in plan, keeping the edges cut by the building above. */
 function roofOverhang(roof: MultiPolygon, outline: MultiPolygon): MultiPolygon {
@@ -222,6 +230,8 @@ export interface FacadeFace {
   readonly wall: string | null
   /** VEW-90: for a column's face, the column's id. */
   readonly column?: string
+  /** CNT-72: for an item's face, the item's id. */
+  readonly item?: string
   readonly u0: number
   readonly u1: number
   readonly bottom: number
@@ -297,6 +307,8 @@ export interface Facade {
   /** ARE-91: the site's named datums, lowest first, and the person's reference; left out when the plan names none. */
   readonly datums?: readonly PlanDatum[]
   readonly datumReference?: DatumReference
+  /** CNT-72: the garden's things it shows, by id, in plan order. */
+  readonly items: readonly string[]
 }
 
 type Pair = readonly [number, number]
@@ -330,6 +342,7 @@ interface Seen {
   readonly floor: string
   readonly wall: string | null
   readonly column?: string
+  readonly item?: string
   /** Its corners in order: each a point on the plan and its height. */
   readonly points: readonly { readonly p: Vec2; readonly z: number }[]
   readonly openings: readonly FacadeOpening[]
@@ -736,11 +749,14 @@ function seenWalls(faces: readonly FacadeFace[]): (FacadeFace | null)[] {
   const within = (a: FacadeFace, b: FacadeFace): boolean => b.u0 <= a.u0 + near && a.u1 <= b.u1 + near && b.bottom <= a.bottom + near && a.top <= b.top + near
   return faces.map((face, i) => {
     // VEW-90: a column's face is left out when the faces in front of it hide it whole.
-    if (face.kind === 'column') return hiddenBy(closedRing(face.outline), face, faces.filter((other) => other.depth < face.depth - tolerance('facadeSameDepth'))) ? null : face
+    if (face.kind === 'column') return hiddenBy(closedRing(face.outline), face, faces.filter((other) => other.kind !== 'item' && other.depth < face.depth - tolerance('facadeSameDepth'))) ? null : face
+    // CNT-72: and so is an item's, by the building's faces; a nearer item's is drawn over it.
+    if (face.kind === 'item') return hiddenBy(closedRing(face.outline), face, faces.filter((other) => other.kind !== 'item' && other.depth < face.depth - tolerance('facadeSameDepth'))) ? null : face
     if (face.kind !== 'wall') return face
     const twin = faces.find((other, j) => j !== i && other.kind === 'wall' && other.wall === face.wall && other.floor === face.floor && Math.abs(other.depth - face.depth) <= near && within(face, other) && (!within(other, face) || j < i))
     if (twin !== undefined) return null
-    const nearer = faces.filter((other) => other.depth < face.depth - tolerance('facadeSameDepth'))
+    // CNT-72: an item standing in front hides no wall: it is drawn over it.
+    const nearer = faces.filter((other) => other.kind !== 'item' && other.depth < face.depth - tolerance('facadeSameDepth'))
     if (hiddenBy(closedRing(face.outline), face, nearer)) return null
     const openings = face.openings.filter((o) => !hiddenBy(boxRing(o.u0, o.u1, o.bottom, o.top), o, nearer))
     return openings.length === face.openings.length ? face : { ...face, openings }
@@ -863,7 +879,7 @@ function joinRun(run: readonly DrawnFace[]): DrawnFace[] {
   return [{ s: { ...nearest.s, order }, face, depth: nearest.depth }]
 }
 
-const KIND_ORDER: Readonly<Record<FacadeFaceKind, number>> = { plinth: 0, slab: 1, column: 2, wall: 3, roof: 4, 'roof-plane': 5, parapet: 6 }
+const KIND_ORDER: Readonly<Record<FacadeFaceKind, number>> = { plinth: 0, slab: 1, column: 2, wall: 3, roof: 4, 'roof-plane': 5, parapet: 6, item: 7 }
 
 /** The facade of one side of the building. See the module's header. */
 export function planFacade(stated: FloorPlan, side: FacadeSide): Facade {
@@ -904,7 +920,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
       return { level: 0, stated: false }
     }
   })()
-  const empty: Facade = { side, direction, across, compass, faces: [], outline: [], ground, levels: [], marks: [], extent: null, walls: [], openings: [], columns: [] }
+  const empty: Facade = { side, direction, across, compass, faces: [], outline: [], ground, levels: [], marks: [], extent: null, walls: [], openings: [], columns: [], items: [] }
 
   let floors: ReturnType<typeof planFloors>
   try {
@@ -1058,6 +1074,31 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
     const [a, b] = [at(Math.min(...us)), at(Math.max(...us))]
     add({ kind: 'column', floor: floorOf(column), wall: null, column: column.id, points: [{ p: a, z: standing.bottom }, { p: b, z: standing.bottom }, { p: b, z: standing.top }, { p: a, z: standing.top }], openings: [] })
   }
+  // CNT-72: each block of a garden's thing standing in the open (in no room, or in outdoor
+  // space), as a column is seen: its width across the view at its nearest point, from the floor
+  // of the room it stands in up to its top.
+  for (const floor of floors) {
+    const storey = elevations.floors.get(floor.id)
+    const here = (plan.items ?? []).filter((item) => floorOf(item) === floor.id && standsOutdoor(item.kind))
+    if (storey === undefined || here.length === 0) continue
+    const slice = planForFloor(plan, floor.id)
+    const broken = brokenOnFloor(slice)
+    const shapes = roomShapes(indexPlan(slice), broken)
+    for (const item of here) {
+      if (broken.has(item.id)) continue
+      const room = itemRoom(item, shapes)
+      if (room !== null && !isOutdoor(room)) continue
+      const lift = storey.floorLevel + (room === null ? 0 : roomFloorOffset(room))
+      for (const block of itemSolid(item)) {
+        const us = block.outline.map((p) => dot(p, across))
+        const near = Math.max(...block.outline.map((p) => dot(p, direction)))
+        const at = (u: number): Vec2 => ({ x: across.x * u + direction.x * near, y: across.y * u + direction.y * near })
+        const [a, b] = [at(Math.min(...us)), at(Math.max(...us))]
+        const [bottom, top] = [lift + block.bottom, lift + block.top]
+        add({ kind: 'item', floor: floor.id, wall: null, item: item.id, points: [{ p: a, z: bottom }, { p: b, z: bottom }, { p: b, z: top }, { p: a, z: top }], openings: [] })
+      }
+    }
+  }
   // VEW-47: a wall rising through floors (C19) is one face with one window: its stretch on each
   // floor is joined, the window's parts are one opening, and no slab band crosses it.
   const joined = joinThroughWalls(seen, plan, across)
@@ -1065,8 +1106,9 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
   seen.push(...joined)
   if (seen.length === 0) return empty
 
-  // The nearest point of the facade stands furthest the side's way.
-  const front = Math.max(...seen.flatMap((s) => s.points.map(({ p }) => dot(p, direction))))
+  // The nearest point of the facade stands furthest the side's way. CNT-72: the building's, when it has one.
+  const building = seen.some((s) => s.kind !== 'item') ? seen.filter((s) => s.kind !== 'item') : seen
+  const front = Math.max(...building.flatMap((s) => s.points.map(({ p }) => dot(p, direction))))
   // Its middle's depth: over its ends for a face along an edge, over its corners for a roof's plane.
   const depthOf = (s: Seen): number => {
     const ds = s.points.map(({ p }) => dot(p, direction))
@@ -1096,6 +1138,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
         floor: s.floor,
         wall: s.wall,
         ...(s.column === undefined ? {} : { column: s.column }),
+        ...(s.item === undefined ? {} : { item: s.item }),
         u0: Math.min(...us),
         u1: Math.max(...us),
         bottom: Math.min(...zs),
@@ -1120,10 +1163,18 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
   }
   const kept = seenWalls(drawn.map(({ face }) => face))
   const shown = drawn.filter((_, i) => kept[i] !== null)
-  const tiers = tiersOf(shown.map(({ depth }) => depth))
+  // CNT-72: the planes are the building's; an item's face takes the plane of the nearest of them
+  // at or behind it, the front's when it stands in front of them all.
+  const tiers = tiersOf(shown.filter(({ face }) => face.kind !== 'item').map(({ depth }) => depth))
+  const tierOf = (face: FacadeFace, depth: number): 0 | 1 | 2 => {
+    const known = tiers.get(depth)
+    if (face.kind !== 'item' || known !== undefined) return known ?? 0
+    const behind = [...tiers.keys()].filter((d) => d >= depth - tolerance('facadeSameDepth')).sort((x, y) => x - y)[0]
+    return behind === undefined ? 2 : tiers.get(behind)!
+  }
   const faces: FacadeFace[] = drawn.flatMap(({ depth }, i) => {
     const face = kept[i]
-    return face === null || face === undefined ? [] : [{ ...face, tier: tiers.get(depth)! }]
+    return face === null || face === undefined ? [] : [{ ...face, tier: tierOf(face, depth) }]
   })
 
   const levels: FacadeLevel[] = floors
@@ -1139,13 +1190,15 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
   const wallIds = new Set(faces.flatMap((f) => (f.wall === null ? [] : [f.wall])))
   const openingIds = new Set(faces.flatMap((f) => f.openings.map((o) => o.id)))
   const columnIds = new Set(faces.flatMap((f) => (f.column === undefined ? [] : [f.column])))
+  const itemIds = new Set(faces.flatMap((f) => (f.item === undefined ? [] : [f.item])))
   return {
     side,
     direction,
     across,
     compass,
     faces,
-    outline: silhouette(faces, ground),
+    // CNT-72: the building's silhouette; the garden's things stand apart from it.
+    outline: silhouette(faces.filter((f) => f.kind !== 'item'), ground),
     ground,
     levels,
     marks,
@@ -1160,6 +1213,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
     columns: (plan.columns ?? []).filter((c) => columnIds.has(c.id)).map((c) => c.id),
     // ARE-91: the site's named datums, drawn across the facade at their levels.
     ...facadeDatums(plan)
+    items: (plan.items ?? []).filter((item) => itemIds.has(item.id)).map((item) => item.id)
   }
 }
 

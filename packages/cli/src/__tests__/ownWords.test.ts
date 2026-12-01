@@ -394,7 +394,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-61: eleven more, grid_furnish_rooms.
   // CNT-65: twenty-four more, grid_lay_seats.
   // CNT-68: four more, the shelves and double_sided arguments' help and refusals.
-  'packages/cli/src/mcp/itemTools.ts': [102, 'tools'],
+  'packages/cli/src/mcp/itemTools.ts': [103, 'tools'],
   // ARE-68: the lettable_uses, lettable_tenures and people arguments and the brief's people schema.
   'packages/cli/src/mcp/lettableArgs.ts': [7, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
@@ -597,7 +597,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-66: eleven more, what the clinical entries' clear zones decide.
   // CNT-71: four more, what seatAtTable decides.
   // CNT-67: two more, what setOutBacksOnto decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [524, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [530, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
