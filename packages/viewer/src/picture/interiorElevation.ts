@@ -55,9 +55,11 @@ const n = (value: number): string => lengthText(value)
 const rect = (u0: number, u1: number, bottom: number, top: number): Record<string, string> => ({ x: n(u0), y: n(-top), width: n(u1 - u0), height: n(top - bottom) })
 
 /** Words at a point of the face, in pixels, so they read the same at any size. */
-function words(at: Vec2, text: string, mpp: number, look: Look, part: string, anchor: 'start' | 'middle' = 'middle'): SvgNode {
+function words(at: Vec2, text: string, mpp: number, look: Look, part: string, anchor: 'start' | 'middle' = 'middle', halo = false): SvgNode {
+  const attrs = { x: 0, y: 0, 'font-family': look.colors.font, 'font-size': TEXT_PX.dimension, 'text-anchor': anchor, 'dominant-baseline': 'middle' }
   return el('g', { 'data-part': part, transform: `translate(${n(at.x)} ${n(-at.y)}) scale(${n(mpp)})` }, [
-    el('text', { x: 0, y: 0, fill: look.colors.labelSoft, 'font-family': look.colors.font, 'font-size': TEXT_PX.dimension, 'text-anchor': anchor, 'dominant-baseline': 'middle' }, [text])
+    ...(halo ? [el('text', { ...attrs, fill: 'none', stroke: look.colors.paper, 'stroke-width': 4, 'stroke-linejoin': 'round' }, [text])] : []),
+    el('text', { ...attrs, fill: look.colors.labelSoft }, [text])
   ])
 }
 
@@ -107,12 +109,10 @@ export function interiorElevationPicture(plan: FloorPlan, room: string, wall: st
     const names = [...new Set(own.map((f) => f.finish))]
     nodes.push(words({ x: 6 * mpp, y: e.height - TEXT_PX.dimension * mpp }, names.join(', '), mpp, look, 'interior-finish-name', 'start'))
   }
-  nodes.push(el('g', { 'data-part': 'interior-finishes' }, e.finishes.filter((f) => f.band).map((f, i) =>
+  const banded = e.finishes.filter((f) => f.band)
+  nodes.push(el('g', { 'data-part': 'interior-finishes' }, banded.map((f, i) =>
     el('g', { 'data-part': 'interior-band', 'data-finish': f.finish, 'data-wall': f.wall }, [
-      el('rect', { ...rect(f.u0, f.u1, f.bottom, f.top), fill: look.colors.dimension, 'fill-opacity': BAND_TINT, stroke: look.colors.labelSoft, 'stroke-width': stroke('elevationOpening'), 'stroke-dasharray': `${n(4 * mpp)} ${n(3 * mpp)}` }),
-      ...((f.top - f.bottom) / mpp >= TEXT_PX.dimension + 2 && estimateTextWidth(f.finish, TEXT_PX.dimension) + 8 <= (f.u1 - f.u0) / mpp
-        ? [words({ x: f.u0 + 4 * mpp, y: (f.bottom + f.top) / 2 }, f.finish, mpp, look, 'interior-band-name', 'start')]
-        : [])
+      el('rect', { ...rect(f.u0, f.u1, f.bottom, f.top), fill: look.colors.dimension, 'fill-opacity': BAND_TINT, stroke: look.colors.labelSoft, 'stroke-width': stroke('elevationOpening'), 'stroke-dasharray': `${n(4 * mpp)} ${n(3 * mpp)}` })
     ], `band:${i}`)
   )))
 
@@ -139,6 +139,13 @@ export function interiorElevationPicture(plan: FloorPlan, room: string, wall: st
       ...(label ? [words({ x: (item.u0 + item.u1) / 2, y: (item.bottom + item.top) / 2 }, item.words, mpp, look, 'interior-item-name')] : [])
     ])
   })))
+
+  // Each band's name over everything in front of it, on paper, at its right end, where it fits.
+  nodes.push(el('g', { 'data-part': 'interior-band-names' }, banded.flatMap((f) =>
+    (f.top - f.bottom) / mpp >= TEXT_PX.dimension + 2 && estimateTextWidth(f.finish, TEXT_PX.dimension) + 8 <= (f.u1 - f.u0) / mpp
+      ? [words({ x: f.u1 - (estimateTextWidth(f.finish, TEXT_PX.dimension) + 6) * mpp, y: (f.bottom + f.top) / 2 }, f.finish, mpp, look, 'interior-band-name', 'start', true)]
+      : []
+  )))
 
   // The face's outline, as cut: the floor, the ceiling and the corners.
   nodes.push(el('rect', { 'data-part': 'interior-outline', ...rect(0, e.width, 0, e.height), fill: 'none', stroke: look.wallOutline ?? look.ink, 'stroke-width': stroke('elevationOutline'), 'stroke-linejoin': 'miter' }))
