@@ -81,7 +81,7 @@ interface Seat {
 
 type Lost = 'door' | 'column' | 'item' | 'shape'
 
-const EPS = 1e-9
+const EPS = tolerance('noLength')
 const n2 = (value: number): string => value.toFixed(2)
 const fixed = (value: number, places = 6): number => Math.round(value * 10 ** places) / 10 ** places + 0
 const deg = (radians: number): number => {

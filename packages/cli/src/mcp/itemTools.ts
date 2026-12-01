@@ -352,7 +352,7 @@ export const laySeatsTool: GridTool = {
       blocks: NUMBER,
       removed: NUMBER,
       leftOut: objectSchema({ door: NUMBER, column: NUMBER, item: NUMBER }),
-      counts: objectSchema({ room: objectSchema({ id: STRING, seats: NUMBER }), floor: objectSchema({ id: STRING, seats: NUMBER }), plan: NUMBER }),
+      counts: objectSchema({ room: objectSchema({ id: STRING, seats: NUMBER }), floor: objectSchema({ id: STRING, seats: NUMBER }), plan: { type: 'number', description: 'The seats in the whole plan. A count.' } }),
     },
   },
   run(args, context) {

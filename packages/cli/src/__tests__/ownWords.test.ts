@@ -213,7 +213,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-74: one more, a door's across.
   // LVL-33: seven more, a module type's thicknesses, joint, areas each and its modules.
   // ARE-91: one more, the site's datums.
-  'packages/cli/src/mcp/outputFields.ts': [459, 'tools'],
+  // CNT-65: one more, the seats and their blocks.
+  'packages/cli/src/mcp/outputFields.ts': [460, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -362,7 +363,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-55: one more, the elevation argument's help.
   // CNT-61: eleven more, grid_furnish_rooms.
   // CNT-65: twenty-four more, grid_lay_seats.
-  'packages/cli/src/mcp/itemTools.ts': [97, 'tools'],
+  'packages/cli/src/mcp/itemTools.ts': [98, 'tools'],
   // ARE-68: the lettable_uses, lettable_tenures and people arguments and the brief's people schema.
   'packages/cli/src/mcp/lettableArgs.ts': [7, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
