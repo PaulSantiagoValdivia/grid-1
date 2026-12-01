@@ -37,6 +37,8 @@ import type { RiserLine, StairLayout } from './stairs'
 import { planStairs } from './stairs'
 import type { StairSymbol } from './stairSymbol'
 import { arrowHead, stairSymbol } from './stairSymbol'
+import type { StairMarks } from './stairMarks'
+import { stairMarks } from './stairMarks'
 import type { LiftSymbol } from './liftSymbol'
 import { liftSymbol } from './liftSymbol'
 import { floorOf, planFloors, wholePlan } from './floors'
@@ -305,6 +307,8 @@ export interface PlanStair {
    * the drawing draws for the stair is here.
    */
   readonly symbol: StairSymbol
+  /** VEW-98: UP or DN with the risers, and upstairs the slab opening's edge and its guard. */
+  readonly marks: StairMarks
 }
 
 /** A laid-out stair as the floor `floor` draws it; on a plan that is no slice, as its lower floor does. */
@@ -320,7 +324,8 @@ export function planStair(stair: StairLayout, floor: string | null): PlanStair {
     risers: stair.risers,
     riserHeight: stair.riserHeight,
     going: stair.going,
-    symbol: stairSymbol(stair, end)
+    symbol: stairSymbol(stair, end),
+    marks: stairMarks(stair, end)
   }
 }
 

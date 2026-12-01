@@ -65,6 +65,7 @@ import { crossesAny, withoutBlockedSizeLines } from './sizeLines'
 import { drawingText } from './words'
 import { num } from '@ongrid/floorplan/messages'
 import { bayLabels } from './bayLabels'
+import { stairMarkNodes } from './stairMarks'
 import { siteNodes, sitePaints } from './site'
 import { isSiteScale, withoutSiteClutter } from './siteScale'
 import type { RoomUse } from '@ongrid/floorplan/types/floorplan'
@@ -1394,6 +1395,7 @@ function planSceneIn(input: SceneInput): SvgNode[] {
     }
     if (stair.symbol.cut !== null) children.push(el('path', { d: virtualPath(stair.symbol.cut), 'data-part': 'stair-break', ...paint.stair }))
     if (stair.symbol.arrow !== null) children.push(el('path', { d: pathOf(stair.symbol.arrow), 'data-part': 'stair-arrow', ...paint.stairArrow }))
+    children.push(...stairMarkNodes(stair, mpp, { guard: paint.edge, text: paint.rampSlope }))
     out.push(
       el(
         'g',
