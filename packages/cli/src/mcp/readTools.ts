@@ -3967,7 +3967,6 @@ const checkTool: GridTool = {
     + 'The answer is short and about this plan: the notes, the figures they used, what each check looked at, and the notes the person set aside as seen (grid_mark_seen), each still listed under Seen; full=true adds the checks run, every figure and what these checks never look at. '
     + 'With a firm\'s standards file beside the plan (firm-standards.json), the firm\'s own figures are set against the plan too, and their notes (firm/…) come under their own heading, apart from the code figures. '
     + 'With a brief beside the plan (plan.brief.json), the person\'s own figures the drawing misses are listed after the notes, measured as grid_write_brief measures them, theirs and not a code\'s, then what the brief still leaves open and the lines assumed, for the person to confirm. '
-    + 'Do not use to measure (grid_measure) or for areas (grid_areas).',
     + 'Lengths the plan keeps as taped on site (taped lines in rooms text, grid_record_taped) follow, each taped against drawn and whether it agrees. Do not use to measure (grid_measure) or for areas (grid_areas).',
   args: {
     plan: PLAN_ARG,
