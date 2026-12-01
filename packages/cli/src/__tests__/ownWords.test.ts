@@ -377,8 +377,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-89: one more, the line before a section's dimension chains.
   'packages/cli/src/mcp/sectionAnswer.ts': [7, 'tools'],
   // ARE-98: the table of routes' arguments on grid_measure.
-  // VEW-113: grid_view kind=elevation's answer and refusals.
   'packages/cli/src/mcp/routeTableAnswer.ts': [8, 'tools'],
+  // VEW-113: grid_view kind=elevation's answer and refusals.
   'packages/cli/src/mcp/interiorAnswer.ts': [11, 'tools'],
   'packages/cli/src/mcp/seenTool.ts': [16, 'tools'],
   // CMD-38: two more, the rooms grammar resource's title and description.
