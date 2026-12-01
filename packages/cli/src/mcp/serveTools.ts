@@ -43,6 +43,7 @@ import { tidyTool } from './tidyTool'
 import { setFactsTool } from './factsTool'
 import { recordTapedTool } from './tapedTool'
 import { setFinishesTool } from './finishesTool'
+import { markZoneTool } from './zoneTool'
 import { setTool } from './setTool'
 import { SITE_TOOLS } from './siteTools'
 import { setDatumsTool } from './datumsTool'
@@ -113,6 +114,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   recordTapedTool,
   // CNT-51: the finishes of many rooms, per wall face and in height bands.
   setFinishesTool,
+  // CMD-75: zones marked inside one open room, by an outline or a strip along a side, no wall drawn.
+  markZoneTool,
   // LVL-21: a stair between two floors, added, changed or removed: the last of the building's changes.
   ...STAIR_TOOLS,
   // LVL-23: which floors are each building's, and the ground each stands on.

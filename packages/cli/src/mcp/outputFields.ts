@@ -122,6 +122,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   counts: 'Counts, keyed by what is counted.',
   country: 'The country whose rules were read, as a two-letter code.',
   coverage: LIST('what the data covers'),
+  covers: `Covers, the places laid at tables. ${COUNT}`,
   csv: 'The table as CSV text.',
   currency: 'The currency of the amounts, as a three-letter code.',
   curves: LIST('curved walls or sides, each with its radius in metres and sweep in degrees'),
@@ -133,6 +134,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   demolished: 'The parts to be demolished, as data.',
   depth: `How far it goes back. ${M}`,
   description: 'Its description, in words.',
+  desks: `Desks. ${COUNT}`,
   difference: `The difference between the two figures. ${COUNT}`,
   direction: `A direction as a vector (x, y, z), without unit, or in degrees.`,
   distance: `How far the camera is from what it looks at. ${M}`,
@@ -580,6 +582,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   wrongUnit: LIST('values that look to be in the wrong unit'),
   x: `The x coordinate. ${M}, or picture pixels where its tool says.`,
   y: `The y coordinate. ${M}, or picture pixels where its tool says.`,
+  zone: 'The zone marked, drawn anew or taken out: its id, room, name, use, area, share of the room and what stands in it.',
   zoneOf: 'The zone it belongs to.',
   zones: LIST('zones'),
 }

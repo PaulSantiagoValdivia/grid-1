@@ -86,6 +86,7 @@ the same facts as data; a view also returns its picture. A length argument is me
 | `grid_set_facts` | Sets facts of the person's own (`set`), takes them out (`unset`) or gives one room its number (`number`, `none` to leave it to Grid's count), on parts named by id (`parts`) or picked as `grid_find` picks them (`kind`, `floor`, `room`, `where`), and says what changed on which parts and what was so already ([below](#asking-across-the-parts-fields-find-and-count)) |
 | `grid_record_taped` | Records lengths taped on site in the plan's `taped`, by room and `side` or between two corners (`from`, `to`), with `length`, or many as rooms text lines (`lines`: `taped kitchen north 4.215`, `taped kitchen sw to ne 5.12 id d1`), and takes them off by id or place (`remove`, `#2`) or all (`replace`); answers with each recorded and the table of each taped against drawn ([plan-file.md](plan-file.md#lengths-taped-on-site)) |
 | `grid_set_finishes` | Sets the finishes of many rooms in one call (CNT-51): rooms by id or `all` (every room that is not a zone, a void or outdoor space), or by `uses`, on one `floor`, less `except` (ids or uses; `wet` for bathrooms, toilets and utility rooms); each surface a finish by the person's own name or `unset`, `skirting_finish none` for no skirting (measured as none); `faces`, one wall's face finished apart, by wall id; `band`, one band of finish `height` metres high, all round, on one `wall` or `behind` an item (a kitchen run, from its top unless `from` says), replacing the room's band in the same place; `clear_bands`. Answers with what changed and each band's area as measured ([areas](areas.md#finishes-and-wall-types)) |
+| `grid_mark_zone` | Marks a zone inside one open room (CMD-75), no wall drawn: `room`, `name`, `use` and an `outline` (its corners, `"x,y"`) or a strip along `side` by `depth` or `share` of the room's floor; `zone` draws an existing zone anew, `remove` takes it out; answers its area, its share of the room and what stands in it ([below](#zones-inside-one-open-room)) |
 | `grid_add_stair` | Adds a stair between two floors (`from`, `to`: floors, or rooms that stand for their floors; `width`), laid in a room by the same words as a rooms text `stair` line (`room`, `shape` straight, L or U, `runs`, `then`, `along`) or along its own walking line (`run`), `kind` `ladder` or `escalator` for one of those (LVL-35), or curved or spiral round `centre` by `sweep` (degrees, counter-clockwise positive), its foot as `run`'s one point (its head where the sweep takes it) or its foot and head (LVL-35); answers with the risers, their height, the going, the pitch and the rooms at its ends, and refuses a stair that does not fit its room, naming the room's size ([plan-file.md](plan-file.md#stairs-that-join-two-floors)) |
 | `grid_change_stair` | Changes a stair by id: its floors, width, room, shape, way, risers (0 leaves them to Grid), name, kind or walking line, laying a stair laid in a room out again with the new words; `centre` or `sweep` make it curved or turn it again from its foot, a `run` of one point moves its foot, and a curved stair stays curved unless given a room or a walking line of two points or more (LVL-35); or `remove` takes it out |
 | `grid_set_building` | Adds a building of the plan by `id` with its `floors`, or changes its `name`, `pad` (the level of its own ground, from the plan's datum) or `floors`, or `remove` takes it out (its floors stay, in no building); a floor is in one building at most. Each building stacks its floors from its pad and has its own ground floor, way out, height, storeys, distances to the plot's edges and IFC building. Answers with its ground floor and its height, from what it is measured |
@@ -223,6 +224,28 @@ pieces (CNT-18), each with its `kind`, `id` and `floor`; empty for a plan with n
 
 `grid draw --ids` draws the same check view for a person: each room's id in brackets after its
 name, and each door's and window's id beside it, upright.
+
+### Zones inside one open room
+
+`grid_mark_zone` (CMD-75) marks the parts of one large open room, a lounge's bar, dining and
+window seats or an open office's quiet zone, without drawing a wall: one call a zone, with its
+`name` and `use`.
+
+- Where it is: an `outline`, its corners in order in plan metres, anywhere inside the room; or a
+  strip along one `side` of the room, `depth` metres from that side's inside face or the `share`
+  of the room's floor it takes (0.25 a quarter, worked out as a depth).
+- It is a zone as a merge with `zones` writes one (CNT-8): a room that names its room in
+  `partOf`, listing the room's walls where it runs along them and dividing lines of its own
+  (`<zone>-line`, no thickness) elsewhere. The room keeps its area and is counted as before; the
+  zone is in no total. `grid_areas` lists it under its room, `grid_measure what=seats` and
+  `grid_count by="item zone"` count what stands in it, the drawing fills it by its use and the
+  sheet draws it with its name and area.
+- The answer gives its area, its share of the room, its lines and the items, seats, desks and
+  covers in it (`zone`). `zone` names an existing zone of the room to draw it anew (its old lines
+  go); `remove` takes it out with the lines only it lists.
+- Refused, writing nothing: an outline that crosses itself or leaves the room, a zone that would
+  share floor with another zone of the room, a zone of a zone, a strip that would take the whole
+  room or falls in two parts, and a zone along a curved wall.
 
 ### A floor by its name or its level
 
