@@ -694,6 +694,11 @@ export const en = {
   // ARE-78: a route between rooms on different floors: the other stairs off its floor, and a way by a lift.
   'route.otherWays': 'Other ways between the floors: {ways}.',
   'route.byLift': 'No stair joins these floors on the way, so it goes by the lift: the ride is not in the walked length, and a lift is never a way out.',
+  // CMD-102: a route for a body of a width meets a stair, or a refuge mark ends it.
+  'route.meets.stairEnd': 'The way ends in {room}, a stair: a body or trolley {width} wide is followed on its floor only, so it does not go up or down the stair, and the stair\'s width is not measured here. Mark a refuge (grid_place_item kind=refuge) on its landing or in the room if the way is meant to end there.',
+  'route.meets.stairThrough': 'The way runs through {room}, a stair: a body or trolley {width} wide is followed on its floor only, so it does not go on by the stair, and the stair\'s width is not measured here. Mark a refuge (grid_place_item kind=refuge) on its landing or in the room if the way is meant to end there.',
+  'route.meets.refuge': 'The way meets a refuge ({refuges}) in {room}: the route ends there, and the body is not followed on past it.',
+  'route.meets.refuge.stair': 'The way meets a refuge ({refuges}) in {room}, a stair: the route ends there, and the body is not followed up or down the stair.',
   // ARE-81: a route from a room's or a floor's farthest point.
   'route.farthest.room': 'The farthest point of {room} from {to}, by its nearest way, is at {x}, {y}: {length} walked.',
   'route.farthest.floor': 'The farthest point of each room on {floor} from {to}, by its nearest way, the longest walk first: {rooms}. The route below is from the farthest of them.',

@@ -44,6 +44,7 @@ import { say } from '@ongrid/floorplan/messages'
 import { planFixtures, type FixtureRow } from './fixtures'
 import { COMMON_PARTS, OUTSIDE, routeBetween, wayGraph } from './measure'
 import { roomCalled, roomCalledById, type Survey, type SurveyRoom } from './survey'
+import { meetsOnWay, type Meeting } from './stairRoute'
 import { WALKED_RULE, walkedLength } from './walked'
 
 const q = (text: string): string => JSON.stringify(text)
@@ -411,6 +412,8 @@ export interface WideRoute {
   /** The way with the fewest rooms, measured, and what on it is narrower than `width`. */
   readonly shortest: Way | null
   readonly narrower: readonly { readonly kind: 'room' | 'doorway'; readonly id: string; readonly width: number | null }[]
+  /** CMD-102: the stair the way ends in or runs through, or the refuge it ends at; null when it meets neither. */
+  readonly meets: Meeting | null
 }
 
 /**
@@ -475,7 +478,7 @@ export function wideRoute(survey: Survey, from: string, to: string, width: numbe
     ...shortest.rooms.filter((r) => !wide(r.width)).map((r) => ({ kind: 'room' as const, id: r.room, width: r.width })),
     ...shortest.steps.filter((s) => s.type !== 'open side' && !wide(s.clear)).map((s) => ({ kind: 'doorway' as const, id: s.via, width: s.clear })),
   ]
-  if (narrower.length === 0) return { from, to, width, through: true, way: shortest, shortest, narrower }
+  if (narrower.length === 0) return { from, to, width, through: true, way: shortest, shortest, narrower, meets: meetsOnWay(survey, floor, shortest.rooms.map((r) => r.room)) }
   // ARE-70: a way out onto the common parts ends there, as the route it widens does.
   const ends = new Map<string, Array<{ room: string; via: string }>>()
   if (base.onto === COMMON_PARTS) for (const w of common) ends.set(w.room, [...(ends.get(w.room) ?? []), { room: OUTSIDE, via: w.via }])
@@ -506,7 +509,7 @@ export function wideRoute(survey: Survey, from: string, to: string, width: numbe
       queue.push({ room: step.room, via: step.via, back: state })
     }
   }
-  if (end === null) return { from, to, width, through: false, way: null, shortest, narrower }
+  if (end === null) return { from, to, width, through: false, way: null, shortest, narrower, meets: meetsOnWay(survey, floor, shortest.rooms.map((r) => r.room)) }
   const rooms: string[] = []
   const vias: string[] = [end.via]
   for (let s: State | null = end.state; s !== null; s = s.back) {
@@ -515,7 +518,8 @@ export function wideRoute(survey: Survey, from: string, to: string, width: numbe
   }
   const into = [...rooms.slice(1), goal === OUTSIDE ? (base.onto ?? 'outside') : goal]
   if (goal !== OUTSIDE) rooms.push(goal)
-  return { from, to, width, through: true, way: measure(rooms, vias, into), shortest, narrower }
+  const other = measure(rooms, vias, into)
+  return { from, to, width, through: true, way: other, shortest, narrower, meets: meetsOnWay(survey, floor, other.rooms.map((r) => r.room)) }
 }
 
 /** The lines of a wide route's answer. */
@@ -543,6 +547,17 @@ export function wideRouteLines(survey: Survey, route: WideRoute, figure: Figure,
       .join('; ')
     lines.push(`${head}: on the way with the fewest rooms, ${stepsText(shortest)}, it does not get through: ${narrow}.`)
     lines.push(route.way === null ? `No way through the plan's doors and openings is ${L(route.width)} wide all along.` : `It gets through another way: ${stepsText(route.way)}.`)
+  }
+  // CMD-102: a stair the way meets, or the refuge that ends it.
+  const meets = route.meets
+  if (meets !== null) {
+    const room = name(meets.room)
+    const refuges = meets.refuges.map(q).join(', ')
+    lines.push(
+      meets.kind === 'refuge'
+        ? say('en', meets.onStair ? 'route.meets.refuge.stair' : 'route.meets.refuge', { room, refuges })
+        : say('en', meets.kind === 'stair-end' ? 'route.meets.stairEnd' : 'route.meets.stairThrough', { room, width: L(route.width) }),
+    )
   }
   lines.push(`Each room on the way, clear of its fixtures: ${roomsText(route.way ?? shortest)}.`)
   const walked = (route.way ?? shortest).length
