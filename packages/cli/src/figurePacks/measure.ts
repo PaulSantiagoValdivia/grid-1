@@ -70,10 +70,10 @@ function exitDoorsOf(survey: Survey): string[] {
   return [...out]
 }
 
-/** The rooms a figure about rooms is for: its uses, else every room (for a corridor width, the corridors). Zones are part of a room. */
+/** The rooms a figure about rooms is for: its uses, else every room (for a corridor width, the corridors). Zones are part of a room; an outdoor space and a void are no room inside. */
 function roomsFor(survey: Survey, figure: PackFigure): SurveyRoom[] {
   const uses: readonly string[] | null = figure.uses.length > 0 ? figure.uses : figure.measure === 'corridor_width' ? ['corridor'] : null
-  return survey.rooms.filter((room) => room.polygon.length >= 3 && room.facts.zoneOf === undefined && room.facts.apart === undefined && (uses === null || (room.facts.use !== undefined && uses.includes(room.facts.use))))
+  return survey.rooms.filter((room) => room.polygon.length >= 3 && room.facts.zoneOf === undefined && room.facts.outdoor === undefined && room.facts.void === undefined && (uses === null || (room.facts.use !== undefined && uses.includes(room.facts.use))))
 }
 
 function setFigure(survey: Survey, figure: PackFigure): Pick<FigureSet, 'parts' | 'unmeasured'> {
