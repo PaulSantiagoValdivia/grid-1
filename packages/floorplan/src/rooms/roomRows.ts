@@ -120,7 +120,7 @@ export function roomRowOfWords(t: readonly string[], at: number, max: number): R
   }
   for (let i = 0; i < words.length; ) {
     const w = words[i]!
-    const found = size === null ? sizeAt(words, i) : null
+    const found: { w: string; d: string; n: number } | null = size === null ? sizeAt(words, i) : null
     if (found !== null) {
       size = found
       i += found.n
