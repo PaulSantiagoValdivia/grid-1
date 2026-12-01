@@ -946,6 +946,23 @@ ends in left out: the answer's `farthest` lists each room's `point` and `length`
 `unreached` the rooms no walk is measured from, and the route given is the floor's farthest.
 `startPoint.at` is then `farthest point`.
 
+ARE-98: many routes in one call, a table. `from_rooms` (room ids) or `from_use` (every room of
+a use, on `floor` when given) are the starts, or one room (`room`, `from`); `to_rooms`, `to_use`
+or `to` (a room id or `outside`) the targets. Every start is walked to every target, or with
+`nearest` to its nearest one only; to `outside` it is always the nearest way out. Each row is the
+route a single call gives for its two rooms, walked from the middle of the first room: `from`,
+`to`, `length`, `narrowest` (`via`, `width`), `via` (each door, opening, stair or lift, with its
+`type`), `floors` and `points`, the walk's points on the drawing in order (the single route's
+answer carries `points` too). Rows run longest first; `unreached` lists the starts no way reaches
+a target from. `at_most` is the person's own longest walk: each row's `withinYours` says whether
+it is within it, and the text says "your figure"; it checks no rule. `format=csv` gives the table
+as CSV (`from id, from, to id, to, length, narrowest, narrowest width, via, floors, your figure`).
+`picture` returns the floor (`floor`, else the first start's) drawn with each route as an arrow
+from its start and its length at its middle, drawn as the plan's own routes are, on a copy of the
+plan that is never written; a route that leaves that floor is listed and not drawn. `width` is set
+against each route's narrowest door or opening only. One table walks at most `routeTableMost`
+routes. `x`, `y`, `start` and `end` are for one route and are refused beside a table.
+
 With `to=outside` the way out is the way-out check's (ARE-18): it goes up or down the stairs the
 check reads (a stair the plan states, or stair rooms one over the other; never a lift) and out
 only through a door on a floor that does not stand above the ground, so a balcony door upstairs
