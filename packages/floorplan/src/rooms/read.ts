@@ -37,6 +37,7 @@ import { buildingLines } from './buildings'
 import { itemAndRowLines } from './rows'
 import { parkingLines } from './parking'
 import { noteLines } from './notes'
+import { tapedLines } from './taped'
 import { roofHasLines, roofLines } from './roofs'
 import { columnLines } from './columns'
 import { gridLines } from './grids'
@@ -656,7 +657,41 @@ function draftFloor(plan: FloorPlan, floor: string, rule: Rule, local: Map<strin
     if (line === null) draft.why.set(o.id, english(said('describe.rooms.rawOpening.unplaced')))
   }
   for (const wall of plan.walls.filter((w) => floorOf(w) === floor && (index.roomsByWall.get(w.id)?.length ?? 0) === 0)) draft.raw.push(rawLine('wall', wall))
+  // WRT-97: a wall placed by its face says it on its wall line, after every other word is said.
+  for (const wall of plan.walls.filter((w) => floorOf(w) === floor && w.placedBy !== undefined)) faceSay(draft, wall, index.roomsByWall.get(wall.id) ?? [], polys, onFloor, local)
   return draft
+}
+
+/**
+ * WRT-97: `face` on the wall line of a wall placed by its face: `wall <room> <side> face` for the
+ * outside wall of the room on that face, else `face <room>` on the line between that room and the
+ * one across, the line already said for the two when there is one. The floor goes raw when the
+ * words do not give the wall back (another wall on the same line placed by no face).
+ */
+function faceSay(draft: FloorDraft, wall: Wall, rooms: readonly Room[], polys: Map<string, P[]>, onFloor: readonly Room[], local: Map<string, string>): void {
+  const dir = unit(sub(wall.end, wall.start))
+  const left = wall.placedBy === 'left'
+  const middle = (poly: readonly P[]): P => [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length]
+  const onFace = rooms.filter((r) => {
+    const poly = polys.get(r.id)
+    return poly !== undefined && cross(dir, sub(middle(poly), wall.start)) > 0 === left
+  })
+  const name = (id: string): string => local.get(id) ?? id
+  for (const room of onFace) {
+    const poly = polys.get(room.id)!
+    const side = outsideSide(poly, wall, onFloor.filter((r) => r !== room).map((r) => polys.get(r.id)).filter((x): x is P[] => x !== undefined))
+    if (side !== null) {
+      addWallSay(draft, `wall ${name(room.id)} ${side}`, ['face'])
+      return
+    }
+    for (const [a, b] of facingAcross(wall, rooms, polys)) {
+      if (a !== room.id && b !== room.id) continue
+      const other = a === room.id ? b : a
+      const said = [...draft.walls.keys()].filter((h) => h === `wall between ${name(room.id)} and ${name(other)}` || h === `wall between ${name(other)} and ${name(room.id)}` || h.startsWith(`wall between ${name(room.id)} and ${name(other)} `) || h.startsWith(`wall between ${name(other)} and ${name(room.id)} `))
+      for (const handle of said.length > 0 ? said : [`wall between ${name(room.id)} and ${name(other)}`]) addWallSay(draft, handle, ['face', name(room.id)])
+      return
+    }
+  }
 }
 
 /** WRT-81: the states a part in each phase stands in. */
@@ -878,6 +913,9 @@ function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: r
   // SHT-22: writing on the drawing and the sketch, last, on the floor of the last block unless they say another.
   const notes = noteLines(plan, floors.at(-1)?.id)
   if (notes.length > 0) lines.push('', ...notes)
+  // WRT-97: the lengths taped on site, last, each naming its room, written above it.
+  const taped = tapedLines(plan)
+  if (taped.length > 0) lines.push('', ...taped)
   return `${lines.join('\n')}\n`
 }
 
@@ -1156,7 +1194,8 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
 
 /** The plan's own lists a tool adds parts to that a kept text may have no line for: their lines are added at its end. */
 const ADDED_LISTS = ['grids', 'columns', 'stairs', 'buildings', 'items', 'bays', 'ramps', 'annotations', 'sketch'] as const
-type AddedList = (typeof ADDED_LISTS)[number]
+/** WRT-97: and the taped lengths, which have no id to pair them by, so they are added whole. */
+type AddedList = (typeof ADDED_LISTS)[number] | 'taped'
 const isAdded = (key: string): key is AddedList => (ADDED_LISTS as readonly string[]).includes(key)
 
 /**
@@ -1211,6 +1250,14 @@ function heldBy(plan: FloorPlan, written: FloorPlan | null): Held | null {
     const y = b[key]
     if (x === undefined && y === undefined) continue
     const listed = Array.isArray(x) ? x : []
+    // WRT-97: a text that writes no taped length has the plan's added after it; one that writes
+    // some writes them as the plan keeps them.
+    if (key === 'taped') {
+      if (y === undefined) {
+        if (listed.length > 0) missing.set('taped', new Set(listed.map((_, k) => String(k))))
+      } else if (canonical(x) !== canonical(y)) holds = false
+      continue
+    }
     if (y === undefined) {
       // A floor list the text does not write would be taken off, and the worked-out reading writes
       // the site, north and the kind of building; any other part stays as the file has it.
@@ -1327,6 +1374,7 @@ function addedLines(plan: FloorPlan, missing: ReadonlyMap<AddedList, ReadonlySet
     ...(has('items') ? itemAndRowLines(extra) : []),
     ...(has('bays', 'ramps') ? parkingLines(extra) : []),
     ...(has('annotations', 'sketch') ? noteLines(extra, last) : []),
+    ...(has('taped') ? tapedLines(plan) : []),
   ]
 }
 

@@ -425,6 +425,22 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
     ],
   },
   {
+    topic: 'survey',
+    says: 'taped <room> <side> <length> keeps a length taped on site along a room\'s side, its whole inside face corner to corner; taped <room> <corner> to <corner> <length> one between two corners, a diagonal or any corner to any corner. A side is north, south, east or west (ne and the like for an angled side), <side>.<k> when more than one of the room\'s sides faces that way, counted from the west, then the south; a corner is ne, nw, se or sw, or the two sides that meet there with a slash (north.2/east). within <m> is how far the drawing may be from it and agree, id <id> its own name. A taped length is a check, never geometry: nothing is drawn or placed from it, and every write, every change and grid_check give each one taped against drawn. raw taped {...} takes Grid\'s own JSON for one, its walls by id. face [<room>] on a wall line places that wall by its face toward the room (on wall <room> <side> the room\'s own; on wall between, the room named first unless one is named): that face stays where the tape put it, so a thickness written or changed later grows away from the room. grid_record_taped records taped lengths in a plan already written; grid_describe as=rooms writes both back.',
+    example: [
+      'walls outside 0.3 inside 0.1 height 2.7',
+      'room kitchen "Kitchen" kitchen 4.2 x 3.6 at 0,0',
+      'room hall "Hall" corridor 1.2 x 3.6 east of kitchen',
+      'door d1 between kitchen and hall, centred, 0.9 wide',
+      'door front in hall south, centred, 0.9 wide',
+      'wall kitchen north face',
+      'wall between kitchen and hall face kitchen',
+      'taped kitchen north 4.2',
+      'taped kitchen sw to ne 5.53 within 0.01 id d1',
+      'taped hall east 3.6',
+    ],
+  },
+  {
     topic: 'other lines',
     says: 'One statement a line, # starts a comment. A plain number is metres; a length may carry its unit in one word (360cm, 12ft6in). plan "<name>"; building <kind>; display <m|cm|mm|ft-in> [...]; walls outside <t> inside <t> [kind] height <h> (before the rooms of its floor); walltype <t> <kind> [height <h>]; sizes inside|centre|outside; doors height <h>; windows sill <s> height <h>; wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>]; wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]; rename <room> <new id> "<name>" [use]; remove <id>; copy <floor> [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>]; repeat floors <n> from <floor> [...] [rise <m>].',
     example: [

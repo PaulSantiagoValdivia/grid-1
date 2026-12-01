@@ -407,6 +407,8 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   readAs: 'How it was read.',
   reason: 'Why, in words.',
   record: 'The result record, as the result contract writes it.',
+  // WRT-97: grid_record_taped's entries recorded.
+  recorded: LIST('lengths taped on site recorded, each as the plan keeps it, with its place in the list'),
   referenceImage: 'The picture the plan is traced from, as data.',
   refused: LIST('what was refused, with why'),
   reminder: 'A reminder, in words.',
@@ -502,6 +504,8 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   tilt: `How far the camera looks down from the horizon. ${DEG}`,
   title: 'A title, in words.',
   to: `The place or value it goes to: text, a point (x, y in metres), or a figure in the unit its tool names.`,
+  // WRT-97: how far a taped length may be from the drawing.
+  tolerance: `How far the drawing may be from a length taped and agree. ${M}`,
   toLookAt: `What needs looking at: a count, or the finding counts before and after.`,
   toPartyWalls: 'The figures measured to the middle of the party walls, in square metres.',
   toWrite: `How many words are still to write. ${COUNT}`,

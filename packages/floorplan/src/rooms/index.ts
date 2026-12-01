@@ -20,6 +20,7 @@ export { respacedLines, respaceRoomRow, RESPACE_KEEPS, RowRefused, type RespaceD
 export { itemAndRowLines, layRow, rowItemId, itemRowLine, rowOfWords, ROW_LINE_WORDS, type RowWords } from './rows'
 export { BAY_AISLE, BAY_KINDS, BAY_ROWS, BAY_SIZES, BAYS_MOST, baysOfWords, baysSummary, bayOfWords, helixRun, layBay, layBays, layRamp, numberAfter, numbersSaid, parkingLines, ParkingLines, ParkingRefused, PARKING_WAYS, rampLine, rampOfWords, rampSummary, rampWordsOf, rowBays, rowLine, type BayKind, type BayRows, type BaysMade, type BaysWords, type BayWords, type ParkingWay, type RampMade, type RampWords, type RowSpec } from './parking'
 export { givenIds, isAnnotation, noteLines, NoteLines, noteOfLine, noteOfWords, notePart, notePlaceOf, notePlaceText, NoteRefused, notesSummary, noteWhat, NOTE_KINDS, NOTE_LINE_WORDS, placedLine, ROUTE_CATEGORY, routeHead, routeShaft, type NoteKind, type NotePlace, type NoteWords } from './notes'
+export { rawTapedOf, tapedEntry, tapedLines, TapedLines, tapedOfLine, tapedOfWords, tapedPlaceOf, TapedRefused, tapedWhat, TAPED_LINE_WORDS, type TapedPlace, type TapedWords } from './taped'
 export { groundLineOfWords, slopeLines, type GroundWords } from './ground'
 export { baseNamedIn, fitOutReading, ownParts, restOnBase, BASE_LINE_WORDS, type BasePlan } from './base'
 export { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, roofHasLines, RoofLines, roofLines, roofOfWords, rooflightOfWords, roofPartLine, roofPartOfWords, type RooflightWords } from './roofs'
