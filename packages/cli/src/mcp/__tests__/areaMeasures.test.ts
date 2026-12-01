@@ -138,6 +138,21 @@ describe('ARE-14 a balcony left out, or counted by the person\'s rule (CNT-7)', 
     expect(weighted.kinds.map((k) => [k.kind, k.share])).toEqual([['balcony', 0.5]])
   })
 
+  it('adds the share to the gross areas, taken of the outline, when the rule asks, and says so', async () => {
+    const plain = await ok({ plan: 'balcony.json' })
+    const rule = 'Half of each balcony, as the lender counts it'
+    const reply = await ok({ plan: 'balcony.json', outdoor_rules: { balcony: { share: 0.5, rule, into: 'gross', measured_to: 'outline' } } })
+    expect(reply.data!['net']).toBe(plain.data!['net'])
+    expect(reply.text).toContain(`Your rule counts 50% of each balcony, measured to its outline, and Grid has not checked it (${rule}):`)
+    expect(reply.text).toContain('The share of balcony is added to the gross areas, not to the net.')
+    expect(reply.text).toContain('Gross external with the outdoor space your rules count into it:')
+    expect(reply.text).not.toContain('Net with the outdoor space your rules count')
+    const weighted = (reply.data!['outdoor'] as { weighted: { kinds: { measured: number; area: number; into: string }[]; withGross: { external: number } } }).weighted
+    expect(weighted.kinds[0]!.into).toBe('gross')
+    expect(weighted.kinds[0]!.measured).toBeGreaterThan(weighted.kinds[0]!.area)
+    expect(weighted.withGross.external).toBeGreaterThan(0)
+  })
+
   it('says which kinds no stated rule counts, and that none is counted when its rule names a kind the plan has none of', async () => {
     const reply = await ok({ plan: 'house.json', outdoor_rules: { garden: { share: 0.1, rule: 'A tenth of a garden, as the person counts it' } } })
     expect(reply.text).toMatch(/Your rule counts 10% of each garden, and Grid has not checked it \(A tenth of a garden, as the person counts it\): \d+\.\d\d m²\./)
@@ -151,7 +166,9 @@ describe('ARE-14 a balcony left out, or counted by the person\'s rule (CNT-7)', 
       [{ roof: { share: 0.5, rule: 'x' } }, 'outdoor_rules names a kind of outdoor space Grid does not know'],
       [{ balcony: { share: 2, rule: 'Twice a balcony' } }, 'outdoor_rules.balcony.share takes a number from 0 to 1'],
       [{ balcony: { share: 0.5, rule: ' ' } }, 'outdoor_rules.balcony.rule takes the rule'],
-      [{ balcony: { share: 0.5, rule: 'Half', note: 'x' } }, 'outdoor_rules.balcony takes share and rule only'],
+      [{ balcony: { share: 0.5, rule: 'Half', into: 'roof' } }, 'outdoor_rules.balcony.into takes net, gross or both'],
+      [{ balcony: { share: 0.5, rule: 'Half', measured_to: 'edge' } }, 'outdoor_rules.balcony.measured_to takes floor or outline'],
+      [{ balcony: { share: 0.5, rule: 'Half', note: 'x' } }, 'outdoor_rules.balcony takes share, rule, into and measured_to only'],
     ] as const) {
       const reply = await b.call('grid_areas', { plan: 'balcony.json', outdoor_rules: rules })
       expect(reply.isError).toBe(true)

@@ -259,7 +259,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-31: six more, roofOver's description and its refusals.
   'packages/cli/src/mcp/setTool.ts': [27, 'tools'],
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
-  'packages/cli/src/mcp/outdoorRulesArg.ts': [12, 'tools'],
+  // ARE-96: four more, the into and measured_to fields' descriptions and refusals.
+  'packages/cli/src/mcp/outdoorRulesArg.ts': [16, 'tools'],
   'packages/cli/src/mcp/previewTools.ts': [42, 'tools'],
   // CMD-7: its instructions' paragraphs are in guide/paragraphs.ts now.
   'packages/cli/src/mcp/protocol.ts': [14, 'agent'],
