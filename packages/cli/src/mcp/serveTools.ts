@@ -48,6 +48,7 @@ import { setTool } from './setTool'
 import { SITE_TOOLS } from './siteTools'
 import { setDatumsTool } from './datumsTool'
 import { CONTEXT_TOOLS } from './contextTools'
+import { LOT_TOOLS, lotsTool } from './lotTools'
 import { setPlanTool } from './planTool'
 import { STAIR_TOOLS } from './stairTools'
 import { BUILDING_TOOLS } from './buildingTools'
@@ -80,6 +81,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   READ_TOOLS[0]!,
   diffTool,
   ...READ_TOOLS.slice(1),
+  // ARE-95: the lots of a community, their facts and the houses on them.
+  lotsTool,
   // CMD-13: the last of the reading tools, for the rarest request: telling Grid's makers.
   reportProblemTool,
   // VEW-4: the preview the person and the agent share, then the page's own call (visibility app).
@@ -140,6 +143,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...SITE_TOOLS,
   // ARE-91: the site's named datums, and floors and pads set against them, after the site's tools.
   setDatumsTool,
+  // ARE-95: the lots of a community, after the site's own tools.
+  ...LOT_TOOLS,
   // CNT-60: party walls and the neighbours round the plan, after the site's tools.
   ...CONTEXT_TOOLS,
   // CNT-50: the plan's name, the site's name and address, its language, units and north, and the floors' names.

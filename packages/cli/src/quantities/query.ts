@@ -28,11 +28,12 @@ import { planSeating, seatingOf, type Seating } from './seats'
 import { surveyPlan, type Survey } from './survey'
 import { doorStateOf, KEPT_FACTS, partGeometry, type Point, type Ring } from './geometry'
 import { sqFt } from './units'
+import { lotsFigures, readHouses, type LotFigures, type ReadHouse } from './lots'
 
 /** The parts that carry facts of the person's own (`grid_set_facts`). */
 export const FACT_PART_KINDS = ['wall', 'door', 'window', 'opening', 'room', 'floor'] as const
-/** CNT-45: and the plan's fixtures and furniture, which the query tools ask of too; CNT-52: and its points; CMD-53: and its columns; WRT-90: and the site's things. */
-export const PART_KINDS = [...FACT_PART_KINDS, 'fixture', 'furniture', 'point', 'column', 'site'] as const
+/** CNT-45: and the plan's fixtures and furniture, which the query tools ask of too; CNT-52: and its points; CMD-53: and its columns; WRT-90: and the site's things; ARE-95: and its lots. */
+export const PART_KINDS = [...FACT_PART_KINDS, 'fixture', 'furniture', 'point', 'column', 'site', 'lot'] as const
 export type PartKind = (typeof PART_KINDS)[number]
 const ITEMS: readonly PartKind[] = ['fixture', 'furniture', 'point']
 /** CNT-52: the kind of part an item is asked of as, by its group. */
@@ -88,7 +89,7 @@ const THROUGH_KINDS: readonly PartKind[] = ['door']
 /** The fields Grid states or works out, in the order `grid_fields` lists them. */
 export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'id', type: 'text', unit: null, kinds: ALL, from: 'grid', about: 'Its id in the plan.' },
-  { name: 'kind', type: 'text', unit: null, kinds: ALL, from: 'grid', about: 'wall, door, window, opening (doorless), room, floor, fixture (it takes floor: a toilet, a bath), furniture (it can be moved: a bed, a sofa), point (an extinguisher, an exit), column or site (one of the site\'s things: a fence, a lawn, a car park).' },
+  { name: 'kind', type: 'text', unit: null, kinds: ALL, from: 'grid', about: 'wall, door, window, opening (doorless), room, floor, fixture (it takes floor: a toilet, a bath), furniture (it can be moved: a bed, a sofa), point (an extinguisher, an exit), column, site (one of the site\'s things: a fence, a lawn, a car park) or lot (one of a community\'s lots).' },
   { name: 'floor', type: 'text', unit: null, kinds: ALL, from: 'grid', about: 'The id of the floor it is on; a floor\'s own id.' },
   { name: 'name', type: 'text', unit: null, kinds: ['room', 'floor'], from: 'grid', about: 'Its name in the plan.' },
   { name: 'number', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The room number the plan states, if any.' },
@@ -99,7 +100,7 @@ export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'flat type', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The type of the flat the room is in: its name, else its id.' },
   // CMD-76: the type Grid finds for a room that repeats (`repeats.ts`).
   { name: 'repeat type', type: 'text', unit: null, kinds: ['room'], from: 'grid', about: 'The type Grid finds for the room, as grid_schedule of=types gives it: the type of its flat or unit, else its own by use, size, openings and finishes; none for a zone, a void or outdoor space.' },
-  { name: 'area', type: 'number', unit: 'm²', kinds: ['room', 'floor', 'site'], from: 'grid', about: 'Net floor area, as grid_areas measures it; none for a room Grid could not draw; a site thing\'s ground, as grid_measure what=site gives it.' },
+  { name: 'area', type: 'number', unit: 'm²', kinds: ['room', 'floor', 'site', 'lot'], from: 'grid', about: 'Net floor area, as grid_areas measures it; none for a room Grid could not draw; a site thing\'s ground, as grid_measure what=site gives it; a lot\'s ground, as grid_lots gives it.' },
   { name: 'height', type: 'number', unit: 'm', kinds: ['wall', ...OPENINGS, 'room', 'floor', ...STANDING], from: 'grid', about: 'A wall\'s or opening\'s height; a room\'s as grid_measure gives it; a floor\'s stated clear height; an item\'s from the floor to its top; how high a column rises above its own floor.' },
   { name: 'width', type: 'number', unit: 'm', kinds: [...OPENINGS, ...STANDING], from: 'grid', about: 'The opening in the wall, as the plan states it; an item\'s width along its back; a column\'s side, or a round one\'s diameter.' },
   { name: 'sill', type: 'number', unit: 'm', kinds: OPENINGS, from: 'grid', about: 'Height of the opening\'s bottom above the floor.' },
@@ -120,10 +121,21 @@ export const GRID_FIELDS: readonly FieldInfo[] = [
   { name: 'band finishes', type: 'list', unit: null, kinds: ['room'], from: 'grid', about: 'The finishes of its bands and of the wall faces finished apart, each once.' },
   // CNT-45: the plan's fixtures and furniture.
   { name: 'item kind', type: 'text', unit: null, kinds: ITEMS, from: 'grid', about: 'What the item is: a fixture (toilet, basin, shower, bath, kitchen-run, or equipment such as rack or seat), furniture (bed, table, chair, sofa, storage, armchair, stool, desk, rug, plant) or a point (extinguisher, aed, call-point, first-aid, sensor, desk-point, spawn, camera, you-are-here, hose-reel, fire-door, exit, refuge, assembly-point).' },
-  { name: 'label', type: 'text', unit: null, kinds: [...STANDING, 'site'], from: 'grid', about: 'What the drawing calls the item, its own or its library entry\'s; a column\'s own; a site thing\'s, else its kind\'s word.' },
+  { name: 'label', type: 'text', unit: null, kinds: [...STANDING, 'site', 'lot'], from: 'grid', about: 'What the drawing calls the item, its own or its library entry\'s; a column\'s own; a site thing\'s, else its kind\'s word; a lot\'s name on the drawing.' },
   // WRT-90: the site's things.
   { name: 'site kind', type: 'text', unit: null, kinds: ['site'], from: 'grid', about: 'What the site thing is: fence, gate, path, paving, tree, pool, parking, lawn, road, hedge, light, other and the rest grid_change_site lists.' },
   { name: 'bays', type: 'number', unit: null, kinds: ['site'], from: 'grid', about: 'The bays a car park holds, as the plan states them.' },
+  // ARE-95: a community's lots, their words and the house on each, as grid_lots gives them.
+  { name: 'status', type: 'text', unit: null, kinds: ['lot'], from: 'grid', about: 'A lot\'s status in the person\'s words: available, reserved, sold.' },
+  { name: 'lot type', type: 'text', unit: null, kinds: ['lot'], from: 'grid', about: 'A lot\'s type in the person\'s words: standard, corner, premium.' },
+  { name: 'view', type: 'text', unit: null, kinds: ['lot'], from: 'grid', about: 'A lot\'s view in the person\'s words: lake, park, golf.' },
+  { name: 'house plan', type: 'text', unit: null, kinds: ['lot'], from: 'grid', about: 'The house plan placed on the lot, by its file; none for an empty lot.' },
+  { name: 'storeys', type: 'number', unit: null, kinds: ['lot'], from: 'grid', about: 'The storeys of the house on the lot: its floors at or above its ground floor.' },
+  { name: 'bedrooms', type: 'number', unit: null, kinds: ['lot'], from: 'grid', about: 'The rooms used as bedrooms in the house on the lot.' },
+  { name: 'house net', type: 'number', unit: 'm²', kinds: ['lot'], from: 'grid', about: 'The net floor area of the house on the lot, as grid_areas measures its plan.' },
+  { name: 'house gross internal', type: 'number', unit: 'm²', kinds: ['lot'], from: 'grid', about: 'The gross internal area of the house on the lot, as grid_areas measures its plan.' },
+  { name: 'house footprint', type: 'number', unit: 'm²', kinds: ['lot'], from: 'grid', about: 'The ground the house on the lot covers, its floors seen from above.' },
+  { name: 'lot coverage', type: 'number', unit: null, kinds: ['lot'], from: 'grid', about: 'The house\'s footprint over the lot\'s area, 0 to 1.' },
   { name: 'library', type: 'text', unit: null, kinds: ITEMS, from: 'grid', about: 'The library entry it was placed from, by name.' },
   { name: 'room', type: 'text', unit: null, kinds: STANDING, from: 'grid', about: 'The id of the room it stands in: the one that holds the middle of its footprint, on a column\'s own floor.' },
   // CMD-53: the room it stands in by its name and use, so a question by the kind of room needs no ids.
@@ -211,7 +223,7 @@ function openingKind(type: 'door' | 'window' | 'opening'): PartKind {
  * `columns`, the columns the drawing's checks keep (`soundColumns`), after the items; a column
  * carries no facts.
  */
-export function askPlan(survey: Survey, options: { readonly items?: boolean; readonly columns?: boolean; readonly site?: boolean; readonly stated?: FloorPlan } = {}): Asked {
+export function askPlan(survey: Survey, options: { readonly items?: boolean; readonly columns?: boolean; readonly site?: boolean; readonly stated?: FloorPlan; readonly houses?: ReadHouse } = {}): Asked {
   const plan = survey.plan
   const stated = options.stated ?? plan
   const phases = phaseReading(stated)
@@ -238,6 +250,14 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
   const siteThings = new Map((options.site === true ? plan.site?.things ?? [] : []).map((thing) => [thing.id, thing] as const))
   const groundFloor = (planFloors(stated).find((f) => f.level === 0) ?? planFloors(stated)[0])?.id ?? 'ground'
   for (const thing of byId([...siteThings.values()])) parts.push({ kind: 'site', id: thing.id, floor: groundFloor, facts: {} })
+  // ARE-95: the site's lots, with their facts, and the house on each read only when asked of.
+  const lots = new Map((options.site === true ? plan.site?.lots ?? [] : []).map((lot) => [lot.id, lot] as const))
+  for (const lot of byId([...lots.values()])) parts.push({ kind: 'lot', id: lot.id, floor: groundFloor, facts: lot.properties ?? {} })
+  let lotFigures: Map<string, LotFigures> | null = null
+  const lotOf = (id: string): LotFigures | undefined => {
+    lotFigures ??= new Map(lotsFigures(plan, options.houses === undefined ? new Map() : readHouses(plan, options.houses)).lots.map((lot) => [lot.id, lot] as const))
+    return lotFigures.get(id)
+  }
   let index: ReturnType<typeof indexPlan> | null = null
   const planIndex = (): ReturnType<typeof indexPlan> => (index ??= indexPlan(plan))
   let shapes: ReturnType<typeof roomShapes> | null = null
@@ -398,6 +418,25 @@ export function askPlan(survey: Survey, options: { readonly items?: boolean; rea
       if (name === 'length') return figure?.length ?? null
       if (name === 'area') return figure?.area ?? null
       if (name === 'bays') return thing.bays ?? null
+      return null
+    }
+    if (part.kind === 'lot') {
+      const lot = lots.get(part.id)!
+      if (name === 'label') return lot.label ?? null
+      if (name === 'status') return lot.status ?? null
+      if (name === 'lot type') return lot.type ?? null
+      if (name === 'view') return lot.view ?? null
+      if (name === 'house plan') return lot.house?.plan ?? null
+      const figures = lotOf(part.id)
+      if (name === 'area') return figures === undefined || figures.crosses ? null : figures.area
+      const house = figures?.house
+      if (house === undefined || house === null || 'why' in house) return null
+      if (name === 'storeys') return house.storeys
+      if (name === 'bedrooms') return house.bedrooms
+      if (name === 'house net') return house.net
+      if (name === 'house gross internal') return house.grossInternal
+      if (name === 'house footprint') return house.footprint
+      if (name === 'lot coverage') return house.coverage
       return null
     }
     if (name === 'room') return roomStoodIn(part)?.id ?? null

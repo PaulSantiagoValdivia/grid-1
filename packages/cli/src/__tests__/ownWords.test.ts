@@ -158,6 +158,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-91: fourteen more, a pond or lake added, moved, resized and removed, and its refusals.
   // LVL-30: five more, the breaklines' and pads' receipts and a level inside a pad not met.
   'packages/cli/src/edit/site.ts': [71, 'notYet'],
+  // ARE-95: the lots written, changed and taken out, and their refusals.
+  'packages/cli/src/edit/lots.ts': [8, 'notYet'],
   // VEW-67: the trace image's receipts and refusals.
   'packages/cli/src/edit/trace.ts': [21, 'notYet'],
   // CNT-46: the bays' and the ramp's receipts and refusals.
@@ -356,7 +358,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-30: five more, the breaklines and pads arguments, their refusals and the tool's words on them.
   // ARE-89: two more, a lane's direction and vehicle.
   // ARE-90: eight more, the garden's levels in grid_change_site.
+  // ARE-95: grid_lots and grid_set_lots, their arguments and refusals.
   'packages/cli/src/mcp/siteTools.ts': [86, 'tools'],
+  'packages/cli/src/mcp/lotTools.ts': [41, 'tools'],
   // CNT-60: grid_set_party_wall and grid_change_neighbour.
   'packages/cli/src/mcp/contextTools.ts': [29, 'tools'],
   // CNT-50: grid_set_plan, its description, arguments and refusals.
@@ -474,7 +478,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-87: three more, the opening kind, opening type and side fields.
   // CMD-74: nine more, the from room and into room fields, a field read through a door and its refusals.
   // CMD-76: one more, the repeat type field.
-  'packages/cli/src/quantities/query.ts': [73, 'tools'],
+  // ARE-95: twelve more, the lot fields and the lot in the kind and area fields.
+  'packages/cli/src/quantities/query.ts': [85, 'tools'],
   'packages/cli/src/quantities/rates.ts': [36, 'notYet'],
   // ARE-67: the seat count's rule and its answer.
   // CNT-71: one more, the count of seating sets.
@@ -643,7 +648,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-31: one more, a roof's over that names neither rooms nor an outline, or both.
   // ARE-91: one more, a second datum with one id.
   // LVL-37: three more, the typical floors' and unit types' refusals.
-  'packages/floorplan/src/types/floorplan.ts': [86, 'notYet'],
+  // ARE-95: one more, a lot's id another of the site's things holds.
+  'packages/floorplan/src/types/floorplan.ts': [87, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
