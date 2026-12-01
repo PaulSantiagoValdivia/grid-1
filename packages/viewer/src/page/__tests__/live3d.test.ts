@@ -44,6 +44,7 @@ beforeEach(() => {
   // jsdom's frames come from its timers.
   Object.assign(window, { requestAnimationFrame: (f: FrameRequestCallback) => setTimeout(() => f(Date.now()), 16) })
   fake = fakeWebgl()
+  Object.assign(window, { WebGLRenderingContext: function WebGLRenderingContext() {} })
   canvas = document.createElement('canvas')
   document.body.append(canvas)
   canvas.getContext = (() => fake.gl) as unknown as HTMLCanvasElement['getContext']

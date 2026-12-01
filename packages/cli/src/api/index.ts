@@ -36,6 +36,8 @@ import { partNamed, readInMemory, refused, type PlanFile, type PlanInput, type R
 
 export type { Changed, ChangeOptions, FloorPlan, GridResult, PlanAreas, PlanFile, PlanInput, Refused }
 export type { RefusalRecord } from '../refusal/record'
+// VEW-110: the plan as one page to embed, its drawings and its 3D model with the preview's picking.
+export { planViewer, type PlanViewerOptions } from './viewer'
 export type { AddOpeningRequest, AddRoomRequest, MergeRequest, MoveRequest, OpeningChangeRequest, SetRequest, SplitRequest }
 
 /** A plan read: Grid's reading of it, frozen, with what the drawing check found. */

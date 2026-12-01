@@ -78,12 +78,14 @@ export function live3dMain(win: Window & typeof globalThis, canvas: HTMLCanvasEl
   type V3 = [number, number, number]
 
   let gl: WebGLRenderingContext | null = null
+  const none: LiveView = { ok: false, load() {}, look() {}, cut() {}, mark() {}, walk: () => false, camera: () => null, pickAt: () => null, draw() {}, stop() {} }
+  // A browser with no WebGL at all is not asked for a context.
+  if (typeof (win as { WebGLRenderingContext?: unknown }).WebGLRenderingContext === 'undefined') return none
   try {
     gl = (canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: false }) ?? canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null
   } catch {
     gl = null
   }
-  const none: LiveView = { ok: false, load() {}, look() {}, cut() {}, mark() {}, walk: () => false, camera: () => null, pickAt: () => null, draw() {}, stop() {} }
   if (!gl) return none
   const g = gl
 
