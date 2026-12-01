@@ -224,6 +224,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   grossInternal: `Gross internal area. ${M2}`,
   ground: `The ground floor's figure. ${FIG}`,
   group: 'The name of the group.',
+  grouped: 'The areas by kind of building or zone, the shared core apart, and the rule it is shared by.',
   groups: LIST('groups'),
   guard: `The height of the guard or railing. ${M}`,
   guessed: LIST('the values Grid guessed, each with why'),

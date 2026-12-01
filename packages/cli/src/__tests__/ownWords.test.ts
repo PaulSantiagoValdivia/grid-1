@@ -238,7 +238,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-97: one more, the description of headroomHeights.
   // ARE-111: one more, the description of a room's frontage in the room schedule.
   // ARE-116: one more, the description of the area table.
-  'packages/cli/src/mcp/outputFields.ts': [477, 'tools'],
+  // ARE-120: one more, grid_areas's grouped.
+  'packages/cli/src/mcp/outputFields.ts': [478, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -949,6 +950,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // what walkableLift decides (geometry/tolerances.ts 2), within the ceiling (odd/tasks/ARE-117.md).
     // and ARE-120 3: grid_areas's by, its argument and its line in the description (mcp/areasByAnswer.ts 2,
     // mcp/readTools.ts 1), within the ceiling (odd/tasks/ARE-120.md).
+    // and ARE-120 4: grid_areas's by, its argument, its line in the description and its output field
+    // (mcp/areasByAnswer.ts 2, mcp/readTools.ts 1, mcp/outputFields.ts 1), within the ceiling (odd/tasks/ARE-120.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 
