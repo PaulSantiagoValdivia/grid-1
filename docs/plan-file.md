@@ -10,7 +10,7 @@ section explains. Rooms text, the main way to write a plan, is in
 - [What kind of building it is, and what each room is for](#what-kind-of-building-it-is-and-what-each-room-is-for): `plan/not-checked-sizes-for-building`, `plan/not-checked-escapes-for-building`, `floor/not-checked-sizes-for-building`, `floor/not-checked-escapes-for-building`, `plan/unknown-use`
 - [Floor levels and heights](#floor-levels-and-heights): `plan/level-gap`, `plan/same-level`, `floor/empty-top`, `wall/above-storey`, `floor/wall-heights-differ`, `floor/height-past-next`, `floor/size-question`, `wall/same-space`, `wall/unknown-floor`, `room/unknown-floor`
 - [A step inside a floor](#a-step-inside-a-floor): `room/offset-question`
-- [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`
+- [Walls through floors, and floors that line up](#walls-through-floors-and-floors-that-line-up): `wall/through-floor`, `room/cross-floor`, `floor/out-of-line`, `floor/set-back`, `floor/split-level`, `floor/gap-under-slab`, `floor/walls-past-floor`, `room/stair-shifted`, `room/lift-shifted`, `opening/floor-not-on-wall`
 - [Stairs that join two floors](#stairs-that-join-two-floors): `stair/unknown-floor`, `stair/same-floor`, `stair/no-rise`, `stair/run-too-short`, `stair/too-few-risers`, `stair/duplicate-id`, `stair/end-in-no-room`, `stair/arc-ends-apart`, `stair/arc-too-tight`, `stair/going-short`, `room/stair-out-of-line`, `room/lift-out-of-line`, `floor/no-stair`
 - [Slabs, roofs, ceilings and the ground](#slabs-roofs-ceilings-and-the-ground): `opening/below-ground`
 - [Sloped roofs and ceilings](#sloped-roofs-and-ceilings): `opening/above-roof`, `floor/rooflight-misplaced`, `floor/dormers-not-drawn`, `floor/dormer-misplaced`, `floor/roof-part-misplaced`, `floor/roof-over-misplaced`, `floor/roof-not-drawn`, `wall/under-roof`, `opening/missing-wall`
@@ -379,6 +379,23 @@ window: `"sill": 0.9, "height": 4.5` in the wall above, which rises 5.65 m (the 
 2.70 m, its 0.25 m slab and the first floor's 2.70 m). A window that lies on the first floor only
 states its sill from the ground floor too (3.85 m for a sill 0.90 m above the first floor). Two
 openings one over the other in such a wall are not an overlap.
+
+An opening may instead name its floor (LVL-38): `floor`, one of the floors its wall stands on, and
+its sill is then measured from that floor's level, as a door of that floor would be. A lift core
+written once from the ground floor to the roof holds a door on each floor this way, and each door
+keeps to its floor when the floors' levels change:
+
+```json
+{ "id": "lift-5", "wall": "core-s", "type": "door", "offset": 1, "width": 1, "height": 2.1, "floor": "f5" }
+```
+
+An opening pattern on such a wall (`patterns`) puts one copy on each floor of its `floors` that the
+wall stands on, on the same wall, at that floor's level, so `"floors": ["f1", "f2", "f3"]` gives a
+door on every floor of the core; floors above the wall's top still go onto the wall in the same
+line. `grid_add_opening` given a room on a floor above the wall's own names that floor itself, and
+counts only the openings at that height as in the way. An opening whose `floor` its wall does not
+stand on is read from the wall's own floor and said (`opening/floor-not-on-wall`, a warning), with
+the floors the wall does stand on. `floor` is optional and never defaulted (version 1).
 
 Each floor's plan draws the stretch of the wall that stands on it and the part of each opening that
 lies there, as a wall of that floor: the stair window is drawn as a window on both floors. The 3D
