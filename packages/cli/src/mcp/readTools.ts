@@ -3543,7 +3543,7 @@ const describeTool: GridTool = {
     + 'It gives the plan in rooms: each room with its inside size and area, the rooms next to it, and each door and window with the side it is on, its distance from the corners and the two rooms it joins. '
     + 'length=line is one line, rooms (the default) each room, walls also every wall. for=person never shows an id; for=agent is terse and gives the ids to edit with. '
     + 'length=walk is the long form, for "walk me through it" or "what do I see when I come in": the plan walked room by room from its way in, standing in the doorway of each room, with what is ahead, on the left, on the right and in the wall you stand in, and how far; floor walks one floor, and pictures=true adds a picture at eye height from each doorway, looking ahead (at most ' + String(WALK_PICTURES_MAX) + '). '
-    + 'as=rooms reads the plan back as rooms text instead (building=<id>: one building of a plan of many, which grid_write_building writes back), the way plans are written: change it and pass it to grid_write_rooms, which writes it back losing nothing. Do not use for an area table (grid_areas) or a picture (grid_view). Units are metres.',
+    + 'as=rooms reads the plan back as rooms text instead (building=<id>: one building of a plan of many, which grid_write_building writes back), the way plans are written: change it and pass it to grid_write_rooms, which writes it back losing nothing, lengths taped on site (taped lines) and walls placed by their face (face on a wall line) included. Do not use for an area table (grid_areas) or a picture (grid_view). Units are metres.',
   args: {
     plan: PLAN_ARG,
     length: { type: 'string', enum: DESCRIBE_LENGTHS, description: 'line, rooms, walls or walk. rooms when left out.', examples: ['rooms', 'line', 'walk'] },
@@ -3656,7 +3656,7 @@ const checkTool: GridTool = {
     + 'The answer is short and about this plan: the notes, the figures they used, what each check looked at, and the notes the person set aside as seen (grid_mark_seen), each still listed under Seen; full=true adds the checks run, every figure and what these checks never look at. '
     + 'With a firm\'s standards file beside the plan (firm-standards.json), the firm\'s own figures are set against the plan too, and their notes (firm/…) come under their own heading, apart from the code figures. '
     + 'With a brief beside the plan (plan.brief.json), the person\'s own figures the drawing misses are listed after the notes, measured as grid_write_brief measures them, theirs and not a code\'s. '
-    + 'Do not use to measure (grid_measure) or for areas (grid_areas).',
+    + 'Lengths the plan keeps as taped on site (taped lines in rooms text, grid_record_taped) follow, each taped against drawn and whether it agrees. Do not use to measure (grid_measure) or for areas (grid_areas).',
   args: {
     plan: PLAN_ARG,
     floor: { ...FLOOR_ARG, description: 'Only what was found on this floor. Every floor when left out.' },

@@ -323,7 +323,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-94: twelve more, the topic of homes on several floors.
   // WRT-95: fourteen more, the topic of units inside units.
   // WRT-96: four more, the topic of rows of rooms.
-  'packages/cli/src/mcp/roomsGrammar.ts': [168, 'tools'],
+  // WRT-97: nine more, the survey topic: taped lengths and walls placed by their face.
+  'packages/cli/src/mcp/roomsGrammar.ts': [177, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
@@ -345,7 +346,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/planTool.ts': [21, 'tools'],
   // LVL-21: grid_add_stair and grid_change_stair, their descriptions, arguments and refusals.
   // LVL-35: four more, the kind, centre and sweep arguments and the descriptions' words for them.
+  // WRT-97: grid_record_taped, its description, arguments and refusals.
   'packages/cli/src/mcp/stairTools.ts': [32, 'tools'],
+  'packages/cli/src/mcp/tapedTool.ts': [22, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
@@ -835,7 +838,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // within the ceiling (odd/tasks/LVL-35.md).
     // and CNT-65 59: seat rows laid out along a room's edge (edit/seatRows.ts 29), grid_lay_seats
     // (mcp/itemTools.ts 24) and what their figures decide (geometry/tolerances.ts 6) (odd/tasks/CNT-65.md).
-    expect(left).toBeLessThanOrEqual(2896)
+    // and WRT-97 31: grid_record_taped (mcp/tapedTool.ts 22) and the grammar's survey topic
+    // (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
+    expect(left).toBeLessThanOrEqual(2927)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {

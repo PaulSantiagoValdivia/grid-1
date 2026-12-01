@@ -41,6 +41,7 @@ import { saveViewTool } from './viewTool'
 import { previewSyncTool, previewTool } from './previewTools'
 import { tidyTool } from './tidyTool'
 import { setFactsTool } from './factsTool'
+import { recordTapedTool } from './tapedTool'
 import { setFinishesTool } from './finishesTool'
 import { setTool } from './setTool'
 import { SITE_TOOLS } from './siteTools'
@@ -108,6 +109,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   setTool,
   // WRT-74: facts of the person's own and a room's number, which change no part of the building.
   setFactsTool,
+  // WRT-97: lengths taped on site, kept beside the drawing as checks: like a fact, no part of the building.
+  recordTapedTool,
   // CNT-51: the finishes of many rooms, per wall face and in height bands.
   setFinishesTool,
   // LVL-21: a stair between two floors, added, changed or removed: the last of the building's changes.
