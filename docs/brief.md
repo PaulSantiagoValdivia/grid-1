@@ -118,6 +118,30 @@ size drawn, the same or from least to most, and the rooms by name (at most 12, t
 more), its `parts` every room. A size asked per room far above the largest drawn (more than
 twice) adds that a total is given by `total_area`.
 
+## Fixtures, a door to a named room, and the people a room is for
+
+ARE-119. A room wish may ask more of each room it means, for a nursery, a school or a care home:
+
+- **`items`**: the fixtures each room holds, each `{ "kind": "WC", "count": 3 }` (or `at_least`,
+  `at_most`). The kind is read as the plan reads one, so `WC` is a toilet and `wash basin` a basin,
+  and must be a kind of fixture Grid holds. A fixture is counted in the room that holds the middle
+  of its footprint, as every count of the plan's items reads it, with the rooms inside it when the
+  wish says `with_inner`: `"Toilets" toilets asked 3, drawn 2`.
+- **`door_to`**: a room, by name or id, each room has a door straight into, an outdoor space most
+  often: "a garden door from every group room" is `{ "use": "classroom", "door_to": "Garden" }`.
+  A door or a doorless opening between the two on the room's floor meets it; a window never
+  does. With `avoid`, a room is met when it has none.
+- **`occupants`**: how many people each room is for, a whole number. With it:
+  - **`area_per_occupant`** (m²): at least this net area per person in each room, its net area
+    (with the rooms inside it when asked) over its people.
+  - an item with **`per_occupants`** instead of a count: one of that kind for at most so many
+    people, `{ "kind": "WC", "per_occupants": 10 }`. It is counted in the whole plan against the
+    people of every room the wish means together, since one toilet room often serves several
+    rooms: two group rooms of 20 children need at least 4.
+
+A ratio or an area per person with no `occupants` is refused, and so is an item with both a count
+and `per_occupants`.
+
 ## One wish added, removed or changed
 
 ARE-69. Every line names its wish's place in the brief in `where`: `rooms[2]`, `touch[0]`, `reach[0]`,
@@ -175,9 +199,10 @@ answer lists them under it. Grid knows five sizes, all in metres, four site limi
 | `homes` | ARE-69: a whole number, the flats the plan lists (`flats`), else the homes its floors state | fewer |
 | `storeys` | ARE-69: a whole number, exactly: the floors at or above the ground floor | other than asked |
 | `bed_side_clear`, `bed_foot_clear` | CNT-66: metres, the clear floor square out from each side (left and right) or the foot of every bed, over its whole length, to the nearest wall face, room edge, column or standing item, as `grid_measure what=beds` gives it; a line for each side short of it, naming the bed, its room and what bounds it | less |
+| `window_sill` | ARE-119: the sill of every window above its floor; 0 for windows down to the floor | higher |
 
 **A figure for some rooms, uses, a fact or a way** (ARE-69): `door_width`, `corridor_width`,
-`turning_circle`, `step`, `ceiling_height`, `bed_side_clear` and `bed_foot_clear` take `rooms` (by name), `uses`, `fact` (as on a room
+`turning_circle`, `step`, `ceiling_height`, `bed_side_clear`, `bed_foot_clear` and `window_sill` (ARE-119, a window counted for the rooms it opens from) take `rooms` (by name), `uses`, `fact` (as on a room
 wish) and `routes`, each `{ "from": "Ward", "to": "Theatre" }`, from the entrance when `from` is
 left out. A room is measured when it is named, of a use, carries the fact or is on a way; a door
 when it opens into a room named, of a use or carrying the fact, or is on a way. A way is the one

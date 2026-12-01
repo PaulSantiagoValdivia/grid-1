@@ -34,6 +34,8 @@ import { inLineOf } from '../quantities/sightline'
 import { isSiteFigure, siteLimits } from '../quantities/limits'
 import { planSeating, type Seating } from '../quantities/seats'
 import { homeLacks, planHomes, usesInName, type UsualRoom } from '../quantities/homes'
+import { planFixtures, type Fixtures } from '../quantities/fixtures'
+import { asksNeeds, roomNeeds } from './roomNeeds'
 import { EXACT_FIGURES, FIGURES, FIGURES_HEADING, isSeatingFigure, SEATING_WHATS, type Brief, type FactScope, type FigureWish, type Level, type ReachWish, type RoomWish, type SeatingTarget, type SeatingWhat, type Source } from './brief'
 import { routeTable, RouteTableRefused, type RouteTable } from '../quantities/routeTable'
 import { readUse } from '@ongrid/floorplan/types/floorplan'
@@ -181,6 +183,8 @@ interface Context {
   seating(): Seating
   /** ARE-69: the ways from room to room on a floor (`wayGraph`), worked out on first use. */
   ways(floor: string): ReadonlyMap<string, ReadonlyArray<{ readonly room: string; readonly via: string }>>
+  /** ARE-119: the plan's fixtures, each in its room, counted on first use. */
+  fixtures(): Fixtures
 }
 
 const key = (floor: string, id: string): string => `${floor}\u0000${id}`
@@ -198,7 +202,8 @@ function contextOf(plan: FloorPlan, survey: Survey = surveyPlan(plan), withAreas
     }
     return found
   }
-  return { plan, survey, areas, empty: plan.rooms.length === 0, seating: () => (seating ??= planSeating(survey)), ways: waysOn }
+  let fixtures: Fixtures | null = null
+  return { plan, survey, areas, empty: plan.rooms.length === 0, seating: () => (seating ??= planSeating(survey)), ways: waysOn, fixtures: () => (fixtures ??= planFixtures(plan)) }
 }
 
 const areaOf = (c: Context, room: FloorPlan['rooms'][number]): RoomArea | undefined => c.areas.get(key(floorOf(room), room.id))
@@ -271,6 +276,7 @@ function roomWishLines(c: Context, wish: RoomWish): BriefLine[] {
   const sized = wish.area !== null || wish.atLeast !== null || wish.atMost !== null || wish.inside !== null || wish.diameter !== null
   const totalled = wish.totalArea !== null || wish.totalAtLeast !== null || wish.totalAtMost !== null
   const seated = seatingTargets(wish)
+  const needs = asksNeeds(wish)
   if (wish.count !== null || wish.countAtLeast !== null || wish.countAtMost !== null) {
     // ARE-33: a count asked as at least, at most, between or exactly, always in rooms and never in m².
     const least = wish.countAtLeast
@@ -278,7 +284,7 @@ function roomWishLines(c: Context, wish: RoomWish): BriefLine[] {
     const holds = wish.count !== null ? named.length === wish.count : (least === null || named.length >= least) && (most === null || named.length <= most)
     const asked = wish.count !== null ? String(wish.count) : least !== null && most !== null ? `${least} to ${most}` : least !== null ? `at least ${least}` : `at most ${most}`
     out.push(line(stateOf(holds, wish.level), wish, 'rooms', `${what}${taken}: ${word} ${asked}, drawn ${named.length}${counted(named)}${once}.`, { asked, drawn: String(named.length), unit: 'rooms', parts: named.map((r) => ({ kind: 'room', id: r.id })) }))
-  } else if ((!sized && !totalled && seated.length === 0) || named.length === 0) {
+  } else if ((!sized && !totalled && seated.length === 0 && !needs) || named.length === 0) {
     const holds = named.length > 0
     const drawn = holds ? `drawn${named.length > 1 ? ` ${named.length} times` : ''}` : 'not drawn'
     out.push(line(stateOf(holds, wish.level), wish, 'room', `${what}${taken}: ${avoid ? `${word}, ` : `${word} for, `}${drawn}.`, { parts: named.map((r) => ({ kind: 'room', id: r.id })) }))
@@ -310,6 +316,14 @@ function roomWishLines(c: Context, wish: RoomWish): BriefLine[] {
     const body = say('en', 'brief.total', { what, word, asked, drawn: n2(drawn), count: named.length, rooms: counted(named) })
     const left = unmeasured === 0 ? '' : ` ${say('en', 'brief.total.unmeasured', { count: unmeasured })}`
     out.push(line(stateOf(sizeHolds(drawn, wish.totalArea, wish.totalAtLeast, wish.totalAtMost), wish.level), wish, 'room', `${body}${taken}${once}${left}`, { asked, drawn: n2(drawn), unit: 'm²', parts }))
+  }
+  // ARE-119: each room's fixtures, area per person and door to a named room; fixtures per so many people.
+  if (needs) {
+    const each = named.map((room) => ({ room, label: label(room), net: netOf(room), inner: inner.get(room.id) ?? [] }))
+    const context = { survey: c.survey, fixtures: c.fixtures, ways: c.ways, named: (name: string) => roomsNamed(c.plan, name) }
+    for (const need of roomNeeds(context, wish, each, word)) {
+      out.push(line(need.holds === null ? 'open' : stateOf(need.holds, wish.level), wish, 'room', need.text, { asked: need.asked, drawn: need.drawn, unit: need.unit, parts: need.parts }))
+    }
   }
   if (!sized) return out
   // Each room's own size; four or more missed the same way are said as one (ARE-69).
@@ -898,6 +912,15 @@ function figureWishLines(c: Context, wish: FigureWish): BriefLine[] {
         const drawn = n2(s.clear ?? 0)
         const body = say('en', 'brief.bed.short', { bed: item === undefined ? { name: bed.id } : itemNameSaid(item), room: { name: c.survey.byId.get(bed.bay)?.facts.name ?? bed.bay }, side: said(`bedClear.side.${s.side}`), what: figure.what, asked, drawn, bound: boundSaid(c.survey, s.bound) })
         short.push(line('missed', wish, wish.figure, body, { asked: limit, drawn, unit: 'm', parts: [{ kind: 'room', id: bed.bay }] }))
+      }
+    }
+  } else if (wish.figure === 'window_sill') {
+    // ARE-119: every window of the rooms the figure is for, its sill above its floor.
+    for (const floor of c.survey.facts.floors) {
+      for (const opening of floor.openings) {
+        if (opening.type !== 'window' || opening.sill <= wish.value + eps || !doorIn(opening.id, sidesOf(opening.id))) continue
+        const rooms = opening.sides.map((s) => (typeof s === 'object' ? roomName(s.room) : s)).join(', ')
+        short.push(line('missed', wish, wish.figure, say('en', 'brief.sill', { id: q(opening.id), rooms, asked, drawn: n2(opening.sill) }), { asked: limit, drawn: n2(opening.sill), unit: 'm', parts: [{ kind: 'opening', id: opening.id }] }))
       }
     }
   } else if (wish.figure === 'ceiling_height') {
