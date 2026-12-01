@@ -101,6 +101,8 @@ export function writeRobotMap(context: ToolContext, request: MapRequest): MapDon
   if (request.out !== undefined) {
     if (!/\.ya?ml$/i.test(request.out)) throw new ToolRefusal(`out ${quoted(request.out)} does not end in .yaml: name the map's .yaml file; the image is written beside it.`)
     if (held.length > 1) throw new ToolRefusal('out names one map, and this plan has a map per floor: name one floor, or leave out out to write every floor into exports/.')
+    // A path outside the project is refused by the name given, before the image beside it is named.
+    project.resolve(request.out)
   }
   const ids = held.map((floor) => floor.id)
   const data = planData(surveyPlan(loaded.plan), loaded.plan, ids)
@@ -170,9 +172,9 @@ export function mapLines(done: MapDone): string[] {
 export function mapData(done: MapDone): Record<string, unknown> {
   const { project } = done
   return {
-    image: done.image, resolution: done.resolution, origin: [...done.origin], width: done.width, height: done.height,
+    image: done.image, resolution: done.resolution, origin: [...done.origin], widthCells: done.width, heightCells: done.height,
     obstacles: done.obstacles, doors: done.doors,
-    maps: done.files.map((file) => ({ floor: file.floor, elevation: file.elevation, yaml: project.relative(file.yaml), image: project.relative(file.image), occupied: file.occupied, free: file.free })),
+    maps: done.files.map((file) => ({ floor: file.floor, elevation: file.elevation, yaml: project.relative(file.yaml), image: project.relative(file.image), occupiedCells: file.occupied, freeCells: file.free })),
   }
 }
 
@@ -180,11 +182,11 @@ const MAP_OUTPUT = {
   image: STRING,
   resolution: NUMBER,
   origin: listSchema(NUMBER),
-  width: NUMBER,
-  height: NUMBER,
+  widthCells: NUMBER,
+  heightCells: NUMBER,
   obstacles: STRING,
   doors: STRING,
-  maps: listSchema(objectSchema({ floor: STRING, elevation: NUMBER, yaml: STRING, image: STRING, occupied: NUMBER, free: NUMBER })),
+  maps: listSchema(objectSchema({ floor: STRING, elevation: NUMBER, yaml: STRING, image: STRING, occupiedCells: NUMBER, freeCells: NUMBER })),
 }
 
 export const mapTool: GridTool = {
@@ -194,12 +196,12 @@ export const mapTool: GridTool = {
   description:
     'Use this when the person wants a robot map, an occupancy grid, a costmap or a navigation map of the building for a robot, a vacuum or a drone indoors: the image and YAML pair a navigation stack loads as it is (ROS map_server, Nav2). '
     + 'It writes into the exports folder beside the plan <plan>-map.pgm and <plan>-map.yaml (with the floor\'s name after map for each floor of a plan of several, every floor in one frame: the same origin, size and resolution, the plan\'s own x and y in metres), or to out. '
-    + `Black cells (0) are occupied, white (254) free, grey (205) unknown, in trinary mode: the rooms' floors are free, outside every room unknown; walls, windows, columns and rooms with the fact keep out are occupied, and fixtures and furniture unless obstacles is walls. doors open or closed sets every door; stated, the default, closes the doors whose fact door state is closed (grid_set_facts). resolution is metres per cell (${limit('mapResolution')} when left out); origin is the image's lower-left corner in plan metres, the building's corner less ${limit('mapMargin')} m when left out. `
+    + `format png writes a PNG in place of the PGM. Black cells (0) are occupied, white (254) free, grey (205) unknown, in trinary mode: the rooms' floors are free, outside every room unknown; walls, windows, columns and rooms with the fact keep out are occupied, and fixtures and furniture unless obstacles is walls. doors open or closed sets every door; stated, the default, closes the doors whose fact door state is closed (grid_set_facts). resolution is metres per cell (${limit('mapResolution')} when left out); origin is the image's lower-left corner in plan metres, the building's corner less ${limit('mapMargin')} m when left out. `
     + 'Stairs and ramps are not marked. It never changes the plan. '
     + 'Do not use for who sits where in the building (that is grid seats on the command line), for a picture to look at (grid_view) or for the geometry as polygons (grid_export format geojson).',
   args: {
     plan: PLAN_ARG,
-    image: { type: 'string', enum: MAP_IMAGES, description: 'pgm (the default, as map_server examples use) or png.', examples: ['png'] },
+    format: { type: 'string', enum: MAP_IMAGES, description: 'The image\'s format: pgm (the default, as map_server examples use) or png.', examples: ['png'] },
     resolution: { type: 'number', description: `Metres per cell, from ${limit('mapResolutionFinest')} to ${limit('mapResolutionCoarsest')}. ${limit('mapResolution')} when left out.`, examples: [0.05, 0.1], minimum: limit('mapResolutionFinest'), maximum: limit('mapResolutionCoarsest') },
     origin: { type: 'string', maxLength: 60, description: 'The image\'s lower-left corner as x,y in the plan\'s metres, at or below and left of the building. Left out, the building\'s corner less a margin.', examples: ['-1,-1', '0,0'] },
     obstacles: { type: 'string', enum: MAP_OBSTACLES, description: 'walls: the walls, windows, columns and kept-out rooms only; fixtures (the default): fixtures and furniture too.', examples: ['walls'] },
@@ -212,7 +214,7 @@ export const mapTool: GridTool = {
     try {
       const done = writeRobotMap(context, {
         ...(args['plan'] === undefined ? {} : { plan: args['plan'] as string }),
-        ...(args['image'] === undefined ? {} : { image: args['image'] as MapImage }),
+        ...(args['format'] === undefined ? {} : { image: args['format'] as MapImage }),
         ...(args['resolution'] === undefined ? {} : { resolution: args['resolution'] as number }),
         ...(args['origin'] === undefined ? {} : { origin: args['origin'] as string }),
         ...(args['obstacles'] === undefined ? {} : { obstacles: args['obstacles'] as MapObstacles }),

@@ -21,7 +21,7 @@ describe('grid_map (VEW-103)', () => {
   it('writes a PGM and its YAML per floor into exports/, every floor in one frame', async () => {
     const reply = await b.call('grid_map', { plan: 'house.json' })
     expect(reply.isError).toBe(false)
-    const data = reply.data as { written: string; format: string; image: string; resolution: number; origin: number[]; width: number; height: number; maps: { floor: string; yaml: string; image: string }[] }
+    const data = reply.data as { written: string; format: string; image: string; resolution: number; origin: number[]; widthCells: number; heightCells: number; maps: { floor: string; yaml: string; image: string }[] }
     expect(data).toMatchObject({ written: 'exports/house-map-ground-floor.yaml', format: 'map', image: 'pgm', resolution: 0.05, obstacles: 'fixtures', doors: 'stated' })
     expect(data.maps.map((map) => [map.floor, map.yaml, map.image])).toEqual([
       ['ground', 'exports/house-map-ground-floor.yaml', 'exports/house-map-ground-floor.pgm'],
@@ -33,13 +33,13 @@ describe('grid_map (VEW-103)', () => {
     expect(yamls[0]).toContain('image: "house-map-ground-floor.pgm"')
     const pgm = readFileSync(join(b.folder, data.maps[1]!.image))
     expect(pgm.subarray(0, 3).toString('latin1')).toBe('P5\n')
-    expect(pgm.toString('latin1')).toContain(`\n${data.width} ${data.height}\n255\n`)
+    expect(pgm.toString('latin1')).toContain(`\n${data.widthCells} ${data.heightCells}\n255\n`)
     expect(reply.text).toContain('An occupancy grid for a robot\'s map')
     expect(reply.text).toContain('every floor in this one frame')
   })
 
   it('writes one floor as a PNG to out, at the resolution and origin asked', async () => {
-    const reply = await b.call('grid_map', { plan: 'house.json', floor: 'first', image: 'png', resolution: 0.1, origin: '-1,-1', obstacles: 'walls', doors: 'closed', out: 'maps/first.yaml' })
+    const reply = await b.call('grid_map', { plan: 'house.json', floor: 'first', format: 'png', resolution: 0.1, origin: '-1,-1', obstacles: 'walls', doors: 'closed', out: 'maps/first.yaml' })
     expect(reply.isError).toBe(false)
     expect(reply.data).toMatchObject({ written: 'maps/first.yaml', image: 'png', resolution: 0.1, origin: [-1, -1], obstacles: 'walls', doors: 'closed' })
     const yaml = readFileSync(join(b.folder, 'maps', 'first.yaml'), 'utf8')

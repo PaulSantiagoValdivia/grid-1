@@ -257,7 +257,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-99: two more, the named flows and the doors they share.
   // WRT-107: five more, grid_mark_source's marks set, grid_mark_accessible's mark and its routes, and a taped
   // reading's corner and outside faces.
-  'packages/cli/src/mcp/outputFields.ts': [485, 'tools'],
+  // VEW-103: ten more, a robot map's fields.
+  'packages/cli/src/mcp/outputFields.ts': [495, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -1007,7 +1008,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and VEW-103 53: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3), grid export
     // --format map (command/export.ts 3, command/main.ts 1, command/mapCommand.ts 3), the map's own
     // words (export/robotMap.ts 4) and what its figures decide (geometry/tolerances.ts 7) (odd/tasks/VEW-103.md).
-    expect(left).toBeLessThanOrEqual(3003)
+    // and VEW-103 63: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3, mcp/outputFields.ts 10), grid export
+    expect(left).toBeLessThanOrEqual(3013)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
