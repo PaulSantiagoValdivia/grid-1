@@ -1212,7 +1212,7 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
     openings: plan.openings.filter((o) => openingIds.has(o.id)).map((o) => o.id),
     columns: (plan.columns ?? []).filter((c) => columnIds.has(c.id)).map((c) => c.id),
     // ARE-91: the site's named datums, drawn across the facade at their levels.
-    ...facadeDatums(plan)
+    ...facadeDatums(plan),
     items: (plan.items ?? []).filter((item) => itemIds.has(item.id)).map((item) => item.id)
   }
 }
