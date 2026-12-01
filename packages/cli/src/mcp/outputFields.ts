@@ -283,6 +283,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   listed_groups: LIST('the tool groups the server lists'),
   lists: 'The lists of the data that were cut, with how many were kept.',
   local: 'What belongs to this place only, as data.',
+  areaTable: `The area table quoted in Germany, Austria or Switzerland, by its names there: per floor and in all, gross, construction, net room floor and its usable, technical, circulation and use-not-said parts. ${M2}`,
   lookedAt: `What was looked at. ${COUNT}, or the things.`,
   lookedAtCount: `How many were looked at. ${COUNT}`,
   looksAt: 'What it looks at, in words.',

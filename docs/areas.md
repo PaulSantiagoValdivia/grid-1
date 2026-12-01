@@ -139,9 +139,12 @@ and lift rooms instead. The room schedule marks them, the brief counts a shaft o
 rooms, and `grid_compare`'s room count and the verdict of every change count a shaft once.
 
 Which gross area comes first follows the country the plan will be built in: the inside face of
-the outer walls in the UK and most of Europe, the outside face for homes in the US. With no
-country, or one Grid has no usual measure for, both are given; either or both can be asked for.
-In the library: `planAreaFigures(plan, options)`, `MEASURES` and `usualGross(country)`. The
+the outer walls in the UK and most of Europe, the outside face for homes in the US. In Germany,
+Austria and Switzerland (ARE-116) a building of any kind is quoted to the outside face, so both
+are given there, the outside face first, and the answer leads with the area table people there
+quote ([the area table by use group](#the-area-table-by-use-group)). With no country, or one Grid
+has no usual measure for, both are given; either or both can be asked for. In the library:
+`planAreaFigures(plan, options)`, `MEASURES`, `usualGross(country)` and `outsideFaceFirst(country)`. The
 `grid_areas` tool ([tool-server.md](tool-server.md)) prints each figure with its rule, takes
 `country` and `gross`, and marks each figure's state ([result-contract.md](result-contract.md)).
 
@@ -388,6 +391,30 @@ counts.
   heated basement is not in the headline, beside the area under air with it.
 
 Elsewhere there is none.
+
+### The area table by use group
+
+For a plan built in Germany, Austria or Switzerland (`DE`, `AT`, `CH`) `grid_areas` leads with the
+area table people there quote, per floor when there are several and in all, before the net line
+and under `areaTable` in its data (ARE-116). Its rows carry the names people there give them, from
+the document the place measures by; that document is named only from its record in
+`packages/rules` (`MEASURING_DOCUMENTS`), which says its text was not read and no person has
+checked the record. The figures are Grid's own, made from the figures above and nothing measured
+again:
+
+- gross: the gross external area, to the outside face of the walls;
+- net room floor: the net area, with each stair and lift room counted on every floor it is drawn
+  on (Grid's net counts it once, on the floor it rises from, and the answer says how much more
+  this is), and the floor no room claims;
+- construction: the gross less the net room floor, so the walls and the floor the columns cover;
+- the net room floor's parts by the rooms' uses: technical (`plant`, `comms`), circulation
+  (`corridor`, `stair`, `lift`) and usable (every other use), with a room that states no use and
+  the floor no room claims apart as use not said, so the parts add up to the net room floor.
+
+A floor whose gross area is not known has no construction figure, and a massing floor has neither
+a net room floor nor a construction figure; a total over such a floor is not known. A local rule
+may count otherwise, such as part of a balcony or a covered terrace, which only `outdoor_rules`
+counts. In the library: `areaTableOf(areas)` in `packages/cli/src/quantities/useGroups.ts`.
 
 ## Free floor
 

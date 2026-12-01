@@ -26,9 +26,10 @@ export {
   resolveFigure,
   CONFIRMED_STATUSES,
   isConfirmed,
-  confirmedFigure
+  confirmedFigure,
+  MEASURING_DOCUMENTS
 } from './figures'
-export type { ConfirmedFigure } from './figures'
+export type { ConfirmedFigure, MeasuringDocument, TableNames } from './figures'
 export type { BuildingKind, FigureKey, FigureSpec, FigureUnit, Provenance, SourceCitation, Verification, VerificationStatus } from './figures'
 export { figuresFromSheet } from './fromSheet'
 export {
