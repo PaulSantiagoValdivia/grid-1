@@ -1375,7 +1375,13 @@ built-in joinery (CNT-62): a `counter` (a shop's, a café's or a bar's, a top on
 `bench` (a built-in bench seat) and `joinery` for any other built-in unit, drawn with its label;
 `bar` is read as a counter and `banquette` as a bench. Or a run of `shelving` (CNT-68), a
 library's stack or a store's racking, a fixture whose width is its length along the run;
-`bookcase`, `bookshelf` and `shelves` are read as it. A `kind` written
+`bookcase`, `bookshelf` and `shelves` are read as it. Or a garden's thing (CNT-72): a
+`fountain` (a basin with its jet), a `pergola` (posts at its corners and along its length, two
+beams along its back and front and slats across it on top, laid out from Grid's own drawing
+sizes `pergolaPost`, `pergolaSpan` and `pergolaSlats`; it takes no floor and what stands under it
+does not stand in it) and a `planter`. These, and a `bench`, may stand in the open: one in no
+room is not named for it, and one in no room or in outdoor space is seen in the elevations, each
+of its blocks a face of kind `item`. A `kind` written
 in a plain word for one is read as it, whatever its capitals: `WC`, `loo` and `lavatory` are
 `toilet`, `tub` is `bath`, `washbasin` is `basin`, `fridge-freezer` is `fridge`; a word that is
 none is named with the kind it most likely means. Or a point (CNT-52): an `extinguisher`, an `aed`, a

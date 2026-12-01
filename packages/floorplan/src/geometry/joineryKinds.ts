@@ -52,6 +52,8 @@ export const JOINERY_KIND_DEFINITIONS: readonly ItemKindDefinition[] = [
     kind: 'bench',
     group: 'fixture',
     sides: false,
+    // CNT-72: a garden bench too, standing in the open.
+    outdoor: true,
     word: 'bench',
     about: about('bench'),
     symbol: (p) => ({ rings: [outline(p)], lines: [p.along(0.4)] }),

@@ -29,6 +29,7 @@ import { POINT_KIND_DEFINITIONS } from './pointKinds'
 import { FITTING_KIND_DEFINITIONS } from './fittingKinds'
 import { JOINERY_KIND_DEFINITIONS } from './joineryKinds'
 import { SHELVING_KIND_DEFINITIONS } from './shelvingKinds'
+import { GARDEN_KIND_DEFINITIONS } from './gardenKinds'
 
 /**
  * A fixture takes the floor it stands on from its room's free floor; furniture can be moved and
@@ -114,9 +115,16 @@ export interface ItemKindDefinition {
   readonly sides?: boolean
   /**
    * CNT-42: whether it lies flat on the floor, as a rug does (default false): other items stand on
-   * it, and it stands in no item's clear floor, no fixture's space and no doorway.
+   * it, and it stands in no item's clear floor, no fixture's space and no doorway. CNT-72: so does
+   * what stands open over the floor, as a pergola does: other items stand under it.
    */
   readonly underfoot?: boolean
+  /**
+   * CNT-72: whether it may stand in the open, in a garden or a courtyard (default false): standing
+   * in no room, it is not named as standing outside the rooms, and standing in the open it is seen
+   * in the elevations.
+   */
+  readonly outdoor?: boolean
   /**
    * CNT-55: whether it is set into a worktop or onto another item by design (a sink, a hob, a
    * shower screen on its tray's edge; default false): it stands in no item, and none in it.
@@ -373,6 +381,8 @@ export const ITEM_KIND_DEFINITIONS: readonly ItemKindDefinition[] = [
   ...JOINERY_KIND_DEFINITIONS,
   // CNT-68: shelving, after them (`shelvingKinds.ts`).
   ...SHELVING_KIND_DEFINITIONS,
+  // CNT-72: the garden's, after them (`gardenKinds.ts`).
+  ...GARDEN_KIND_DEFINITIONS,
   // CNT-52: the points, last (`pointKinds.ts`).
   ...POINT_KIND_DEFINITIONS,
 ]
@@ -422,6 +432,11 @@ export function itemKinds(group?: ItemGroup): string[] {
 /** CNT-42: whether an item of this kind lies flat on the floor (a rug): things stand on it and it is in no one's way. */
 export function liesUnderfoot(kind: string): boolean {
   return registry.get(kind)?.underfoot === true
+}
+
+/** CNT-72: whether an item of this kind may stand in the open (a fountain, a pergola, a bench). */
+export function standsOutdoor(kind: string): boolean {
+  return registry.get(kind)?.outdoor === true
 }
 
 /** CNT-52: whether an item of this kind stands at a point (an extinguisher, an exit): it takes no floor and is in no one's way. */

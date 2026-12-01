@@ -2009,6 +2009,14 @@ export const ITEM_KIND_WORDS: Readonly<Record<string, string>> = {
   bar: 'counter',
   barcounter: 'counter',
   banquette: 'bench',
+  // CNT-72: the garden's.
+  gardenbench: 'bench',
+  parkbench: 'bench',
+  waterfeature: 'fountain',
+  raisedbed: 'planter',
+  plantbox: 'planter',
+  arbour: 'pergola',
+  arbor: 'pergola',
   wardrobe: 'storage',
   cupboard: 'storage',
   // CNT-68
@@ -2052,9 +2060,16 @@ export const JOINERY_KINDS = ['counter', 'bench', 'joinery'] as const
  */
 export const SHELVING_KINDS = ['shelving'] as const
 
+/**
+ * CNT-72 (C30): the garden's things an item may be: a `fountain` (a basin with its jet), a
+ * `pergola` (posts, beams along its length and slats across it, open beneath) and a `planter`
+ * (a box of earth). Each may stand in the open, in no room; a `bench` serves as a garden bench.
+ */
+export const GARDEN_KINDS = ['fountain', 'pergola', 'planter'] as const
+
 export const POINT_KINDS = ['extinguisher', 'aed', 'call-point', 'first-aid', 'sensor', 'desk-point', 'spawn', 'camera', 'you-are-here', 'hose-reel', 'fire-door', 'exit', 'refuge', 'assembly-point'] as const
 
-export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...JOINERY_KINDS, ...SHELVING_KINDS, ...POINT_KINDS] as const
+export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...JOINERY_KINDS, ...SHELVING_KINDS, ...GARDEN_KINDS, ...POINT_KINDS] as const
 
 export type ItemKind = (typeof ITEM_KINDS)[number]
 

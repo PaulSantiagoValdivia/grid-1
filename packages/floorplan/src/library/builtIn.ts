@@ -126,6 +126,11 @@ export const BUILT_IN_ITEMS: readonly LibraryItem[] = [
   // CNT-68: a bay of shelving, single and double sided; its shelves and sides are the item's own.
   entry('shelving', 'shelving', 'Shelving', [0.9, 0.3], 2),
   entry('shelving-double', 'shelving', 'Double-sided shelving', [0.9, 0.6], 1.5),
+  // CNT-72: the garden's things, each standing in the open or in a courtyard.
+  entry('fountain', 'fountain', 'Fountain', [1.5, 1.5], 1),
+  entry('pergola', 'pergola', 'Pergola', [4, 3], 2.5),
+  entry('planter', 'planter', 'Planter', [1.2, 0.5], 0.5),
+  entry('garden-bench', 'bench', 'Garden bench', [1.5, 0.6], 0.45),
   // CNT-52: points, one of each kind: the size its symbol is drawn at and the height it is shown at.
   entry('extinguisher', 'extinguisher', 'Extinguisher', [0.4, 0.4], 1),
   entry('aed', 'aed', 'AED', [0.4, 0.4], 1.2),
