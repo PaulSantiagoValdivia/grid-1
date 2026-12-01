@@ -214,6 +214,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // LVL-33: seven more, a module type's thicknesses, joint, areas each and its modules.
   // ARE-91: one more, the site's datums.
   // CNT-65: one more, the seats and their blocks.
+  // WRT-97: two more, grid_record_taped's recorded and tolerance.
   'packages/cli/src/mcp/outputFields.ts': [460, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
@@ -840,7 +841,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/itemTools.ts 24) and what their figures decide (geometry/tolerances.ts 6) (odd/tasks/CNT-65.md).
     // and WRT-97 31: grid_record_taped (mcp/tapedTool.ts 22) and the grammar's survey topic
     // (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
-    expect(left).toBeLessThanOrEqual(2927)
+    // and WRT-97 33: grid_record_taped (mcp/tapedTool.ts 22) and its output fields
+    // (mcp/outputFields.ts 2), and the grammar's survey topic (mcp/roomsGrammar.ts 9) (odd/tasks/WRT-97.md).
+    expect(left).toBeLessThanOrEqual(2929)
   })
 
   it('keeps the moved parts at none: the result record, the checks, the report, the drawings and the sheet', () => {
