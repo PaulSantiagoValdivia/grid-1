@@ -600,7 +600,7 @@ interface Placed {
 }
 
 /** Where an end stands: a node of the free floor, what it is, or why it cannot be placed. */
-function place(ff: FreeFloor, end: WalkEnd, role: 'from' | 'to'): Placed[] | FreeWalkRefusal {
+function place(ff: FreeFloor, end: WalkEnd): Placed[] | FreeWalkRefusal {
   const survey = ff.survey
   if ('outside' in end) {
     const outs = [...ff.gates.entries()].filter(([, g]) => g.outside !== null).map(([via, g]) => ({ node: g.outside!, at: via }))
@@ -610,6 +610,8 @@ function place(ff: FreeFloor, end: WalkEnd, role: 'from' | 'to'): Placed[] | Fre
     const room = survey.byId.get(end.room)
     if (room === undefined || !ff.zoneOfRoom.has(end.room)) {
       if (room !== undefined && room.facts.floor !== ff.floor) return { why: 'other floor', id: end.room, floor: room.facts.floor }
+      // CNT-8: a zone of a room is walked to or from the middle of its own outline, on its room's floor.
+      if (room !== undefined && room.facts.zoneOf !== undefined && room.polygon.length >= 3) return placePoint(ff, poleOfInaccessibility(room.polygon, undefined, room.holes).point, 'middle')
       return { why: 'unknown', id: end.room }
     }
     const p = ff.middle(room)
@@ -627,12 +629,12 @@ function place(ff: FreeFloor, end: WalkEnd, role: 'from' | 'to'): Placed[] | Fre
     // A door in a wall standing in a room: its middle is on the room's floor.
     const p = openingPoint(survey.plan, opening)
     if (p === null) return { why: 'unknown', id: end.via }
-    return placePoint(ff, p, 'door', role)
+    return placePoint(ff, p, 'door')
   }
-  return placePoint(ff, end.point, 'given point', role)
+  return placePoint(ff, end.point, 'given point')
 }
 
-function placePoint(ff: FreeFloor, p: Vec2, at: string, _role: 'from' | 'to'): Placed[] | FreeWalkRefusal {
+function placePoint(ff: FreeFloor, p: Vec2, at: string): Placed[] | FreeWalkRefusal {
   const zone = ff.zoneAt(p)
   if (zone === null) return { why: 'off the floor', point: p }
   const by = ff.inside(zone, p)
@@ -662,9 +664,9 @@ export function freeWalk(survey: Survey, from: WalkEnd, to: WalkEnd, options: Fr
   if (floor === null) return refuse('room' in from ? { why: 'unknown', id: from.room } : 'via' in from ? { why: 'unknown', id: from.via } : { why: 'off the floor', point: 'point' in from ? from.point : { x: 0, y: 0 } })
   const clearance = (options.width ?? limit('passableWidth')) / 2
   const ff = new FreeFloor(survey, floor, clearance, options.stepLimit ?? null)
-  const starts = place(ff, from, 'from')
+  const starts = place(ff, from)
   if (!Array.isArray(starts)) return refuse(starts)
-  const ends = place(ff, to, 'to')
+  const ends = place(ff, to)
   if (!Array.isArray(ends)) return refuse(ends)
 
   const dist: number[] = []
