@@ -104,7 +104,7 @@ export function rebuildPartners(rebuilds: readonly WallRebuild[]): Map<string, W
  * the wall of a pair it holds as the wall rebuilt, standing before and after the work, though it
  * no longer holds the other.
  */
-const READ_WITH = Symbol('rebuilds read with')
+const READ_WITH = Symbol('rebuilds')
 
 type Marked = { readonly [READ_WITH]?: readonly WallRebuild[] }
 

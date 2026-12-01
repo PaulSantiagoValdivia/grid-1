@@ -89,6 +89,7 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * VEW-113: every tool 100 more, to 55,000 (measured 54,916), for grid_view's kind=elevation and its wall (interior elevations); view fits (measured 9,571).
  * CMD-91: every tool 900 more, to 55,900 (measured 55,840), and edit 900 more, to 31,400 (measured 31,360), for grid_change_rooms
  * (one change over many rooms or openings).
+ * CMD-88: MEASURE-ME for grid_rebuild_wall, a wall taken down and rebuilt in its place.
  */
 const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 55_900, view: 9_600, areas: 7_300, write: 9_100, edit: 31_400 }
 

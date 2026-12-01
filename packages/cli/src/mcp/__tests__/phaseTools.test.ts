@@ -158,7 +158,8 @@ describe('grid_phase_from', () => {
     for (const code of ['opening/phase-wall', 'room/phase-wall']) expect(check.text).not.toContain(code)
   })
 
-  it('keeps a changed wall as its old self beside it, with the doors on each', async () => {
+  // CMD-88: a wall changed only in its place (thicker) is rebuilt in it, so its door stays existing in it.
+  it('keeps a changed wall as its old self beside it, its door kept in the wall rebuilt', async () => {
     const before = { version: '1', ...twoRooms() }
     const after = { version: '1', ...twoRooms() }
     after.walls = after.walls.map((w) => (w.id === 'mid' ? { ...w, thickness: 0.2 } : w))
@@ -167,8 +168,8 @@ describe('grid_phase_from', () => {
     await ok('grid_phase_from', { before: 'b2.json', after: 'a2.json', out: 'w2.json' })
     const file = onDisk('w2.json')
     expect(phases(file.walls)).toMatchObject({ mid: 'new', 'mid-before': 'demolished' })
-    expect(file.openings.find((o) => o.id === 'd-mid-before')?.wall).toBe('mid-before')
-    expect(file.openings.find((o) => o.id === 'd-mid')?.wall).toBe('mid')
+    expect(file.openings.find((o) => o.id === 'd-mid-before')).toBeUndefined()
+    expect(file.openings.find((o) => o.id === 'd-mid')).toMatchObject({ wall: 'mid', phase: 'existing' })
   })
 
   it('does not write over either of the two plans', async () => {
