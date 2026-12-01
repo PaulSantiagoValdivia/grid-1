@@ -207,7 +207,7 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
   },
   {
     topic: 'repeats',
-    says: 'unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of rooms this way, never line by line or by a script.',
+    says: 'unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of units this way, and a row of single rooms as one rooms line (Rows of rooms); never line by line or by a script.',
     example: [
       'unit cell w=3.0',
       '  room room "Room {n}" bedroom $w x 4.0',
@@ -217,6 +217,17 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
       'repeat cell 4 east as 101 at 0,0',
       'room corridor "Corridor" corridor * x 1.5 north of 101 until 104',
       'repeat cell 4 east as 105 north of corridor mirror north-south',
+    ],
+  },
+  {
+    // WRT-96: a row of single rooms by count, without a unit.
+    topic: 'rows of rooms',
+    says: 'rooms <id> <n> "<name>" <use|-> <width> x <depth> <where> [runs <north|east|south|west>] [fill <length> | fill <room>] [open to <room>] [door to <room> <w> wide ...] writes n rooms side by side, <id>-1 to <id>-<n>, {n} in the name their number (a name without it takes the number after it): the first where <where> says, each next one beside the one before, the way runs says (left out: east for a row placed north or south of a room or at x,y, north for one placed east or west of a room; a row running west or south starts at that room\'s far end). * for the size along the row with fill <length> works each room\'s width out so the rooms and the walls between them are that long; fill <room> makes the row as long as that room. open to <room> opens each room to it with no wall; door to <room> and a door line\'s words give each room its door, <id>-<k>-door, centred unless placed, the row\'s id in them naming each room (opens into <id>). Every other word of a room line holds for each room, and the row\'s id names the whole row (north of <id>). grid_respace_row gives a row a new count and answers with the width each room gets and what it breaks. Write cubicles, bedrooms along a hall or classrooms this way, never one line a room.',
+    example: [
+      'walls outside 0.3 inside 0.1 height 2.7',
+      'room corridor "Corridor" corridor 40 x 2 at 0,0',
+      'rooms cub 14 "Cubicle {n}" - * x 3 north of corridor fill corridor door to corridor 1.2 wide',
+      'rooms bed 10 "Bedroom {n}" bedroom 3.4 x 3.6 south of corridor runs west door to corridor 0.9 wide, 0.2 from east, opens into bed',
     ],
   },
   {

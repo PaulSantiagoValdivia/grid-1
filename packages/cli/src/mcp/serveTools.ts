@@ -57,6 +57,7 @@ import { placeTraceTool } from './traceTool'
 import { annotateTool } from './annotateTool'
 import { VERSION_TOOLS } from './versionTools'
 import { helpTool } from './helpTool'
+import { respaceRowTool } from './roomRowTool'
 import { commonArgDescriptions, listedDefinition } from './toolList'
 import { REFUSAL_DATA_NAME, refusalRecord } from '../refusal/record'
 import { inGroups, type ToolGroup } from './toolGroups'
@@ -91,6 +92,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   // CMD-44: the plan put back as it was, the last change undone or an earlier version restored, before the changes that make one.
   ...VERSION_TOOLS,
   ...WRITE_TOOLS.filter((tool) => tool.hint === 'change-plan'),
+  // WRT-96: a row of rooms written with a rooms line given a new count, written as rooms text is.
+  respaceRowTool,
   ...EDIT_TOOLS,
   // WRT-73: phases set without hand-editing: the plan as it stands as existing, parts by id or room, one plan from two.
   ...PHASE_TOOLS,

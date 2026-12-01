@@ -46,6 +46,7 @@ const ORDER = [
   'grid_change_type',
   'grid_move_room_side',
   'grid_mirror',
+  'grid_respace_row',
   'grid_merge_rooms',
   'grid_split_room',
   'grid_add_room',
@@ -91,7 +92,7 @@ const ORDER = [
 ]
 
 const READ_ONLY = new Set(['grid_project', 'grid_help', 'grid_compare', 'grid_diff', 'grid_areas', 'grid_takeoff', 'grid_schedule', 'grid_fields', 'grid_find', 'grid_count', 'grid_measure', 'grid_describe', 'grid_check', 'grid_report_problem'])
-const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_set_finishes', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_set_levels', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_place_bays', 'grid_add_ramp', 'grid_place_modules', 'grid_set_site', 'grid_change_site', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
+const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_respace_row', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_set_finishes', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_set_levels', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_place_bays', 'grid_add_ramp', 'grid_place_modules', 'grid_set_site', 'grid_change_site', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
 
 interface Listed {
   name: string
@@ -218,7 +219,9 @@ describe('tools/list', () => {
     // only do by retyping every room of the building at its new place.
     // 73 since LVL-33: a row of volumetric modules placed and stacked, which agents drew as rooms,
     // so two modules' walls merged into one and the joint between them was counted as floor.
-    expect((await listed()).length).toBeLessThanOrEqual(73)
+    // 74 since WRT-96: a row of rooms given a new count, which agents did by writing every room
+    // of the row again, squeezing them to fit.
+    expect((await listed()).length).toBeLessThanOrEqual(74)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
@@ -338,12 +341,14 @@ describe('the tools on a two-bedroom flat', () => {
     // CMD-44: the change made to undo.json before these calls, and plan.json back at its start marker.
     grid_undo: { plan: 'undo.json' },
     grid_restore: { since: 'start' },
-    grid_write_rooms: { plan: 'written.json', rooms: 'walls outside 0.3 inside 0.1 height 2.6\nroom living "Living" living 4 x 4\nroom bed "Bed" bedroom 3 x 4 east of living\ndoor d1 between living and bed, centred, 0.8 wide, opens into bed\ndoor front in living south, centred, 0.9 wide, opens in\n' },
+    grid_write_rooms: { plan: 'written.json', rooms: 'walls outside 0.3 inside 0.1 height 2.6\nroom living "Living" living 4 x 4\nroom bed "Bed" bedroom 3 x 4 east of living\ndoor d1 between living and bed, centred, 0.8 wide, opens into bed\ndoor front in living south, centred, 0.9 wide, opens in\nrooms store 2 "Store {n}" - 1.4 x 1 north of living door to living 0.7 wide\n' },
     grid_change_opening: { opening: 'door-bath', width: 0.8, out: 'changed.json' },
     grid_change_wall: { wall: 'bed1-north', thickness: 0.12, out: 'thinner.json' },
     grid_change_type: { of: 'wall', type: 'stud', name: 'Stud partition', thickness: 0.1, out: 'typed.json' },
     grid_move_room_side: { room: 'bed2', side: 'north', by: 0.5, out: 'moved.json' },
     grid_mirror: { how: 'left-right', out: 'mirrored.json' },
+    // WRT-96: the row the rooms text above wrote, measured with a third room.
+    grid_respace_row: { plan: 'written.json', row: 'store', count: 3, dry_run: true },
     grid_merge_rooms: { room: 'living', with: 'kitchen', zones: true, out: 'merged.json' },
     grid_split_room: { room: 'bed2', side: 'east', size: 1.4, new_room: 'bath2', new_name: 'Bathroom 2', new_use: 'bathroom', out: 'split.json' },
     grid_add_room: { room: 'extension', name: 'Garden room', use: 'living', against: 'living', side: 'south', width: 3, depth: 3, in_the_way: 'remove', opening_width: 2, out: 'extended.json' },

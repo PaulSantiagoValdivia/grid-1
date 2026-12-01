@@ -447,6 +447,8 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_move', { plan: '@', ids: ['house'], dx: 20 }), given: asIs },
     { arg: 'out', call: tool('grid_move', { plan: PLAN, ids: ['house'], dx: 20, out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  // WRT-96: a row of rooms given a new count, the plan read back and written as rooms text.
+  grid_respace_row: [{ arg: 'plan', call: tool('grid_respace_row', { plan: '@', row: 'cub', count: 4 }), given: asIs }],
   // LVL-24: the floors' floor-to-floor, written into the plan.
   grid_set_levels: [
     { arg: 'plan', call: tool('grid_set_levels', { plan: '@', floorToFloor: 3.2 }), given: asIs },
