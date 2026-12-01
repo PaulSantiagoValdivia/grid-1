@@ -115,7 +115,7 @@ export type ArgSpec =
       readonly type: 'object'
       readonly description: string
       /** CNT-61: a list of objects when its schema is a list. */
-      readonly examples: readonly (Record<string, unknown> | readonly Record<string, unknown>[])[]
+      readonly examples: readonly (Record<string, unknown> | readonly Record<string, unknown>[] | readonly number[])[]
       /** The JSON Schema `tools/list` shows. */
       readonly schema: Record<string, unknown>
       /**
