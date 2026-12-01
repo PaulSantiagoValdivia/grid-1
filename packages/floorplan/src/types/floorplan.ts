@@ -2773,6 +2773,7 @@ export const SiteSchema = z
     site.datums?.forEach((datum, i) => {
       if (datumIds.has(datum.id)) say(['datums', i, 'id'], 'is the id of another datum: give each its own')
       datumIds.add(datum.id)
+    })
     site.lots?.forEach((lot, i) => {
       if (ids.has(lot.id)) say(['lots', i, 'id'], 'is the id of another of the site\'s things, water or lots: give each its own')
       ids.add(lot.id)
