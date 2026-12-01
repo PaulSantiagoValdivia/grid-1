@@ -18,6 +18,7 @@ import { LOOKS, namedLook, type LookName } from '../draw/viewNames'
 import { PathRefused } from '../fs/projectFiles'
 import { surveyPlan, type Survey } from '../quantities/survey'
 import { readTrace } from '../trace/traceImage'
+import { WALK_EYE_HEIGHT } from '../describe/walk'
 import { HIGHLIGHT_MAX, planParts, PREVIEW_NOTE_MAX, readPreview, writePreview, type PreviewRead, type PreviewRecord, type PreviewSelection, type PreviewView } from '../preview/record'
 import { CAMERA_ARG, CAMERA_SCHEMA, READ_TOOLS } from './readTools'
 import {
@@ -408,7 +409,7 @@ export const previewSyncTool: GridTool = {
     if (live) {
       return {
         text: [`The model, for the preview page to draw.`, ...said].join('\n'),
-        data: { changed: true, ...base, floors, parts: onFloor, drawing: { view: '3d', floor: camera?.cut ?? shown, camera, model: liveModel(plan) } },
+        data: { changed: true, ...base, floors, parts: onFloor, drawing: { view: '3d', floor: camera?.cut ?? shown, camera, model: liveModel(plan), eyeHeight: WALK_EYE_HEIGHT } },
       }
     }
     const picture = await pictureOf(plan, record, camera, context, file)
