@@ -15,7 +15,7 @@
 import { planPlace } from '@ongrid/rules'
 import { MEASURES, PHASE_WORDS, floorOf, floorRoofShape, headroomBands, roofOverRoom, planMarks, roomHeadroom, wallSureness, type GrossMeasure, type HeadroomBand, type MeasureRule, type ReaderMeasure, type RoomLeftOut } from '@ongrid/floorplan/geometry'
 import { english, joined, name, num, said } from '@ongrid/floorplan/messages'
-import { FLAT_AREA_RULE, planAreaFigures, type ApartAreaFigure, type FlatAreaFigure, type OutdoorAreaFigure, type OutdoorWeight, type PlanAreaFigures } from '@ongrid/floorplan/geometry/areas'
+import { FLAT_AREA_RULE, planAreaFigures, type ApartAreaFigure, type FlatAreaFigure, type OutdoorAreaFigure, type OutdoorWeight, type PlanAreaFigures, type StairShareFigure } from '@ongrid/floorplan/geometry/areas'
 import type { PartyWallArea } from '@ongrid/floorplan/geometry/partyWalls'
 import type { MarkSource, OutdoorKind } from '@ongrid/floorplan/types/floorplan'
 import type { Survey, SurveyRoom } from './survey'
@@ -68,6 +68,11 @@ export interface RoomArea {
    * with, on the floor the stair rises from. It keeps its own area, and is in no total.
    */
   readonly countedWith?: { readonly floor: string; readonly room: string }
+  /**
+   * LVL-44: only on a stair or lift room over one below of another owner (another flat, or the
+   * common parts): that room and who each is in. It is a stair of its own, counted here.
+   */
+  readonly ownStair?: { readonly floor: string; readonly room: string; readonly owner: string | null; readonly belowOwner: string | null }
   /** CNT-12, only on a room with fixtures: the floor they stand on, and the net area less it. */
   readonly fixtures?: number
   readonly free?: number
@@ -162,6 +167,8 @@ export interface PlanAreas {
   readonly flats: readonly FlatAreas[]
   /** CNT-4: the net area of the rooms in no flat: the common parts. Null when the plan lists no flats. */
   readonly notInFlats: number | null
+  /** LVL-44: on a plan that lists flats, each stair room and stated stair with who it is in and where the net counts it; empty with none. */
+  readonly stairs: readonly StairShareFigure[]
   /** ARE-14: the rooms in no flat to the party walls, as a flat's are. Null when the plan lists no flats. */
   readonly notInFlatsToPartyWalls: PartyWallArea | null
   /** CNT-6: each building the plan names, its own floors' figures; empty with none. */
@@ -397,6 +404,7 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
         size: shape?.rectangle ? [shape.across, shape.up] : null,
         outside: outside.has(id),
         ...(figure?.countedWith === undefined ? {} : { countedWith: figure.countedWith }),
+        ...(figure?.ownStair === undefined ? {} : { ownStair: figure.ownStair }),
         // Fixtures add no area and take none from the totals: only the room's free floor (CNT-12).
         // A room that could not be measured has no free floor either (MSG-2).
         ...(fixtures === undefined ? {} : { fixtures, ...(net === null ? {} : { free: Math.max(0, net - fixtures) }) }),
@@ -558,6 +566,7 @@ export function planAreas(survey: Survey, request: AreasRequest = {}): PlanAreas
     floors,
     flats,
     notInFlats: hasFlats ? figures.notInFlats : null,
+    stairs: figures.stairs ?? [],
     notInFlatsToPartyWalls: hasFlats ? figures.notInFlatsToPartyWalls : null,
     buildings: figures.buildings,
     net,

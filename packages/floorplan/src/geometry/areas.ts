@@ -36,6 +36,7 @@ import { floorSpaces, spacesKnown, type FloorSpaces, type Space } from './spaces
 import { planWallSides, type WallSides } from './exposure'
 import { validatePlan } from './validate'
 import { floorJoins } from './floorJoins'
+import { planStairs } from './stairs'
 import { cornerFills, cutOutline, inPolygon, multiArea, polygonArea, strip, union, type WallRun } from './polygons'
 import { roomZones } from './zones'
 import { planFlats } from './flats'
@@ -211,6 +212,13 @@ export interface RoomAreaFigure {
    */
   readonly overStair?: { readonly area: number; readonly floor: string; readonly room: string }
   /**
+   * LVL-44: on a room used as a stair (or a lift) over one below that is in another flat, or in
+   * the common parts while this one is in a flat (or the other way round): that room, and who
+   * each is in. It is a stair of its own, counted on its own floor, in its own flat. Absent on
+   * every other room, and on a plan that lists no flats.
+   */
+  readonly ownStair?: OwnStair
+  /**
    * CNT-7 (C26): on an outdoor space only, its kind and whether a roof covers it. It is in no net,
    * gross internal or gross external figure: it is listed apart, in `outdoor`.
    */
@@ -225,6 +233,14 @@ export interface RoomAreaFigure {
    * (`isConditioned`): in the total under roof, and not in the living area under air.
    */
   readonly unconditioned?: true
+}
+
+/** LVL-44: the stair room below one of another owner: its floor and id, and who each is in (a flat's id, or null for the common parts). */
+export interface OwnStair {
+  readonly floor: string
+  readonly room: string
+  readonly owner: string | null
+  readonly belowOwner: string | null
 }
 
 /** A room Grid could not draw, so it is in no figure. */
@@ -341,7 +357,7 @@ export interface ReaderMeasure {
 
 /** CNT-4: what a flat's area measures, in Grid's own words. */
 export const FLAT_AREA_RULE =
-  "A flat's area is the net area of the rooms the plan lists for it, each counted as the net counts it: a zone in its room, a room named outside not at all, and a stair once, on the floor it rises from."
+  "A flat's area is the net area of the rooms the plan lists for it, each counted as the net counts it: a zone in its room, a room named outside not at all, and a stair once, on the floor it rises from, a stair room in another flat than the stair room below it (or in the common parts over a flat's) being a stair of its own, counted on its own floor."
 
 /**
  * CNT-4 (lab EL-1): a flat's area, from the plan's flats list: the net area of the rooms it holds,
@@ -471,6 +487,33 @@ export interface PlanAreaFigures {
   readonly outdoor?: OutdoorAreaFigure
   /** ARE-20: the rooms asked to be measured apart (`AreaOptions.apart`); only when some were. */
   readonly apart?: ApartAreaFigure
+  /**
+   * LVL-44: on a plan that lists flats, each stair room on the floors given and each stair the plan
+   * states rising from one of them, with who it is in and where the net counts it; only when there is one.
+   */
+  readonly stairs?: readonly StairShareFigure[]
+}
+
+/**
+ * LVL-44: a piece of a stair and who it is in: a room used as a stair (`room`), or a stair the plan
+ * states (`flight`, its flights and landings), which adds no floor and is counted in the room it
+ * leaves from.
+ */
+export interface StairShareFigure {
+  readonly kind: 'room' | 'flight'
+  /** The room's id, or the stated stair's. */
+  readonly id: string
+  readonly name: string
+  /** The room's floor, or the floor the stated stair rises from. */
+  readonly floor: string
+  /** On a stated stair: the room it leaves from, null when it stands in none. */
+  readonly room?: string | null
+  /** The flat it is in, by id; null for the common parts (and a stated stair in no room). */
+  readonly flat: string | null
+  /** The room's area as the floors give it, or the stated stair's footprint. In square metres. */
+  readonly area: number
+  /** The room the net counts its floor in (itself, or the lowest of its stair), that room's floor and flat; null when no net figure holds it. */
+  readonly countedIn: { readonly floor: string; readonly room: string; readonly flat: string | null } | null
 }
 
 export interface AreaOptions {
@@ -758,6 +801,7 @@ function floorFigures(
     const below = stack?.lowest
     // ARE-35: only the floor over the open stair below comes off a room partly over it.
     const over = stack?.part
+    const own = stack?.own
     const floorArea = roomFloorArea(room, index, outline)
     // CNT-16: the columns standing in it, taken off its area (`roomFloorArea`).
     const columnIds = roomColumns(room, index)
@@ -771,6 +815,7 @@ function floorFigures(
       zoneOf,
       ...(below === undefined ? {} : { countedWith: below }),
       ...(over === undefined ? {} : { overStair: over }),
+      ...(own === undefined ? {} : { ownStair: own }),
       ...(columnIds.length === 0 ? {} : { columns: { area: roomColumnArea(room, index), ids: columnIds } }),
       ...(kind === null ? {} : { outdoor: { kind, roofed: outdoorRoofed(room)! } }),
       ...(isVoid ? { void: true as const } : {}),
@@ -963,6 +1008,20 @@ export const MASSING_WHY = 'it is an outline with no walls yet, so there is no i
 interface StairBelow {
   readonly lowest?: { readonly floor: string; readonly room: string }
   readonly part?: { readonly area: number; readonly floor: string; readonly room: string }
+  /** LVL-44: the room below it is in another flat (or the common parts), so this one is a stair of its own. */
+  readonly own?: OwnStair
+}
+
+/**
+ * LVL-44: who a room is in: a flat's id, or null for the common parts (a room in no flat). Read
+ * only on a plan that lists flats; with none, every room is in the common parts.
+ */
+type OwnerOf = (floor: string, room: string) => string | null
+
+/** LVL-44: the plan's flats, as who each room is in, by floor and id. */
+function ownersOf(plan: FloorPlan): OwnerOf {
+  const flatOf = new Map(planFlats(plan).flatMap((flat) => flat.rooms.map((room) => [`${room.floor}|${room.id}`, flat.id] as const)))
+  return (floor, room) => flatOf.get(`${floor}|${room}`) ?? null
 }
 
 /**
@@ -976,7 +1035,7 @@ interface StairBelow {
  * through rooms wholly over one another; a room only partly over them loses that part, and the
  * rest of it (a landing, a split level's half flight) is counted on its own floor.
  */
-function stairStacks(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<string>): Map<string, StairBelow> {
+function stairStacks(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<string>, ownerOf: OwnerOf): Map<string, StairBelow> {
   const outlines = new Map<string, Map<string, Vec2[]>>()
   // CNT-8: a zone is part of its room, not a room of its own, so it is in no stack.
   const zones = roomZones(index)
@@ -992,10 +1051,19 @@ function stairStacks(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<stri
   const stacks = new Map<string, StairBelow>()
   if ([...outlines.values()].filter((rooms) => rooms.size > 0).length < 2) return stacks
   const lowers = new Map<string, { upper: { floor: string; room: string }; under: { floor: string; room: string }[] }>()
+  // LVL-44: a room over one in another flat, or in the common parts, by the first such room found.
+  const owns = new Map<string, OwnStair>()
   // Only what the outlines hold: no stated stair is laid out here.
   for (const join of floorJoins({ ...plan, stairs: [] }, outlines, () => broken).joins) {
     if (join.kind !== 'stair-room' && join.kind !== 'lift') continue
     const key = `${join.upper.floor}|${join.upper.room}`
+    // LVL-44: rooms of two owners are two stairs, never one shaft counted once.
+    const owner = ownerOf(join.upper.floor, join.upper.room)
+    const belowOwner = ownerOf(join.lower.floor, join.lower.room)
+    if (owner !== belowOwner) {
+      if (!owns.has(key)) owns.set(key, { floor: join.lower.floor, room: join.lower.room, owner, belowOwner })
+      continue
+    }
     const found = lowers.get(key) ?? { upper: join.upper, under: [] as { floor: string; room: string }[] }
     found.under.push(join.lower)
     lowers.set(key, found)
@@ -1024,6 +1092,8 @@ function stairStacks(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<stri
     }
     stacks.set(key, { lowest })
   }
+  // LVL-44: kept only on a room that stacks on no room of its own owner's below it.
+  for (const [key, own] of owns) if (!stacks.has(key)) stacks.set(key, { own })
   return stacks
 }
 
@@ -1085,7 +1155,9 @@ function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
   const outside = options.outside ?? new Set<string>()
   let sides: ReadonlyMap<string, WallSides> | undefined
   const sidesOnce = (): ReadonlyMap<string, WallSides> => (sides ??= planWallSides(index))
-  const stacks = stairStacks(plan, index, broken)
+  // LVL-44: who each room is in, so a stair room of another flat than the one below is its own.
+  const ownerOf = ownersOf(plan)
+  const stacks = stairStacks(plan, index, broken, ownerOf)
   const building = buildingOf(plan, index, outside)
   const measured = planFloors(plan)
     .filter((floor) => options.floors === undefined || options.floors.includes(floor.id))
@@ -1151,6 +1223,30 @@ function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
       )
     }
   }
+  // LVL-44: a stair or lift room of another owner than the one below is a stair of its own.
+  const owned = rooms(floors).filter((room) => room.ownStair !== undefined)
+  if (owned.length > 0) {
+    const names = new Map(plan.rooms.map((room) => [`${floorOf(room)}|${room.id}`, nameOf(room)] as const))
+    const floorNames = new Map(planFloors(plan).map((f) => [f.id, f.name || f.id] as const))
+    const flatNames = new Map(planFlats(plan).map((flat) => [flat.id, flat.name] as const))
+    const owner = (id: string | null): Said => (id === null ? said('areas.owner.common') : said('areas.owner.flat', { flat: name(flatNames.get(id) ?? id) }))
+    for (const room of owned) {
+      const below = room.ownStair!
+      notes.push(
+        english(
+          said(room.use === 'lift' ? 'areas.stairOwn.lift' : 'areas.stairOwn.stair', {
+            room: name(room.name),
+            floor: name(floorNames.get(room.floor) ?? room.floor),
+            owner: owner(below.owner),
+            below: name(names.get(`${below.floor}|${below.room}`) ?? below.room),
+            belowFloor: name(floorNames.get(below.floor) ?? below.floor),
+            belowOwner: owner(below.belowOwner),
+            area: num(room.area.toFixed(2)),
+          })
+        )
+      )
+    }
+  }
   // CNT-16: the floor the columns cover, taken off the rooms they stand in.
   const columnFloor = sum(floors.map((f) => f.columns))
   if (columnFloor > 0) {
@@ -1165,6 +1261,7 @@ function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
   const toParty = partyWallGroups(plan, index, broken, sidesOnce, floors)
   const flats = flatFigures(plan, floors, toParty, options.outdoorWeights, outlines.areas)
   const notInFlats = sum(floors.map((f) => f.net)) - sum(flats.map((flat) => flat.net))
+  const stairs = flats.length === 0 ? [] : stairShares(plan, floors, ownerOf, broken)
   const grossInternal = total('grossInternal', floors, (f) => f.grossInternal)
   const grossExternal = total('grossExternal', floors, (f) => f.grossExternal)
   const conditioned = total('conditioned', floors, (f) => f.conditioned, (f) => f.conditionedWhy)
@@ -1192,6 +1289,7 @@ function areaFigures(stated: FloorPlan, given: AreaOptions): PlanAreaFigures {
     notes,
     ...(outdoor === null ? {} : { outdoor }),
     ...(apart === null ? {} : { apart }),
+    ...(stairs.length === 0 ? {} : { stairs }),
   }
 }
 
@@ -1530,6 +1628,34 @@ function flatFigures(plan: FloorPlan, floors: readonly FloorAreaFigures[], toPar
       toPartyWalls: toParty === null ? null : (toParty.flats.get(flat.id) ?? null),
       ...(holdsOutdoor ? { outdoor: { area: outdoorArea, weighted } } : {}),
     })
+  }
+  return out
+}
+
+/**
+ * LVL-44: each stair room on the floors given, and each stair the plan states that rises from one
+ * of them, with who it is in and the room the net counts it in. A room counted with the stair
+ * below is counted in that room; a room in no net figure (named outside, a void, a zone) nowhere.
+ */
+function stairShares(plan: FloorPlan, floors: readonly FloorAreaFigures[], ownerOf: OwnerOf, broken: ReadonlySet<string>): StairShareFigure[] {
+  const measured = new Map(rooms(floors).map((room) => [`${room.floor}|${room.id}`, room] as const))
+  const countedIn = (room: RoomAreaFigure | undefined): StairShareFigure['countedIn'] => {
+    if (room === undefined || room.outside || room.outdoor !== undefined || room.void === true || room.zoneOf !== null) return null
+    const at = room.countedWith ?? { floor: room.floor, room: room.id }
+    return { floor: at.floor, room: at.room, flat: ownerOf(at.floor, at.room) }
+  }
+  const out: StairShareFigure[] = []
+  for (const room of rooms(floors)) {
+    if (room.use !== 'stair') continue
+    out.push({ kind: 'room', id: room.id, name: room.name, floor: room.floor, flat: ownerOf(room.floor, room.id), area: room.area, countedIn: countedIn(room) })
+  }
+  if ((plan.stairs ?? []).length === 0) return out
+  const given = new Set(floors.map((f) => f.floor))
+  for (const stair of planStairs(plan, () => broken).stairs) {
+    const { floor, room } = stair.lower
+    if (!given.has(floor)) continue
+    const holder = room === null ? undefined : measured.get(`${floor}|${room}`)
+    out.push({ kind: 'flight', id: stair.id, name: stair.name, floor, room, flat: room === null ? null : ownerOf(floor, room), area: stair.footprint, countedIn: countedIn(holder) })
   }
   return out
 }

@@ -155,6 +155,19 @@ that lists flats; on the lab's four-flat floor that is 68.27 m² for each one-be
 for each two-bedroom flat and 84.49 m² in no flat. In the library: `planAreaFigures(plan).flats`
 and `notInFlats`.
 
+A stair is counted once only within one owner (LVL-44). Stair or lift rooms one over the other are
+one stair when both are in the same flat or both in the common parts; a stair room in another flat
+than the stair room below it, or in the common parts over a flat's (or in a flat over the common
+parts'), is a stair of its own: its floor is counted on its own floor, in its own flat, and the
+stair rooms over it of the same owner are counted with it. So in a house with a ground-floor flat
+and a duplex above, a common stair on the ground floor and the duplex's stair rooms above it, the
+duplex's own flight is in the duplex's area and the common stair in the common parts'; the net
+holds both, each on the floor it rises from. The room carries `ownStair` (the room below, and who
+each is in) and a note says it. On a plan that lists flats, `grid_areas` gives `stairs`: each
+stair room and each stair the plan states, with the flat it is in (null for the common parts), its
+floor (a stated stair's footprint, which is counted in the room it leaves from) and `countedIn`, the
+room, floor and flat the net counts it in, or null when no net figure holds it.
+
 ### A flat to the middle of its party walls
 
 The figure a developer quotes for a flat runs to the middle of its party walls (ARE-14, lab R-1).
