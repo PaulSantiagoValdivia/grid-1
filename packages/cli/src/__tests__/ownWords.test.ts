@@ -228,7 +228,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-92: one more, the outlines' centre.
   // CMD-76: three more, the types that repeat.
   // CNT-67: three more, a fixture's set-out from the wall faces.
-  'packages/cli/src/mcp/outputFields.ts': [471, 'tools'],
+  // ARE-95: three more, the lots of a community and the houses on them.
+  'packages/cli/src/mcp/outputFields.ts': [474, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
