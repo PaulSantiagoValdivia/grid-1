@@ -637,7 +637,7 @@ export function wallArg(plan: FloorPlan, wall: unknown): string {
 }
 
 /** What a measure between two things may name: a wall, an opening or a room. */
-export type ThingKind = 'wall' | 'opening' | 'room' | 'item' | 'site'
+export type ThingKind = 'wall' | 'opening' | 'room' | 'item' | 'site' | 'bay'
 
 /**
  * A wall, opening or room the call named, by id, and which of them it is. An id two kinds
@@ -645,7 +645,7 @@ export type ThingKind = 'wall' | 'opening' | 'room' | 'item' | 'site'
  * nearest id of any kind.
  */
 export function thingArg(plan: FloorPlan, thing: unknown, argument: string): { kind: ThingKind; id: string } {
-  const kinds: ReadonlyArray<[ThingKind, readonly string[]]> = [['wall', plan.walls.map((w) => w.id)], ['opening', plan.openings.map((o) => o.id)], ['room', plan.rooms.map((r) => r.id)], ['item', (plan.items ?? []).map((i) => i.id)], ['site', (plan.site?.things ?? []).map((t) => t.id)]]
+  const kinds: ReadonlyArray<[ThingKind, readonly string[]]> = [['wall', plan.walls.map((w) => w.id)], ['opening', plan.openings.map((o) => o.id)], ['room', plan.rooms.map((r) => r.id)], ['item', (plan.items ?? []).map((i) => i.id)], ['site', (plan.site?.things ?? []).map((t) => t.id)], ['bay', (plan.bays ?? []).map((b) => b.id)]]
   for (const [kind, ids] of kinds) if (ids.includes(thing as string)) return { kind, id: thing as string }
   for (const [kind, ids] of kinds) {
     const found = idInPlan(ids, thing)
@@ -654,8 +654,8 @@ export function thingArg(plan: FloorPlan, thing: unknown, argument: string): { k
   // CMD-77: a room by its stated number or its unique name.
   const room = roomIdIn(plan, thing)
   if (room !== undefined) return { kind: 'room', id: room }
-  const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id), ...(plan.site?.things ?? []).map((t) => t.id)]
-  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'} or site thing of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`, { code: NOT_IN_PLAN })
+  const known = [...plan.walls.map((w) => w.id), ...plan.openings.map((o) => o.id), ...plan.rooms.map((r) => r.id), ...(plan.items ?? []).map((i) => i.id), ...(plan.site?.things ?? []).map((t) => t.id), ...(plan.bays ?? []).map((b) => b.id)]
+  throw new ToolRefusal(`What ${argument} names is no wall, door, window, opening${plan.items?.length ? ', room, fixture' : ', room'}${plan.bays?.length ? ', site thing or bay' : ' or site thing'} of this plan.${nearestIdText(thing, known) || ' The plan has none.'}`, { code: NOT_IN_PLAN })
 }
 
 /** Every plan argument takes the same: a path inside the project. */

@@ -553,6 +553,12 @@ export const CODES = {
   'plan/bay-unknown-floor': {},
   'plan/bay-number-repeated': {},
   'plan/bays-overlap': {},
+  // ARE-118: a bay in a wall, on a column, in front of a doorway, or in no parking room.
+  'plan/bay-in-wall': {},
+  'plan/bay-on-column': {},
+  'plan/bay-blocks-doorway': {},
+  'plan/bay-in-room': {},
+  'plan/bay-outside-rooms': {},
   'plan/ramp-too-large': {},
   'plan/ramp-duplicate-id': {},
   'plan/ramp-unknown-floor': {},
