@@ -384,7 +384,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-55: one more, the elevation argument's help.
   // CNT-61: eleven more, grid_furnish_rooms.
   // CNT-65: twenty-four more, grid_lay_seats.
-  'packages/cli/src/mcp/itemTools.ts': [98, 'tools'],
+  // CNT-68: four more, the shelves and double_sided arguments' help and refusals.
+  'packages/cli/src/mcp/itemTools.ts': [102, 'tools'],
   // ARE-68: the lettable_uses, lettable_tenures and people arguments and the brief's people schema.
   'packages/cli/src/mcp/lettableArgs.ts': [7, 'tools'],
   // SHT-22: grid_annotate, its description, arguments and refusals.
@@ -877,6 +878,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (odd/tasks/ARE-93.md).
     // and CMD-76 6: the types that repeat (mcp/readTools.ts 1, mcp/repeatsAnswer.ts 1, quantities/query.ts 1,
     // geometry/tolerances.ts 3), within the ceiling (odd/tasks/CMD-76.md).
+    // and CNT-68 4: grid_add_item's shelves and double_sided (mcp/itemTools.ts 4), within the ceiling
+    // (odd/tasks/CNT-68.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

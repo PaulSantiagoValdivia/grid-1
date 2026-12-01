@@ -18,7 +18,7 @@ get their shelf metres from Grid, instead of working them out by hand:
   holds the middle of its footprint, as every count of the items reads it. A shelving run that
   states no shelves is named as not counted, never read as none.
 - `grid_add_item` takes `shelves` and `double_sided`, so "a double-sided stack 4.5 m long, six
-  shelves" is one call; `grid_set` already sets the field by id. Grid's library gains a single
+  shelves" is one call. Grid's library gains a single
   and a double-sided shelving bay (`shelving`, `shelving-double`), its own sizes.
 
 ## Design
@@ -26,7 +26,7 @@ get their shelf metres from Grid, instead of working them out by hand:
 - `packages/floorplan/src/types/floorplan.ts`: `shelving` in a new `SHELVING_KINDS` list inside
   `ITEM_KINDS`, after the joinery; one optional field `shelving` on `ItemSchema`
   (`{ shelves, sides? }`), under C6 and C30 as CNT-62's fields are. No new convention. The plain
-  words `bookcase`, `bookshelf`, `bookshelves`, `shelves` and `stack` are read as the kind.
+  words `bookcase`, `bookshelf`, `bookshelves` and `shelves` are read as the kind.
 - `packages/floorplan/src/geometry/shelvingKinds.ts`: the kind's registry entry, its own file so
   it stays apart from the other kinds being added: its outline and its spine along the middle.
 - `packages/floorplan/src/geometry/shelving.ts`: `itemShelving`, one item's shelf metres from its

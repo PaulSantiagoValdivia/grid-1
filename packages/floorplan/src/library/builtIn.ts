@@ -123,6 +123,9 @@ export const BUILT_IN_ITEMS: readonly LibraryItem[] = [
   entry('bar-counter', 'counter', 'Bar', [3, 0.6], 1.1, 1),
   entry('bench', 'bench', 'Bench', [1.8, 0.45], 0.45),
   entry('joinery', 'joinery', 'Joinery', [1.2, 0.6], 0.9, 1),
+  // CNT-68: a bay of shelving, single and double sided; its shelves and sides are the item's own.
+  entry('shelving', 'shelving', 'Shelving', [0.9, 0.3], 2),
+  entry('shelving-double', 'shelving', 'Double-sided shelving', [0.9, 0.6], 1.5),
   // CNT-52: points, one of each kind: the size its symbol is drawn at and the height it is shown at.
   entry('extinguisher', 'extinguisher', 'Extinguisher', [0.4, 0.4], 1),
   entry('aed', 'aed', 'AED', [0.4, 0.4], 1.2),

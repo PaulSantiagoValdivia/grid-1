@@ -64,6 +64,10 @@
  *   middle line), `stools` (how many stand along its front) and `pass` (the opening it stands in
  *   as a serving pass, which is then no way through and which it does not block). Unstated, it is
  *   straight, has no stools and stands in no pass, as before.
+ *   CNT-68: an item MAY state `shelving`: `shelves`, how many shelves high it is, and `sides`, 1
+ *   (its front only) or 2 (a double-sided run, reached from its front and its back); its shelf
+ *   metres are its width (its length along its middle line) times its shelves times its sides.
+ *   `sides` unstated is read as 1. Unstated, the item has no shelves counted, as before.
  *
  * C7 · North, front and where the building is (CNT-3)
  *   C4 names the sides of the drawing (+Y is called north, as rooms text and the edits do); the
@@ -2002,6 +2006,11 @@ export const ITEM_KIND_WORDS: Readonly<Record<string, string>> = {
   banquette: 'bench',
   wardrobe: 'storage',
   cupboard: 'storage',
+  // CNT-68
+  bookcase: 'shelving',
+  bookshelf: 'shelving',
+  bookshelves: 'shelving',
+  shelves: 'shelving',
 }
 
 /** CNT-55: a kind as `ITEM_KIND_WORDS` holds it: lower case, letters and digits only. */
@@ -2032,9 +2041,15 @@ export function readItemKind(value: unknown): unknown {
  */
 export const JOINERY_KINDS = ['counter', 'bench', 'joinery'] as const
 
+/**
+ * CNT-68 (C30): a run of shelving, a library's stack or a store's racking: a fixture, its width its
+ * length along the run, its shelves and sides stated in `shelving` and counted as shelf metres.
+ */
+export const SHELVING_KINDS = ['shelving'] as const
+
 export const POINT_KINDS = ['extinguisher', 'aed', 'call-point', 'first-aid', 'sensor', 'desk-point', 'spawn', 'camera', 'you-are-here', 'hose-reel', 'fire-door', 'exit', 'refuge', 'assembly-point'] as const
 
-export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...JOINERY_KINDS, ...POINT_KINDS] as const
+export const ITEM_KINDS = [...FIXTURE_KINDS, ...FURNITURE_KINDS, ...EQUIPMENT_KINDS, ...SANITARY_KINDS, ...KITCHEN_KINDS, ...JOINERY_KINDS, ...SHELVING_KINDS, ...POINT_KINDS] as const
 
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
@@ -2140,6 +2155,13 @@ export const ItemSchema = z.preprocess(
     // CNT-62 (C6): the opening it stands in as a serving pass, by id: that opening is then a pass,
     // never a way through, and the item does not block it. Optional and never defaulted.
     pass: text('id').pipe(z.string().min(1)).optional(),
+    // CNT-68 (C6): its shelves, how many high, and its sides, 1 (its front) or 2 (front and back):
+    // a run of shelving's shelf metres. Optional and never defaulted: unstated, no shelves are
+    // counted; `sides` unstated is read as 1.
+    shelving: z
+      .object({ shelves: z.number().int().positive().max(PARTS_MAX), sides: z.union([z.literal(1), z.literal(2)]).optional() })
+      .strict()
+      .optional(),
     // CNT-52 (C9): facts of the person's own: an extinguisher's type, a sensor's address.
     properties: PropertiesSchema.optional(),
     // CNT-20: what its library entry filled in (`withLibrary`). Grid's reading only, never written back.
