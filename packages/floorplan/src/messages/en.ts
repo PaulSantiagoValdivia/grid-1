@@ -4019,6 +4019,12 @@ export const en = {
   'site.face.stops': '{face} {length} long: {distance} to {other}, which stands in front of it; {edge} is {beyond} away.',
   'site.face.stopsNoEdge': '{face} {length} long: {distance} to {other}, which stands in front of it.',
   'site.edge.nearest': 'The nearest building is {building}.',
+  // CMD-100: a site of many buildings, a line each.
+  'site.summary.heading': 'Each of the {count} buildings in one line: its area seen from above, the edge of the boundary it comes nearest, its face nearest what stands in front of it, and the building nearest it. Every face, square to it, and every edge are in the data (faces, buildings); apart holds each building\'s nearest building.',
+  'site.summary.faces': '{count} faces; the nearest is its {faces} face, {distance} to {front}.',
+  'site.summary.noFaces': 'No face measured.',
+  'site.summary.nearest': 'The nearest building: {other}, {distance} away.',
+  'site.summary.touches': 'It touches or overlaps {other}.',
   // VEW-91: the site's ponds and lakes, measured.
   'line.plan/site-thing-under-building.says': 'The site\'s {label} stands under the building: {said}',
   'line.plan/site-thing-under-building.needed': 'the site\'s things outside the building\'s footprint',

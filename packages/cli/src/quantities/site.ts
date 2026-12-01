@@ -9,7 +9,7 @@
  * a distance is enough. The ways are read by the plan's north, and a plan that states none is
  * answered with north as the top of the drawing, said first (`northLine`).
  */
-import { areaText as areaFigure, isOutdoor, levelText, metresText, outdoorRoofed, outdoorSteps, planFacing, retainingWalls, siteMeasures, siteThingMeasures, siteThingsText, thingsOfGround, waterFigures, waterVolumeBetween, type BuildingSite, type EdgeDistance, type SiteThingMeasures, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
+import { areaText as areaFigure, isOutdoor, levelText, limit, metresText, outdoorRoofed, outdoorSteps, planFacing, retainingWalls, siteMeasures, siteThingMeasures, siteThingsText, thingsOfGround, waterFigures, waterVolumeBetween, type BoundaryEdge, type BuildingSite, type BuildingsApart, type EdgeDistance, type SiteThingMeasures, type FloorPlan, type FootprintFace } from '@ongrid/floorplan/geometry'
 import { english, joined, name, said, type Said } from '@ongrid/floorplan/messages'
 import type { Display } from '@ongrid/floorplan/types/units'
 import { FIGURES_HEADING } from '../brief/brief'
@@ -158,8 +158,12 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
   const lines = [northLine(facing)]
   const boundary = site.boundary
   const things = plan.site?.things ?? []
-  // CNT-56: a building by its name, from its id.
-  const called = (id: string): string => site.buildings?.find((b) => b.id === id)?.name ?? id
+  // CNT-56: a building by its name, from its id (CMD-100: through a map, on a site of hundreds).
+  const names = new Map((site.buildings ?? []).map((b) => [b.id, b.name] as const))
+  const called = (id: string): string => names.get(id) ?? id
+  // CMD-100: past the limit, each building is one line and every face is in the data only.
+  const summarised = (site.buildings?.length ?? 0) > limit('siteBuildingsListed')
+  const nearest = summarised ? nearestApart(site.apart ?? []) : null
   const figures = siteFigures(plan, site)
 
   if (boundary === null) {
@@ -179,15 +183,19 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
       lines.push('From each edge of the boundary, the least distance to the building:')
       // CNT-56: on a plan that names buildings, each edge names the building nearest it.
       for (const at of site.edges) lines.push(`  ${edgeLine(at, L, site.withOpen?.edges.find((o) => o.edge.edge === at.edge.edge))}${at.building === undefined ? '' : ` ${english(said('site.edge.nearest', { building: name(called(at.building)) }))}`}`)
-      lines.push(english(said('site.faces.heading')))
-      for (const face of site.faces) lines.push(`  ${english(faceLine(face, boundary.edges[face.edge - 1]!.name, L, called))}`)
+      if (summarised && site.buildings !== undefined) {
+        lines.push(english(said('site.summary.heading', { count: site.buildings.length })))
+        for (const b of site.buildings) lines.push(`  ${summaryLine(b, boundary.edges, nearest!.get(b.id), L, A, called)}`)
+      }
+      if (!summarised) lines.push(english(said('site.faces.heading')))
+      if (!summarised) for (const face of site.faces) lines.push(`  ${english(faceLine(face, boundary.edges[face.edge - 1]!.name, L, called))}`)
       // LVL-23: each building the plan names, on its own.
-      if (site.buildings !== undefined) {
+      if (site.buildings !== undefined && !summarised) {
         lines.push(english(said('site.buildings.heading')))
         for (const b of site.buildings) lines.push(`  ${english(buildingSiteLine(b, L, A))}`)
       }
       // CNT-56: how far the buildings stand apart.
-      if (site.apart !== undefined && site.apart.length > 0) {
+      if (site.apart !== undefined && site.apart.length > 0 && !summarised) {
         lines.push(english(said('site.apart.heading')))
         for (const p of site.apart) {
           const pair = { a: name(called(p.a)), b: name(called(p.b)) }
@@ -285,7 +293,9 @@ export function siteAnswer(plan: FloorPlan, display: Display, options: { readonl
             faces: b.faces.map(faceData),
             coverage: b.coverage === null ? null : round(b.coverage),
           })),
-          apart: (site.apart ?? []).map((p) => ({ a: p.a, b: p.b, distance: round(p.distance) })),
+          // CMD-100: on a site of many buildings, each building's nearest, the pair once.
+          apart: (nearest === null ? site.apart ?? [] : [...new Set(nearest.values())]).map((p) => ({ a: p.a, b: p.b, distance: round(p.distance) })),
+          ...(nearest === null ? {} : { apartListed: 'nearest' }),
         }),
   }
   return { lines, data }
@@ -344,6 +354,33 @@ function faceLine(f: FootprintFace, edge: string, L: (v: number) => string, call
   if (f.at === null) return said('site.face.edge', values)
   const other = name(called(f.at))
   return f.toEdge === null ? said('site.face.stopsNoEdge', { ...values, other }) : said('site.face.stops', { ...values, other, beyond: L(f.toEdge) })
+}
+
+/** CMD-100: each building's nearest other building, by id; a pair is the same record for both. */
+function nearestApart(apart: readonly BuildingsApart[]): Map<string, BuildingsApart> {
+  const out = new Map<string, BuildingsApart>()
+  for (const p of apart) {
+    for (const id of [p.a, p.b]) {
+      const known = out.get(id)
+      if (known === undefined || p.distance < known.distance) out.set(id, p)
+    }
+  }
+  return out
+}
+
+/** CMD-100: one building of a large site in one line: its footprint and nearest edge, its nearest face, its nearest building. */
+function summaryLine(b: BuildingSite, edges: readonly BoundaryEdge[], near: BuildingsApart | undefined, L: (v: number) => string, A: (v: number) => string, called: (id: string) => string): string {
+  const parts: Said[] = [buildingSiteLine(b, L, A)]
+  if (b.footprint !== null) {
+    const face = b.faces.reduce<FootprintFace | null>((best, f) => (best === null || f.distance < best.distance ? f : best), null)
+    if (face === null) parts.push(said('site.summary.noFaces'))
+    else parts.push(said('site.summary.faces', { count: b.faces.length, faces: face.faces, distance: L(face.distance), front: face.at === null ? edges[face.edge - 1]?.name ?? '' : name(called(face.at)) }))
+  }
+  if (near !== undefined) {
+    const other = name(called(near.a === b.id ? near.b : near.a))
+    parts.push(near.distance <= 0 ? said('site.summary.touches', { other }) : said('site.summary.nearest', { other, distance: L(near.distance) }))
+  }
+  return parts.map((part) => english(part)).join(' ')
 }
 
 /** LVL-23: one building on its own: its footprint and the edge it comes nearest, or why it was not measured. */
