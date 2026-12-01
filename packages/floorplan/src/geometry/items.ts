@@ -35,6 +35,7 @@ import type { Issue } from './validate'
 import { ITEM_KIND_DEFINITIONS, isInsetKind, isItemKind, isOwnItemKind, isPointKind, itemKindDefinition, itemKinds, liesUnderfoot, takesFloor, type ItemBlock, type ItemSymbol, type SymbolPen } from './itemKinds'
 import { BUILT_IN_ITEMS, builtInItem } from '../library/builtIn'
 import { likelyId } from '../types/nearest'
+import { sameSeatingSet, seatingSets, setClearanceZones } from './seatingSets'
 
 export { ITEM_KINDS, type Item, type ItemKind } from '../types/floorplan'
 export { isItemKind, type ItemBlock, type ItemSymbol } from './itemKinds'
@@ -672,6 +673,8 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
 
   // CNT-20: items standing in each other, and the clear floor an item keeps in front of it.
   const footprints = placed.map((item) => ({ item, footprint: itemFootprint(item), pieces: itemPieces(item), box: boundsOf(itemFootprint(item)) }))
+  // CNT-71: a chair or a stool at its table, desk or counter is one seating set with it.
+  const sets = seatingSets(footprints.filter((e) => !isRaised(e.item)))
   for (let i = 0; i < footprints.length; i++) {
     const a = footprints[i]!
     for (let j = 0; j < i; j++) {
@@ -681,18 +684,30 @@ export function itemIssues(plan: FloorPlan, index: PlanIndex, broken: Set<string
       // does a sink or a hob set into a worktop, or one item hung wholly above another.
       if (liesUnderfoot(a.item.kind) || liesUnderfoot(b.item.kind)) continue
       if (isInsetKind(a.item.kind) || isInsetKind(b.item.kind) || heightsMeet(a.item, b.item) <= tolerance('itemOverlap')) continue
+      // CNT-71: nor a chair tucked under its own table.
+      if (sets.hostOf.get(a.item.id) === b.item.id || sets.hostOf.get(b.item.id) === a.item.id) continue
       const depth = itemsPenetration(a.pieces, b.pieces)
       if (depth <= tolerance('itemOverlap')) continue
       issues.push(hitIssue(a.item.id, 'item/overlap', said('issue.item/overlap', { item: itemNounSaid(a.item), other: itemNameSaid(b.item), depth: m(depth) }), [b.item.id]))
     }
   }
   // CNT-47: and behind it and at its sides, each zone said by its own side.
+  // CNT-71: a seating set keeps its clear floor past its seats, and its own seats stand in none of it.
+  const inZone = (zone: readonly Vec2[], seat: readonly Vec2[]): boolean => itemsPenetration([zone], [seat]) > tolerance('itemOverlap')
+  const byId = new Map(footprints.map((e) => [e.item.id, e] as const))
+  const zonesOf = (item: Item): ReturnType<typeof itemClearanceZones> => {
+    const set = sets.sets.find((s) => s.host === item.id)
+    // A counter's own stools (CNT-62) are its set's too.
+    const seats = [...(set?.seats ?? []).map((id) => byId.get(id)!.footprint), ...itemStools(item)]
+    if (seats.length === 0) return itemClearanceZones(item)
+    return setClearanceZones(item, seats, itemClearanceZones, inZone)
+  }
   for (const { item } of footprints) {
-    for (const { side, zone, clearance } of itemClearanceZones(item)) {
+    for (const { side, zone, clearance } of zonesOf(item)) {
       const zoneBox = boundsOf(zone)
       const walls = wallsRunInto(zone, wallsByFloor.get(floorOf(item)) ?? [])
       // CNT-55: what hangs above the cut, or is set into a worktop, stands in no clear floor.
-      const others = footprints.filter((o) => o.item.id !== item.id && !liesUnderfoot(o.item.kind) && !isRaised(o.item) && !isInsetKind(o.item.kind) && floorOf(o.item) === floorOf(item) && meet(zoneBox, o.box) && itemsPenetration([zone], o.pieces) > tolerance('itemOverlap'))
+      const others = footprints.filter((o) => o.item.id !== item.id && !sameSeatingSet(sets, o.item.id, item.id) && !liesUnderfoot(o.item.kind) && !isRaised(o.item) && !isInsetKind(o.item.kind) && floorOf(o.item) === floorOf(item) && meet(zoneBox, o.box) && itemsPenetration([zone], o.pieces) > tolerance('itemOverlap'))
       if (walls.length === 0 && others.length === 0) continue
       const what = joined(
         [...others.map((o) => itemNameSaid(o.item)), ...walls.map((w) => said('issue.item/clearance-blocked.wall', { wall: name(w.wall) }))],

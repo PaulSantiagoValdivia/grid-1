@@ -27,6 +27,20 @@ describe('ARE-67: grid_measure what=seats', () => {
     expect(reply.text).toContain('not how many people a room may hold')
   })
 
+  it('lists the seating sets: each desk with its chair, the table with its four (CNT-71)', async () => {
+    const reply = await ok('grid_measure', { plan: 'p.json', what: 'seats' })
+    const sets = (reply.data as { answer: { sets: { host: string; seats: string[] }[] } }).answer.sets
+    expect(sets).toEqual([
+      { host: 'a1', seats: ['ca1'] },
+      { host: 'a2', seats: ['ca2'] },
+      { host: 'a3', seats: ['ca3'] },
+      { host: 'b1', seats: ['cb1'] },
+      { host: 'b2', seats: ['cb2'] },
+      { host: 't1', seats: ['t1-n', 't1-s', 't1-e', 't1-w'] },
+    ])
+    expect(reply.text).toContain('Seating sets: 6, each a table, desk or counter with the chairs and stools at it, checked as one placement.')
+  })
+
   it('counts one room with its pieces', async () => {
     const reply = await ok('grid_measure', { plan: 'p.json', what: 'seats', room: 'cafe' })
     expect(reply.text).toContain('"Cafe": 8 seats, 0 desks, 4 covers, from 4 chair, 1 sofa (3 seats, 1 by width), 1 stool.')

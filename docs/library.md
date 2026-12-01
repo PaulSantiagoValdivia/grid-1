@@ -329,6 +329,16 @@ Each is worth a look; the item is drawn and measured either way.
 
 These come with the checks every item has, in [plan-file.md](plan-file.md#fixtures).
 
+A table and its chairs, a desk and its chair, a counter and its stools are one seating set
+(CNT-71), read from the drawing: a chair or a stool belongs to the nearest table, desk or counter
+on its floor whose footprint stands within 0.5 m of its own (`seatAtTable`), whichever way it is
+turned. A seat stands in no clear floor of its own set, a chair tucked under its own table is
+not `item/overlap`, and the clear floor the host keeps on a side starts at the outer edge of the
+seats standing in it there (a counter's own `stools` too): a bar's 1.20 m starts behind its
+stools, and a wall or another item in that floor is named as before. A seat in another set's or
+another item's clear floor, and two seats in each other, are still named. `grid_measure what=seats`
+lists the sets.
+
 ## The DXF: each door and fixture a block
 
 The DXF writes each door, window and opening as a block (one per schedule type, VEW-72), and each

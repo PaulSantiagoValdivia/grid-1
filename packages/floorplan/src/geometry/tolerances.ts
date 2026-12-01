@@ -996,6 +996,18 @@ export const TOLERANCES = {
       'edge the rows follow, when the person gives no distance.',
     basis: own
   },
+  // CNT-71: a chair or a stool at a table, a desk or a counter, one seating set with it.
+  seatAtTable: {
+    kind: 'tolerance',
+    value: 0.5,
+    unit: 'm',
+    decides:
+      'How far from the footprint of a table, a desk or a counter a chair or a stool may stand and ' +
+      'still be at it, one seating set with it: the seat stands in no clear ' +
+      'floor of its own set, and the set keeps its clear floor past its seats. The same reach makes a ' +
+      'seat at a table a cover in the seats count.',
+    basis: own
+  },
 
   // ── Use indicators round the fixtures (CNT-13) ────────────────────────────────────────────
   // Measured on the plan, never a rule: each answer says what it measured and the width it set

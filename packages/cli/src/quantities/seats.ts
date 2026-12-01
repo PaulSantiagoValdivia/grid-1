@@ -18,7 +18,7 @@
  *
  * Pure: a survey in, plain data out.
  */
-import { floorOf, indexPlan, itemFootprint, itemRoom, pointInPolygon, roomShapes, segmentDistance, type Item, type Vec2 } from '@ongrid/floorplan/geometry'
+import { floorOf, indexPlan, isRaised, itemFootprint, itemRoom, pointInPolygon, roomShapes, seatingSets, segmentDistance, type Item, type SeatingSet, type Vec2 } from '@ongrid/floorplan/geometry'
 import type { Survey } from './survey'
 
 /** Grid's own readings for the count, in metres. */
@@ -176,6 +176,11 @@ export function seatingOf(seating: Seating, id: string): SeatingPlace | null {
   return seating.zones.get(id) ?? seating.rooms.get(id) ?? null
 }
 
+/** CNT-71: the plan's seating sets, of the items standing on the floor. */
+export function planSeatingSets(items: readonly Item[]): readonly SeatingSet[] {
+  return seatingSets(items.filter((item) => !isRaised(item)).map((item) => ({ item, footprint: itemFootprint(item) }))).sets
+}
+
 // ---------------------------------------------------------------------------------------------
 // The answer of grid_measure what=seats
 
@@ -233,6 +238,9 @@ export function seatingAnswer(survey: Survey, roomId?: string): SeatingAnswer {
   }
   if (rooms.length > 60) lines.push(`  … and ${rooms.length - 60} more rooms in the data.`)
   if (counted.outside > 0) lines.push(`${plural(counted.outside, 'piece stands', 'pieces stand')} in no room: counted on the floor and in the plan only.`)
+  // CNT-71: the tables, desks and counters with the chairs and stools at them, each checked as one placement.
+  const sets = planSeatingSets(survey.plan.items ?? [])
+  if (sets.length > 0) lines.push(`Seating sets: ${sets.length}, each a table, desk or counter with the chairs and stools at it, checked as one placement.`)
   return {
     lines,
     data: {
@@ -242,6 +250,7 @@ export function seatingAnswer(survey: Survey, roomId?: string): SeatingAnswer {
       zones: zones.map((z) => ({ ...place(z), of: survey.byId.get(z.id)?.facts.zoneOf ?? null })),
       items: counted.rows,
       outside: counted.outside,
+      sets,
     },
   }
 }
