@@ -67,6 +67,7 @@ import { typeIssues } from './partTypes'
 import { columnIssues } from './columns'
 import { columnClashIssues } from './columnClash'
 import { parkingIssues } from './parking'
+import { moduleIssues } from './modules'
 import { gridIssues } from './structuralGrid'
 
 /**
@@ -1511,6 +1512,8 @@ function validated(plan: FloorPlan, index: PlanIndex, options: ValidateOptions):
   // said with the stairs': a ramp is laid out from the floors' levels, which read this check
   // without its spaces, so it must not run there.
   issues.push(...parkingIssues(plan, { ramps: options.spaces !== false }))
+  // LVL-33 (C23): the volumetric modules' own faults, overlaps and joints.
+  issues.push(...moduleIssues(plan))
 
   if (options.spaces !== false) issues.push(...levelIssues(plan, broken, buildingKind(plan)))
   if (options.spaces !== false) validateStairs(plan, broken, issues)

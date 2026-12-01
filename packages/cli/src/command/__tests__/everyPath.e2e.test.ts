@@ -479,6 +479,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_add_ramp', { plan: '@', from: 'ground', to: 'first', width: 1.2, run: ['1,1', '1,4'] }), given: asIs },
     { arg: 'out', call: tool('grid_add_ramp', { plan: PLAN, from: 'ground', to: 'first', width: 1.2, run: ['1,1', '1,4'], out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  // LVL-33: a row of volumetric modules placed, written into the plan.
+  grid_place_modules: [
+    { arg: 'plan', call: tool('grid_place_modules', { plan: '@', group: 'm', type: 'box', count: 1, x: 20, y: 0, width: 3, length: 6, height: 3, wall_thickness: 0.1, floor_thickness: 0.2, ceiling_thickness: 0.2 }), given: asIs },
+    { arg: 'out', call: tool('grid_place_modules', { plan: PLAN, group: 'm', type: 'box', count: 1, x: 20, y: 0, width: 3, length: 6, height: 3, wall_thickness: 0.1, floor_thickness: 0.2, ceiling_thickness: 0.2, out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // CNT-41: the plot and the site's things, written into the plan.
   grid_set_site: [
     { arg: 'plan', call: tool('grid_set_site', { plan: '@', north: 30 }), given: asIs },

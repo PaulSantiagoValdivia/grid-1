@@ -94,6 +94,10 @@ export const SHEET_COVERAGE = {
   // grid_takeoff.
   bays: { shown: 'drawn' },
   ramps: { shown: 'drawn' },
+  // LVL-33: the volumetric modules are counted and scheduled by type in grid_schedule of=modules
+  // and written into the IFC as assemblies; no page draws or tables them yet.
+  moduleTypes: { shown: 'not shown', why: 'The module types are scheduled in grid_schedule of=modules (LVL-33), not on the sheet yet.' },
+  modules: { shown: 'not shown', why: 'The modules are counted in grid_schedule of=modules and written into the IFC (LVL-33), not on the sheet yet.' },
 } as const satisfies Record<keyof FloorPlan, Coverage>
 
 /**

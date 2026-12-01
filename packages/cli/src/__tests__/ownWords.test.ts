@@ -208,7 +208,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-96: one more, the preview's selection.
   // CMD-72: six more, a layout's arrangement, added rooms and the brief's lines met, missed and not printed.
   // CMD-74: one more, a door's across.
-  'packages/cli/src/mcp/outputFields.ts': [451, 'tools'],
+  // LVL-33: seven more, a module type's thicknesses, joint, areas each and its modules.
+  'packages/cli/src/mcp/outputFields.ts': [458, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],
@@ -319,6 +320,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/roomsGrammar.ts': [164, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   'packages/cli/src/mcp/parkingTools.ts': [46, 'tools'],
+  // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
+  'packages/cli/src/mcp/moduleTools.ts': [24, 'tools'],
   // CNT-41: grid_set_site and grid_change_site, their descriptions, arguments and refusals.
   // CNT-49: ten more, the ground on a slope in grid_set_site's help, arguments and refusals.
   // CNT-50: two more, the site's address and its own name.
@@ -450,7 +453,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-16: +1, the columns' place on the sheet ("drawn and tabled").
   // CNT-52: one more, an item's facts.
   // CNT-59: four more, another tool's identity of a wall, an opening, a room and a floor.
-  'packages/cli/src/sheet/coverage.ts': [35, 'developer'],
+  // LVL-33: two more, the module types and the modules not on the sheet yet.
+  'packages/cli/src/sheet/coverage.ts': [37, 'developer'],
   // SHT-6: the refusal of a floor too large for the paper.
   'packages/cli/src/sheet/drawingSheet.ts': [3, 'command'],
   // CMD-72: the options sheet's own lines.
@@ -528,7 +532,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-92: one more, roomsFaceSkew now also decides the stated thickness between angled faces.
   // ARE-89: two more, what the lanes' vehicle length and gap decide.
   // CMD-72: six more, what layoutWingRooms, layoutYard and layoutOptions decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [476, 'developer'],
+  // LVL-33: four more, what moduleOverlap and moduleJointShort decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [480, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -796,6 +801,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and CMD-72 50: a big brief's layout in bars, its options and the options sheet (brief/layout.ts 21,
     // brief/wings.ts 5, mcp/writeTools.ts 10, mcp/optionsSheetAnswer.ts 3, sheet/optionsSheet.ts 5,
     // geometry/tolerances.ts 6) (odd/tasks/CMD-72.md).
+    // and LVL-33 29: grid_place_modules (mcp/moduleTools.ts 23), the sheet's coverage of modules
+    // (sheet/coverage.ts 2) and what the module figures decide (geometry/tolerances.ts 4), within the
+    // ceiling (odd/tasks/LVL-33.md).
     expect(left).toBeLessThanOrEqual(2825)
   })
 

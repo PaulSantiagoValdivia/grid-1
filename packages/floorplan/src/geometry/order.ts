@@ -80,6 +80,8 @@ export function inIdOrder(plan: FloorPlan): FloorPlan {
     ...(plan.grids !== undefined && { grids: byId(plan.grids) }),
     // CNT-19: the parking bays and the ramps.
     ...(plan.bays !== undefined && { bays: byId(plan.bays) }),
-    ...(plan.ramps !== undefined && { ramps: byId(plan.ramps) })
+    ...(plan.ramps !== undefined && { ramps: byId(plan.ramps) }),
+    // LVL-33: the volumetric modules.
+    ...(plan.modules !== undefined && { modules: byId(plan.modules) })
   }
 }

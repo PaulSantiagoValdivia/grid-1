@@ -79,6 +79,7 @@ const ORDER = [
   'grid_furnish_rooms',
   'grid_place_bays',
   'grid_add_ramp',
+  'grid_place_modules',
   'grid_set_site',
   'grid_change_site',
   'grid_set_party_wall',
@@ -90,7 +91,7 @@ const ORDER = [
 ]
 
 const READ_ONLY = new Set(['grid_project', 'grid_help', 'grid_compare', 'grid_diff', 'grid_areas', 'grid_takeoff', 'grid_schedule', 'grid_fields', 'grid_find', 'grid_count', 'grid_measure', 'grid_describe', 'grid_check', 'grid_report_problem'])
-const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_set_finishes', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_set_levels', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_place_bays', 'grid_add_ramp', 'grid_set_site', 'grid_change_site', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
+const CHANGES_PLAN = new Set(['grid_undo', 'grid_restore', 'grid_write_rooms', 'grid_change_opening', 'grid_change_wall', 'grid_change_type', 'grid_move_room_side', 'grid_mirror', 'grid_merge_rooms', 'grid_split_room', 'grid_add_room', 'grid_stretch', 'grid_rename_room', 'grid_square_scan', 'grid_place_item', 'grid_fill_room', 'grid_add_opening', 'grid_set_phase', 'grid_start_works', 'grid_tidy', 'grid_set', 'grid_set_facts', 'grid_set_finishes', 'grid_add_stair', 'grid_change_stair', 'grid_set_building', 'grid_write_building', 'grid_add_storey', 'grid_remove_building', 'grid_place_building', 'grid_move', 'grid_set_levels', 'grid_add_item', 'grid_move_item', 'grid_remove_item', 'grid_furnish_rooms', 'grid_place_bays', 'grid_add_ramp', 'grid_place_modules', 'grid_set_site', 'grid_change_site', 'grid_set_party_wall', 'grid_change_neighbour', 'grid_set_plan', 'grid_place_trace', 'grid_annotate', 'grid_save_view'])
 
 interface Listed {
   name: string
@@ -215,7 +216,9 @@ describe('tools/list', () => {
     // out and renaming it back.
     // 72 since CMD-65: buildings, flats or rooms moved by an offset or to a line, which agents could
     // only do by retyping every room of the building at its new place.
-    expect((await listed()).length).toBeLessThanOrEqual(72)
+    // 73 since LVL-33: a row of volumetric modules placed and stacked, which agents drew as rooms,
+    // so two modules' walls merged into one and the joint between them was counted as floor.
+    expect((await listed()).length).toBeLessThanOrEqual(73)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
@@ -374,6 +377,7 @@ describe('the tools on a two-bedroom flat', () => {
     grid_furnish_rooms: { out: 'furnished.json' },
     grid_place_bays: { plan: 'house.json', group: 'p', room: 'hall', along: 'west', kind: 'motorcycle', out: 'bays.json' },
     grid_add_ramp: { plan: 'house.json', id: 'r', from: 'ground', to: 'first', width: 1.2, run: ['1.2,0.5', '1.2,4.5'], out: 'ramp.json' },
+    grid_place_modules: { plan: 'house.json', group: 'm', type: 'box', count: 2, x: 20, y: 0, width: 3, length: 6, height: 3, wall_thickness: 0.1, floor_thickness: 0.2, ceiling_thickness: 0.2, type_joint: 0.02, out: 'modules.json' },
     grid_set_site: { plot_width: 15, plot_depth: 20, streets: ['south'], setbacks: ['all 2'], north: 30, out: 'sited.json' },
     grid_change_site: { action: 'add', kind: 'tree', at: '1,-2', canopy: 4, out: 'treed.json' },
     grid_set_party_wall: { room: 'bed2', side: 'north', out: 'party.json' },

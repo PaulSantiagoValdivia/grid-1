@@ -181,6 +181,8 @@ is not asked whether it was typed in feet.
 | `gridArcStep` | limit | 5 degree | The widest turn one straight piece of a radial grid's ring is drawn and exported with; a ring that is not whole stops this much short of closing at most (WRT-83) |
 | `bayOverlap` | tolerance | 0.01 m² | Two parking bays of one floor that share more floor than this overlap: each is still counted, and the warning says the floor holds fewer bays than it counts (CNT-19) |
 | `rampSlopeDiffers` | tolerance | 0.5 % | A ramp's stated slope further than this, in percentage points, from the slope its two levels and its run give is worth a look; both are kept and returned (CNT-19) |
+| `moduleOverlap` | tolerance | 0.01 m² | Two modules of one floor that share more floor than this overlap: two boxes cannot stand in one place, so the warning says one of them is misplaced; each is still counted (LVL-33) |
+| `moduleJointShort` | tolerance | 0.001 m | Two modules of one floor whose clear gap is narrower than the joint their types state by more than this stand too close: the warning gives the gap and the joint (LVL-33) |
 | `sunLowest` | tolerance | 0.5 degree | The sun lower than this above the horizon casts no shadow Grid works out: everything is taken as in shade (CNT-58) |
 | `sunStepMinutes` | limit | 30 minute | The time between the moments the sun is worked out at over a range of hours, when the call gives none (CNT-58) |
 | `sunStepDays` | limit | 7 day | The days between the dates the sun is worked out on over a range of dates, when the call gives none; the last date is always one (CNT-58) |

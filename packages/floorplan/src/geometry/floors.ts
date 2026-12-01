@@ -265,6 +265,8 @@ function cutFloor(plan: FloorPlan, floorId: string, walls: readonly Wall[], cand
     ...(plan.columns !== undefined && { columns: sliceColumns(plan, floorId) }),
     // CNT-19: a parking bay by its own floor. A ramp, as a stair, is kept whole on every slice.
     ...(plan.bays !== undefined && { bays: onFloor(plan.bays, floorId) }),
+    // LVL-33: a module by its own floor; the module types are kept whole.
+    ...(plan.modules !== undefined && { modules: onFloor(plan.modules, floorId) }),
     // SHT-7: a sketch item by its own floor; a note by its room's, or its own when at a point.
     // VEW-55: a key belongs to no floor, so every floor's drawing carries it.
     ...(plan.sketch !== undefined && { sketch: plan.sketch.filter((item) => floorOf(item) === floorId) }),

@@ -113,6 +113,12 @@ Notes for agents and people changing this repository.
   their checks; and ramps (`ramps`) between two floors, laid out as stairs are (`planRamps`): the
   two levels in metres, the length along the middle line, the slope worked out beside the one the
   plan states. A ramp opens its upper floor's slab (`envelope.ts`). A swept-path check is not here.
+- `packages/floorplan/src/geometry/modules.ts` (LVL-33): volumetric modules (`moduleTypes` and
+  `modules`, C23 reopened), boxes made in a factory, never walls or rooms: each module's footprint,
+  its six parts (four walls, floor, ceiling), its gross and net area, its checks (overlap, a joint
+  narrower than its types state) and the schedule by type (`moduleSchedule`), which
+  `grid_schedule of=modules` (`cli/src/mcp/moduleAnswer.ts`) words and the IFC writes as one
+  assembly per module.
 - `packages/floorplan/src/types/facts.ts` (CNT-9): facts of the person's own, in `properties` on
   walls, openings, rooms and floors (C9 in `types/floorplan.ts`), and a room's stated `number`. Grid
   checks nothing against a fact. A field that carries one is listed in `FACT_FIELDS`, and the
@@ -175,7 +181,7 @@ Notes for agents and people changing this repository.
   `bin/grid.mjs`, a committed launcher that runs it, because npm links bins at install time. Its end-to-end tests run that file as a
   child process; `npm test` builds it first. Every option is strict: an unknown, repeated or
   meaningless one is refused by name.
-- `grid serve` (CMD-5, `packages/cli/src/mcp/`) is the tool server an agent uses: 72 tools named
+- `grid serve` (CMD-5, `packages/cli/src/mcp/`) is the tool server an agent uses: 73 tools named
   `grid_…`, in a fixed order (`grid_project` first, `projectTool.ts` (CMD-18); `grid_help` second (CMD-52, `helpTool.ts`); then reading tools by the requests they answer, the problem report
   last of them (CMD-13, `src/report/`, which sends nothing), then the preview and the preview
   page's own call (VEW-4, `previewTools.ts`), the
@@ -186,7 +192,7 @@ Notes for agents and people changing this repository.
   its rooms text line `packages/floorplan/src/rooms/stairs.ts`), the buildings of a site (LVL-23, `buildingTools.ts`, its change `edit/buildings.ts`) and one of them read back, written, added to, taken out and placed again (CMD-47, the changes in `edit/buildingEdits.ts`, its parts found by `edit/buildingParts.ts`), buildings, flats or rooms moved by an offset or to a line (CMD-65, `moveTool.ts`, its change `edit/move.ts`), the floors' floor-to-floor, written as their levels (LVL-24, `levelsTool.ts`, its change `edit/levels.ts`, the levels read in `packages/floorplan/src/geometry/floorToFloor.ts`), fixtures and furniture added against a wall,
   moved and taken out, and rooms furnished with their usual sets (CNT-45, `itemTools.ts`, its changes `edit/items.ts`, CNT-61's `edit/furnish.ts`, its rooms text line
   `packages/floorplan/src/rooms/items.ts`, which also moves an item with the wall it stands against), parking bays placed in rows and a ramp between two floors (CNT-46,
-  `parkingTools.ts`, its changes `edit/parking.ts`, its rooms text lines `packages/floorplan/src/rooms/parking.ts`), the plot, north and the site's things (CNT-41, `siteTools.ts`, the changes in
+  `parkingTools.ts`, its changes `edit/parking.ts`, its rooms text lines `packages/floorplan/src/rooms/parking.ts`), a row of volumetric modules placed and stacked (LVL-33, `moduleTools.ts`, its change `edit/modules.ts`), the plot, north and the site's things (CNT-41, `siteTools.ts`, the changes in
   `src/edit/site.ts`, the lines in `packages/floorplan/src/rooms/site.ts`), party walls by a room's side and the neighbours round the plan (CNT-60, `contextTools.ts`, its changes `edit/context.ts`), the plan's name, the site's name and address, its language, units, north and floor names in one call (CNT-50, `planTool.ts`, its change `edit/plan.ts`), the trace image set, placed, scaled and turned (VEW-67, `traceTool.ts`, its change `edit/trace.ts`), notes, tags, symbols, routes and sketch lines on the drawing (SHT-22, `annotateTool.ts`, its change `edit/annotate.ts`, the lines in `packages/floorplan/src/rooms/notes.ts`) and then the saved views last (VEW-3, `viewTool.ts`)).
   CMD-52: `tools/list` gives each tool short (`toolList.ts`, made mechanically from `toolDefinition`,
   so a new tool's text needs no edit there) and `grid_help` gives it whole; `--tools` lists only the

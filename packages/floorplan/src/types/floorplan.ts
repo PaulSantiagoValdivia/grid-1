@@ -254,6 +254,19 @@
  *   in), each an outline on a floor, with a name and a height. A context shape is never a wall, a
  *   room or a part of any building: it is drawn and is in no measure, check or count. All optional
  *   and never defaulted (version 1): a plan that states none reads exactly as before.
+ *   Reopened by LVL-33: a building MAY be made of volumetric modules, boxes made in a factory. A
+ *   plan MAY hold `moduleTypes`, each a box's outside `width` (across its own x) and `length`
+ *   (along its own y), its `height` from the underside of its floor to the top of its ceiling,
+ *   the thickness of its own walls, floor and ceiling (`wallThickness`, `floorThickness`,
+ *   `ceilingThickness`), all in metres, and MAY state its `joint`, the gap it keeps from the next
+ *   module. A plan MAY hold `modules`, each one box of a type it names: `at` is its middle on the
+ *   plan, `turn` turns it counter-clockwise about it in degrees, and it stands on its `floor`
+ *   (C5), its underside at that floor's level; modules stack by standing on the floors above. A
+ *   module is a part of its own, never a wall, a room or a fixture: its walls are its own, so two
+ *   side by side keep two walls and the joint between them is a gap, never a wall and never floor
+ *   area. Its gross area is its outside footprint and its net area the floor inside its walls. A
+ *   module whose type the plan does not hold is left out and said, never refused. Optional and
+ *   never defaulted: a plan with none reads exactly as before (version 1).
  *
  * C24 · Named wall, door and window types, and room finishes (CNT-15)
  *   A plan MAY hold a short list of named types in `types`: `walls` (each a name, and any of a
@@ -3055,6 +3068,39 @@ export const RampSchema = z.preprocess(withRunFromEnds, z.object({
 }))
 
 /**
+ * LVL-33 (C23): a volumetric module type, a box made in a factory. `width` is its outside size
+ * across its own x and `length` along its own y, `height` from the underside of its floor to the
+ * top of its ceiling; its own walls, floor and ceiling are as thick as stated. `joint` is the gap
+ * it keeps from the next module, in metres. All in metres.
+ */
+export const ModuleTypeSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  name: text('name').optional(),
+  width: finite().positive(),
+  length: finite().positive(),
+  height: finite().positive(),
+  wallThickness: finite().positive(),
+  floorThickness: finite().positive(),
+  ceilingThickness: finite().positive(),
+  joint: finite().nonnegative().optional(),
+})
+
+/**
+ * LVL-33 (C23): one volumetric module, a box of the type it names (`type`). `at` is its middle on
+ * the plan; unturned, its width runs along the plan's x and its length along its y, and `turn`
+ * turns it about its middle in degrees, counter-clockwise. It stands on `floor` (C5: unstated, the
+ * ground floor), its underside at that floor's level. `label` is its mark as the person writes it.
+ */
+export const ModuleSchema = z.object({
+  id: text('id').pipe(z.string().min(1)),
+  type: text('id').pipe(z.string().min(1)),
+  at: Vec2,
+  turn: finite().optional(),
+  floor: text('id').pipe(z.string().min(1)).optional(),
+  label: text('name').optional(),
+})
+
+/**
  * LVL-1: a solid wall that states no height takes its floor's stated `height`. Done on the file
  * as read, before the wall's own default (2.7 m) fills the gap. WRT-6 (lab AU3-6): either way the
  * wall records its height as not stated (`unstated`), so the reading is the derived layer and a
@@ -3239,7 +3285,11 @@ export const FloorPlanFieldsSchema = z.object({
   // Optional and never defaulted (version 1).
   bays: parts(BaySchema, 'parking bays').optional(),
   ramps: parts(RampSchema, 'ramps').optional(),
-  // WRT-2: the plan was last written from rooms text (`grid write`). `revision` is its
+  // LVL-33 (C23): the volumetric module types (`ModuleTypeSchema`) and the modules placed from
+  // them (`ModuleSchema`). Optional and never defaulted (version 1).
+  moduleTypes: parts(ModuleTypeSchema, 'module types').optional(),
+  modules: parts(ModuleSchema, 'modules').optional(),
+  // WRT-2:the plan was last written from rooms text (`grid write`). `revision` is its
   // fingerprint as Grid wrote it, `boundaries` each room's boundary fingerprint: a boundary is
   // derived from where the rooms are, and one edited by hand is refused (`room/derived-edited`).
   // Optional and never defaulted (version 1). One that cannot be read is read as unstated.
@@ -3379,6 +3429,8 @@ export type StructuralGrid = z.infer<typeof StructuralGridSchema>
 export type GridLines = z.infer<typeof GridLinesSchema>
 export type Bay = z.infer<typeof BaySchema>
 export type Ramp = z.infer<typeof RampSchema>
+export type ModuleType = z.infer<typeof ModuleTypeSchema>
+export type VolumetricModule = z.infer<typeof ModuleSchema>
 export type BeyondWall = (typeof BEYOND_WALL)[number]
 export type WallType = z.infer<typeof WallTypeSchema>
 export type DoorType = z.infer<typeof DoorTypeSchema>

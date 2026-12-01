@@ -96,6 +96,9 @@ const FIELDS: Readonly<Record<string, Readonly<Record<string, Kind>>>> = {
   // CNT-19: a bay's number is held to an id's limit; a ramp names the two floors it joins.
   bays: { id: 'id', number: 'id', floor: 'id' },
   ramps: { id: 'id', name: 'name', from: 'id', to: 'id' },
+  // LVL-33: a module type, and a module with the type and floor it names.
+  moduleTypes: { id: 'id', name: 'name' },
+  modules: { id: 'id', type: 'id', floor: 'id', label: 'name' },
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

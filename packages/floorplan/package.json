@@ -30,6 +30,7 @@
     "./test-support/through": "./src/test-support/through.ts",
     "./test-support/columns": "./src/test-support/columns.ts",
     "./test-support/parking": "./src/test-support/parking.ts",
+    "./test-support/modules": "./src/test-support/modules.ts",
     "./test-support/sitePlan": "./src/test-support/sitePlan.ts"
   },
   "scripts": {

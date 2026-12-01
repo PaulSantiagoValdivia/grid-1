@@ -553,6 +553,16 @@ export const CODES = {
   'plan/ramp-no-rise': {},
   'plan/ramp-no-run': {},
   'plan/ramp-slope-differs': {},
+  // --- Volumetric modules (LVL-33) -------------------------------------------------------------
+  // A module's own faults leave it out of every view, count and export; two that overlap and two
+  // closer than their joint are worth a look and kept. The found is the check's own sentence.
+  'plan/module-too-large': {},
+  'plan/module-duplicate-id': {},
+  'plan/module-unknown-floor': {},
+  'plan/module-unknown-type': {},
+  'plan/module-no-inside': {},
+  'plan/modules-overlap': {},
+  'plan/module-joint-narrow': {},
 
   // --- Fixtures (CNT-12) ----------------------------------------------------------------------
   'item/too-large': {},
