@@ -534,6 +534,25 @@ storey with no room of its own, `through` past the unit's top storey, a placemen
 run past the last floor written (`rooms/unknown-floor`), a floor that both takes a storey and
 copies a floor, and, for now, a unit with floors turned or placed round a circle.
 
+A unit may hold `place` and `repeat` lines of other units (WRT-95), placed in its own frame among
+its rooms, as a floor places them, to any depth. A care home's household is written once, as a
+hall with a row of bedrooms on each side, the bedroom once as a unit of its own, and the household
+placed four times, mirrored where it faces the other way: four households of fifteen bedrooms is
+about twenty lines (the example under [Units inside units](#units-inside-units)). An inner
+placement's label takes the outer label after it, and so do its ids: bed `A1` of household `2` is
+`A1-2`, its bedroom `r-A1-2`, the same on every writing. In the unit, the lines name an inner
+placement by the label written (`east of A4`) and its rooms by the ids they have when it is placed
+alone (`r-A4`); after the unit is placed, the floor's lines name them whole (`north of A4-2`). The
+inner unit's lines name a room of the unit around it by its id there (`door e between r and
+hall`), read as that room of the same placement. A unit placed mirrored mirrors everything in it:
+its rows run and line up the other way, an inner `at x,y` is mirrored in the unit's frame, and an
+inner placement written `mirror` is mirrored again. A flat type may hold units that are not flat
+types; its flat holds all their rooms. Each storey of a unit with floors may hold them too. A unit
+with units in it is turned as one (`place ... turn 90`). Refused under `rooms/syntax`, each with
+what to write: a unit placed inside itself, directly or through another; a unit with floors, a
+flat type in a flat type, `turn` and `along arc` inside a unit; and one line that places more than
+500 units, counting those inside.
+
 An [opening pattern](plan-file.md#opening-patterns) is not rooms text, in a unit or out of one: a
 `pattern` line is refused with where it goes. It lives in the plan file's `patterns`, naming its
 wall by id, and `grid write` keeps it, so a row's outside wall can carry a pattern on its own floor
@@ -867,6 +886,31 @@ end
 floor ground "Ground floor" level 0 elevation 0
 repeat th 3 east as 1 at 0,0
 floor first "First floor" level 1 elevation 2.95
+```
+
+### Units inside units
+
+A unit may hold place and repeat lines of other units, placed in its own frame among its rooms, to any depth: write the bedroom once, the household that repeats it once, and place the household as often as the building has one, mirrored where it faces the other way. An inner placement's labels and ids take the outer label after them: r-A1-2 is room r of bed A1 in household 2. In the unit, name an inner placement by the label written (east of A4) and its rooms as placed alone (r-A4); the inner unit names a room of the unit around it by its id there (door e between r and hall). A unit placed mirrored mirrors the units in it. Not inside a unit: the unit itself, a unit with floors, a flat type in a flat type, turn, along arc. Never print repeated groups of rooms from a script.
+
+```rooms
+walls outside 0.3 inside 0.1 height 2.7
+unit bed
+  room r "Bedroom {n}" bedroom 3 x 4 at 0,0
+  room s "En-suite {n}" bathroom 1.8 x 2 east of r
+  door e between r and hall, 0.4 from west, 0.9 wide
+  door d between r and s, 0.3 from south, 0.8 wide
+  window w in r north, centred, 1.2 wide
+end
+unit household flat "Household" "Household {n}"
+  room hall "Hall {n}" corridor 19.9 x 2 at 0,0
+  repeat bed 4 east as A north of hall align west
+  repeat bed 3 east as B south of hall align west mirror north-south
+  room day "Day room {n}" living 4.9 x 5 south of hall align east
+  door dd between hall and day, centred, 1.2 wide
+  door in in hall west, centred, 1.2 wide
+end
+place household as 1 at 0,0
+place household as 2 east of 1 gap 0.3 mirror east-west
 ```
 
 ### Turned wings

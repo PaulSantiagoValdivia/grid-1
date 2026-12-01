@@ -3028,6 +3028,13 @@ export const es: Messages = {
   'rooms.unit.storeyPlaced': "Línea {line}: la planta {k} de la unidad '{unit}', colocada como '{first}', está en la planta '{floor}', desplazada como lo fue su planta más baja en '{below}'.",
   'rooms.unit.storeyPlacedRow': "Línea {line}: la planta {k} de las {count} unidades '{unit}', de '{first}' a '{last}', está en la planta '{floor}', cada una desplazada como lo fue su planta más baja en '{below}', así que la fila guarda un mismo paso en todas las plantas.",
   'rooms.unit.storeysTurned': "Línea {line}: la unidad '{unit}' ocupa {floors} plantas y por ahora se coloca a escuadra: no se puede girar ni colocar en un círculo. Colócala sin 'turn', o escribe un ala girada como una unidad de una sola planta.",
+  // WRT-95: unidades dentro de unidades.
+  'rooms.unit.holds': "Línea {line}: una unidad puede contener líneas room, wall, door, window, opening, place y repeat, no '{word}'.",
+  'rooms.unit.nestedSelf': "Línea {line}: la unidad '{unit}' quedaría colocada dentro de sí misma ({chain}). Una unidad solo coloca otras unidades; escribe las estancias que repite como una unidad propia.",
+  'rooms.unit.nestedFloors': "Línea {line}: la unidad '{unit}' ocupa varias plantas, y una unidad colocada dentro de la unidad '{outer}' ocupa una. Coloca '{unit}' en una planta, o escribe sus plantas en la propia '{outer}' ('floors <n>' en su línea unit).",
+  'rooms.unit.nestedFlat': "Línea {line}: la unidad '{unit}' es un tipo de vivienda, y también lo es '{outer}' o una unidad que la contiene: una vivienda dentro de otra pondría sus estancias en dos viviendas. Escribe '{unit}' sin 'flat', o colócala en una planta.",
+  'rooms.unit.nestedTurn': "Línea {line}: dentro de la unidad '{outer}', la unidad '{unit}' se coloca a escuadra con ella: 'turn' y una repetición en arco se escriben donde se coloca '{outer}', que gira con todo lo que contiene.",
+  'rooms.unit.nestedMany': "Línea {line}: esta línea coloca más de {max} unidades, contando las colocadas dentro de ellas. Escribe menos, o reparte la fila en varias líneas.",
   'rooms.row.overrun':
     "Línea {line}: la fila de {count} '{unit}' sobresale {by} m del extremo {end} de '{street}', la estancia al {side} de la que se sitúa, así que la fachada hace un escalón ahí. Para terminar la fila con '{street}', haz cada unidad {each} m más estrecha, escribe 'fill {length}' en la línea repeat con el ajuste que dimensiona la unidad escrito nombre=*, o alarga '{street}' {by} m.",
   'rooms.gap':

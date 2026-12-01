@@ -245,6 +245,31 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
     ],
   },
   {
+    // WRT-95: units inside units, and a group of them placed mirrored.
+    topic: 'units inside units',
+    says: 'A unit may hold place and repeat lines of other units, placed in its own frame among its rooms, to any depth: write the bedroom once, the household that repeats it once, and place the household as often as the building has one, mirrored where it faces the other way. An inner placement\'s labels and ids take the outer label after them: r-A1-2 is room r of bed A1 in household 2. In the unit, name an inner placement by the label written (east of A4) and its rooms as placed alone (r-A4); the inner unit names a room of the unit around it by its id there (door e between r and hall). A unit placed mirrored mirrors the units in it. Not inside a unit: the unit itself, a unit with floors, a flat type in a flat type, turn, along arc. Never print repeated groups of rooms from a script.',
+    example: [
+      'walls outside 0.3 inside 0.1 height 2.7',
+      'unit bed',
+      '  room r "Bedroom {n}" bedroom 3 x 4 at 0,0',
+      '  room s "En-suite {n}" bathroom 1.8 x 2 east of r',
+      '  door e between r and hall, 0.4 from west, 0.9 wide',
+      '  door d between r and s, 0.3 from south, 0.8 wide',
+      '  window w in r north, centred, 1.2 wide',
+      'end',
+      'unit household flat "Household" "Household {n}"',
+      '  room hall "Hall {n}" corridor 19.9 x 2 at 0,0',
+      '  repeat bed 4 east as A north of hall align west',
+      '  repeat bed 3 east as B south of hall align west mirror north-south',
+      '  room day "Day room {n}" living 4.9 x 5 south of hall align east',
+      '  door dd between hall and day, centred, 1.2 wide',
+      '  door in in hall west, centred, 1.2 wide',
+      'end',
+      'place household as 1 at 0,0',
+      'place household as 2 east of 1 gap 0.3 mirror east-west',
+    ],
+  },
+  {
     topic: 'turned wings',
     says: 'A wing not square to the drawing is a unit written square and turned: place <unit> as <label> <where> turn <deg> [clockwise] [about x,y] turns it once placed (degrees counter-clockwise; about left out, the point at names, else the south-west corner of its rooms), and turn on a repeat turns the row as one. repeat <unit> <n> along arc radius <r> as <first label> [about x,y] [from <deg>] [every <deg> [clockwise]] [gap <t>] puts n units round a circle (about left out, 0,0), each one\'s south side on it facing the centre, the first at from (east 0, counter-clockwise; 90 unless written), the next every degrees on (left out, as far as the units\' widths and the gap, twice the outside wall unless written, take). The unit\'s own lines name its sides as it is written; other lines name them by the way they face now (se, nw ...). Never work out turned corners in a script.',
     example: [

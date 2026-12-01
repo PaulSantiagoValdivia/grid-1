@@ -123,6 +123,13 @@
  *       room of it stands the room on its storeys up to that one (the house's stair). Placed on a
  *       floor, each next storey stands on the next floor written, moved as the storey below, and a
  *       flat type's flat holds the rooms of every storey
+ *   unit <name> ... place <unit> as <label> ... | repeat <unit> <n> ... as <label> ... end
+ *       WRT-95: units inside units, placed in the unit's frame among its rooms, to any depth. An
+ *       inner label and id take the outer label after them (`A1-1`, `r-A1-1`); the unit's lines
+ *       name an inner placement by the label written (`east of A3`) and its rooms as placed alone
+ *       (`r-A3`), and the inner unit's lines name the outer unit's rooms by their ids there. A
+ *       mirrored unit mirrors the units in it. Refused inside a unit: itself, a unit with floors,
+ *       a flat type in a flat type, `turn` and `along arc`
  *   place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...]
  *   repeat <unit> <n> <direction> of <room or unit> as <first label> [...]
  *   repeat <unit> <n> <direction> as <first label> <where the first goes> [mirror ...] [gap <t>] [setting=value ...]
@@ -759,8 +766,47 @@ interface PlaceCtx {
   local: Map<string, RoomDraft>
   mx: boolean
   my: boolean
+  /** WRT-95: the units this placement has placed inside it so far, by label, with their rooms' ids. */
+  inst?: Map<string, string[]>
   /** WRT-94: in a unit with floors, the storey being placed, how many there are and the storey each rising room rises to, by its id. */
   storey?: { k: number; of: number; rises: Map<string, number> }
+}
+
+/**
+ * WRT-95: a word of a unit's line as one placement reads it, given the word before it: its own id
+ * or label with the placement's label after it, else as the unit around it reads it.
+ */
+type Rename = (word: string, before: string | undefined) => string
+
+/** WRT-95: the unit around a placement made inside a unit, as it is being placed. */
+interface Nest {
+  /** Its rooms and the labels of the units placed in it so far, in its own frame, and its mirror. */
+  ctx: PlaceCtx
+  /** Its label, which every label and id inside it takes after its own. */
+  label: string
+  rename: Rename
+  /** The units placing, outermost first. */
+  chain: readonly string[]
+  /** Whether it, or a unit around it, is a flat type. */
+  flat: boolean
+}
+
+/** WRT-95: the words after which a number word names a room or a placement, as `east of 1` does. */
+const NAMED_AFTER: ReadonlySet<string> = new Set(['of', 'until', 'near', 'between', 'and', 'open'])
+
+/**
+ * WRT-95: the labels a unit's `place` or `repeat` line gives the units it places, as the placement
+ * counts them (`repeat bed 3 east as A ...`: A1, A2, A3). A line that cannot be read gives none,
+ * and is refused when it is placed.
+ */
+function innerLabelsOf(words: readonly string[]): string[] {
+  if (words[0] === 'place') return words[2] === 'as' && words[3] !== undefined ? [words[3]] : []
+  if (words[0] !== 'repeat' || words[1] === 'floors') return []
+  const as = words.indexOf('as', 3)
+  const label = as < 0 ? undefined : words[as + 1]
+  const n = Number(words[2])
+  if (label === undefined || !Number.isInteger(n) || n < 1 || n > REPEAT_MAX) return []
+  return Array.from({ length: n }, (_, k) => countedLabel(label, k, n))
 }
 
 /**
@@ -1000,6 +1046,8 @@ class Compiler {
   /** WRT-94: the storeys of units with floors waiting for the next floor written, and the floors that took one. */
   private storeysAbove: StoreyAbove[] = []
   private readonly storeyFloors = new Map<string, StoreyAbove>()
+  /** WRT-95: how many units the line being placed has placed inside units so far, and that line. */
+  private nested = { count: 0, line: 0 }
   private cur: FloorDraft | null = null
   readonly problems: RoomsProblem[] = []
   readonly warnings: RoomsProblem[] = []
@@ -1790,7 +1838,13 @@ class Compiler {
     if (ctx !== null) {
       const r = ctx.local.get(ref)
       if (r) return { box: r.box, rooms: [r] }
-      this.stop('rooms/unknown-room', at, `line ${at}: inside a unit, '${ref}' must be a room of the same unit written above this line. Rooms so far: ${[...ctx.local.keys()].join(', ') || 'none'}.`)
+      // WRT-95: or a unit it places, by its label.
+      const placed = ctx.inst?.get(ref)
+      if (placed) {
+        const rooms = placed.map((id) => ctx.local.get(id)!)
+        return { box: boxOf(rooms.map((x) => [[x.box[0], x.box[1]], [x.box[2], x.box[3]]] as P[])), rooms }
+      }
+      this.stop('rooms/unknown-room', at, `line ${at}: inside a unit, '${ref}' must be a room of the same unit written above this line. Rooms so far: ${[...ctx.local.keys(), ...(ctx.inst?.keys() ?? [])].join(', ') || 'none'}.`)
     }
     const r = fl.rooms.get(ref)
     if (r) return { box: r.box, rooms: [r] }
@@ -2890,7 +2944,13 @@ class Compiler {
     return next
   }
 
-  private expand(name: string, label: string, params: Map<string, string>, mx: boolean, my: boolean, at: number, storey = 1): Array<{ line: number; words: string[] }> {
+  /**
+   * A unit's lines for one placement: its settings filled, `{n}` the label, its own ids taking the
+   * label after them, and its side words mirrored. WRT-95: with the rename of the unit placed
+   * around it (`outer`), every other word goes through that rename, so an inner unit's line may
+   * name the outer unit's rooms; and the placement's own rename is returned for the units it places.
+   */
+  private expand(name: string, label: string, params: Map<string, string>, mx: boolean, my: boolean, at: number, storey = 1, outer: Rename | null = null): { lines: Array<{ line: number; words: string[] }>; rename: Rename } {
     const unitDef = this.units.get(name)
     if (!unitDef) this.stop('rooms/unknown-unit', at, `line ${at}: there is no unit called '${name}'. Units written: ${[...this.units.keys()].join(', ') || 'none'}.`)
     const vals = new Map(unitDef.params)
@@ -2900,6 +2960,8 @@ class Compiler {
     }
     const raw: Array<{ line: number; words: string[] }> = []
     const localIds = new Set<string>()
+    // WRT-95: the labels of the units this unit places, as each placement counts them.
+    const innerLabels = new Set<string>()
     const keys = [...vals.keys()].sort((a, b) => b.length - a.length)
     // WRT-94: the lines of the storey placed; a room of every storey is the unit's own, so a storey names the rooms that rise into it.
     for (const { line, text, storey: on } of unitDef.body) {
@@ -2908,20 +2970,42 @@ class Compiler {
       if (filled.includes('$')) this.stop('rooms/syntax', line, `line ${line}: '${filled.trim()}' uses a setting the unit does not have.`)
       const words = wordsOf(filled.split('{n}').join(label), line)
       if (words[0] === 'room' && words[1] !== undefined) localIds.add(words[1])
+      for (const inner of innerLabelsOf(words)) innerLabels.add(inner)
       if (words.length > 0 && on === storey) raw.push({ line, words })
     }
-    return raw.map(({ line, words }) => {
+    // A label may be a number (`as 1`): a number word is read as one only where a line names a room by it.
+    const inner = (w: string, before: string | undefined): boolean =>
+      (!isNumberWord(w) || NAMED_AFTER.has(before ?? '')) && (innerLabels.has(w) || [...innerLabels].some((l) => w.endsWith(`-${l}`)))
+    const rename: Rename = (w, before) => (localIds.has(w) || inner(w, before) ? `${w}-${label}` : outer !== null ? outer(w, before) : w)
+    const lines = raw.map(({ line, words }) => {
       const kw = words[0]!
       const nt = [...words]
+      // WRT-95: a place or repeat line's unit and label are not ids: the label takes this one's when it is placed.
+      const placing = kw === 'place' || kw === 'repeat'
+      const labelAt = placing ? nt.indexOf('as', 2) + 1 : -1
       for (let i = 1; i < nt.length; i++) {
         if (kw === 'room' && (i === 2 || i === 3)) continue
+        if (placing && (i === 1 || i === labelAt || nt[i]!.includes('='))) continue
         if (localIds.has(nt[i]!) || ((kw === 'door' || kw === 'window' || kw === 'opening') && i === 1)) nt[i] = `${nt[i]}-${label}`
+        else nt[i] = rename(nt[i]!, nt[i - 1])
       }
-      if (kw === 'room') {
-        for (let i = 0; i < nt.length - 2; i++) {
-          if (Object.hasOwn(DIRS, nt[i]!) && nt[i + 1] === 'of' && !nt.includes('align')) {
-            nt.splice(i + 3, 0, 'align', nt[i] === 'east' || nt[i] === 'west' ? 'south' : 'west')
+      // WRT-95: a unit placed beside a room lines up as a room does, written before the mirror so it mirrors too.
+      if (placing && (mx || my) && !nt.includes('align')) {
+        const named = kw === 'repeat' && nt[4] === 'of'
+        for (let i = named ? 3 : 2; i < nt.length - 2; i++) {
+          if (Object.hasOwn(DIRS, nt[i]!) && nt[i + 1] === 'of') {
+            nt.splice(named ? labelAt + 1 : i + 3, 0, 'align', nt[i] === 'east' || nt[i] === 'west' ? 'south' : 'west')
             break
+          }
+        }
+      }
+      if (kw === 'room' || placing) {
+        if (kw === 'room') {
+          for (let i = 0; i < nt.length - 2; i++) {
+            if (Object.hasOwn(DIRS, nt[i]!) && nt[i + 1] === 'of' && !nt.includes('align')) {
+              nt.splice(i + 3, 0, 'align', nt[i] === 'east' || nt[i] === 'west' ? 'south' : 'west')
+              break
+            }
           }
         }
         const s = nt.indexOf('shift')
@@ -2937,30 +3021,40 @@ class Compiler {
       }
       return { line, words: nt }
     })
+    return { lines, rename }
   }
 
-  private placeUnit(name: string, label: string, place: UnitPlace, params: Map<string, string>, mx: boolean, my: boolean, at: number, written: Omit<LevelLabel, 'openings'> | null = null, upper: StoreyAbove | null = null): void {
+  private placeUnit(name: string, label: string, place: UnitPlace, params: Map<string, string>, mx: boolean, my: boolean, at: number, written: Omit<LevelLabel, 'openings'> | null = null, upper: StoreyAbove | null = null, nest: Nest | null = null): void {
     const fl = this.floor()
+    // WRT-95: a unit placed inside a unit takes its label among that placement's, and the units it places among the floor's.
+    const labels = nest !== null ? nest.ctx.inst! : fl.inst
     // LVL-25: a label is not a room's id: only another placement's label is taken.
-    if (fl.inst.has(label)) this.stop('rooms/duplicate-id', at, `line ${at}: the label '${label}' is already used on this floor.`)
+    if (labels.has(label)) this.stop('rooms/duplicate-id', at, `line ${at}: the label '${label}' is already used on this floor.`)
     // WRT-94: a unit with floors is placed a storey at a time; the rooms rising into this one stand first, in the unit's frame.
     const floors = this.units.get(name)?.floors ?? 1
+    if (nest !== null) this.nestable(name, floors, nest, at)
     const k = upper?.k ?? 1
-    const ctx: PlaceCtx = { local: new Map(), mx, my, ...(floors > 1 ? { storey: { k, of: floors, rises: new Map(upper?.rises) } } : {}) }
+    const ctx: PlaceCtx = { local: new Map(), mx, my, inst: new Map(), ...(floors > 1 ? { storey: { k, of: floors, rises: new Map(upper?.rises) } } : {}) }
     for (const r of upper?.risen ?? []) this.addRoom({ ...r, poly: [...r.poly], through: null, risenFrom: r.risenFrom ?? upper!.below, number: null }, ctx)
     const pending: OpeningLine[] = []
-    const lines = this.expand(name, label, params, mx, my, at, k)
+    // WRT-95: the openings of the units placed inside it are the floor's from here on.
+    const openedFrom = fl.openings.length
+    const { lines, rename } = this.expand(name, label, params, mx, my, at, k, nest?.rename ?? null)
     // WRT-41: the unit's own dividing lines, wherever they are in it, place its rooms against each other.
     for (const { words } of lines) {
       const pair = openedPair(words)
       if (pair !== null) fl.ahead.add(pair)
     }
+    const inner: Nest = { ctx, label, rename, chain: [...(nest?.chain ?? []), name], flat: (nest?.flat ?? false) || this.flatTypes.has(name) }
     for (const { line, words } of lines) {
       if (words[0] === 'room') this.addRoom(this.readRoom(words, line, ctx), ctx)
       else if (words[0] === 'door' || words[0] === 'window' || words[0] === 'opening') pending.push(openingLine(words, line))
       else if (words[0] === 'wall') this.stWall(words, line)
       else if (words[0] === 'pattern') this.stop('rooms/syntax', line, patternLine(line, true))
-      else this.stop('rooms/syntax', line, `line ${line}: a unit may hold room, wall, door, window and opening lines, not '${words[0]}'.`)
+      // WRT-95: units inside a unit, placed in its frame among its rooms.
+      else if (words[0] === 'place') this.stPlace(words, line, inner)
+      else if (words[0] === 'repeat' && words[1] !== 'floors') this.stRepeat(words, line, inner)
+      else this.stop('rooms/syntax', line, english(said('rooms.unit.holds', { line, word: words[0]! })))
     }
     const rooms = [...ctx.local.values()]
     if (rooms.length === 0) this.stop('rooms/syntax', at, `line ${at}: unit '${name}' has no rooms.`)
@@ -2978,9 +3072,13 @@ class Compiler {
     let box: Box
     // WRT-94: a storey above is moved by what moved the storey below, so every storey of a row has one pitch.
     if (upper !== null) box = [ub[0] + upper.dx, ub[1] + upper.dy, ub[2] + upper.dx, ub[3] + upper.dy]
-    else if (place.at) box = [place.at[0], place.at[1], place.at[0] + W, place.at[1] + D]
-    else if (place.dir !== undefined) {
-      const { box: rbox, rooms: rrooms } = this.lookup(place.ref!, at, null)
+    else if (place.at) {
+      // WRT-95: inside a mirrored unit, its corner is mirrored in that unit's frame, as a room's is.
+      const x = nest?.ctx.mx === true ? -place.at[0] - W : place.at[0]
+      const y = nest?.ctx.my === true ? -place.at[1] - D : place.at[1]
+      box = [x, y, x + W, y + D]
+    } else if (place.dir !== undefined) {
+      const { box: rbox, rooms: rrooms } = this.lookup(place.ref!, at, nest?.ctx ?? null)
       const dir = place.dir
       const along = alongSized(marginsOf(rooms, ub), marginsOf(rrooms, rbox), dir, place.align ?? null)
       const boxAt = (gap: number): Box => this.relBox(W, D, dir, rbox, gap, place.align ?? null, (place.shift ?? 0) + along, null, at)
@@ -2998,7 +3096,7 @@ class Compiler {
       }
       box = boxAt(gap)
     } else {
-      if (fl.rooms.size > 0) this.stop('rooms/syntax', at, `line ${at}: say where unit '${label}' goes: 'at x,y' or '<north|south|east|west> of <room or unit>'.`)
+      if ((nest?.ctx.local ?? fl.rooms).size > 0) this.stop('rooms/syntax', at, `line ${at}: say where unit '${label}' goes: 'at x,y' or '<north|south|east|west> of <room or unit>'.`)
       box = [0, 0, W, D]
     }
     const dx = box[0] - ub[0]
@@ -3010,10 +3108,15 @@ class Compiler {
       if (r.curves !== undefined) r.curves = r.curves.map((k) => ({ c: [k.c[0] + dx, k.c[1] + dy] as P, r: k.r }))
       r.box = [r.box[0] + dx, r.box[1] + dy, r.box[2] + dx, r.box[3] + dy]
       if (r.drawn !== undefined) r.drawn = [r.drawn[0] + dx, r.drawn[1] + dy, r.drawn[2] + dx, r.drawn[3] + dy]
-      this.addRoom(r, null)
+      this.addRoom(r, nest?.ctx ?? null)
     }
-    fl.inst.set(label, rooms.map((r) => r.id))
-    if (written !== null && hasLevelMark(written.written)) fl.labels.set(label, { ...written, openings: pending.map((o) => o.words[1]!) })
+    labels.set(label, rooms.map((r) => r.id))
+    // WRT-95: the units placed inside it may be named after it by their labels, which hold its own.
+    for (const [inner, ids] of ctx.inst!) {
+      if (labels.has(inner)) this.stop('rooms/duplicate-id', at, `line ${at}: the label '${inner}' is already used on this floor.`)
+      labels.set(inner, ids)
+    }
+    if (nest === null && written !== null && hasLevelMark(written.written)) fl.labels.set(label, { ...written, openings: [...fl.openings.slice(openedFrom), ...pending].map((o) => o.words[1]!) })
     // CNT-4: a placement of a flat type is a flat, mirrored when it is placed mirrored (WRT-4).
     // WRT-94: a storey above adds its rooms to the flat its lowest storey made.
     let flat = upper?.flat ?? null
@@ -3039,6 +3142,7 @@ class Compiler {
     for (const s of waiting) {
       if (copies) this.stop('rooms/syntax', at, english(said('rooms.unit.storeyCopy', { line: at, floor: fl.id, k: s.k, label: s.label, unit: s.unit, placed: s.line })))
       this.storeyFloors.set(fl.id, s)
+      this.nested = { count: 0, line: s.line }
       this.placeUnit(s.unit, s.label, {}, s.params, s.mx, s.my, s.line, null, s)
       byLine.set(s.line, [...(byLine.get(s.line) ?? []), s])
     }
@@ -3154,15 +3258,32 @@ class Compiler {
     return { place, params, mx, my }
   }
 
-  private stPlace(t: string[], at: number): void {
+  private stPlace(t: string[], at: number, nest: Nest | null = null): void {
     if (t.length < 4 || t[2] !== 'as') this.stop('rooms/syntax', at, `line ${at}: write 'place <unit> as <label> <where> [mirror east-west] [name=value]'.`)
     const { place, params, mx, my } = this.readPlace(t.slice(4), at)
+    if (nest === null) this.nested = { count: 0, line: at }
+    else if (place.turn !== undefined) this.stop('rooms/syntax', at, english(said('rooms.unit.nestedTurn', { line: at, unit: t[1]!, outer: nest.chain[nest.chain.length - 1]! })))
     if (place.turn !== undefined) this.squareStoreys(t[1]!, at)
     const before = this.placedMark()
-    // LVL-25: `{level}` in the label is the floor's level.
-    const label = withLevel(t[3]!, this.floor().level)
-    this.placeUnit(t[1]!, label, place, params, mx, my, at, { written: t[3]!, k: 0, count: 1 })
+    // LVL-25: `{level}` in the label is the floor's level. WRT-95: inside a unit, the label takes that placement's after it.
+    const label = nest !== null ? `${t[3]!}-${nest.label}` : withLevel(t[3]!, this.floor().level)
+    // WRT-95: inside a mirrored unit, the unit placed is mirrored with it, and again if its line says so.
+    this.placeUnit(t[1]!, label, place, params, mx !== (nest?.ctx.mx ?? false), my !== (nest?.ctx.my ?? false), at, nest !== null ? null : { written: t[3]!, k: 0, count: 1 }, null, nest)
     if (place.turn !== undefined) this.turnPlaced(before, [label], place.turn.deg, place.turn.about ?? place.at ?? null, t[1]!, at)
+  }
+
+  /**
+   * WRT-95: whether a unit may be placed inside the units placing it (`nest.chain`): never inside
+   * itself, never a unit with floors, never a flat type inside a flat type, and never more units
+   * from one line than a repeat may place.
+   */
+  private nestable(name: string, floors: number, nest: Nest, at: number): void {
+    const outer = nest.chain[nest.chain.length - 1]!
+    if (nest.chain.includes(name)) this.stop('rooms/syntax', at, english(said('rooms.unit.nestedSelf', { line: at, unit: name, chain: [...nest.chain, name].join(' > ') })))
+    if (floors > 1) this.stop('rooms/syntax', at, english(said('rooms.unit.nestedFloors', { line: at, unit: name, outer })))
+    if (nest.flat && this.flatTypes.has(name)) this.stop('rooms/syntax', at, english(said('rooms.unit.nestedFlat', { line: at, unit: name, outer })))
+    this.nested.count++
+    if (this.nested.count > REPEAT_MAX) this.stop('rooms/syntax', this.nested.line, english(said('rooms.unit.nestedMany', { line: this.nested.line, max: REPEAT_MAX })))
   }
 
   /** WRT-94: a unit with floors is placed square for now: its storeys above are placed by the move alone. */
@@ -3240,7 +3361,11 @@ class Compiler {
    * first goes where the rest of the line says and each next one on the given side of the one
    * before. 'first' and 'last' settings hold for the two ends only.
    */
-  private stRepeat(t: string[], at: number): void {
+  private stRepeat(t: string[], at: number, nest: Nest | null = null): void {
+    const outer = nest?.chain[nest.chain.length - 1]
+    // WRT-95: inside a unit a row is square to it; the unit around it may be turned.
+    if (outer !== undefined && (t[3] === 'along' || t.includes('turn'))) this.stop('rooms/syntax', at, english(said('rooms.unit.nestedTurn', { line: at, unit: t[1] ?? '', outer })))
+    if (nest === null) this.nested = { count: 0, line: at }
     // WRT-92: 'repeat <unit> <n> along arc radius <r> ...': round a circle, each unit turned to face its centre.
     if (t[3] === 'along') return this.stRepeatArc(t, at)
     const named = t[4] === 'of' && t[6] === 'as'
@@ -3261,7 +3386,10 @@ class Compiler {
     const f = all.indexOf('fill')
     const fill = f >= 0 && f + 1 < all.length ? numberOf(all[f + 1]!, at, this.plain) : null
     const words = f >= 0 ? [...all.slice(0, f), ...all.slice(f + 2)] : all
-    const { place, params, mx, my } = this.readPlace(words, at)
+    const { place, params, mx: mxLine, my: myLine } = this.readPlace(words, at)
+    // WRT-95: inside a mirrored unit, the units repeated are mirrored with it, and again if the line says so.
+    const mx = mxLine !== (nest?.ctx.mx ?? false)
+    const my = myLine !== (nest?.ctx.my ?? false)
     if (place.turn !== undefined) this.squareStoreys(t[1]!, at)
     if (named && (place.at !== undefined || place.dir !== undefined)) {
       this.stop('rooms/syntax', at, `line ${at}: this repeat already starts ${d} of '${ref}'; say where the first goes only in the form without 'of': 'repeat <unit> <n> ${d} as ${label} at x,y'.`)
@@ -3286,23 +3414,25 @@ class Compiler {
     // WRT-55: a label counts from its digits and keeps their width (001, 002; A01, A02); one with none takes a number after it.
     // LVL-25: counted as written, then `{level}` filled with the floor's level ({level}01, {level}02: 101, 102).
     for (let k = 0; k < n; k++) {
-      const lab = withLevel(countedLabel(label, k, n), this.floor().level)
+      // WRT-95: inside a unit, each label takes that placement's after it (A1-1, A2-1).
+      const lab = nest !== null ? `${countedLabel(label, k, n)}-${nest.label}` : withLevel(countedLabel(label, k, n), this.floor().level)
       const settings = new Map(params)
       if (k === 0) for (const [key, value] of ends.first) settings.set(key, value)
       if (k === n - 1) for (const [key, value] of ends.last) settings.set(key, value)
       const where: UnitPlace = named ? { ...place, dir: d, ref: ref! } : k === 0 ? place : { dir: d, ref: ref!, ...(place.gap === undefined ? {} : { gap: place.gap }), ...(place.openSides === undefined ? {} : { openSides: place.openSides }) }
-      this.placeUnit(t[1]!, lab, where, settings, mx, my, at, { written: label, k, count: n })
+      this.placeUnit(t[1]!, lab, where, settings, mx, my, at, nest !== null ? null : { written: label, k, count: n }, null, nest)
       labels.push(lab)
       ref = lab
     }
     const fl = this.floor()
-    const rows = labels.flatMap((lab) => fl.inst.get(lab) ?? []).map((id) => fl.rooms.get(id)!)
+    const placed = nest !== null ? { inst: nest.ctx.inst!, rooms: nest.ctx.local } : { inst: fl.inst, rooms: fl.rooms }
+    const rows = labels.flatMap((lab) => placed.inst.get(lab) ?? []).map((id) => placed.rooms.get(id)!)
     const row = { line: at, unit: t[1]!, count: n, d, rooms: rows, fill }
     if (filled !== null) this.fillFound.set(at, { value: filled.value, length: Compiler.rowLength(row), fill: fill! })
     // WRT-55: the room the first of the row is placed beside, across the row: the row's street.
     const firstPlace = named ? { dir: d, ref: t[5]! } : place
     if (firstPlace.dir !== undefined && firstPlace.ref !== undefined && (DIRS[firstPlace.dir]![0] === 0) !== (DIRS[d]![0] === 0)) {
-      const street = fl.rooms.get(firstPlace.ref)
+      const street = (nest?.ctx.local ?? fl.rooms).get(firstPlace.ref)
       if (street !== undefined) this.rowOverrun(row, street, firstPlace.dir, at)
     }
     fl.rows.push(row)
@@ -3547,6 +3677,8 @@ class Compiler {
       fl.labels.set(fresh, { ...spec, openings: spec.openings.map(swap) })
       if (fresh === label) continue
       labels.set(label, fresh)
+      // WRT-95: the units placed inside it, whose labels end in its own.
+      for (const inner of src.inst.keys()) if (inner !== label && inner.endsWith(`-${label}`)) labels.set(inner, swap(inner))
       for (const id of src.inst.get(label) ?? []) {
         const room = fl.rooms.get(id)
         if (room === undefined || room.risenFrom !== null) continue
