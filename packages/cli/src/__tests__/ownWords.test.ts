@@ -198,7 +198,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/eyeAnswer.ts': [27, 'tools'],
   'packages/cli/src/mcp/projectTool.ts': [6, 'tools'],
   // CMD-71: nine more, the fields of the free wall and of a change of use.
-  'packages/cli/src/mcp/outputFields.ts': [443, 'tools'],
+  // VEW-96: one more, the preview's selection.
+  'packages/cli/src/mcp/outputFields.ts': [444, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   'packages/cli/src/mcp/briefTool.ts': [88, 'tools'],

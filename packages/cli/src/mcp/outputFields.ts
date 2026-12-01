@@ -425,6 +425,7 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   seenCount: `Notes set aside as seen. ${COUNT}`,
   seenNew: LIST('notes that are new since they were set aside'),
   selected: 'What is selected in the preview.',
+  selection: LIST('the parts selected in the preview, each by its id (with its kind, name and floor where the answer gives them)'),
   sensor: 'The camera sensor: its size in millimetres.',
   sent: 'True when it was sent.',
   separator: 'The character that separates the columns.',
