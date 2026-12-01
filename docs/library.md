@@ -81,6 +81,10 @@ Counters and joinery (CNT-62), each a fixture: `counter` 2.40 × 0.60 (0.90 high
 a counter 3.00 × 0.60 (1.10 high), `bench` 1.80 × 0.45 (0.45 high) and `joinery` 1.20 × 0.60
 (0.90 high), each straight; a curve, stools and a pass are the item's own.
 
+Shelving (CNT-68), a fixture: `shelving` a bay 0.90 × 0.30 (2.00 high) and `shelving-double` a
+double-sided bay 0.90 × 0.60 (1.50 high). A run is given its own width, its length; its shelves
+and sides are the item's own (`shelves` and `double_sided` with `grid_add_item`).
+
 Points (CNT-52), which take no floor, one entry of each kind by its kind's name, the size its
 symbol is drawn at and the height it is shown at: `extinguisher` 0.40 × 0.40 (1.00 high), `aed`
 0.40 × 0.40 (1.20), `call-point` 0.30 × 0.30 (1.40), `first-aid` 0.40 × 0.40 (1.40), `sensor`

@@ -60,6 +60,8 @@ export interface AddItemRequest extends ItemPlace {
   readonly stools?: number
   /** CNT-62: the opening it stands in as a serving pass. */
   readonly pass?: string
+  /** CNT-68: its shelves, how many high, and its sides, 1 or 2. */
+  readonly shelving?: { readonly shelves: number; readonly sides?: 1 | 2 }
 }
 
 /** CNT-52: an item's record with the facts the call gives, when it gives any; CNT-62: and its curve, stools and pass. */
@@ -69,6 +71,7 @@ const withFacts = <T extends object>(record: T, request: AddItemRequest): T => {
     ...(request.curve === undefined ? {} : { curve: { ...request.curve } }),
     ...(request.stools === undefined ? {} : { stools: request.stools }),
     ...(request.pass === undefined ? {} : { pass: request.pass }),
+    ...(request.shelving === undefined ? {} : { shelving: { ...request.shelving } }),
   }
   return request.facts === undefined || Object.keys(request.facts).length === 0 ? shaped : { ...shaped, properties: { ...request.facts } }
 }

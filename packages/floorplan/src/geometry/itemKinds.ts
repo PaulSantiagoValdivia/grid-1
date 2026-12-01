@@ -28,6 +28,7 @@ import { EQUIPMENT_KIND_DEFINITIONS } from './equipmentKinds'
 import { POINT_KIND_DEFINITIONS } from './pointKinds'
 import { FITTING_KIND_DEFINITIONS } from './fittingKinds'
 import { JOINERY_KIND_DEFINITIONS } from './joineryKinds'
+import { SHELVING_KIND_DEFINITIONS } from './shelvingKinds'
 
 /**
  * A fixture takes the floor it stands on from its room's free floor; furniture can be moved and
@@ -370,6 +371,8 @@ export const ITEM_KIND_DEFINITIONS: readonly ItemKindDefinition[] = [
   ...FITTING_KIND_DEFINITIONS,
   // CNT-62: the counters and the joinery, after them (`joineryKinds.ts`).
   ...JOINERY_KIND_DEFINITIONS,
+  // CNT-68: shelving, after them (`shelvingKinds.ts`).
+  ...SHELVING_KIND_DEFINITIONS,
   // CNT-52: the points, last (`pointKinds.ts`).
   ...POINT_KIND_DEFINITIONS,
 ]

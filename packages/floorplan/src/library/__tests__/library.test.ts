@@ -151,6 +151,9 @@ describe('Grid\'s built-in library', () => {
       'bar-counter': ['counter', 3, 0.6, 1.1, 1],
       bench: ['bench', 1.8, 0.45, 0.45, 0],
       joinery: ['joinery', 1.2, 0.6, 0.9, 1],
+      // CNT-68: shelving.
+      shelving: ['shelving', 0.9, 0.3, 2, 0],
+      'shelving-double': ['shelving', 0.9, 0.6, 1.5, 0],
       // CNT-52: the points.
       extinguisher: ['extinguisher', 0.4, 0.4, 1, 0],
       aed: ['aed', 0.4, 0.4, 1.2, 0],

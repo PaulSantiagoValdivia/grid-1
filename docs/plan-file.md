@@ -1360,7 +1360,9 @@ fixture: it takes the floor it stands on. Or a bathroom's or a kitchen's fitting
 `range`, `fryer`, `prep-table`, `dishwasher` and `hood`, drawn with their label. Or a counter or
 built-in joinery (CNT-62): a `counter` (a shop's, a café's or a bar's, a top on a solid base), a
 `bench` (a built-in bench seat) and `joinery` for any other built-in unit, drawn with its label;
-`bar` is read as a counter and `banquette` as a bench. A `kind` written
+`bar` is read as a counter and `banquette` as a bench. Or a run of `shelving` (CNT-68), a
+library's stack or a store's racking, a fixture whose width is its length along the run;
+`bookcase`, `bookshelf` and `shelves` are read as it. A `kind` written
 in a plain word for one is read as it, whatever its capitals: `WC`, `loo` and `lavatory` are
 `toilet`, `tub` is `bath`, `washbasin` is `basin`, `fridge-freezer` is `fridge`; a word that is
 none is named with the kind it most likely means. Or a point (CNT-52): an `extinguisher`, an `aed`, a
@@ -1389,7 +1391,12 @@ length, each 0.4 m across (`stoolSize`), raised in 3D and counted as seats, and 
 opening between two rooms): that opening is then no way through for the routes and is named
 blocked by none, and the item standing in it is not named as blocking it, standing in no room or
 leaving its room. An item that names a pass whose hole it does not reach into, or an opening the
-plan does not have, is `item/pass-astray`, and the opening is read as before. An item may instead name
+plan does not have, is `item/pass-astray`, and the opening is read as before. CNT-68: an item may
+state `shelving`, `{"shelves": 6, "sides": 2}`: `shelves`, how many shelves high it is (a whole
+number, one or more), and `sides`, 1 for shelves on its front only or 2 for a double-sided run
+reached from its front and its back (unstated, read as 1). Its shelf metres are its width times
+its shelves times its sides, and `grid_measure what=shelving` totals them; unstated, it has no
+shelves counted, and a run of shelving that states none is named. An item may instead name
 a library entry in `library`, which gives what it leaves out (CNT-20, C30: [library.md](library.md)).
 Every other figure is the author's.
 
