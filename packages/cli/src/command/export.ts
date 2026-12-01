@@ -9,7 +9,7 @@
  * tool server's `grid_export` runs the same code.
  */
 import path from 'path'
-import { ARC_SEGMENTS_RANGE, DXF_SCALE_RANGE, DXF_SHEET_SCALES, floorElevations, GLB_BUILDING_NODE, GLB_DOOR_MODES, GLB_WALL_MODES, type GlbDoorMode, type GlbWallMode, inIdOrder, metresText, OBJ_MATERIALS_FILE, planFloors, planSunAt, resolveFloor, type DxfSheet, type FloorPlan, type PlanState, type PlanSun } from '@ongrid/floorplan/geometry'
+import { ARC_SEGMENTS_RANGE, DXF_SCALE_RANGE, DXF_SHEET_SCALES, floorElevations, GLB_BUILDING_NODE, PlacementRefused, readModelScale, readOrigin, resolvePlacement, type Placement, EXPORT_ORIGINS, GLB_DOOR_MODES, GLB_WALL_MODES, type GlbDoorMode, type GlbWallMode, inIdOrder, metresText, OBJ_MATERIALS_FILE, planFloors, planSunAt, resolveFloor, type DxfSheet, type FloorPlan, type PlanState, type PlanSun } from '@ongrid/floorplan/geometry'
 import { english, joined, name, num, said, type Said } from '@ongrid/floorplan/messages'
 import {
   EXPORT_FORMATS,
@@ -53,6 +53,9 @@ export const EXPORT_OPTIONS: OptionSpecs = {
   '--doors': { takesValue: true, help: `GLB: what each door is in the file: ${GLB_DOOR_MODES.join(', ')}. closed has each leaf shut on its hinge, open turns the swinging leaves open, gaps leaves the leaves out and keeps the frames, markers writes an empty node in each door's place. Left out, closed.` },
   '--walls': { takesValue: true, help: `GLB: ${GLB_WALL_MODES.join(' or ')}. rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by them. Left out, whole.` },
   '--walkable': { takesValue: false, help: 'GLB: write each floor\'s walkable floor as a mesh of its own, navmesh_<floor> under walkable_<floor>, for an engine\'s navigation.' },
+  // VEW-97: where a GLB's zero is, and how big the model is.
+  '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan.` },
+  '--model-scale': { takesValue: true, help: 'GLB: the size the model is written at, 1:50 or a factor such as 0.02. One root node carries it; the parts keep their true sizes. Left out, 1:1. (--scale is the DXF sheets\' scale.)' },
   '--date': { takesValue: true, help: 'IFC: the time stamp to write, a date (2026-01-31) or a time (2026-01-31T09:00:00Z). SOURCE_DATE_EPOCH when left out, else now. The same date gives the same file.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in the format\'s extension. exports/ beside the plan when left out.' },
   // VEW-83: a table as a CSV or XLSX file.
@@ -83,6 +86,37 @@ export interface ExportRequest {
   readonly walkable?: boolean
   /** CNT-58: a GLB's sun, a moment as `grid_view` takes it ("2026-06-21 18:30"), written as a light named sun. */
   readonly sun?: string
+  /** VEW-97: a GLB's origin as given: a word or `x,y`. */
+  readonly origin?: string
+  /** VEW-97: a GLB's scale as given: `1:50` or a factor. */
+  readonly modelScale?: string
+}
+
+/**
+ * VEW-97: what a GLB is asked about its zero and its size, read before the plan is. Either is
+ * refused for any other format, and what cannot be read is refused with how to write it.
+ */
+export function exportPlacementAsk(request: Pick<ExportRequest, 'origin' | 'modelScale'>, format: ExportFormat): { origin?: ReturnType<typeof readOrigin>; scale?: number } {
+  if (request.origin === undefined && request.modelScale === undefined) return {}
+  if (format !== 'glb') throw new UsageError(`${request.origin === undefined ? '--model-scale' : '--origin'} applies to GLB only: leave it out for this format.`)
+  try {
+    return { ...(request.origin === undefined ? {} : { origin: readOrigin(request.origin) }), ...(request.modelScale === undefined ? {} : { scale: readModelScale(request.modelScale) }) }
+  } catch (error) {
+    if (error instanceof PlacementRefused) throw new UsageError(error.message)
+    throw error
+  }
+}
+
+/** VEW-97: the ask worked out against the plan, or nothing when none was made. */
+function exportPlacement(plan: FloorPlan, request: ExportRequest, format: ExportFormat): { placement?: Placement } {
+  const ask = exportPlacementAsk(request, format)
+  try {
+    const placement = resolvePlacement(plan, ask)
+    return placement === null ? {} : { placement }
+  } catch (error) {
+    if (error instanceof PlacementRefused) throw new UsageError(error.message)
+    throw error
+  }
 }
 
 /** CNT-58: the sun a GLB is lit by, read from the request; nothing for no sun. */
@@ -131,6 +165,7 @@ export function checkExportRequest(request: ExportRequest): ExportFormat {
   exportScale(request, format)
   exportShape(request, format)
   exportGame(request, format)
+  exportPlacementAsk(request, format)
   if (request.floor === ALL_FLOORS && request.out !== undefined) {
     throw new UsageError('--floor all writes one file per floor into exports/ beside the plan: leave --out out, or name one floor.')
   }
@@ -418,7 +453,7 @@ export function exportFile(project: Project, loaded: LoadedPlan, planFile: strin
   const scale = exportScale(request, format) ?? (dxf?.scaleStated === true ? dxf.profile.scale : undefined)
   // VEW-72: the schedules' marks and types, for the DXF's attributes and the IFC's tags.
   const marks = format === 'dxf' || format === 'ifc' ? { openingMarks: new Map(openingSchedule(surveyPlan(loaded.plan)).rows.map((row) => [row.id, { mark: row.mark, type: row.typeKey }] as const)) } : {}
-  const options = { projectId: name, projectName: name, floorId, now: exportTime(request.date), ...marks, ...exportShape(request, format), ...exportGame(request, format), ...exportSun(loaded.plan, request, format), ...(scale === undefined ? {} : { dxfScale: scale }), ...(dxf === null ? {} : { dxfProfile: dxf.profile }) }
+  const options = { projectId: name, projectName: name, floorId, now: exportTime(request.date), ...marks, ...exportShape(request, format), ...exportGame(request, format), ...exportSun(loaded.plan, request, format), ...exportPlacement(loaded.plan, request, format), ...(scale === undefined ? {} : { dxfScale: scale }), ...(dxf === null ? {} : { dxfProfile: dxf.profile }) }
   const made = exportPlan(loaded.plan, format, loaded.faults === undefined ? options : { ...options, faults: loaded.faults })
   if (made.empty) throw new PlanRefused(nothingToExport(loaded, planFile, format, made, floorId))
   return { ...made, name: exportNameOf(planFile, format, floorPartOf(loaded, format, floorId)), dxfProfile: dxf?.file ?? null }

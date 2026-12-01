@@ -70,7 +70,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-82: four more, the help of --doors and --walls and their refusals.
   // VEW-83: four more, the help of --what, --csv, --units and --decimal.
   // ARE-117: two more, the help of --walkable and its refusal.
-  'packages/cli/src/command/export.ts': [41, 'command'],
+  'packages/cli/src/command/export.ts': [44, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
   // MSG-39: one fewer, a word that is no language tag is answered, not refused.
   'packages/cli/src/command/language.ts': [1, 'command'],
@@ -493,7 +493,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
   // ARE-93: three more, grid_change_opening's door on a hillside, onto_ground and front.
   // ARE-117: one more, grid_export's walkable.
-  'packages/cli/src/mcp/writeTools.ts': [200, 'tools'],
+  'packages/cli/src/mcp/writeTools.ts': [202, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],
@@ -595,6 +595,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/floorplan/src/geometry/export/ifc.ts': [36, 'notYet'],
   'packages/floorplan/src/geometry/export/leftOut.ts': [2, 'notYet'],
   'packages/floorplan/src/geometry/export/obj.ts': [2, 'notYet'],
+  // VEW-97: the refusals of a GLB's origin and scale (command/export.ts 3, mcp/writeTools.ts 2).
+  'packages/floorplan/src/geometry/export/placement.ts': [4, 'command'],
   'packages/floorplan/src/geometry/outline.ts': [1, 'notYet'],
   'packages/floorplan/src/geometry/rounding.ts': [1, 'developer'],
   'packages/floorplan/src/geometry/rules/doors.ts': [2, 'notYet'],

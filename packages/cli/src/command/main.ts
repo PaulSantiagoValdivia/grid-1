@@ -716,7 +716,7 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
   // VEW-83: a table as a CSV or XLSX file, written by grid_export's own code.
   const tableAsked = tableRequestOf(parsed)
   if (tableAsked !== null) return tableCommand(io, projectOption, planFile, tableAsked)
-  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}), ...(parsed.values.has('--walkable') ? { walkable: true } : {}) }
+  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), origin: textOf(parsed, '--origin'), modelScale: textOf(parsed, '--model-scale'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}), ...(parsed.values.has('--walkable') ? { walkable: true } : {}) }
   const format = checkExportRequest(request)
   const project = openProject(projectOption, io.cwd)
   if (request.out === undefined) {
