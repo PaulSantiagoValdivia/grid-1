@@ -80,7 +80,7 @@ describe('FD-1: the person\'s own site limits, used, allowed, and met or not', (
     expect(limits).toEqual([
       "  Plot coverage: used 48.0%, your limit at most 40%: not met. Measured as the building seen from above, every floor at or above the ground floor, open outdoor space left out, inside the plot's boundary, over the plot's area: 240.07 m² over 500.00 m².",
       '  Floor area ratio: used 0.96, your limit at most 1: met. Measured as Gross external area (Gross external area is the floor inside the outside face of the walls, every wall counted, and less any void, which has no floor), of every floor at or above the ground floor, over the plot\'s area: 480.15 m² over 500.00 m².',
-      "  Building height: used 6.50 m, your limit at most 9.00 m: met. Measured as from the ground to the top of the highest roof: a floor's level, its clear height and the roof slab over it, or the ridge its roof states, and its parapet; from the ground floor's floor level, since the plan states no ground level (a 'ground <m>' line in rooms text, or grid_set_site ground, states it), to the roof over \"First floor\".",
+      "  Building height: used 6.50 m, your limit at most 9.00 m: met, 2.50 m to spare. Measured as from the ground to the top of the highest roof: a floor's level, its clear height and the roof slab over it, or the ridge its roof states, and its parapet; from the ground floor's floor level, since the plan states no ground level (a 'ground <m>' line in rooms text, or grid_set_site ground, states it), to the roof over \"First floor\".",
       '  Parking per home: used 0.75 spaces per home, your limit at least 1 space per home: not met. Measured as the parking spaces the floors state (floors[].parking) over the homes they state (floors[].homes), added up over every floor: 3 spaces for 4 homes.',
       '  Set-back from edge 1 (the south boundary): used 5.00 m, your limit at least 3.00 m: met. Measured as the least distance from the building, seen from above, to the edge, as a tape between the two nearest points measures it.',
       // The house the second attempt drew stands 3 m off the slanted east edge, at both its corners.
@@ -115,7 +115,7 @@ describe('FD-1: the person\'s own site limits, used, allowed, and met or not', (
   it('gives the same lines with the brief (grid_write_brief), met or missed, never a score', async () => {
     const reply = await call('grid_write_brief', { plan: 'fd1.json' })
     expect(reply.text).toContain('missed (must): Plot coverage: used 48.0%, your limit at most 40%: not met.')
-    expect(reply.text).toContain('met (must): Building height: used 6.50 m, your limit at most 9.00 m: met.')
+    expect(reply.text).toContain('met (must): Building height: used 6.50 m, your limit at most 9.00 m: met, 2.50 m to spare.')
     expect(reply.text).toContain('missed (must): Parking per home: used 0.75 spaces per home')
     expect(approvalWords(reply.text)).toEqual([])
   })

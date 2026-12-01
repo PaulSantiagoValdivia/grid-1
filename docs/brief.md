@@ -161,7 +161,7 @@ answer lists them under it. Grid knows five sizes, all in metres, four site limi
 | `ceiling_height` | each room's height, as `grid_measure` gives it | lower |
 | `plot_coverage` | a percentage: the building seen from above, every floor at or above the ground floor, inside the plot's boundary, over the plot's area | more |
 | `floor_area_ratio` | the gross area of every floor at or above the ground floor over the plot's area, by `measure`: `gross_external` or `gross_internal` ([areas.md](areas.md)) | more |
-| `building_height` | metres from the ground (`site.ground`, else the ground floor's floor level) to the top of the highest roof | more |
+| `building_height` | metres from the ground (`site.ground`, else the ground floor's floor level) to the top of the highest roof, every building of the plan on its own; ARE-100: from the `datum` the limit states | more |
 | `parking_per_home` | the parking spaces the floors state over the homes they state (`floors[].parking`, `floors[].homes`); 0 for none | fewer |
 | `seats`, `desks`, `covers` | ARE-67: the whole plan's seats, desks or covers, a whole number, counted from the furniture as `grid_measure what=seats` counts them; the line gives each floor's count | fewer |
 | `efficiency` | ARE-69: a percentage, the whole plan's lettable area over its gross internal area, as `grid_areas` gives it ([areas.md](areas.md)) | less |
@@ -179,6 +179,19 @@ Grid cannot find is an open line, and nothing on it is measured. With none of th
 door is measured, as before. A bed-sized door width is
 `{ "value": 1.1, "routes": [{ "from": "Ward", "to": "Theatre" }] }`. `grid_measure what=access`
 still sets every door against the figure.
+
+**A height limit per building, from a stated datum** (ARE-100): `building_height` is set against
+every building the plan names (and the floors in no building), each met or missed with its own
+height and its margin, "0.50 m over" or "2.75 m to spare", so a second building as tall as the
+tallest is named too. `datum` says what the height is measured from, kept apart from the site's
+ground, so it never moves which floor is the ground floor: `{ "from": "ground" }` (each
+building's own ground, as when left out), `{ "from": "level", "level": 1.2 }` (a level you
+state), `{ "from": "road", "level": -0.4 }` (the road crown at a level you state) or
+`{ "from": "grade" }` (the average of the finished ground round each building: the ground the
+plan states, its slope, spot levels or the building's pad, read round its footprint every
+`gradeStep`). A level is in metres from the plan's 0, the ground floor's floor level. `grid_view`
+draws the limit dashed on an elevation and a section, at the datum's level plus the limit, over
+the buildings it is for.
 
 The site limits are measured on the plan as drawn, massing or walls
 ([plan-file.md](plan-file.md#a-floor-outline-before-the-walls)), and the plan's own set-backs

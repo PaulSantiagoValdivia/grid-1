@@ -33,6 +33,7 @@ import { said } from '@ongrid/floorplan/messages'
 import { ENGLISH_WORDS, drawingText, wordsOf, type DrawingWords } from './words'
 import { METRES, type Display } from '@ongrid/floorplan/types/units'
 import { elevationTitle, scaleBand } from './sideTitle'
+import { highestLimit, limitLineNodes, type LimitLineInput } from './limitLines'
 
 export interface FacadePictureOptions {
   /** Which side of the drawing: north is the top of the drawing (+y), as `grid describe` says. */
@@ -55,6 +56,8 @@ export interface FacadePictureOptions {
    * picture to the scale; nothing is added when left out.
    */
   readonly heading?: { readonly scale: number }
+  /** ARE-100: the person's height limit, a dashed line at each level it reaches over the floors it is for. None when left out. */
+  readonly limits?: readonly LimitLineInput[]
 }
 
 /** A facade laid out as a picture, with the facade it draws. */
@@ -88,12 +91,14 @@ const GROUND_RUN_LEAST = 0.5
 /** How much ground, and how much sky, the picture frames, in metres. */
 const BELOW = 0.6
 const ABOVE = 0.4
+/** ARE-100: the room a height limit's words take over its line, in metres. */
+const LIMIT_ROOM = 0.8
 
 /**
  * The parts of the drawing a facade frames, in plan screen terms (`u` across, `z` up). SHT-23: a
  * sheet reads it to draw every side at one scale.
  */
-export function facadeFraming(facade: Facade): Bounds {
+export function facadeFraming(facade: Facade, limits?: readonly LimitLineInput[]): Bounds {
   const extent = facade.extent ?? { u0: 0, u1: 10, bottom: facade.ground.level, top: facade.ground.level + 3 }
   const span = Math.max(extent.u1 - extent.u0, 1)
   const run = Math.max(span * GROUND_RUN, GROUND_RUN_LEAST)
@@ -104,7 +109,9 @@ export function facadeFraming(facade: Facade): Bounds {
   // ARE-91: and every named datum of the site, above or below the building.
   const datums = datumLevels(facade)
   const min = { x: extent.u0 - run - leftRoom, y: Math.min(facade.ground.level, ...datums, ...facadeGroundLine(facade, extent.u0 - run, extent.u1 + run).map(([, z]) => z)) - BELOW }
-  const max = { x: extent.u1 + run + span * LEVEL_ROOM, y: Math.max(extent.top, ...datums) + ABOVE }
+  // ARE-100: up to a height limit's line and its words, when one is drawn above the building.
+  const highest = highestLimit(limits)
+  const max = { x: extent.u1 + run + span * LEVEL_ROOM, y: Math.max(Math.max(extent.top, ...datums) + ABOVE, highest === null ? -Infinity : highest + LIMIT_ROOM) }
   return { min, max, width: max.x - min.x, height: max.y - min.y }
 }
 
@@ -129,7 +136,7 @@ export function facadeCaption(facade: Facade, words: DrawingWords = ENGLISH_WORD
  * The elements of a facade, in plan screen terms: `x` is `u`, across the facade, and `y` is minus
  * the height, as SVG runs down the page. Widths in metres from the look's lines at this zoom.
  */
-export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, paperScale?: number, words: DrawingWords = ENGLISH_WORDS, units: Display = METRES, phases?: ReadonlyMap<string, Phase>): SvgNode[] {
+export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, paperScale?: number, words: DrawingWords = ENGLISH_WORDS, units: Display = METRES, phases?: ReadonlyMap<string, Phase>, limits?: readonly LimitLineInput[]): SvgNode[] {
   const lines = lineMetres(look, metresPerPixel, paperScale)
   const width = (part: LinePart): string => lengthText(lines.width(part))
   const nodes: SvgNode[] = []
@@ -325,6 +332,15 @@ export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, 
   // ARE-91: the site's named datums, a dashed line across the facade at each.
   if ((facade.datums ?? []).length > 0) nodes.push(el('g', { 'data-part': 'facade-datums' }, datumLineNodes(facade, extent.u0 - run, extent.u1 + run, metresPerPixel, look, lines.width('elevationLevel'))))
   nodes.push(el('g', { 'data-part': 'facade-levels' }, levelMarksBeside(facadeSides(facade, words, units), building, metresPerPixel, look, lines.width('elevationLevel'))))
+  // ARE-100: the person's height limit over the faces of the floors it is for.
+  if (limits !== undefined && limits.length > 0) {
+    const spanOf = (floors: readonly string[]): { from: number; to: number } | null => {
+      const own = new Set(floors)
+      const faces = facade.faces.filter((f) => own.has(f.floor))
+      return faces.length === 0 ? null : { from: Math.min(...faces.map((f) => f.u0)), to: Math.max(...faces.map((f) => f.u1)) }
+    }
+    nodes.push(el('g', { 'data-part': 'facade-height-limits' }, limitLineNodes(limits, spanOf, building, metresPerPixel, look, lines.width('elevationLevel'))))
+  }
   nodes.push(textNode(look, extent.u0 - run, -Math.min(facadeGroundAt(facade, extent.u0 - run), facade.ground.level) + metresPerPixel * 18, metresPerPixel, facadeCaption(facade, words), 'facade-caption'))
   return nodes
 }
@@ -377,7 +393,7 @@ export function facadePicture(plan: Parameters<typeof planFacade>[0], options: F
   const expanded = withPatterns(plan)
   const facade = planFacade(expanded, options.side)
   const look = lookOf(options.look)
-  const framed = facadeFraming(facade)
+  const framed = facadeFraming(facade, options.limits)
   const width = pixels('width', options.width ?? DEFAULT_WIDTH)
   const shape = Math.min(Math.max(framed.height / framed.width, 0.4), 2.5)
   // VEW-92: left to its own shape, a tall facade is framed no taller than a reader keeps its words readable at.
@@ -389,7 +405,7 @@ export function facadePicture(plan: Parameters<typeof planFacade>[0], options: F
   }
   const shown = displayOfPicture(plan, { ...(options.language === undefined ? {} : { language: options.language }), ...(options.display === undefined ? {} : { labels: { display: options.display } }) })
   const words: DrawingWords = wordsOf(shown)
-  const nodes = facadeScene(facade, look, view.width / width, options.paperScale, words, { ...(shown ?? METRES), decimal: words.decimal }, look.lines.unit === 'mm' ? undefined : partPhases(expanded))
+  const nodes = facadeScene(facade, look, view.width / width, options.paperScale, words, { ...(shown ?? METRES), decimal: words.decimal }, look.lines.unit === 'mm' ? undefined : partPhases(expanded), options.limits)
   const floors = facade.levels.length
   const heading = options.heading === undefined ? null : elevationTitle(plan, facade, words, options.heading.scale)
   const title = heading ?? drawingText(words, floors === 1 ? 'drawing.facade.title.one' : 'drawing.facade.title.many', { facade: said(`drawing.facade.name.${facade.side}`), count: floors })

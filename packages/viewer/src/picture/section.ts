@@ -44,6 +44,7 @@ import { DEFAULT_LANGUAGE, languageDecimal, num, said, type Language, type Messa
 import { drawingText, saidText, type DrawingWords } from './words'
 import { METRES, showLength, type Display } from '@ongrid/floorplan/types/units'
 import { scaleBarNodes, sectionTitle } from './sideTitle'
+import { highestLimit, limitLineNodes, type LimitLineInput } from './limitLines'
 
 export interface SectionPictureOptions {
   /** Width in pixels. 1200 by default. */
@@ -68,6 +69,8 @@ export interface SectionPictureOptions {
    * picture to the scale; nothing is added when left out.
    */
   readonly heading?: { readonly scale: number }
+  /** ARE-100: the person's height limit, a dashed line at each level it reaches over the floors it is for. None when left out. */
+  readonly limits?: readonly LimitLineInput[]
 }
 
 /** A section's picture, with the section it was drawn from, for the words that go with it. */
@@ -152,7 +155,7 @@ function levelLabels(section: PlanSection, tongue: DrawingWords, units: Display)
 const buildingOf = (section: PlanSection): BuildingSpan => section.building ?? { from: section.bounds.min.x, to: section.bounds.max.x }
 
 /** What the picture frames: the section, with room beside the building for the level marks, in pixels. */
-function frameOf(section: PlanSection, width: number, height: number | undefined, tongue: DrawingWords, units: Display, chains: readonly SectionChain[], readable = false): { framed: Bounds; width: number; height: number } {
+function frameOf(section: PlanSection, width: number, height: number | undefined, tongue: DrawingWords, units: Display, chains: readonly SectionChain[], readable = false, top: number | null = null): { framed: Bounds; width: number; height: number } {
   const { left, right } = levelSides(levelLabels(section, tongue, units), buildingOf(section))
   const bands = chainBands(chains)
   const base = section.bounds
@@ -162,7 +165,7 @@ function frameOf(section: PlanSection, width: number, height: number | undefined
   const tall = height ?? Math.max(1, readable ? Math.min(own, limit('drawingReadableSide')) : own)
   let framed = base
   // The labels are in pixels and the frame in metres: a few rounds settle how many metres they take.
-  for (let round = 0; round < 4; round++) framed = aroundSection(section, levelMarksWidth(left) + bands.left, levelMarksWidth(right), fitTo(framed, width / tall).width / width, bands.bottom)
+  for (let round = 0; round < 4; round++) framed = aroundSection(section, levelMarksWidth(left) + bands.left, levelMarksWidth(right), fitTo(framed, width / tall).width / width, bands.bottom, top)
   return { framed, width, height: tall }
 }
 
@@ -170,11 +173,12 @@ function frameOf(section: PlanSection, width: number, height: number | undefined
  * The section's bounds with room for the level marks beside the building, `leftPx` and `rightPx`
  * wide, at `mpp` metres a pixel: the frame widens only where the marks reach past the bounds.
  */
-function aroundSection(section: PlanSection, leftPx: number, rightPx: number, mpp: number, bottomPx = 0): Bounds {
+function aroundSection(section: PlanSection, leftPx: number, rightPx: number, mpp: number, bottomPx = 0, top: number | null = null): Bounds {
   const base = section.bounds
   const building = buildingOf(section)
   const min = { x: Math.min(base.min.x, building.from - leftPx * mpp), y: base.min.y - Math.max(TEXT_PX.dimension * 2, bottomPx) * mpp }
-  const max = { x: Math.max(base.max.x, building.to + rightPx * mpp), y: base.max.y + TEXT_PX.dimension * 2 * mpp }
+  // ARE-100: up to a height limit's line and its words over it.
+  const max = { x: Math.max(base.max.x, building.to + rightPx * mpp), y: Math.max(base.max.y, top ?? -Infinity) + TEXT_PX.dimension * 2 * mpp }
   return { min, max, width: max.x - min.x, height: max.y - min.y }
 }
 
@@ -182,12 +186,12 @@ function aroundSection(section: PlanSection, leftPx: number, rightPx: number, mp
  * SHT-23: what a section frames when one pixel is `metresPerPixel` metres, its level marks beside
  * it, in metres with y up: a sheet that draws several sections at one scale sizes each picture to it.
  */
-export function sectionFraming(plan: FloorPlan, section: PlanSection, metresPerPixel: number, options: Pick<SectionPictureOptions, 'language' | 'display' | 'dimensions'> = {}): Bounds {
+export function sectionFraming(plan: FloorPlan, section: PlanSection, metresPerPixel: number, options: Pick<SectionPictureOptions, 'language' | 'display' | 'dimensions' | 'limits'> = {}): Bounds {
   const tongue = sectionWords(plan, options.language)
   const { left, right } = levelSides(levelLabels(section, tongue, unitsOf(plan, options, tongue)), buildingOf(section))
   const bands = chainBands(chainsOf(section, options))
   // `frameOf` sizes the marks at the zoom `fitTo` frames with its margin round the frame.
-  return aroundSection(section, levelMarksWidth(left) + bands.left, levelMarksWidth(right), metresPerPixel * (1 + 2 * FRAME_MARGIN), bands.bottom)
+  return aroundSection(section, levelMarksWidth(left) + bands.left, levelMarksWidth(right), metresPerPixel * (1 + 2 * FRAME_MARGIN), bands.bottom, highestLimit(options.limits))
 }
 
 /** Words at a point of the section, in pixels: centred, upright. */
@@ -261,7 +265,7 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
   if (!Number.isInteger(requested) || requested < 1) throw new RangeError(`The picture's width must be a whole number of pixels, at least 1: got ${requested}`)
   const units = unitsOf(plan, options, tongue)
   const chains = chainsOf(section, options)
-  const { framed, width, height } = frameOf(section, requested, options.height, tongue, units, chains, options.width === undefined)
+  const { framed, width, height } = frameOf(section, requested, options.height, tongue, units, chains, options.width === undefined, highestLimit(options.limits))
   const view = fitTo(framed, width / height, 0)
   const mpp = view.width / width
   const lines = lineMetres(look, mpp, options.paperScale)
@@ -450,6 +454,15 @@ export function sectionPicture(plan: FloorPlan, line: SectionLine, options: Sect
   const building = buildingOf(section)
   const sides = levelSides(levelLabels(section, tongue, units), building)
   nodes.push(el('g', { 'data-part': 'section-levels' }, levelMarksBeside(sides, building, mpp, look, lines.width('elevationLevel'))))
+  // ARE-100: the person's height limit over the cut parts of the floors it is for.
+  if (options.limits !== undefined && options.limits.length > 0) {
+    const spanOf = (floors: readonly string[]): BuildingSpan | null => {
+      const own = new Set(floors)
+      const xs = section.parts.filter((p) => own.has(p.floor)).flatMap((p) => p.rings.flatMap((ring) => ring.map((q) => q.x)))
+      return xs.length === 0 ? null : { from: Math.min(...xs), to: Math.max(...xs) }
+    }
+    nodes.push(el('g', { 'data-part': 'section-height-limits' }, limitLineNodes(options.limits, spanOf, building, mpp, look, lines.width('elevationLevel'))))
+  }
 
   // VEW-89: the dimension chains, past the level marks on the left and under the drawing.
   if (chains.length > 0) nodes.push(el('g', { 'data-part': 'section-dimensions' }, sectionChainNodes(chains, levelMarksWidth(sides.left), mpp, look, options.paperScale, units)))

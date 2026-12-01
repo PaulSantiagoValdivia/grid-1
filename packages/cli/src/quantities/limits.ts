@@ -9,6 +9,7 @@
  * - floor area ratio, `floor_area_ratio`: the gross area of every floor at or above the ground
  *   floor, by the measure the person names (`MEASURES`, ARE-9), against the plot's area;
  * - building height, `building_height`: `buildingHeight` in the core, ground to the highest roof;
+ *   ARE-100: every building on its own, from the datum the limit states (`heightLimits.ts`);
  * - set-backs, the plan's own `site.setbacks` (BRF-3): each edge's least distance;
  * - parking per home, `parking_per_home`: the parking spaces the floors state over the homes
  *   they state (C17).
@@ -19,7 +20,6 @@
  * Pure: a plan and the person's figures in, lines and data out.
  */
 import {
-  buildingHeight,
   footprintFloors,
   MEASURES,
   planAreaFigures,
@@ -33,7 +33,8 @@ import {
 } from '@ongrid/floorplan/geometry'
 import { countryOf } from '@ongrid/floorplan/types/places'
 import type { Display } from '@ongrid/floorplan/types/units'
-import { FIGURES, type FigureName, type FigureWish, type RatioMeasure } from '../brief/brief'
+import { FIGURES, type FigureName, type FigureWish, type HeightDatumFrom, type RatioMeasure } from '../brief/brief'
+import { heightLimitRows, marginWords, rowWho } from './heightLimits'
 import { areaText, lengthText } from './units'
 import { english, ENGLISH_SPEAKER, name, said, type Speaker } from '@ongrid/floorplan/messages'
 
@@ -64,6 +65,14 @@ export interface SiteLimit {
   readonly assumed: string | null
   /** Where the figure came from: the person (`given`) or the one who wrote it down (`assumed`); null when a set-back does not say. */
   readonly source: 'given' | 'assumed' | null
+  /** ARE-100: for a building height, the building by id: null on a plan that names none, '' for the floors in no building. */
+  readonly building?: string | null
+  /** ARE-100: for a building height, what it is measured from and that level, m from the plan's 0. */
+  readonly datum?: { readonly from: HeightDatumFrom; readonly level: number | null }
+  /** ARE-100: for a building height, the level of the top of its highest roof, m from the plan's 0. */
+  readonly top?: number | null
+  /** ARE-100: for a building height, the limit less the height: room left when positive, over when negative. */
+  readonly margin?: number | null
   readonly text: string
 }
 
@@ -136,13 +145,6 @@ export function siteLimits(plan: FloorPlan, figures: readonly FigureWish[], disp
       const gross = areas.floors.reduce((sum, f) => sum + f[m]!, 0)
       return { used: gross / plot, unit: '', rule: `${rule}: ${A(gross)} over ${A(plot)}`, why: null, assumed }
     }
-    if (wish.figure === 'building_height') {
-      const rule = 'from the ground to the top of the highest roof: a floor\'s level, its clear height and the roof slab over it, or the ridge its roof states, and its parapet'
-      const height = buildingHeight(plan, storeysOnce())
-      if (height === null) return { used: null, unit: 'm', rule, why: 'no floor at or above the ground floor holds an outline or walls that close one', assumed: null }
-      const ground = height.groundStated ? `the ground as site.ground states it` : "the ground floor's floor level, since the plan states no ground level (a 'ground <m>' line in rooms text, or grid_set_site ground, states it)"
-      return { used: height.height, unit: 'm', rule: `${rule}; from ${ground}, to the roof over ${JSON.stringify(names.get(height.floor) ?? height.floor)}`, why: null, assumed: null }
-    }
     // parking_per_home
     const rule = 'the parking spaces the floors state (floors[].parking) over the homes they state (floors[].homes), added up over every floor'
     const floors = plan.floors ?? []
@@ -158,6 +160,10 @@ export function siteLimits(plan: FloorPlan, figures: readonly FigureWish[], disp
   for (const figure of SITE_FIGURES) {
     const wish = figures.find((f) => f.figure === figure)
     if (wish === undefined) continue
+    if (figure === 'building_height') {
+      out.push(...heightLimits(plan, wish, display, storeysOnce()))
+      continue
+    }
     const { what, most } = FIGURES[figure]
     const m = measure(wish)
     const shown = (v: number): string => (m.unit === '%' ? `${fixed(v, 1)}%` : m.unit === 'm' ? L(v) : m.unit === '' ? fixed(v, 2) : `${fixed(v, 2)} ${m.unit}`)
@@ -190,6 +196,28 @@ export function siteLimits(plan: FloorPlan, figures: readonly FigureWish[], disp
     out.push({ limit: 'setback', edge: edge.edge, state: met ? 'met' : 'missed', used: round(at.past > 0 ? 0 : at.distance, 4), allowed: edge.setback.distance, most: false, unit: 'm', rule, why: null, assumed: null, source: edge.setback.source, text: `${head}: ${used}, ${yours}: ${met ? 'met' : 'not met'}.${nearest} Measured as ${rule}.` })
   }
   return out
+}
+
+/**
+ * ARE-100: the person's height limit against every building, one limit each, from the datum the
+ * limit states: each building over is named, with how far over, and each under with its room left.
+ */
+function heightLimits(plan: FloorPlan, wish: FigureWish, display: Display, storeys: PlanStoreys): SiteLimit[] {
+  const L = (v: number): string => lengthText(v, display)
+  const rule = `from the ${wish.datum === undefined || wish.datum === null || wish.datum.from === 'ground' ? 'ground' : 'datum'} to the top of the highest roof: a floor's level, its clear height and the roof slab over it, or the ridge its roof states, and its parapet`
+  const names = new Map(planFloors(plan).map((f) => [f.id, f.name || f.id] as const))
+  const yours = `your limit at most ${L(wish.value)}${wish.source === 'assumed' ? ', assumed for you to confirm' : ''}`
+  return heightLimitRows(plan, wish, display, storeys).map((row): SiteLimit => {
+    const head = row.building === null ? 'Building height' : `Building height of ${rowWho(row)}`
+    const said = row.used === null || row.margin === null
+      ? `${head}: not measured, ${row.why}; ${yours}.`
+      : `${head}: used ${L(row.used)}, ${yours}: ${row.state === 'met' ? 'met' : 'not met'}, ${marginWords(row.margin, display)}. Measured as ${rule}; from ${row.datum.words}, to the roof over ${JSON.stringify(names.get(row.roof ?? '') ?? row.roof)}.`
+    const measured = row.used === null ? rule : `${rule}; from ${row.datum.words}`
+    return {
+      limit: 'building_height', edge: null, state: row.state, used: row.used, allowed: wish.value, most: true, unit: 'm', rule: measured, why: row.why, assumed: null, source: wish.source,
+      building: row.building, datum: { from: row.datum.from, level: row.datum.level }, top: row.top, margin: row.margin, text: said,
+    }
+  })
 }
 
 /** The storeys and the gross area per floor, in a line each, for the massing before any wall. */

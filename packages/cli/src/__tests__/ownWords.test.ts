@@ -42,7 +42,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: twenty-one more, a big brief's layout in bars and its options.
   // CNT-66: four more, the bed side and bed foot figures' names and measures.
   // ARE-98: one more, the refusal of a reach wish that is no object.
-  'packages/cli/src/brief/brief.ts': [84, 'agent'],
+  'packages/cli/src/brief/brief.ts': [87, 'agent'],
   'packages/cli/src/brief/layout.ts': [33, 'notYet'],
   // CNT-27: one more, a shaft counted once in a count of rooms.
   // ARE-67: four more, the seats, desks and covers lines.
@@ -238,7 +238,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
   // ARE-98: three more, the reach wish's fields.
-  'packages/cli/src/mcp/briefTool.ts': [93, 'tools'],
+  'packages/cli/src/mcp/briefTool.ts': [94, 'tools'],
   // CMD-44: five more, the descriptions of since, to, show, who and note and the change log.
   'packages/cli/src/mcp/diffTools.ts': [25, 'tools'],
   // ARE-60: two more, grid_rename_room's conditioned.
@@ -481,7 +481,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-68: the refusals of a figure for who the building is for, in the call and the brief.
   'packages/cli/src/quantities/lettable.ts': [6, 'agent'],
   // MSG-34: two fewer, the storeys line in the message files.
-  'packages/cli/src/quantities/limits.ts': [27, 'notYet'],
+  'packages/cli/src/quantities/limits.ts': [26, 'notYet'],
+  'packages/cli/src/quantities/heightLimits.ts': [19, 'notYet'],
   'packages/cli/src/quantities/measure.ts': [3, 'notYet'],
   // ARE-61: four more, the room type, tenure, flat and flat type fields' descriptions for the agent.
   // CNT-45: seven more, the items' kinds and fields.
@@ -610,7 +611,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-67: two more, what setOutBacksOnto decides.
   // ARE-98: one more, routeTableMost.
   // ARE-99: five more, what walkProbe and walkSampleStep decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [536, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [537, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -912,6 +913,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/outputFields.ts 3), within the ceiling (odd/tasks/CNT-67.md).
     // and ARE-99 8: where a free-floor walk starts and ends and why there is none (quantities/freeWalk.ts 8),
     // within the ceiling (odd/tasks/ARE-99.md).
+    // and ARE-100 18: a height limit per building from its datum (quantities/heightLimits.ts 19, quantities/limits.ts -1)
+    // (odd/tasks/ARE-100.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

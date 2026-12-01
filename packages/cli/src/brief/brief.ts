@@ -230,7 +230,27 @@ export interface FigureWish extends Said {
   readonly measure: RatioMeasure | null
   /** ARE-27: for a door width, the width it is for (`measure` in the file): clear, leaf or hole. Null when the brief names none, read as clear. */
   readonly door: DoorMeasure | null
+  /** ARE-100: for a building height, what it is measured from; left out or null, each building's own ground. */
+  readonly datum?: HeightDatum | null
 }
+
+/**
+ * ARE-100: what a height limit is measured from, kept apart from the site's ground: each
+ * building's own ground (`ground`), a level the person states (`level`), the road crown at a
+ * level the person states (`road`), or the average of the finished ground round each building
+ * (`grade`). A level is in metres from the plan's 0, the ground floor's floor level.
+ */
+export const HEIGHT_DATUMS = ['ground', 'level', 'road', 'grade'] as const
+export type HeightDatumFrom = (typeof HEIGHT_DATUMS)[number]
+export interface HeightDatum {
+  readonly from: HeightDatumFrom
+  /** For `level` and `road`: the level, m from the plan's 0; null for the others. */
+  readonly level: number | null
+}
+/** ARE-100: the datums that need a level stated with them. */
+export const LEVEL_DATUMS: readonly HeightDatumFrom[] = ['level', 'road']
+/** ARE-100: how far from the plan's 0 a datum's level may lie, either way, m. */
+export const DATUM_LEVEL_TOP = 1000
 
 /** What the person said that has no figure yet: still to ask. */
 export interface OpenWish {
@@ -524,7 +544,7 @@ function figureWishes(raw: unknown): FigureWish[] {
     const faults = new Faults()
     // ARE-69: a figure measured room by room or door by door may be for some rooms, uses, a fact or routes.
     const scoped = SCOPED_FIGURES.includes(figure) ? ['rooms', 'uses', 'fact', 'routes'] : []
-    const extra = [...scoped, ...(figure === 'floor_area_ratio' || figure === 'door_width' ? ['measure'] : [])]
+    const extra = [...scoped, ...(figure === 'floor_area_ratio' || figure === 'door_width' ? ['measure'] : []), ...(figure === 'building_height' ? ['datum'] : [])]
     faults.take(() => onlyKeys(value, ['value', ...extra, 'level', 'source', 'quote'], where))
     const v = value['value']
     const { unit, least, top } = FIGURES[figure]
@@ -550,10 +570,27 @@ function figureWishes(raw: unknown): FigureWish[] {
       if (!DOOR_MEASURES.includes(m as DoorMeasure)) throw new BriefRefused(`${where}.measure must be clear, leaf or hole`)
       return m as DoorMeasure
     }))
+    // ARE-100: a height limit may say what it is measured from.
+    const datum = figure !== 'building_height' ? null : faults.take(() => optional(value, 'datum', (d) => heightDatum(d, `${where}.datum`)))
     const saying = said(value, where, ['must', 'should'], faults)
-    out.push({ figure, value: v as number, rooms, uses, fact, routes, measure, door, ...saying })
+    out.push({ figure, value: v as number, rooms, uses, fact, routes, measure, door, ...(datum === null ? {} : { datum }), ...saying })
   }
   return out
+}
+
+/** ARE-100: a height limit's datum: `from`, and a level for a stated level or the road crown. */
+function heightDatum(raw: unknown, where: string): HeightDatum {
+  if (!isObject(raw)) throw new BriefRefused(`${where} must be an object with from (${listOf([...HEIGHT_DATUMS])}) and, for level or road, level`)
+  onlyKeys(raw, ['from', 'level'], where)
+  const from = raw['from']
+  if (!HEIGHT_DATUMS.includes(from as HeightDatumFrom)) throw new BriefRefused(`${where}.from must be ${listOf([...HEIGHT_DATUMS]).replace(/ and /, ' or ')}`)
+  const level = raw['level']
+  if (!LEVEL_DATUMS.includes(from as HeightDatumFrom)) {
+    if (level !== undefined && level !== null) throw new BriefRefused(`${where}.level is only for level or road: ${String(from)} is worked out from the plan`)
+    return { from: from as HeightDatumFrom, level: null }
+  }
+  if (typeof level !== 'number' || !Number.isFinite(level) || Math.abs(level) > DATUM_LEVEL_TOP) throw new BriefRefused(`${where}.level must be a number of metres from the plan's 0 (the ground floor's floor level), within ${DATUM_LEVEL_TOP} either way`)
+  return { from: from as HeightDatumFrom, level }
 }
 
 function openWish(raw: unknown, where: string): OpenWish {
@@ -733,7 +770,8 @@ export function briefJson(brief: Brief): Record<string, unknown> {
       ...Object.fromEntries(brief.figures.map((w) => [w.figure, {
         value: w.value, ...(w.rooms.length > 0 ? { rooms: [...w.rooms] } : {}), ...(w.uses.length > 0 ? { uses: [...w.uses] } : {}),
         ...some('fact', w.fact === null ? null : factJson(w.fact)), ...(w.routes.length > 0 ? { routes: w.routes.map((r) => ({ ...some('from', r.from), to: r.to })) } : {}),
-        ...some('measure', w.measure ?? w.door), ...s(w),
+        ...some('measure', w.measure ?? w.door),
+        ...(w.datum === undefined || w.datum === null ? {} : { datum: { from: w.datum.from, ...some('level', w.datum.level) } }), ...s(w),
       }])),
     }
   }
