@@ -73,7 +73,8 @@ export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: L
         roofs: section.roofs,
         // VEW-65: how deep the earth is drawn, and the walls cut below the ground that hold it back.
         ground: { level: section.ground.level, stated: section.ground.stated, ...(section.ground.fall === undefined ? {} : { fall: section.ground.fall }), ...(section.ground.profile === undefined ? {} : { profile: section.ground.profile }), earthBottom: section.ground.earth.bottom, retaining: section.parts.filter((p) => p.retaining === true).map((p) => p.id) },
-        rooms: section.rooms.map((r) => ({ room: r.room, floor: r.floor, name: r.name, floorLevel: r.floorLevel, height: r.height, heightStated: r.heightStated })),
+        // LVL-40: a room under the slab of a floor inside its storey: that floor, and the height it had without it.
+        rooms: section.rooms.map((r) => ({ room: r.room, floor: r.floor, name: r.name, floorLevel: r.floorLevel, height: r.height, heightStated: r.heightStated, ...(r.slab === undefined ? {} : { slab: r.slab }) })),
         cut: section.parts.map((p) => ({ kind: p.kind, id: p.id, floor: p.floor })),
         shapes: section.cut.length,
         reach: section.reach,
