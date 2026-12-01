@@ -2511,6 +2511,7 @@ four are optional and never defaulted, so a plan that states none reads as befor
 | `setbacks` | The set-backs the person asked for: each `from` every edge (`all`), the street edges (`street`) or one edge by its number, with its `distance` in metres and, if known, its `source`: `given` by the person, or `assumed` for them to confirm. An edge takes the one asked for it, else the street's when it is on the street, else the one for every edge. One set-back for each `from` |
 | `things` | What is on the site, each with an `id` and a `kind`, and a `label` if wanted (below) |
 | `water` | VEW-91: the ponds and lakes on the site, each `{ "id", "points", "level" }` and when known `bank`, `bottom`, `slope` and `shelf` (`width`, `depth`), and a `label`: `points` its shoreline at its normal water `level`, three or more; `bank` the level of the top of its bank, at or above the water; `bottom` below it; `slope` metres across per metre up or down its sides (upright when left out); `shelf` a level shelf `width` wide, `depth` under the water. Levels are from the ground floor's floor level, as `ground`. Its id is not another thing's. Drawn as water in the site plan, the sections and 3D, and measured by `grid_measure what=site`; rooms text does not write it and names it as a part it does not hold. `grid_change_site` takes `kind: "water"` |
+| `lots` | ARE-95: the lots of a community, each with its `id`, its corners (`points`) and the house on it ([below](#lots-of-a-community)). Their ids are not the things' or the water's |
 
 The set-backs are the person's own figures, never a code's: Grid compares the drawing with them,
 applies no figure of its own, and never says a distance is enough. A street or a set-back that
@@ -2522,6 +2523,30 @@ None of it needs the file written by hand (CNT-41). Rooms text writes the plot i
 [rooms first](rooms-first.md#site)); `grid_set_site` sets the boundary, streets, set-backs, north
 and where the building is, and `grid_change_site` adds, moves, resizes and removes the site's
 things ([the tool server](tool-server.md#the-plot-distances-to-the-boundary-and-the-coverage)).
+
+### Lots of a community
+
+A lot (ARE-95) is a shape of the site's own, never a room: it adds no wall, room or floor area,
+lots may touch or leave ground between them, and nothing asks that ground to be filled.
+
+```json
+{ "id": "L12", "points": [[0, 8], [15, 8], [15, 38], [0, 38]], "label": "Lot 12",
+  "status": "sold", "type": "corner", "view": "lake", "properties": { "price": 189000 },
+  "house": { "plan": "houses/type-a.json", "turn": 90, "mirror": true } }
+```
+
+| Field | What it states |
+|---|---|
+| `id` | The lot's id, unique among the site's things, water and lots |
+| `points` | Its corners in plan metres, in order round it, either way round; three at least |
+| `label` | Its name on the drawing, when not its id |
+| `status`, `type`, `view` | The person's words for it ("sold", "corner", "lake"), kept as written: Grid holds no list of them |
+| `properties` | Any other fact of the person's own, as on a room (a price, a phase) |
+| `house` | The house on it: `plan`, a plan file of the project from the project folder, placed by reference and never copied in; `mirror` flips it left to right across the up line through the middle of its footprint's box; `turn` turns it about that middle, degrees counter-clockwise; `at` is where that middle stands, the middle of the lot's area when left out |
+
+A lot that cannot be read is left out alone, and `grid check` says so (`plan/value-left-out`).
+`grid_set_lots` writes them and `grid_lots` reads them back with the houses' figures
+([the tool server](tool-server.md#the-lots-of-a-community)); rooms text does not write them.
 
 Each of the site's things has a kind of its own: never a wall, a room or a fixture, so it adds no
 wall, no area, no note and no storey height, and the roof stays where the walls put it.
