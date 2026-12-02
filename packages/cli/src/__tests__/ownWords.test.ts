@@ -88,9 +88,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-60: one more, grid copy's summary.
   // CMD-68: ten more, the help of --http, --port, --host, --open-to-network and --projects and their refusals.
   // VEW-103: one more, grid seats's summary.
-  // VEW-103: grid export --format map's refusals.
   // CMD-98: two more, grid batch's usage and summary.
   'packages/cli/src/command/main.ts': [81, 'command'],
+  // VEW-103: grid export --format map's refusals.
   'packages/cli/src/command/mapCommand.ts': [3, 'command'],
   'packages/cli/src/command/options.ts': [9, 'command'],
   'packages/cli/src/command/plan.ts': [27, 'command'],
