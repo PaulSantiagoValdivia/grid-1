@@ -307,7 +307,7 @@ grid find plan.json --kind door --json
 - `grid check --json` holds the [result record](result-contract.md#the-record) in `result`:
   `result.count` and `result.lines`. The tool `grid_check` gives `count` and `lines` at the top of
   its data instead.
-- `init`, `mark`, `describe`, `draw`, `export`, `sheet`, `occupancy`, `preview`, `serve` and `mcp`
+- `init`, `mark`, `describe`, `draw`, `export`, `sheet`, `seats` (and its earlier name `occupancy`), `preview`, `serve` and `mcp`
   take no `--json`. For the plan's geometry as data, `grid export --format json` or
   `--format geojson` writes a file ([the plan as data](plan-data.md)).
 - `--help` after a command lists its options.

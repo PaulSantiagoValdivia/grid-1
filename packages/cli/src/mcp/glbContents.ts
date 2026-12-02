@@ -3,7 +3,6 @@
  * the file's `asset.extras.gridContents` are one record. `grid_export` calls `glbAnswer` with the
  * files it wrote; a format that is not a GLB gives nothing.
  */
-import { readFileSync } from 'fs'
 import { readGlbContents, type GlbContents } from '@ongrid/floorplan/geometry'
 import { english, said } from '@ongrid/floorplan/messages'
 import { objectSchema, listSchema, STRING, NUMBER } from './toolkit'
@@ -69,13 +68,19 @@ export function glbContentsLine(held: GlbContents): string {
   )
 }
 
-/** The contents of every GLB written, in order; empty when the files are not GLBs or carry none. */
-export function glbAnswer(files: readonly { readonly written: string; readonly relative: string }[]): readonly GlbHeld[] {
+/** The most of a GLB written read back for its contents. */
+export const GLB_READ_MAX_BYTES = 1024 * 1024 * 1024
+
+/**
+ * The contents of every GLB written, in order; empty when the files are not GLBs or carry none.
+ * `read` is the project's resolver, so the file is read back as every other is.
+ */
+export function glbAnswer(files: readonly { readonly written: string; readonly relative: string }[], read: (written: string) => Uint8Array): readonly GlbHeld[] {
   return files.flatMap((file) => {
     if (!file.written.endsWith('.glb')) return []
     let held: GlbContents | null
     try {
-      held = readGlbContents(readFileSync(file.written))
+      held = readGlbContents(read(file.written))
     } catch {
       return []
     }

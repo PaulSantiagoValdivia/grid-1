@@ -50,7 +50,7 @@ import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, typ
 import { MAP_FORMAT, mapData, mapLines, writeRobotMap } from './mapTool'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
 import { loadedFor, stateArg, stateLine } from './stateArg'
-import { GLB_CONTENTS_SCHEMA, glbAnswer, glbContentsLine } from './glbContents'
+import { GLB_CONTENTS_SCHEMA, GLB_READ_MAX_BYTES, glbAnswer, glbContentsLine } from './glbContents'
 import { briefAnswer } from '../brief/answer'
 import { renameInBrief } from '../brief/rename'
 import { causedText, newLines } from '../edit/caused'
@@ -260,7 +260,7 @@ const exportTool: GridTool = {
       if (first.dxfProfile !== null) lines.push(dxfProfileLine(first.dxfProfile))
       const leftOutParts = files.flatMap((done) => done.leftOut)
       // VEW-102: what a GLB holds, read back from the file as it was written.
-      const contents = glbAnswer(files.map((done) => ({ written: done.written, relative: project.relative(done.written) })))
+      const contents = glbAnswer(files.map((done) => ({ written: done.written, relative: project.relative(done.written) })), (written) => project.readBytes(written, GLB_READ_MAX_BYTES))
       for (const held of contents) lines.push(glbContentsLine(held))
       return {
         text: lines.join('\n'),

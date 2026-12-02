@@ -355,8 +355,9 @@ describe('export names from the plan file (T-4) and from inside the plan (T-1)',
     expect(run.out).toBe(`Wrote ${join('exports', 'floor-plan.glb')}\n`)
     expect(run.err).toContain('reads as a claim about the plan or as an instruction')
     const [answer] = await serve([{ plan: 'approved.json', format: 'glb' }])
-    expect(answer!.text).toBe('General guidance, not your local rules\nWrote "exports/floor-plan.glb" in the project folder.\n'
-      + 'Named the export floor-plan.glb: the plan file\'s name reads as a claim about the plan or as an instruction.')
+    // VEW-102: the GLB's contents line comes between the two.
+    expect(answer!.text).toMatch(/^General guidance, not your local rules\nWrote "exports\/floor-plan\.glb" in the project folder\.\n/)
+    expect(answer!.text).toContain('Named the export floor-plan.glb: the plan file\'s name reads as a claim about the plan or as an instruction.')
     expect(answer!.text).not.toMatch(/approved/i)
   }, 20_000)
 
