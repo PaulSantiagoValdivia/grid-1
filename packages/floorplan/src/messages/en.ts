@@ -3015,6 +3015,15 @@ export const en = {
   'rooms.flat.manyFloors': "Line {line}: flat '{flat}' names room '{room}', which floors {floors} each have. Write the flat line under the floor line of the floor whose room it is.",
   'rooms.flat.inTwo': "Line {line}: flat '{flat}' names room '{room}', which is already in flat '{other}'. A room is in one flat at most: take it out of one of the two.",
   'rooms.flat.taken': "Line {line}: '{flat}' is already a flat's id. Give each flat its own id.",
+  // WRT-106: the open plan left over, one room ('rest' on its line).
+  'rooms.rest.with': "line {line}: room '{room}' is the floor its other rooms leave ('rest'), which cannot go with '{word}': it is worked out on its own floor once every room there is placed, from a room line of its own outside any unit, with its outline as a size and place, a polygon, or none (the box round the floor's other rooms).",
+  'rooms.rest.twice': "line {line}: room '{room}' and room '{other}' (line {otherLine}) are both the floor left over ('rest'). One room a floor is what its other rooms leave: give the other its own size and place.",
+  'rooms.rest.placedBy': "line {line}: room '{room}' is the floor left over ('rest') with no outline of its own, so its shape is known only once every room is placed, and no room is placed by it. Place this room by another room or at x,y, or give room '{room}' its outline: '<width> x <depth> at x,y rest' or 'polygon x,y x,y x,y ... rest'.",
+  'rooms.rest.alone': "line {line}: room '{room}' is the floor left over ('rest'), but its floor has no other room to leave it and its line gives no outline. Give it a size and place ('<width> x <depth> at x,y rest'), or write the rooms it holds.",
+  'rooms.rest.nothing': "line {line}: the floor's other rooms and the walls round them take all of room '{room}' ('rest'): nothing is left for it. Give it a larger outline, or leave it out.",
+  'rooms.rest.pieces': "line {line}: the floor's other rooms and the walls round them cut what is left of room '{room}' ('rest') into {count} pieces: {pieces}. A room is one piece: give each piece a room line of its own with its size and place, or move the rooms so the floor left over joins up.",
+  'rooms.rest.piece': "{area} m² round {at}",
+  'rooms.rest.made': "Line {line}: room '{room}' is what the floor's other rooms leave ('rest'): {area} m² inside its faces, with a wall round each of the {rooms} rooms in or along it; {holes} of them stand free inside it, each a hole in it.",
   'rooms.flat.onRoom': "Line {line}: a room line does not say the flat it is in. Write the rooms, then one line for each flat: {form}, such as flat A1 \"Flat A1\" rooms living-a1 bed-a1 bath-a1. On a plan already written, {tool} groups its rooms into a flat.",
   'rooms.heightIntoFloor':
     "Line {line}: room '{room}' is {height} m high, so it rises past floor '{floor}', {level} m above its floor, where room '{other}' (line {otherLine}) stands over {area} m² of it. The two would stand in the same space. Lower the room's height to its storey, write that part of floor '{floor}' as a void, or move room '{other}'.",

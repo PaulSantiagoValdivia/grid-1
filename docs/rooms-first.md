@@ -740,7 +740,7 @@ floor second "Second floor" level 2 elevation 6.0 height 2.75 copy first with op
 
 ### Shapes
 
-room <id> "<name>" <use|-> polygon x,y x,y x,y ... draws a room of any shape from its inside corners, counter-clockwise or not: an L, a room turned at any angle, a corner cut on the slant (a chamfer). Its points are where it is, so no at or of on the line. inside <room> corner <ne|nw|se|sw> [wall <t> [kind]] places a room in a corner of another and cuts it out of it.
+room <id> "<name>" <use|-> polygon x,y x,y x,y ... draws a room of any shape from its inside corners, counter-clockwise or not: an L, a room turned at any angle, a corner cut on the slant (a chamfer). Its points are where it is, so no at or of on the line. inside <room> corner <ne|nw|se|sw> [wall <t> [kind]] places a room in a corner of another and cuts it out of it. rest on a room line makes it the floor its other rooms leave, an open plan: the box round them (or the outline its line gives, 20 x 12 at 0,0 rest) less each room and the wall round it; a room standing free in it is a hole in it. Never compute that outline by hand.
 
 ```rooms
 room hall "Prayer hall" assembly polygon 0,0 12,0 14.5,4.5 4.5,9.3

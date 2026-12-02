@@ -69,6 +69,8 @@
  *                void       the room is a void, open to the floor below (LVL-4, LVL-28); also as the
  *                                 use; open to the rooms it touches or is placed beside, refused on
  *                                 the lowest floor and with outdoor, floor <m> or (un)conditioned
+ *                rest       the room is what the floor's other rooms leave, less the wall round each: the
+ *                                 box round them, or the outline its line gives (WRT-106, `rest.ts`)
  *                number "<text>"  dept <text>  facts <name>=<value> ...  its stated room number, its
  *                                 department and facts of the person's own (WRT-74), never in a unit
  *                through <floor>  the room, and so its walls, stands on every floor written after this
@@ -237,7 +239,7 @@ import { pointInPolygon } from '../geometry/innerPoint'
 import type { Vec2 } from '../geometry/vec2'
 import { phaseReading, planHasPhases, standsIn } from '../geometry/phases'
 import { compilePhased, phasedText } from './phases'
-import { roomFloorArea, tryRoomPolygon } from '../geometry/room'
+import { roomFloorArea, roomHoles, tryRoomPolygon } from '../geometry/room'
 import { floorOf } from '../geometry/floors'
 import { floorElevations } from '../geometry/elevations'
 import { roomFloorOffset } from '../geometry/steps'
@@ -273,6 +275,7 @@ import { outdoorNameIndoors } from './outdoorNames'
 import { FLAT_LINE_FORM, FLAT_LINE_WORDS, flatForm, flatOfWords, flatRooms, GROUP_FLAT_TOOL, meantAsFlat } from './flatLines'
 import { flatsApart, SEPARATING, separatingGap, separatingUnstated, takeSeparating, WALLS_LINE_FORM } from './separating'
 import { bayOnSide, readBayLine, type BayAim } from './bayWindows'
+import { grownOutline, leftOver } from './rest'
 import { wallClearRuns } from '../geometry/openingPlaces'
 import { bandShape, bowedSide, circleShape, rawWallEnds, cornerCount, curvedArea, curveOfPiece, curveWalls, facingAngle, frameAt, ovalShape, segmentShape, stationAt, type CurveCircle, type CurvedShape, type CurvedWall } from './curves'
 import { readingNotes } from '../types/reading'
@@ -435,6 +438,7 @@ const ROOM_LINE_WORDS: Readonly<Record<string, readonly string[]>> = {
   number: ['"<text>"'],
   dept: ['"<text>"'],
   facts: ['<name>=<value>'],
+  rest: [],
 }
 /** WRT-78: the words that start a curved room's shape on a room line. */
 const CURVE_ROOM_WORDS: readonly string[] = ['circle', 'oval', 'arc', 'band']
@@ -696,6 +700,10 @@ interface RoomDraft {
   curves?: CurveCircle[]
   /** WRT-105: the key of the flat it is in (a placement of a flat type, or a `flat` line), when it is in one. */
   flat?: string
+  /** WRT-106: the room is the floor left over (`rest`), its outline the box round the others when it gives none (`bare`). */
+  rest?: { bare: boolean }
+  /** WRT-106: the holes in it, clockwise: the rooms standing free in a room left over (ARE-6). */
+  holes?: P[][]
 }
 
 /** WRT-78: a curved room as its line writes it, before its place is known. */
@@ -992,6 +1000,8 @@ interface Facing {
 interface Edge {
   room: RoomDraft
   i: number
+  /** WRT-106: the hole of the room this face goes round, by its place in the room's holes; none on its outline. */
+  hole?: number
   p: P
   q: P
   u: P
@@ -1949,6 +1959,8 @@ class Compiler {
       this.stop('rooms/unknown-room', at, `line ${at}: inside a unit, '${ref}' must be a room of the same unit written above this line. Rooms so far: ${[...ctx.local.keys(), ...(ctx.inst?.keys() ?? [])].join(', ') || 'none'}.`)
     }
     const r = fl.rooms.get(ref)
+    // WRT-106: a room left over with no outline of its own has no place until every room is placed.
+    if (r?.rest?.bare === true) this.stop('rooms/syntax', at, english(said('rooms.rest.placedBy', { line: at, room: r.id })))
     if (r) return { box: r.box, rooms: [r] }
     const inst = fl.inst.get(ref)
     if (inst) {
@@ -2067,6 +2079,9 @@ class Compiler {
 
   private readRoom(t: string[], at: number, ctx: PlaceCtx | null): RoomDraft {
     const room = this.readRoomLine(t, at, ctx)
+    // WRT-106: one room is what a floor's rooms leave.
+    const other = room.rest === undefined ? undefined : [...this.floor().rooms.values()].find((r) => r.rest !== undefined)
+    if (other !== undefined) this.stop('rooms/syntax', at, english(said('rooms.rest.twice', { line: at, room: room.id, other: other.id, otherLine: other.line })))
     // WRT-105: a room named like outdoor space and written indoors is said, once a line.
     const indoors = this.outdoorNamed.has(at) ? null : outdoorNameIndoors(room, at)
     if (indoors !== null) {
@@ -2263,6 +2278,10 @@ class Compiler {
           place.wallT = T
           place.wallKind = kind
         }
+      } else if (w === 'rest') {
+        // WRT-106: the room is what the floor's other rooms leave (`rest.ts`).
+        room.rest = { bare: true }
+        i++
       } else if (w === 'flat') {
         // WRT-105: a room's flat is its own line, or the tool's.
         this.stop('rooms/syntax', at, english(said('rooms.flat.onRoom', { line: at, form: FLAT_LINE_FORM, tool: GROUP_FLAT_TOOL })))
@@ -2281,6 +2300,16 @@ class Compiler {
     if (room.conditioned !== null && room.outdoor !== null) {
       this.warn('rooms/conditioned-outdoor', at, english(said('rooms.room.conditionedNever', { line: at, room: sayName(id), word: room.conditioned ? 'conditioned' : 'unconditioned' })))
       room.conditioned = null
+    }
+    if (room.rest !== undefined) {
+      // WRT-106: the room left over is worked out once its floor's rooms are placed, on its own floor.
+      const word = ctx !== null ? 'unit' : curve !== null ? sizedBy[0]! : place.inside !== undefined ? 'inside' : room.through !== null ? 'through' : null
+      if (word !== null) this.stop('rooms/syntax', at, english(said('rooms.rest.with', { line: at, room: id, word })))
+      if (W === null && D === null && poly === null && placedBy.length === 0) {
+        room.poly = []
+        return room
+      }
+      room.rest = { bare: false }
     }
     if (curve !== null) {
       const shaped = this.curvedRoom(room, curve, place, basis, placedBy, at, ctx)
@@ -3987,15 +4016,19 @@ class Compiler {
   }
 
   private derive(fl: FloorDraft): { edges: Edge[]; raws: RawWall[] } {
+    this.restOn(fl)
     const rooms = [...fl.rooms.values()]
     const order = new Map(rooms.map((r, i) => [r.id, i]))
     const edges: Edge[] = []
     for (const r of rooms) {
-      for (let i = 0; i < r.poly.length; i++) {
-        const p = r.poly[i]!
-        const q = r.poly[(i + 1) % r.poly.length]!
-        const u = unit(sub(q, p))
-        edges.push({ room: r, i, p, q, u, n: [u[1], -u[0]], L: norm(sub(q, p)), cands: [], cover: [], idx: edges.length })
+      // WRT-106: a hole's faces, clockwise, face out of the room into the hole as its outline's face out.
+      for (const [k, ring] of [r.poly, ...(r.holes ?? [])].entries()) {
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i]!
+          const q = ring[(i + 1) % ring.length]!
+          const u = unit(sub(q, p))
+          edges.push({ room: r, i, ...(k > 0 ? { hole: k - 1 } : {}), p, q, u, n: [u[1], -u[0]], L: norm(sub(q, p)), cands: [], cover: [], idx: edges.length })
+        }
       }
     }
     this.checkOverlaps(rooms)
@@ -4544,7 +4577,36 @@ class Compiler {
     }
   }
 
+  /**
+   * WRT-106: the room a floor's other rooms leave (`rest`, `rest.ts`), worked out once they are all
+   * placed: its outline (the box round them, or its own) less each of them and the wall between.
+   */
+  private restOn(fl: FloorDraft): void {
+    for (const room of [...fl.rooms.values()].filter((r) => r.rest !== undefined)) {
+      const others = [...fl.rooms.values()].filter((r) => r !== room && r.poly.length >= 3)
+      if (room.rest!.bare && others.length === 0) this.stop('rooms/syntax', room.line, english(said('rooms.rest.alone', { line: room.line, room: room.id })))
+      const outline: P[] = room.rest!.bare ? boxPoly(boxOf(others.map((r) => r.poly))) : room.poly
+      const box = boxOf([outline])
+      // The rooms within a wall of it: a room further off takes nothing from it.
+      const reach = tolerance('roomsWallWidest')
+      const cut = others.filter((r) => r.box[0] < box[2] + reach && r.box[2] > box[0] - reach && r.box[1] < box[3] + reach && r.box[3] > box[1] - reach)
+      const left = leftOver(outline, cut.map((r) => grownOutline(r.poly, this.gapBetween(room, [r], fl))))
+      if ('pieces' in left) {
+        if (left.pieces.length === 0) this.stop('rooms/syntax', room.line, english(said('rooms.rest.nothing', { line: room.line, room: room.id })))
+        const pieces = joined(left.pieces.map((piece) => said('rooms.rest.piece', { area: num(f2(piece.area)), at: `${f2(piece.at[0])},${f2(piece.at[1])}` })), 'join.comma', 'join.and')
+        this.stop('rooms/syntax', room.line, english(said('rooms.rest.pieces', { line: room.line, room: room.id, count: left.pieces.length, pieces })))
+      }
+      room.poly = cleanPoly(left.shape.outline)
+      room.holes = left.shape.holes.map((h) => cleanPoly(h).reverse())
+      if (room.holes.length === 0) delete room.holes
+      room.box = boxOf([room.poly])
+      this.guesses.push(english(said('rooms.rest.made', { line: room.line, room: room.id, area: num(f2(left.shape.area)), rooms: cut.length, holes: left.shape.holes.length })))
+    }
+  }
+
   private checkOverlaps(rooms: RoomDraft[]): void {
+    // WRT-106: a point in a hole of a room is not in it.
+    const within = (room: RoomDraft, pt: P): boolean => contains(room.poly, pt) && !(room.holes ?? []).some((h) => contains(h, pt))
     for (let i = 0; i < rooms.length; i++) {
       for (const b of rooms.slice(i + 1)) {
         const a = rooms[i]!
@@ -4554,7 +4616,8 @@ class Compiler {
         const oy = Math.min(ab[3], bb[3]) - Math.max(ab[1], bb[1])
         if (ox <= eps() || oy <= eps()) continue
         let hit = false
-        for (const [poly, other] of [[a.poly, b.poly], [b.poly, a.poly]] as const) {
+        for (const [room, other] of [[a, b], [b, a]] as const) {
+          const poly = room.poly
           for (let k = 0; k < poly.length; k++) {
             const p = poly[k]!
             const q = poly[(k + 1) % poly.length]!
@@ -4563,12 +4626,12 @@ class Compiler {
             const k5 = probe()
             const inner: P = [m[0] - u[1] * k5, m[1] + u[0] * k5]
             const corner: P = [p[0] - u[1] * k5 + u[0] * k5, p[1] + u[0] * k5 + u[1] * k5]
-            if (contains(other, inner) || contains(other, corner)) hit = true
+            if (within(other, inner) || within(other, corner)) hit = true
           }
         }
         if (!hit) {
           const c: P = [a.poly.reduce((s, p) => s + p[0], 0) / a.poly.length, a.poly.reduce((s, p) => s + p[1], 0) / a.poly.length]
-          hit = contains(b.poly, c) && contains(a.poly, c)
+          hit = within(b, c) && within(a, c)
         }
         if (hit) {
           const move = ox <= oy ? said('rooms.overlap.eastWest', { room: b.id, by: num(f2(ox)) }) : said('rooms.overlap.northSouth', { room: b.id, by: num(f2(oy)) })
@@ -5810,14 +5873,20 @@ class Compiler {
         worked = { edges, raws, gone }
         plan.walls.push(...walls.map((w) => w.json))
         for (const room of fl.rooms.values()) {
-          let boundary: string[] = []
-          for (const e of edges.filter((x) => x.room === room)) {
-            const parts: Array<[number, string]> = []
-            for (const r of raws) for (const sd of r.sides) if (sd[0] === e.idx && !gone.has(r.wall!.id)) parts.push([sd[1], r.wall!.id])
-            parts.sort((a, b) => a[0] - b[0])
-            for (const [, wid] of parts) if (boundary.length === 0 || boundary[boundary.length - 1] !== wid) boundary.push(wid)
+          // The walls round one ring of the room, its outline or (WRT-106) one of its holes, in order.
+          const ringWalls = (hole: number | undefined): string[] => {
+            const list: string[] = []
+            for (const e of edges.filter((x) => x.room === room && x.hole === hole)) {
+              const parts: Array<[number, string]> = []
+              for (const r of raws) for (const sd of r.sides) if (sd[0] === e.idx && !gone.has(r.wall!.id)) parts.push([sd[1], r.wall!.id])
+              parts.sort((a, b) => a[0] - b[0])
+              for (const [, wid] of parts) if (list.length === 0 || list[list.length - 1] !== wid) list.push(wid)
+            }
+            while (list.length > 1 && list[0] === list[list.length - 1]) list.pop()
+            return list
           }
-          while (boundary.length > 1 && boundary[0] === boundary[boundary.length - 1]) boundary.pop()
+          let boundary = ringWalls(undefined)
+          const holes = (room.holes ?? []).map((_, k) => ringWalls(k))
           if (room.firstWall !== null) {
             const k = boundary.indexOf(room.firstWall)
             if (k < 0) this.warn('rooms/first-wall', room.line, `Line ${room.line}: room '${room.id}' has no wall '${room.firstWall}' to start its boundary at; its walls are ${boundary.join(', ')}.`)
@@ -5829,6 +5898,7 @@ class Compiler {
             name: withLevel(room.name, fl.level),
             ...(room.use !== undefined ? { use: room.use } : {}),
             boundary,
+            ...(holes.length > 0 ? { holes } : {}),
             ...(this.explicitFloors ? { floor: fl.id } : {}),
             ...(room.height !== null ? { height: room.height } : {}),
             ...(room.floorOffset !== null ? { floorOffset: room.floorOffset } : {}),
@@ -5848,7 +5918,7 @@ class Compiler {
           }
           this.roomLineOf.set(id, room.line)
           // WRT-78: a curved room's area is its curves', not its pieces'.
-          const area = room.curves === undefined ? Math.abs(signedArea(room.poly)) : curvedArea(room.poly, room.curves)
+          const area = (room.curves === undefined ? Math.abs(signedArea(room.poly)) : curvedArea(room.poly, room.curves)) - (room.holes ?? []).reduce((sum, h) => sum + Math.abs(signedArea(h)), 0)
           trueAreas.set(id, area)
           if (room.curves !== undefined) tracedSlack.set(id, Math.max(area - Math.abs(signedArea(room.poly)), area * tolerance('roomsCurveArea')))
           const b = boxOf([room.poly])
@@ -5975,7 +6045,9 @@ class Compiler {
       const poly = tryRoomPolygon(room, index)
       if (poly === null) this.warn('rooms/not-drawn', null, `Grid cannot draw room '${room.id}' from the walls worked out for it; its inside area is ${truth.toFixed(2)} m².`)
       else {
-        const area = Math.abs(signedArea(poly.map((p) => [p.x, p.y] as P)))
+        // WRT-106: less its holes, as Grid measures a room with holes.
+        const holes = (room.holes ?? []).length === 0 ? [] : roomHoles(room, index)
+        const area = Math.abs(signedArea(poly.map((p) => [p.x, p.y] as P))) - holes.reduce((sum, h) => sum + Math.abs(signedArea(h.map((p) => [p.x, p.y] as P))), 0)
         if (Math.abs(area - truth) > tolerance('areaReported') + (tracedSlack.get(room.id) ?? 0)) this.warn('rooms/area-differs', null, `Grid measures room '${room.id}' at ${area.toFixed(2)} m², but its inside is ${truth.toFixed(2)} m².`)
       }
     }
@@ -6518,6 +6590,11 @@ function carriedKept(fl: FloorDraft): OpeningLine[] {
 }
 
 /** WRT-47: whether two boxes meet along a side: one's edge on the other's, with a length in common. */
+/** WRT-106: a box as a room's outline, counter-clockwise from its south-west corner. */
+function boxPoly(b: Box): P[] {
+  return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]
+}
+
 function boxesMeet(a: Box, b: Box): boolean {
   const near = (p: number, q: number): boolean => Math.abs(p - q) <= tolerance('joint')
   const overlap = (lo0: number, hi0: number, lo1: number, hi1: number): boolean => Math.min(hi0, hi1) - Math.max(lo0, lo1) > tolerance('joint')
