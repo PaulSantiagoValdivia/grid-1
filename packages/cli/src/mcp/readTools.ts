@@ -109,7 +109,7 @@ import { DEPTH_RULE, depthAnswer } from '../quantities/depth'
 import { localAreaData, localAreaLines, localAreas } from '../quantities/localAreas'
 import { areaTableData, areaTableLines, areaTableOf } from '../quantities/useGroups'
 import { AREAS_BY_ARG, areasByAnswer, areasByLines } from './areasByAnswer'
-import type { AreasBy } from '../quantities/areasBy'
+import { AREAS_BY, type AreasBy } from '../quantities/areasBy'
 import { LIMITS_RULE, massingLines, siteLimits, storeysText } from '../quantities/limits'
 import { heightLimitLines, heightLimitRows, limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
 import { figureOf, roomIndicators, USE_RULE, wideRoute, wideRouteLines } from '../quantities/use'
@@ -508,11 +508,9 @@ const areasTool: GridTool = {
     lettable_uses: LETTABLE_USES_ARG,
     lettable_tenures: LETTABLE_TENURES_ARG,
     people: PEOPLE_ARG,
-    // ARE-120: the areas per kind of building or zone, the core apart.
-    by: AREAS_BY_ARG,
     as_written: { type: 'boolean', description: 'true to give each room\'s area as written, to the middle of every wall it lies on, beside its net: the nominal size of a stand or a module. false when left out.', examples: [true] },
-    // CMD-76: the net by the types Grid finds (grid_schedule of=types).
-    by: { type: 'string', enum: ['type'], description: 'type to add the net by type: the rooms and blocks (flats, units) that repeat, grouped as grid_schedule of=types groups them, each with its count, its net each and in all. Left out, no such table.', examples: ['type'] },
+    // CMD-76: the net by the types Grid finds (grid_schedule of=types); ARE-120: or the areas per kind of building or zone, the core apart.
+    by: { type: 'string', enum: [...AREAS_BY, 'type'], examples: ['kind', 'zone', 'type'], description: `${AREAS_BY_ARG.description} type to add the net by type: the rooms and blocks (flats, units) that repeat, grouped as grid_schedule of=types groups them, each with its count, its net each and in all. Left out, no such table.` },
     state: stateArg('gives the area table of the work: each room, use, floor and the net and gross totals before the work (existing), after it (proposed) and the change, with the figures after the work in the data and the table in work', 'the building after the work'),
     units: UNITS_ARG,
     decimal: DECIMAL_ARG,
@@ -626,7 +624,7 @@ const areasTool: GridTool = {
     // ARE-116: the area table by use group, where the outside face comes first.
     const table = areaTableOf(areas)
     // ARE-120: by kind of building or zone, in the call's language.
-    const grouped = args['by'] === undefined ? null : areasByAnswer(survey.plan, areas, args['by'] as AreasBy, speakerFor(language, units.decimal))
+    const grouped = args['by'] === undefined || args['by'] === 'type' ? null : areasByAnswer(survey.plan, areas, args['by'] as AreasBy, speakerFor(language, units.decimal))
     // LVL-23: each building measured from its own ground, with its own storeys; ARE-76: the ground its height is measured from, and its split levels.
     const buildings = areas.buildings.map((b) => {
       const own = heights.get(b.id)
