@@ -63,11 +63,11 @@ describe('the DXF profile of a project (HND-1)', () => {
 
   it('refuses the export when the profile is wrong, naming each part, and writes nothing', async () => {
     rmSync(join(b.folder, 'exports'), { recursive: true, force: true })
-    b.write(DXF_PROFILE_FILE, { scale: 0, layers: { doors: { colour: 0, lineweight: 0.33, layer: 'A/DOOR' }, stairs: {} }, pens: 1 })
+    b.write(DXF_PROFILE_FILE, { scale: 0, layers: { doors: { colour: 0, lineweight: 0.33, layer: 'A/DOOR' }, escalators: {} }, pens: 1 })
     const reply = await b.call('grid_export', { plan: 'plan.json', format: 'dxf' })
     expect(reply.isError).toBe(true)
     expect(reply.text).toMatch(new RegExp(`^${DXF_PROFILE_FILE} in the project folder is not a profile Grid can use: `))
-    for (const part of ['"pens" is not a part of a profile', 'scale must be a whole number from 1 to 1000', 'layers."stairs" is not one of Grid\'s categories', 'layers.doors.layer must be a name', 'layers.doors.colour must be a whole number from 1 to 255', 'layers.doors.lineweight must be one of these millimetres']) {
+    for (const part of ['"pens" is not a part of a profile', 'scale must be a whole number from 1 to 1000', 'layers."escalators" is not one of Grid\'s categories', 'layers.doors.layer must be a name', 'layers.doors.colour must be a whole number from 1 to 255', 'layers.doors.lineweight must be one of these millimetres']) {
       expect(reply.text).toContain(part)
     }
     expect(reply.text).toContain('no file was written.')
