@@ -11,7 +11,7 @@
  *
  * Pure: a survey in, a patch out.
  */
-import { compareIds, dot, planFloors, roomNumbers, shownRoomNumber, type Vec2 } from '@ongrid/floorplan/geometry'
+import { compareIds, dot, planFloors, roomNumbers, shownRoomNumber, tolerance, type Vec2 } from '@ongrid/floorplan/geometry'
 import { english, joined, name as sayName, said, type MessageKey, type Values } from '@ongrid/floorplan/messages'
 import { textProblem } from '@ongrid/floorplan/types/floorplan'
 import { likelyId } from '@ongrid/floorplan/types/nearest'
@@ -206,7 +206,7 @@ export function changeRooms(survey: Survey, request: RoomsBatchRequest): Patch {
       const was = sideAt(survey, id, side)
       const moved = sideAt(steps.now, id, side) - was
       const left = by - moved
-      if (Math.abs(left) < 1e-6) continue
+      if (Math.abs(left) < tolerance('noLength')) continue
       steps.run(id, (on) => moveRoomSide(on, id, side, left))
     }
   }
