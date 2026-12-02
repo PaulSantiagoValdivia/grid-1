@@ -811,7 +811,6 @@ const changeOpeningTool: GridTool = {
         ...(args['distance'] !== undefined ? { distance: args['distance'] as number } : {}),
         ...(args['onto_ground'] !== undefined ? { ontoGround: args['onto_ground'] as number } : {}),
         ...(args['front'] !== undefined ? { front: args['front'] as boolean } : {}),
-      })
       }
       if (ids.length > 1) return changeOpenings(survey, ids, request)
       const patch = changeOpening(survey, id, request)
