@@ -377,6 +377,11 @@ describe('a wall across a room that does not list it (MS-17)', () => {
     const faults = faultsOf(plan)
     expect(faults.map((f) => [f.id, f.walls, f.fix])).toEqual([['stands-in-room:r1', ['col', 'stub'], null]])
     expect(faults[0]!.message).toMatch(/^Walls "col" and "stub" stand inside room "r1", which does not list them/)
+    // Piers and posts are columns, not rooms drawn inside; the room marked inside comes after.
+    const text = faults[0]!.message
+    expect(text).toMatch(/piers, posts or columns/)
+    expect(text.indexOf('set a column')).toBeGreaterThan(-1)
+    expect(text.indexOf('set a column')).toBeLessThan(text.indexOf('mark it "inside"'))
   })
 
   it('leaves the walls of a room marked inside the room it sits in (ARE-5)', () => {

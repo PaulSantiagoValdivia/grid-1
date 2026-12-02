@@ -597,9 +597,9 @@ export const es: Messages = {
   'issue.wall/crosses-room.corner.movedMany': ' {openings}, en la esquina, pasan a él, repartidos por igual a lo largo.',
   'issue.wall/crosses-room.noFix': 'Grid no propone ningún cambio: divida la estancia por esa línea, o quítela si no debería estar ahí.',
   'issue.wall/stands-in-room':
-    'El muro {walls} está dentro de la estancia {room}, que no lo tiene en su lista, así que la estancia se mide como si no estuviera. Si es una estancia dentro de ella (un módulo, un armario, un pilar), dibuje esa estancia y márquela con "inside"; si es mobiliario, quítelo de los muros; si la estancia lo rodea, añádalo a su lista de muros.',
+    'El muro {walls} está dentro de la estancia {room}, que no lo tiene en su lista, así que la estancia se mide como si no estuviera. Si es un pilar, un poste o una columna, quite el muro y ponga en su lugar una columna (una línea `column` en el texto de estancias, `columns` en el archivo del plano), que descuenta su suelo de la estancia por sí misma y no se dibuja como estancia; si es una estancia dentro de ella (un módulo, un armario), dibuje esa estancia y márquela con "inside"; si es mobiliario, quítelo de los muros; si la estancia lo rodea, añádalo a su lista de muros.',
   'issue.wall/stands-in-room.many':
-    'Los muros {walls} están dentro de la estancia {room}, que no los tiene en su lista, así que la estancia se mide como si no estuvieran. Si son una estancia dentro de ella (un módulo, un armario, un pilar), dibuje esa estancia y márquela con "inside"; si son mobiliario, quítelos de los muros; si la estancia los rodea, añádalos a su lista de muros.',
+    'Los muros {walls} están dentro de la estancia {room}, que no los tiene en su lista, así que la estancia se mide como si no estuvieran. Si son pilares, postes o columnas, quite los muros y ponga en cada lugar una columna (una línea `column` en el texto de estancias, `columns` en el archivo del plano), que descuenta su suelo de la estancia por sí misma y no se dibuja como estancia; si son una estancia dentro de ella (un módulo, un armario), dibuje esa estancia y márquela con "inside"; si son mobiliario, quítelos de los muros; si la estancia los rodea, añádalos a su lista de muros.',
   'issue.wall/stands-in-room.more': '"{n} más"',
 
   // ── Tras fusionar main: MSG-5, LVL-6, CNT-8 ─────────────────────────────────────────────────
@@ -1276,7 +1276,7 @@ export const es: Messages = {
   'line.wall/crosses-room.fix': 'grid tidy, o grid_tidy en el servidor de herramientas, muestra este fallo y puede hacer la corrección que indica. Si no, corrija los muros a mano.',
   'line.wall/stands-in-room.says': '{label} está dentro de una estancia que no lo incluye',
   'line.wall/stands-in-room.needed': 'un muro dentro de una estancia dibujado como parte de una estancia',
-  'line.wall/stands-in-room.fix': 'Si es una estancia dentro de la estancia (un módulo, un armario, un pilar), dibuje esa estancia y márquela "inside". Si no, quite el muro o muévalo.',
+  'line.wall/stands-in-room.fix': 'Si es un pilar, un poste o una columna, ponga una columna en su lugar, no una estancia. Si es una estancia dentro de la estancia (un módulo, un armario), dibuje esa estancia y márquela "inside". Si no, quite el muro o muévalo.',
   'line.wall/above-storey.says': '{label} es más alto que la planta que indica su piso',
   'line.wall/above-storey.needed': 'muros no más altos que la altura indicada de su planta',
   'line.wall/above-storey.fix': 'Baje el muro, o suba la altura de la planta si el muro de verdad es más alto.',
