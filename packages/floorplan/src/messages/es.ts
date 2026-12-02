@@ -3398,6 +3398,7 @@ export const es: Messages = {
   'rooms.separating.unstated': "Los muros entre las viviendas {pairs} son muros separadores (medianeras), de {inside} m, el espesor de los muros interiores: la línea walls no les da uno propio. Para darles el suyo, escríbalo en la línea walls antes de las estancias: {form}, por ejemplo walls outside 365mm separating 240mm inside 115mm.",
   'rooms.separating.more': "{list} y {count} pares más",
   'rooms.separating.placed': "El muro entre '{a}' y '{b}' separa las viviendas {pair}, así que es un muro separador, pero las estancias tal como están colocadas le dejan {thickness} m, no los {separating} m de separating de la línea walls. Escriba 'wall between {a} and {b} {separating}' antes de las estancias, o mueva una estancia; hasta entonces mide {thickness} m.",
+  'rooms.room.outdoorNamed': "Línea {line}: la estancia '{room}' se llama '{name}', un espacio exterior ({word}), pero su línea no dice 'outdoor', así que se dibuja interior: con muros en los lados que no dan a ninguna estancia, cubierta y contada en la superficie. Si está abierta al aire, añada '{words}' a su línea; si es una estancia interior, queda como está escrita.",
   'rooms.kindPhrase.bothWays': "Línea {line}: la puerta '{id}' es de vaivén y abre hacia las estancias a ambos lados de su muro, así que se omite hacia dónde abre; 'hinged <side>' nombra la jamba de la que cuelga.",
   'rooms.kindPhrase.fact': '; de vaivén, abre hacia ambas estancias',
   'rooms.overall.piece.room': '{room} {size}',

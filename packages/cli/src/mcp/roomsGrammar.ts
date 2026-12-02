@@ -100,7 +100,7 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
   },
   {
     topic: 'outdoor',
-    says: 'outdoor <garden|courtyard|terrace|balcony|light-well|porch|carport|other> [roofed|unroofed] on a room line makes it outdoor space: a garden, a terrace, a balcony off a room, a courtyard. Its outside edges and the sides it shares with other outdoor rooms are open by default. Set the sides facing no room with edge open, edge railing <h> or edge wall [<h>].',
+    says: 'outdoor <garden|courtyard|terrace|balcony|light-well|porch|carport|other> [roofed|unroofed] on a room line makes it outdoor space: a garden, a terrace, a balcony off a room, a courtyard. Its outside edges and the sides it shares with other outdoor rooms are open by default. Set the sides facing no room with edge open, edge railing <h> or edge wall [<h>]. A room without outdoor is indoors, walled and roofed, whatever its name: a patio, a colonnade or a loggia open to the air needs outdoor <kind>.',
     example: [
       'room living "Living room" living 5.0 x 4.0 at 0,0',
       'room garden "Garden" - 5.0 x 6.0 south of living outdoor garden unroofed',

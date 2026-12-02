@@ -269,6 +269,7 @@ import { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, RoofLines, roofOfWord
 import { COLUMN_LINE_WORDS, ColumnLines } from './columns'
 import { GRID_LINE_WORDS, GridLines } from './grids'
 import { likelyMeant } from '../types/nearest'
+import { outdoorNameIndoors } from './outdoorNames'
 import { flatsApart, SEPARATING, separatingGap, separatingUnstated, takeSeparating, WALLS_LINE_FORM } from './separating'
 import { bayOnSide, readBayLine, type BayAim } from './bayWindows'
 import { wallClearRuns } from '../geometry/openingPlaces'
@@ -1133,6 +1134,8 @@ class Compiler {
   /** WRT-105: each flat's label by its key, and the walls between homes the answer speaks of, once a pair. */
   private readonly flatLabels = new Map<string, string>()
   private readonly homesUnstated = new Set<string>()
+  /** WRT-105: the room lines whose outdoor name written indoors has been said. */
+  private readonly outdoorNamed = new Set<number>()
   private readonly homesThin = new Set<string>()
   /** WRT-56: per floor, the pairs of rooms whose wall lies between faces out of parallel. */
   private readonly turned = new Map<string, Map<string, { a: string; b: string; sine: number; off: number }>>()
@@ -2063,6 +2066,17 @@ class Compiler {
     const [, id, name, useWord] = t as [string, string, string, string]
     let use: RoomUse | undefined
     // LVL-28: `void` in the use slot is a void with no use (`room atrium "Lounge void" void 6 x 8 ...`).
+    const room = this.readRoomLine(t, at, ctx)
+    // WRT-105: a room named like outdoor space and written indoors is said, once a line.
+    const indoors = this.outdoorNamed.has(at) ? null : outdoorNameIndoors(room, at)
+    if (indoors !== null) {
+      this.outdoorNamed.add(at)
+      this.warn('rooms/outdoor-name-indoors', at, indoors)
+    }
+    return room
+  }
+
+  private readRoomLine(t: string[], at: number, ctx: PlaceCtx | null): RoomDraft {
     const voidSlot = useWord === 'void'
     if (useWord === '-' || voidSlot) use = undefined
     else if (roomUseOf(useWord) !== null) use = roomUseOf(useWord)!

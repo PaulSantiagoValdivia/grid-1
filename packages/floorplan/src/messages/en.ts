@@ -3288,6 +3288,9 @@ export const en = {
   'rooms.roomRow.count': "Line {line}: '{word}' is not how many rooms the row has: a whole number from 1 to {max} after the row's id. {form}",
   'rooms.roomRow.twice': "Line {line}: row '{row}' says '{word}' twice; a row is placed once, runs one way and fills one length.",
   'rooms.roomRow.runsWord': "Line {line}: 'runs' takes the way the row runs from its first room: north, south, east or west, not '{word}'.",
+  // WRT-105: a room named like outdoor space, written indoors.
+  'rooms.room.outdoorNamed':
+    "Line {line}: room '{room}' is named '{name}', a {word}, but its line does not say 'outdoor', so it is drawn indoors: walled on the sides no room faces, roofed and counted in the floor area. If it is open to the air, add '{words}' to its line; if it is a room indoors, it stays as written.",
   'rooms.roomRow.fillWord': "Line {line}: 'fill' takes the length the row fills, or a room it is as long as: 'fill 55.4' or 'fill corridor'.",
   'rooms.roomRow.door': "Line {line}: '{word} to' takes the room each room of the row opens to, then the opening's own words: '{word} to corridor 0.9 wide'.",
   'rooms.roomRow.inside': "Line {line}: row '{row}' cannot be cut out of a room's corner: place its first room at x,y or on a side of a room ('north of corridor').",
