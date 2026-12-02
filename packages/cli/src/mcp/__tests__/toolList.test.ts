@@ -76,6 +76,7 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * CMD-99: every tool 400 more, to 52,400 (measured 52,349), and edit 400 more, to 28,700, for grid_draw_flow (a named flow through rooms and doors).
  * VEW-97: every tool 100 more, to 52,500 (measured 52,439), for grid_export's origin and modelScale.
  * WRT-105: every tool 500 more, to 53,000 (measured 52,901), and edit 500 more, to 29,200 (measured 29,128), for grid_group_flat (rooms already written grouped into a flat) and the grammar's separating walls, flat lines and outdoor names in grid_write_rooms.
+ * VEW-99: grid_view's colours fit under these ceilings (measured all 52,938, view 8,868), so none is raised.
  */
 const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 53_000, view: 9_000, areas: 7_300, write: 9_100, edit: 29_200 }
 

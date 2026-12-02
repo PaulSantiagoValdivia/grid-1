@@ -93,6 +93,7 @@ import { FACING_RULE, facingAnswer, northWords } from '../quantities/facing'
 import { SUN_RULE, sunAnswer } from '../quantities/sun'
 import { SUN_PATH_RULE, dayText, sceneSunOf, shadowPlanLines, sunPathAnswer, sunSentence, timeText } from '../quantities/sunPath'
 import { SHADE_COLOUR } from '@ongrid/viewer/src/picture/scene'
+import { COLOURS_ARG, colourMapNote, valueKey } from './colourMap'
 import { SUN_MEASURE_ARGS, SUN_VIEW_ARG, sunArg, sunOfArg, sunPathAsk } from './sunArgs'
 import { ROUTE_AROUND_ARGS, routeAround, routeAroundAsked } from './routeAround'
 import { SEATING_RULE, seatingAnswer } from '../quantities/seats'
@@ -3193,7 +3194,7 @@ function checkViewText(loaded: LoadedPlan, floor: string): string[] {
  * of the floor coloured by a field or a fact (`colour`), one colour per value. Ids not on the floor
  * drawn are counted, never drawn; an id the plan does not have is refused with the nearest one.
  */
-function paintOf(survey: Survey, floor: string, by: string | undefined, highlight: readonly string[] | undefined, stated: FloorPlan = survey.plan): {
+function paintOf(survey: Survey, floor: string, by: string | undefined, highlight: readonly string[] | undefined, stated: FloorPlan = survey.plan, chosen?: ReadonlyMap<string, string>): {
   paint: Map<string, string>
   key: { colour: string; words: string }[]
   groups: { colour: string; value: Value; words: string; ids: string[] }[]
@@ -3214,16 +3215,21 @@ function paintOf(survey: Survey, floor: string, by: string | undefined, highligh
         return value !== null && !(Array.isArray(value) && value.length === 0)
       })
       const found = groupParts(ask, carrying, field, [])
+      let leftOver = 0
       // One colour per value; past the palette, the last colour stands for all the others.
       const own = found.length <= GROUP_COLOURS.length ? found.length : GROUP_COLOURS.length - 1
       found.forEach((group, i) => {
         const phase = isPhaseField(field) ? PHASES.find((value) => value === group.value) : undefined
-        const colour = phase === undefined ? GROUP_COLOURS[Math.min(i, own)]! : PHASE_COLOURS[phase]
+        const asked = chosen?.get(valueKey(valueWords(group.value)))
+        const colour = asked ?? (phase === undefined ? GROUP_COLOURS[Math.min(i, own)]! : PHASE_COLOURS[phase])
         for (const id of group.ids) paint.set(id, colour)
         groups.push({ colour, value: group.value, words: valueWords(group.value), ids: [...group.ids] })
-        if (i < own) key.push({ colour, words: `${fieldName(field)}: ${valueWords(group.value)}` })
+        // VEW-99: a value the person coloured is always in the key, in the words they gave it.
+        if (i < own || asked !== undefined) key.push({ colour, words: `${fieldName(field)}: ${valueWords(group.value)}` })
+        else leftOver += 1
       })
-      if (found.length > own) key.push({ colour: GROUP_COLOURS[own]!, words: `${fieldName(field)}: ${found.length - own} other values` })
+      if (leftOver > 0 && found.length > own) key.push({ colour: GROUP_COLOURS[own]!, words: `${fieldName(field)}: ${leftOver} other values` })
+      if (chosen !== undefined) lines.push(colourMapNote(chosen, groups))
       lines.push(found.length === 0
         ? `No part on this floor carries ${q(fieldName(field))}: nothing is coloured.`
         : `Coloured by ${q(fieldName(field))}: ${groups.map((g) => `${q(g.words)} ${g.ids.length} (${g.colour})`).join(', ')}. Parts with no value keep their usual look.`)
@@ -3528,6 +3534,7 @@ const viewTool: GridTool = {
     margin: { type: 'number', length: true, description: 'For plan, with crop or crop_box: metres of the plan kept round what is framed, on every side. 0.5 round a crop and none round a box when left out.', examples: [0.5, 2], minimum: 0, maximum: 100 },
     ids: { type: 'boolean', description: 'For plan: true to draw the id of every room, door and window on the picture, as the plan file holds them, and to list them in the text with the areas, what each door joins, the counts and the drawing\'s problems. false when left out.', examples: [true] },
     hide: { type: 'string', maxLength: 120, description: 'For plan: parts to leave off, joined by commas: title, key, notes, sketch, dimensions, areas, swings, warnings, above (the dashed outline of the floor above). Everything is drawn when left out.', examples: ['areas,swings', 'sketch'] },
+    colours: COLOURS_ARG,
     colour: { type: 'string', maxLength: 120, description: 'For plan: use fills each room by its use and lists the uses in the key; any other field or fact, by name as grid_fields lists it (department, fire rating), colours each room, wall, door and window by its value, with a key: grid_count\'s view passes it. One fill for every room when left out.', examples: ['use', 'department', 'phase'] },
     highlight: { type: 'array', description: 'For plan: rooms, walls, doors, windows or openings to pick out, by id, in one colour with a key: grid_find\'s view passes its ids here. Nothing picked out when left out.', examples: [['d1', 'd4'], ['office-2']], items: { id: true }, minItems: 1, maxItems: 2000 },
     // ARE-99: a route walked on the free floor, drawn.
@@ -3622,14 +3629,14 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     const floor = allFloors ? undefined : floorArg(loaded.plan, args['floor'])
     const kind = args['kind'] as 'plan' | 'facade' | '3d' | 'eye' | 'section' | 'site'
     const allowed: Record<string, readonly string[]> = {
-      plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site'],
+      plan: ['floor', 'frame', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'colours', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site'],
       facade: ['side', 'look'],
       '3d': ['floor', 'from', 'bearing', 'tilt', 'distance', 'eye_height', 'lens', 'room', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'fit', 'sun', 'look'],
       eye: ['room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'lens', 'tilt', 'perspective', 'sun'],
       section: ['cut', 'toward', 'look', 'dimensions'],
       site: ['look'],
     }
-    const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
+    const stray = ['floor', 'frame', 'from', 'side', 'bearing', 'tilt', 'distance', 'lens', 'camera', 'view', 'turn', 'tilt_by', 'roof', 'room', 'toward', 'eye_height', 'stand_at', 'at', 'look_at', 'perspective', 'look', 'dimensions', 'ids', 'crop', 'crop_box', 'margin', 'hide', 'colour', 'colours', 'key', 'highlight', 'route', 'marks', 'cut', 'fit', 'tile', 'sun', 'with_site'].filter((key) => args[key] !== undefined && !allowed[kind]!.includes(key))
     if (kind === 'eye' && args['from'] !== undefined) throw new ToolRefusal('For kind=eye, at says where to stand (a door or opening of the room, an item, or a corner such as south-west) and stand_at a point; from is for kind=3d.')
     if (stray.length > 0) throw new ToolRefusal(`kind=${kind} takes ${allowed[kind]!.join(', ')}, not ${stray.join(', ')}.`)
     // VEW-93: a 3d view's one look is presentation, and no other kind has it.
@@ -3637,7 +3644,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
     if (kind !== '3d' && args['look'] === 'presentation') throw new ToolRefusal(`look=presentation is for kind=3d; kind=${kind} takes working, simple, large or technical.`)
     // VEW-74: every floor side by side, for a plan only, with its look and sizes.
     if (allFloors && kind !== 'plan') throw new ToolRefusal(`floor=all draws every floor's plan side by side: it is for kind=plan. kind=${kind} takes one floor's id.`)
-    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
+    const besideAll = allFloors ? ['frame', 'ids', 'crop', 'crop_box', 'margin', 'tile', 'hide', 'colour', 'colours', 'key', 'highlight', 'route', 'marks', 'cut', 'toward', 'sun', 'with_site', 'format', 'width', 'scale', 'aspect'].filter((key) => args[key] !== undefined) : []
     if (besideAll.length > 0) throw new ToolRefusal(`floor=all takes look and dimensions, not ${besideAll.join(', ')}: name one floor for those.`)
     const plan = survey.plan
     // MSG-34: always the language worked out, so English asked on a plan in another language is English.
@@ -3703,6 +3710,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       // SHT-7: what the picture shows, read as grid draw reads --hide, --colour and --key.
       let shownParts
       const colour = args['colour'] as string | undefined
+      if (args['colours'] !== undefined && (colour === undefined || colour === 'use')) throw new ToolRefusal('colours goes with colour set to a fact or field (department, status): name it there, and the colours say how each of its values is drawn.')
       try {
         shownParts = drawShowOf({ hide: args['hide'] as string | undefined, colour: colour === 'use' ? 'use' : undefined, key: args['key'] === true })
       } catch (error) {
@@ -3711,7 +3719,7 @@ async function drawView(args: Record<string, unknown>, context: ToolContext, siz
       }
       // CNT-9: parts picked out by id, or coloured by a field or fact, from grid_find's and grid_count's view.
       const picked = routed === null || routed.doorways.length === 0 ? (args['highlight'] as string[] | undefined) : [...new Set([...((args['highlight'] as string[] | undefined) ?? []), ...routed.doorways])]
-      const painted = paintOf(survey, shown, colour === 'use' ? undefined : colour, picked, stated)
+      const painted = paintOf(survey, shown, colour === 'use' ? undefined : colour, picked, stated, args['colours'] as ReadonlyMap<string, string> | undefined)
       if (painted !== null) shownParts = { ...shownParts, show: { ...shownParts.show, paint: painted.paint, paintKey: painted.key } }
       // CNT-58: the shadow plan: the shadows at that moment, shaded, with their key.
       const sun = sunOfArg(plan, args['sun'])

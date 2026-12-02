@@ -334,7 +334,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-113: one more, grid_measure's pointer to what=exits.
   // ARE-120: one more, grid_areas by kind or zone in its description.
   // CMD-101: one more, grid_measure what=figures's refusal of a name that is no sample pack.
-  'packages/cli/src/mcp/readTools.ts': [475, 'tools'],
+  // VEW-99: one more, grid_view's colours refused without a fact to colour by.
+  'packages/cli/src/mcp/readTools.ts': [476, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -413,7 +414,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // ARE-105: what=capacity, its line in grid_measure's description, its arguments and refusals.
+  // VEW-99: the person's colours for colour by a fact: their description, refusals and the answer's line.
   'packages/cli/src/mcp/capacityMeasure.ts': [11, 'tools'],
+  'packages/cli/src/mcp/colourMap.ts': [6, 'tools'],
   // LVL-23: grid_set_building, its description, arguments and answer.
   'packages/cli/src/mcp/buildingTools.ts': [55, 'tools'],
   // LVL-24: grid_set_levels, its description and arguments.
