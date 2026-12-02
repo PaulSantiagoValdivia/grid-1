@@ -1926,6 +1926,7 @@ drawn and measured as before.
 |---|---|---|---|---|
 | `single` | one swinging leaf (a door with no kind is this) | one casement | its quarter disc, as wide as the part that opens | `hinge` and `swing` |
 | `double` | a pair of leaves, one from each jamb | two casements | a quarter disc from each jamb | `swing`; `hinge` names the main leaf's end |
+| `double-acting` | one leaf that swings both ways, into the rooms on both faces (WRT-104) | | its quarter disc on each face | `hinge`; `swing` is not read |
 | `folding` | panels that fold to one side, `foldingPanel` (0.6 m) wide at most | | a strip along it one panel deep | `hinge` (the end it folds to) and `swing` |
 | `sliding` | two leaves that slide past each other in the wall | two panes that slide | nothing | nothing |
 | `pocket` | a leaf that slides into the wall | | nothing | nothing; `hinge` names the end it slides into |

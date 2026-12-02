@@ -36,7 +36,7 @@ export const ROOMS_GRAMMAR: readonly GrammarTopic[] = [
   },
   {
     topic: 'openings',
-    says: 'door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, fixed, high-level]. An opening has no leaf. A side faced by several of a room\'s sides is <side>.<k>, counted from the west, then the south.',
+    says: 'door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room\'s sides is <side>.<k>, counted from the west, then the south.',
     example: [
       'room living "Living room" living 5.0 x 4.0 at 0,0',
       'room kitchen "Kitchen" kitchen 3.0 x 4.0 east of living',

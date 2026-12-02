@@ -12,7 +12,8 @@
  *   closed, hung from the face of the wall it opens toward (SHT-2), or in the middle of the wall
  *   when the plan does not say which face. A pair has two leaves, a folding door its panels, a
  *   sliding door two leaves in the wall's thickness, a pocket door one in its middle, a roller or
- *   garage door one curtain on the face it runs on. A door that opens only in part has a fixed,
+ *   garage door one curtain on the face it runs on, a double-acting door one leaf in the middle of
+ *   the wall, since it opens to both faces (WRT-104). A door that opens only in part has a fixed,
  *   glazed panel beside its leaf.
  * - A window: a frame in the middle of its wall, its sill to its head, and in it a sash with its
  *   glass for each part that opens (one, two for a pair, two passing each other for a sliding
@@ -87,11 +88,11 @@ export function openingParts(opening: Opening, wall: Wall): readonly OpeningBox[
     parts.push(...frameRound([a0, a1], [bottom, top], [-half, half], face, false))
     const clear: Range = [bottom, top - face]
     // Closed, a leaf hangs from the face of the wall it opens toward, or sits in the middle of the wall.
-    const onFace: Range = opening.swing === 'left' ? [half - leaf, half] : opening.swing === 'right' ? [-half, -half + leaf] : [-leaf / 2, leaf / 2]
+    const onFace: Range = kind === 'double-acting' ? [-leaf / 2, leaf / 2] : opening.swing === 'left' ? [half - leaf, half] : opening.swing === 'right' ? [-half, -half + leaf] : [-leaf / 2, leaf / 2]
     const inner = width - 2 * face
-    if (kind === 'single' || kind === 'folding') {
+    if (kind === 'single' || kind === 'double-acting' || kind === 'folding') {
       const opens = Math.min(partWidth(width, opening.opens), width - face) - face
-      if (kind === 'single') parts.push(box('leaf', fromHinge(face, face + opens), onFace, clear))
+      if (kind !== 'folding') parts.push(box('leaf', fromHinge(face, face + opens), onFace, clear))
       else {
         const panels = foldingPanels(opens + face, limit('foldingPanel'))
         for (let k = 0; k < panels; k++) parts.push(box('leaf', fromHinge(face + (opens * k) / panels, face + (opens * (k + 1)) / panels), onFace, clear))

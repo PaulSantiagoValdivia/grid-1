@@ -241,12 +241,15 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   room cut out of a corner (`inside living corner ne open`), `open` opens it to the room it is cut
   out of, with no wall between: a stair or a closet that is part of the room.
 - A door or window line may say its kind (CNT-14): `sliding`, `double`, `folding`, `pocket`,
-  `roller`, `garage` or `single` for a door, `single`, `double`, `sliding`, `fixed` or
+  `roller`, `garage`, `double-acting` or `single` for a door, `single`, `double`, `sliding`, `fixed` or
   `high-level` for a window; `part 0.9` (or `part 0.6 x 1.0`) for the part that opens. A door
   is hinged on a side of the drawing (`hinged east`) or, as a person says it, on the left or
   the right seen from the room it opens into, or from another (`hinged left`, `hinged right seen
   from bedroom`). A sliding, pocket, roller or garage door needs no swing, and none is guessed
   for it ([Kinds of door and window](plan-file.md#kinds-of-door-and-window-their-handing-and-the-part-that-opens)).
+  A double-acting door (WRT-104; also written `double acting` or `two-way`) swings into the
+  rooms on both sides: it is hinged, its hinge guessed as one leaf's when not written, and never
+  opens into one room; `opens into` on it is said and left out.
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -687,7 +690,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0

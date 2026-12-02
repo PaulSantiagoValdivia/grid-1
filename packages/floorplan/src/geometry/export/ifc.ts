@@ -1252,6 +1252,8 @@ type DoorOperation =
   | 'DOUBLE_DOOR_SLIDING'
   | 'ROLLINGUP'
   | 'USERDEFINED'
+  | 'DOUBLE_SWING_LEFT'
+  | 'DOUBLE_SWING_RIGHT'
 
 /**
  * IFC's operation for a door, from its kind and handing (CNT-14), or null when it cannot be told.
@@ -1260,7 +1262,8 @@ type DoorOperation =
  * local x runs from `wall.start`, so `start` is on the left; a door opening to the right face
  * is turned, which puts `start` on its right. A door with no kind is one swinging leaf, and needs
  * both values; a pair opens one way from both jambs; a folding or pocket door folds or slides
- * toward the end it names (`hinge`); a sliding door is two leaves; a garage door lifts overhead,
+ * toward the end it names (`hinge`); a double-acting door swings both ways from its hinge, named
+ * as if it opened to the left face (WRT-104); a sliding door is two leaves; a garage door lifts overhead,
  * which IFC2x3 has no word for, so it is user-defined and its style's name says so.
  */
 function doorOperation(opening: Opening): DoorOperation | null {
@@ -1284,6 +1287,9 @@ function doorOperation(opening: Opening): DoorOperation | null {
       return 'ROLLINGUP'
     case 'garage':
       return 'USERDEFINED'
+    case 'double-acting':
+      if (opening.hinge === undefined) return null
+      return opening.hinge === 'start' ? 'DOUBLE_SWING_LEFT' : 'DOUBLE_SWING_RIGHT'
   }
 }
 
@@ -1300,6 +1306,8 @@ const HANDING_WORDS: Record<DoorOperation | 'NOTDEFINED', string> = {
   DOUBLE_DOOR_SLIDING: 'sliding, two leaves',
   ROLLINGUP: 'roller, rolling up',
   USERDEFINED: 'garage, lifting overhead',
+  DOUBLE_SWING_LEFT: 'double-acting, right hand',
+  DOUBLE_SWING_RIGHT: 'double-acting, left hand',
   NOTDEFINED: 'swing not stated'
 }
 
@@ -1314,7 +1322,9 @@ const OPERATION_ORDER: Record<DoorOperation | 'NOTDEFINED', number> = {
   SLIDING_TO_RIGHT: 7,
   DOUBLE_DOOR_SLIDING: 8,
   ROLLINGUP: 9,
-  USERDEFINED: 10
+  USERDEFINED: 10,
+  DOUBLE_SWING_LEFT: 11,
+  DOUBLE_SWING_RIGHT: 12
 }
 
 /** IFC2x3's window operation for a stated kind: one panel, or two side by side. */

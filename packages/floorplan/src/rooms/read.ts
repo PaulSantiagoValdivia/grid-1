@@ -552,6 +552,10 @@ function openingLine(o: Opening, wall: Wall, plan: FloorPlan, polys: Map<string,
     if (!sweepsFloor(kind)) {
       if (into !== undefined) line += into === null ? ', opens out' : `, opens into ${local.get(into) ?? into}`
       if (o.hinge !== undefined) line += `, hinged ${compassOf(hingeDir, DIRS)}`
+    } else if (!needs.swing) {
+      // WRT-104: a double-acting door opens to both faces: the text names its jamb, never a face.
+      if (o.swing !== undefined) return null
+      line += o.hinge === undefined ? ', no-swing' : `, hinged ${compassOf(hingeDir, DIRS)}`
     } else if (o.swing === undefined && o.hinge === undefined) line += ', no-swing'
     else if (o.swing === undefined || (needs.hinge && o.hinge === undefined)) return null
     else {

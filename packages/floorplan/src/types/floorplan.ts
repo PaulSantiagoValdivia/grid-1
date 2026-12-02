@@ -1652,13 +1652,14 @@ export const OpeningAnchorSchema = z
  * CNT-14 (C20): the kinds of door, and of window, a plan may state. A door with no kind is a
  * single swinging leaf, as every door was before (version 1). `single` and `double` are one or
  * two hinged leaves; `sliding` slides along its wall, `pocket` into it; `folding` folds to one
- * side in panels; `roller` rolls up and `garage` lifts overhead. A window may be `single` or
+ * side in panels; `roller` rolls up and `garage` lifts overhead; `double-acting` (WRT-104) is one
+ * leaf that swings both ways, into the rooms on both faces of its wall. A window may be `single` or
  * `double` (one or two hinged casements), `sliding`, `fixed` (nothing opens) or `high-level` (set
  * high in its wall, above the plan's cut). A window with no kind is drawn and measured as before.
  */
-export const DOOR_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage'] as const
+export const DOOR_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'double-acting'] as const
 export const WINDOW_KINDS = ['single', 'double', 'sliding', 'fixed', 'high-level'] as const
-export const OPENING_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'fixed', 'high-level'] as const
+export const OPENING_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'double-acting', 'fixed', 'high-level'] as const
 export type DoorKind = (typeof DOOR_KINDS)[number]
 export type WindowKind = (typeof WINDOW_KINDS)[number]
 export type OpeningKind = (typeof OPENING_KINDS)[number]

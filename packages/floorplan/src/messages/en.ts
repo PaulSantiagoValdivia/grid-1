@@ -2359,6 +2359,7 @@ export const en = {
   'tool.schedule.kind.folding': "folding",
   'tool.schedule.kind.roller': "roller",
   'tool.schedule.kind.garage': "garage",
+  'tool.schedule.kind.double-acting': "double-acting",
   'tool.schedule.kind.fixed': "fixed",
   'tool.schedule.kind.high-level': "high-level",
   // CMD-76: the rooms and blocks of rooms that repeat, as types (grid_schedule of=types, grid_areas by=type).
@@ -3402,6 +3403,10 @@ export const en = {
   'rooms.overall.agrees': 'Line {line}: the row {rooms} adds up to {sum} m {way}, {measure} ({chain}), as its overall says. Nothing is drawn or kept from the line.',
   'rooms.overall.inside': 'inside face to inside face',
   'rooms.overall.outside': 'outside face to outside face',
+  // WRT-104: a door's or window's kind written in other words, and the double-acting door (`rooms/doorKinds.ts`).
+  'rooms.kindPhrase': "Line {line}: '{written}' is read as the kind {kind}, the word Grid writes for it.",
+  'rooms.kindPhrase.bothWays': "Line {line}: door '{id}' is double-acting and swings into the rooms on both sides of its wall, so the side it opens into is left out; 'hinged <side>' names the jamb it hangs from.",
+  'rooms.kindPhrase.fact': '; double-acting, swinging into both rooms',
   'rooms.overall.piece.room': '{room} {size}',
   'rooms.overall.piece.wall': 'wall {size}',
   'rooms.overall.piece.outsideWall': 'outside wall {size}',
@@ -5081,6 +5086,7 @@ export const en = {
   'sheet.kind.door.folding': 'folding door',
   'sheet.kind.door.roller': 'roller door',
   'sheet.kind.door.garage': 'garage door',
+  'sheet.kind.door.double-acting': 'double-acting door',
   'sheet.kind.window.single': 'single window',
   'sheet.kind.window.double': 'double window',
   'sheet.kind.window.sliding': 'sliding window',
