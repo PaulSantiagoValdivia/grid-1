@@ -171,6 +171,6 @@ describe('a word the walls line cannot read', () => {
   })
 
   it('still names every known word for a word it does not know', () => {
-    expect(refused('walls outside 0.3 thick 0.2')).toContain("'thick' is not understood here. Known words: outside, inside, height, interior, partition.")
+    expect(refused('walls outside 0.3 thick 0.2')).toContain("'thick' is not understood here. Known words: outside, inside, height, interior, partition, separating.")
   })
 })

@@ -553,6 +553,14 @@ A floor copied from one with flats has them too, each with its floor's id in fro
 is on an earlier floor too (`f1-A`). `grid write` writes the flat types and the flats a text places
 over the file's; a text that places none keeps the file's, and says so.
 
+The walls between two flats are separating walls (WRT-105), party walls in the plan's own word,
+never inside walls. The walls line gives them their own thickness, `walls outside 365mm separating
+240mm inside 115mm`, which sets two flats placed side by side that far apart; with none stated
+they are as thick as the inside walls, and the answer says so once. Rooms written one by one are
+grouped into a flat by a flat line written after them, `flat A1 "Flat A1" rooms living-a1 bed-a1
+bath-a1`, each room by its id on the line's floor, or on the one floor that has it; a room is in
+one flat at most. On a plan already written, `grid_group_flat` groups them the same way.
+
 A home on two or more floors (a townhouse, a maisonette, a duplex) is one unit that holds its
 floors and its stair (WRT-94): `unit th flat "Townhouse" "House {n}" floors 2`. Its lines up to a
 `storey 2` line are its lowest storey, and `storey <k>` starts each next one, in order; every
@@ -772,7 +780,7 @@ door d1 in kiosk south, centred, 0.9 wide, opens in
 
 ### Outdoor
 
-outdoor <garden|courtyard|terrace|balcony|light-well|porch|carport|other> [roofed|unroofed] on a room line makes it outdoor space: a garden, a terrace, a balcony off a room, a courtyard. Its outside edges and the sides it shares with other outdoor rooms are open by default. Set the sides facing no room with edge open, edge railing <h> or edge wall [<h>].
+outdoor <garden|courtyard|terrace|balcony|light-well|porch|carport|other> [roofed|unroofed] on a room line makes it outdoor space: a garden, a terrace, a balcony off a room, a courtyard. Its outside edges and the sides it shares with other outdoor rooms are open by default. Set the sides facing no room with edge open, edge railing <h> or edge wall [<h>]. A room without outdoor is indoors, walled and roofed, whatever its name: a patio, a colonnade or a loggia open to the air needs outdoor <kind>.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0
@@ -887,7 +895,7 @@ columns pier ring 8 radius 4.5 round 0.4
 
 ### Repeats
 
-unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of units this way, and a row of single rooms as one rooms line (Rows of rooms); never line by line or by a script.
+unit <name> [setting=default ...] ... end writes rooms and openings once, $setting in its lines; unit <name> flat "<type>" ["Flat {n}"] makes each placement a flat, and the walls between two flats separating walls, as thick as separating <t> on the walls line gives (walls outside 365mm separating 240mm inside 115mm). flat <id> ["<name>"] rooms <room> ... groups rooms written one by one into a flat; on a plan already written, grid_group_flat does. place <unit> as <label> <where> [mirror east-west|north-south] [gap <t>] [setting=value ...] places it once; repeat <unit> <n> <east|west|north|south> as <first label> <where> [mirror ...] [first setting=value ...] [last setting=value ...] places it n times in a row. {n} in a name is the label; a label ending in digits counts up (301, 302). <setting>=* fill <length> makes the row that long. Write a row of units this way, and a row of single rooms as one rooms line (Rows of rooms); never line by line or by a script.
 
 ```rooms
 unit cell w=3.0
@@ -1135,7 +1143,7 @@ overall kitchen hall east-west 5.5
 
 ### Other lines
 
-One statement a line, # starts a comment. A plain number is metres; a length may carry its unit in one word (360cm, 12ft6in), and feet and inches may be written as drawings write them (23'-7 1/2", 23'7-1/2"). Under display ... decimal comma, or the write's decimal, 3,20 x 2,80 is read with its comma; a point stays x,y with a decimal point. plan "<name>"; building <kind>; display <m|cm|mm|ft-in> [...]; walls outside <t> inside <t> [kind] height <h> (before the rooms of its floor); walltype <t> <kind> [height <h>]; sizes inside|centre|outside; doors height <h>; windows sill <s> height <h>; wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>]; wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]; rename <room> <new id> "<name>" [use]; remove <id>; copy <floor> [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>]; repeat floors <n> from <floor> [...] [rise <m>].
+One statement a line, # starts a comment. A plain number is metres; a length may carry its unit in one word (360cm, 12ft6in), and feet and inches may be written as drawings write them (23'-7 1/2", 23'7-1/2"). Under display ... decimal comma, or the write's decimal, 3,20 x 2,80 is read with its comma; a point stays x,y with a decimal point. plan "<name>"; building <kind>; display <m|cm|mm|ft-in> [...]; walls outside <t> [separating <t>] inside <t> [kind] height <h> (before the rooms of its floor); walltype <t> <kind> [height <h>]; sizes inside|centre|outside; doors height <h>; windows sill <s> height <h>; wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>]; wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]; rename <room> <new id> "<name>" [use]; remove <id>; copy <floor> [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>]; repeat floors <n> from <floor> [...] [rise <m>].
 
 ```rooms
 plan "Corner shop"

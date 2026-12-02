@@ -26,3 +26,4 @@ export { baseNamedIn, fitOutReading, ownParts, restOnBase, BASE_LINE_WORDS, type
 export { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, roofHasLines, RoofLines, roofLines, roofOfWords, rooflightOfWords, roofPartLine, roofPartOfWords, type RooflightWords } from './roofs'
 export { columnLine, columnLines, ColumnLines, COLUMN_LINE_WORDS, COLUMNS_MOST, type ColumnNote } from './columns'
 export { GLAZED_WALL_TYPE, keptTypes } from './glazedWalls'
+export { flatOfLine, FLAT_LINE_FORM, FLAT_LINE_WORDS, GROUP_FLAT_TOOL, type FlatWords } from './flatLines'
