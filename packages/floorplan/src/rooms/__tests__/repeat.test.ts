@@ -207,17 +207,16 @@ describe("repeated rooms and copied floors with LVL-8's opening patterns", () =>
     expect(five.openings.map((o) => o.id)).toEqual(expect.arrayContaining(['win-5', 'f1-win-5', 'north-row-g-5', 'north-row-f1-5', 'south-vent-f1-5']))
   })
 
-  it('refuses a pattern line, in a unit or out of one, and says where a pattern goes', () => {
+  it('refuses a pattern line not written on a room\'s side, and a pattern in a unit (WRT-109: one on a side is written)', () => {
     const out = compileRoomsText('room a "A" office 3 x 3\npattern north-row on ext-north every 3')
     expect(out.plan).toBeNull()
     expect(out.problems[0]).toMatchObject({ code: 'rooms/syntax', line: 2 })
-    expect(out.problems[0]!.message).toContain('an opening pattern is not rooms text')
-    expect(out.problems[0]!.message).toContain('"patterns"')
+    expect(out.problems[0]!.message).toContain("pattern <id> in <room> <side>")
     const raw = compileRoomsText('room a "A" office 3 x 3\nraw pattern {"id":"p"}')
-    expect(raw.problems[0]!.message).toContain('an opening pattern is not rooms text')
+    expect(raw.problems[0]!.message).toContain('raw pattern is not one Grid reads')
     const inUnit = compileRoomsText('unit u\n  room a "A" office 3 x 3\n  pattern p on a south\nend\nplace u as 1 at 0,0')
     expect(inUnit.plan).toBeNull()
     expect(inUnit.problems[0]).toMatchObject({ code: 'rooms/syntax', line: 3 })
-    expect(inUnit.problems[0]!.message).toContain('a unit cannot hold one')
+    expect(inUnit.problems[0]!.message).toContain('a unit cannot hold a pattern line')
   })
 })

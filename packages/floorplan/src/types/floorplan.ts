@@ -251,7 +251,9 @@
  *   terms, the room it opens into and the side it is hinged on as seen from a room, are turned
  *   into them when written (`handingFromRooms`). For a door that slides, rolls or lifts, `hinge`
  *   names the end it opens toward and `swing` the face it runs on. A door with no kind is a single
- *   swinging leaf. Optional and never defaulted (version 1).
+ *   swinging leaf. WRT-109: a window MAY state `toRoof`: its top follows its wall's top under the
+ *   roof (`geometry/roofOpenings.ts`), a trapezoid or a pentagon in a gable, and its `height` is its
+ *   highest reach. Optional and never defaulted (version 1).
  *
  * C21 · A curved wall (CNT-18)
  *   A wall MAY be an arc of a circle: `arc.centre` is the circle's middle and `arc.sweep` the
@@ -1661,11 +1663,13 @@ export const OpeningAnchorSchema = z
  * side in panels; `roller` rolls up and `garage` lifts overhead; `double-acting` (WRT-104) is one
  * leaf that swings both ways, into the rooms on both faces of its wall. A window may be `single` or
  * `double` (one or two hinged casements), `sliding`, `fixed` (nothing opens) or `high-level` (set
- * high in its wall, above the plan's cut). A window with no kind is drawn and measured as before.
+ * high in its wall, above the plan's cut), or `hatch` (WRT-109): a serving hatch, a lined hole
+ * with its sill and head and no glass, between two rooms by design. A window with no kind is drawn
+ * and measured as before.
  */
 export const DOOR_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'double-acting'] as const
-export const WINDOW_KINDS = ['single', 'double', 'sliding', 'fixed', 'high-level'] as const
-export const OPENING_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'double-acting', 'fixed', 'high-level'] as const
+export const WINDOW_KINDS = ['single', 'double', 'sliding', 'fixed', 'high-level', 'hatch'] as const
+export const OPENING_KINDS = ['single', 'double', 'sliding', 'pocket', 'folding', 'roller', 'garage', 'double-acting', 'fixed', 'high-level', 'hatch'] as const
 export type DoorKind = (typeof DOOR_KINDS)[number]
 export type WindowKind = (typeof WINDOW_KINDS)[number]
 export type OpeningKind = (typeof OPENING_KINDS)[number]
@@ -1726,6 +1730,10 @@ export const OpeningFieldsSchema = z.object({
   // one swinging leaf, and the whole of an opening opens.
   kind: z.enum(OPENING_KINDS).optional(),
   opens: OpeningPartSchema.optional(),
+  // WRT-109 (C20): a window whose top follows the roof over its wall (its wall's top, less
+  // `roofGlazingHead`), its `height` then its highest reach above its sill. Optional and never
+  // defaulted (version 1): unstated, its top is level at its sill plus its height.
+  toRoof: z.literal(true).optional(),
   // WRT-3: what its place is kept from when an edit changes its wall (OpeningAnchorSchema).
   anchor: OpeningAnchorSchema.optional(),
   // LVL-38 (C19): on a wall through floors, the floor its sill is measured from: one the wall

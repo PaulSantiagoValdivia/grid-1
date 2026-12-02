@@ -229,6 +229,10 @@ export function facadeScene(facade: Facade, look: Look, metresPerPixel: number, 
         stroke: ink,
         'stroke-width': width('elevationOpening')
       })
+      // WRT-109: a window whose top follows the roof is drawn as its shape.
+      if (opening.outline !== undefined) {
+        return [el('path', { 'data-part': 'facade-opening', 'data-id': opening.id, 'data-type': opening.type, d: `M${opening.outline.map(([u, z]) => `${lengthText(u)},${lengthText(-z)}`).join('L')}Z`, fill: look.colors.window, stroke: ink, 'stroke-width': width('elevationOpening') })]
+      }
       if (opening.window !== undefined) return [windowParts(opening, rect, ink, wallFill)]
       if (!isVoid) return [rect]
       const w = opening.u1 - opening.u0

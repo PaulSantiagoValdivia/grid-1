@@ -235,10 +235,15 @@
  *                                                      the rooms and routes that need to be accessible,
  *                                                      the plan's accessible (WRT-107): `accessible.ts`
  *
- * An opening pattern (LVL-8) is not rooms text, in a unit or out of one: a `pattern` line is
- * refused with where a pattern goes instead (`patternLine`). It lives in the plan file's
- * `patterns`, naming its wall by id, and `grid write` keeps it, so the wall ids written here are
- * what keep it placed (WRT-4: the same on every writing, and when a row grows by one).
+ *   pattern <id> in <room> <side>, [<n>] doors|windows|openings <w> x <h> [, sill <m>] [, every <m>] [, margins <m> [<m>]] [, <kind>] [, floors ...]
+ *   raw pattern { ...Grid's own JSON... }             an opening pattern (LVL-8, C12) on a room's side
+ *                                                      (WRT-109): `sidePatterns.ts`
+ *
+ * An opening pattern is kept in the plan file's `patterns`, naming its wall by id: a pattern line
+ * names a room's side and the wall is found once the walls are worked out, so a wall id is never
+ * written by hand. A unit cannot hold one (`patternLine`): its rooms' sides are not yet the plan's.
+ * A text that writes no pattern line leaves the file's patterns as they are, so the wall ids written
+ * here are what keep them placed (WRT-4: the same on every writing, and when a row grows by one).
  * WRT-37: they are named per building, rooms that share a wall: the building of the floor's first
  * room keeps the plain names (`ext-south`) and each other puts its first room's id in the names
  * that name no room (`ext-pump-south`), so a building added elsewhere renames none of them.
@@ -248,6 +253,9 @@
 import { BUILDING_TYPES, DEFAULT_FLOOR_ID, DOOR_KINDS, OPENING_KINDS, OUTDOOR_KINDS, ROOM_TENURES, ROOM_USES, WALL_DEFAULTS, WINDOW_KINDS, WallKindSchema, faceFromCentre, readBuilding, readUse, type BuildingType, type FloorPlan, type Opening, type OpeningKind, type Room, type OutdoorKind, type RoomTenure, type RoomUse, type Wall, type WallFace, type WallKind, factKey, safeParseFloorPlan } from '../types/floorplan'
 import { doorKindOf, kindFits, sweepsFloor } from '../geometry/openingKinds'
 import { kindPhrase, kindPhraseSaid, swingsBothWaysSaid } from './doorKinds'
+import { HATCH_LINE_WORD, hatchAsWindow } from './hatches'
+import { PATTERN_LINE_WORD, PatternLines } from './sidePatterns'
+import { roofWindows, toRoofRefused } from './roofWindows'
 import { GLAZED_WALL_TYPE, glazedSide, isGlazedWord, withGlazedType } from './glazedWalls'
 import { hingeSeenFrom } from '../geometry/handing'
 import { indexPlan } from '../geometry/plan'
@@ -547,8 +555,8 @@ function signedArea(pts: readonly P[]): number {
  * WRT-4 with LVL-8: why a `pattern` line (or `raw pattern`) is refused, and where a pattern goes.
  * A unit cannot hold one either: a pattern names one wall by its id, not a unit's room side.
  */
-function patternLine(at: number, inUnit: boolean): string {
-  return `line ${at}: an opening pattern is not rooms text${inUnit ? ', and a unit cannot hold one' : ''}. Write it in the plan file's "patterns", naming its wall by id (grid describe --as rooms gives the ids; 'id <id>' on a wall line fixes one): grid write keeps it, and its openings are placed on that wall and on the floors it names. Openings written in a unit are placed with every copy of it.`
+function patternLine(at: number): string {
+  return english(said('rooms.pattern.inUnit', { line: at }))
 }
 
 function contains(poly: readonly P[], pt: P): boolean {
@@ -1047,6 +1055,8 @@ interface OpeningWords {
   readonly openingKind: OpeningKind | null
   readonly seenFrom: string | null
   readonly part: { width: number; height?: number } | null
+  /** WRT-109: `height to roof`: its top follows the roof over its wall. */
+  readonly toRoof: boolean
 }
 
 interface RawWall {
@@ -1246,6 +1256,8 @@ class Compiler {
   private readonly noteLines = new NoteLines()
   /** WRT-97: the lengths taped on site, from their own lines and `raw taped`. */
   private readonly tapedLines = new TapedLines()
+  /** WRT-109: the opening patterns, written on rooms' sides. */
+  private readonly patternLines = new PatternLines()
   /** WRT-103: the rows of rooms checked against their overall. */
   private readonly overallLines = new OverallLines()
   /** WRT-107: where values came from, from the end of room and opening lines and from mark lines. */
@@ -1309,7 +1321,8 @@ class Compiler {
           this.problem('rooms/raw', at, english(said('rooms.raw.smallLetters', { line: at, written: `${word} ${kind}`, offered: small })))
         } else if (word !== 'raw') this.rawKind(kind, at)
         else if (kind === 'floor') this.rawFloor(rest, at)
-        else if (kind === 'pattern') this.stop('rooms/syntax', at, patternLine(at, false))
+        // WRT-109: an opening pattern as the plan file holds it.
+        else if (kind === 'pattern') this.patternLines.raw(rest, at)
         else if (kind === 'wall' || kind === 'room' || kind === 'opening') this.rawPart(kind, rest, at)
         else if (kind === 'stair') this.stairLines.raw(rest, at)
         else if (RAW_ITEM_KINDS.includes(kind)) this.itemLines.raw(rest, at)
@@ -1702,9 +1715,11 @@ class Compiler {
         return
       case 'door':
       case 'window':
-      case 'opening': {
+      case 'opening':
+      case HATCH_LINE_WORD: {
         const own = this.marked(t, at, 'opening')
-        const line = openingLine(own.words, at)
+        // WRT-109: a hatch line is a window line of the hatch kind.
+        const line = openingLine(hatchAsWindow(own.words), at)
         own.keep(line.words[1] ?? '')
         this.floor().openings.push(line)
         return
@@ -1726,15 +1741,16 @@ class Compiler {
       case 'remove':
         this.stRemove(t, at)
         return
-      case 'pattern':
-        return this.stop('rooms/syntax', at, patternLine(at, false))
+      case PATTERN_LINE_WORD:
+        // WRT-109: openings repeated along a room's side (`sidePatterns.ts`), placed once the walls are known.
+        return this.patternLines.read(t, at, this.plain, this.cur?.id ?? null)
       case 'end':
         return this.buildingLines.end(at)
       default:
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch, column, projection, taped, overall, mark, accessible.`
+          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, hatch, pattern, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch, column, projection, taped, overall, mark, accessible.`
         )
     }
   }
@@ -3212,7 +3228,7 @@ class Compiler {
       for (let i = 1; i < nt.length; i++) {
         if (kw === 'room' && (i === 2 || i === 3)) continue
         if (placing && (i === 1 || i === labelAt || nt[i]!.includes('='))) continue
-        if (localIds.has(nt[i]!) || ((kw === 'door' || kw === 'window' || kw === 'opening') && i === 1)) nt[i] = `${nt[i]}-${label}`
+        if (localIds.has(nt[i]!) || ((kw === 'door' || kw === 'window' || kw === 'opening' || kw === HATCH_LINE_WORD) && i === 1)) nt[i] = `${nt[i]}-${label}`
         else nt[i] = rename(nt[i]!, nt[i - 1])
       }
       // WRT-95: a unit placed beside a room lines up as a room does, written before the mirror so it mirrors too.
@@ -3278,14 +3294,14 @@ class Compiler {
         const room = this.readRoom(own.words, line, ctx)
         own.keep(room.id)
         this.addRoom(room, ctx)
-      } else if (words[0] === 'door' || words[0] === 'window' || words[0] === 'opening') {
+      } else if (words[0] === 'door' || words[0] === 'window' || words[0] === 'opening' || words[0] === HATCH_LINE_WORD) {
         const own = this.marked(words, line, 'opening')
-        const read = openingLine(own.words, line)
+        const read = openingLine(hatchAsWindow(own.words), line)
         own.keep(read.words[1] ?? '')
         pending.push(read)
       }
       else if (words[0] === 'wall') this.stWall(words, line)
-      else if (words[0] === 'pattern') this.stop('rooms/syntax', line, patternLine(line, true))
+      else if (words[0] === PATTERN_LINE_WORD) this.stop('rooms/syntax', line, patternLine(line))
       // WRT-95: units inside a unit, placed in its frame among its rooms.
       else if (words[0] === 'place') this.stPlace(words, line, inner)
       else if (words[0] === 'repeat' && words[1] !== 'floors') this.stRepeat(words, line, inner)
@@ -5314,6 +5330,9 @@ class Compiler {
     let width: number | null = null
     let sill: number | null = null
     let height: number | null = null
+    // WRT-109: the height of its top above the floor, which with its sill gives its height.
+    let head: number | null = null
+    let toRoof = false
     let opens: string | null = null
     let hinged: string | null = null
     // CNT-14: its kind, the side it is hinged on as seen from a room, and the part that opens.
@@ -5341,8 +5360,15 @@ class Compiler {
       } else if (w === 'sill' && i + 1 < t.length) {
         sill = numberOf(t[i + 1]!, at, this.plain)
         i += 2
+      } else if (w === 'height' && t[i + 1] === 'to' && t[i + 2] === 'roof') {
+        // WRT-109: its top follows the roof over its wall (`roofWindows.ts`).
+        toRoof = true
+        i += 3
       } else if (w === 'height' && i + 1 < t.length) {
         height = numberOf(t[i + 1]!, at, this.plain)
+        i += 2
+      } else if (w === 'head' && i + 1 < t.length) {
+        head = numberOf(t[i + 1]!, at, this.plain)
         i += 2
       } else if (w === 'opens' && i + 1 < t.length) {
         if (t[i + 1] === 'into' && i + 2 < t.length) {
@@ -5388,18 +5414,30 @@ class Compiler {
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${w}' is not understood on a ${kind} line. Write the place ('centred' or '<m> from <north|south|east|west> [of <room>]'), '<m> wide', and optionally 'sill <m>', 'height <m>', 'opens into <room>|out|in', 'hinged <north|south|east|west>' or 'hinged left|right [seen from <room>]', 'no-swing', a kind (${OPENING_KINDS.join(', ')}) and 'part <m> [x <m>]'.`
+          `line ${at}: '${w}' is not understood on a ${kind} line. Write the place ('centred' or '<m> from <north|south|east|west> [of <room>]'), '<m> wide', and optionally 'sill <m>', 'height <m>', 'height to roof' or 'head <m>', 'opens into <room>|out|in', 'hinged <north|south|east|west>' or 'hinged left|right [seen from <room>]', 'no-swing', a kind (${OPENING_KINDS.join(', ')}) and 'part <m> [x <m>]'.`
         )
       }
     }
     if (width === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' has no width. Write for example '0.9 wide'.`)
     if (pos === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' does not say where along the wall. Write 'centred' or '<m> from <side>'.`)
+    // WRT-109: a window's top may follow the roof, in place of a height or a head.
+    if (toRoof) {
+      const refused = toRoofRefused(at, kind, oid, height !== null || head !== null)
+      if (refused !== null) this.stop('rooms/syntax', at, refused)
+    }
+    // WRT-109: a head is the top's height above the floor: the height is what it leaves over the sill.
+    if (head !== null) {
+      if (height !== null) this.stop('rooms/syntax', at, english(said('rooms.head.withHeight', { line: at, kind, id: oid })))
+      const base = sill ?? (kind === 'window' ? this.dflt.winSill : 0)
+      if (!(head > base + tolerance('noLength'))) this.stop('rooms/syntax', at, english(said('rooms.head.belowSill', { line: at, kind, id: oid, head: num(f2(head)), sill: num(f2(base)) })))
+      height = head - base
+    }
     // WRT-104: a double-acting door opens to both faces: the face a line names is said and left out.
     if (kind === 'door' && openingKind === 'double-acting' && opens !== null && opens !== '<none') {
       this.warn('rooms/swings-both-ways', at, swingsBothWaysSaid(at, oid))
       opens = null
     }
-    return { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part }
+    return { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof }
   }
 
   /** A distance along a wall running `u` is measured from one of the two ways it runs, or the line is refused. */
@@ -5560,7 +5598,7 @@ class Compiler {
     } else {
       this.stop('rooms/syntax', at, `line ${at}: after the id write 'between <room> and <room>' or 'in <room> <side>'.`)
     }
-    const { pos, width: wordsWidth, sill, height, opens, hinged, openingKind, seenFrom, part } = this.openingWords(t, i, at, kind, oid)
+    const { pos, width: wordsWidth, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof } = this.openingWords(t, i, at, kind, oid)
     let width = wordsWidth
     let u: P
     let s = 0
@@ -5676,17 +5714,20 @@ class Compiler {
       openingSill = r4(sill ?? this.dflt.winSill)
       openingHeight = r4(height ?? this.dflt.winH)
       // WRT-31: a window onto outdoor space is in an outside wall.
-      if (other.length > 0 && !facesOutdoor(e.room, other[0]!)) this.warn('rooms/inside-window', at, `Line ${at}: window '${oid}' is in the wall between '${e.room.id}' and '${other[0]!.id}', not in an outside wall.`)
+      // WRT-109: a serving hatch is between two rooms by design.
+      if (other.length > 0 && !facesOutdoor(e.room, other[0]!) && openingKind !== 'hatch') this.warn('rooms/inside-window', at, `Line ${at}: window '${oid}' is in the wall between '${e.room.id}' and '${other[0]!.id}', not in an outside wall.`)
     } else {
       openingSill = r4(sill ?? 0)
       openingHeight = r4(height ?? this.dflt.doorH)
     }
-    if (openingSill + openingHeight > wallHeight + tolerance('openingOverrun')) {
+    // WRT-109: a window whose top follows the roof takes its height from the roof once the plan is written.
+    if (!toRoof && openingSill + openingHeight > wallHeight + tolerance('openingOverrun')) {
       this.problem('rooms/opening-too-high', at, openingTooHigh({ line: at, kind, id: oid, top: num(f2(openingSill + openingHeight)), height: num(f2(wallHeight)) }, wallHeight, null))
       return null
     }
     const item: { -readonly [K in keyof Opening]: Opening[K] } = { id: oid, wall: w.id, type: kind, offset: r4(offset), width: r4(width), sill: openingSill, height: openingHeight }
     if (openingKind !== null) item.kind = openingKind
+    if (toRoof) item.toRoof = true
     if (part !== null) item.opens = { width: r4(part.width), ...(part.height !== undefined ? { height: r4(part.height) } : {}) }
     // CNT-14: a door that slides, rolls or lifts needs no swing: nothing is guessed for it.
     const swingless = kind === 'door' && !sweepsFloor(doorKindOf(openingKind))
@@ -5798,7 +5839,7 @@ class Compiler {
     for (const x of named) {
       if (!rawIds.has(x) && !fl.rooms.has(x)) this.stop('rooms/unknown-room', at, english(said('rooms.rawRoom.unknown', { line: at, room: x, floor: fl.id, rooms: [...fl.rooms.keys(), ...rawIds].join(', ') })))
     }
-    const { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part } = this.openingWords(t, between ? 6 : 5, at, kind, oid)
+    const { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof } = this.openingWords(t, between ? 6 : 5, at, kind, oid)
     const openingSill = kind === 'window' ? r4(sill ?? this.dflt.winSill) : r4(sill ?? 0)
     const openingHeight = r4(height ?? (kind === 'window' ? this.dflt.winH : this.dflt.doorH))
     const rawName = named.find((x) => rawIds.has(x))!
@@ -5871,12 +5912,13 @@ class Compiler {
       this.problem('rooms/opening-fit', at, english(said('rooms.rawRoom.fit', { line: at, kind, id: oid, width: num(f2(width)), from: num(f2(offset)), to: num(f2(offset + width)), wall: wall.id, length: num(f2(L)) })))
       return null
     }
-    if (openingSill + openingHeight > wall.height + tolerance('openingOverrun')) {
+    if (!toRoof && openingSill + openingHeight > wall.height + tolerance('openingOverrun')) {
       this.problem('rooms/opening-too-high', at, openingTooHigh({ line: at, kind, id: oid, top: num(f2(openingSill + openingHeight)), height: num(f2(wall.height)) }, wall.height, wall.id))
       return null
     }
     const item: { -readonly [K in keyof Opening]: Opening[K] } = { id: oid, wall: wall.id, type: kind, offset: r4(offset), width: r4(width), sill: openingSill, height: openingHeight }
     if (openingKind !== null) item.kind = openingKind
+    if (toRoof) item.toRoof = true
     if (part !== null) item.opens = { width: r4(part.width), ...(part.height !== undefined ? { height: r4(part.height) } : {}) }
     // The rooms on the wall's two faces, by the plan's ids, as the plan's rooms name it.
     const onWall = plan.rooms.filter((r) => (!this.explicitFloors || r.floor === fl.id) && wallsOf(r).includes(wall.id))
@@ -6184,6 +6226,7 @@ class Compiler {
     this.emitParking(plan)
     this.emitNotes(plan)
     this.emitTaped(plan)
+    this.emitPatterns(plan, idOf)
     this.emitMarks(plan, idOf)
     // WRT-103: each overall line checked against the rows as drawn; nothing is kept from it.
     if (this.problems.length === 0) {
@@ -6209,6 +6252,10 @@ class Compiler {
         if (Math.abs(area - truth) > tolerance('areaReported') + (tracedSlack.get(room.id) ?? 0)) this.warn('rooms/area-differs', null, `Grid measures room '${room.id}' at ${area.toFixed(2)} m², but its inside is ${truth.toFixed(2)} m².`)
       }
     }
+    // WRT-109: each window whose top follows the roof takes its reach as its height, the roof now known.
+    const reached = roofWindows(plan)
+    for (const p of reached.problems) this.problem('rooms/opening-too-high', this.openingLines.get(p.id) ?? null, p.message)
+    if (this.problems.length > 0) return null
     this.rawFacts(plan)
     this.writtenByFace(plan)
     return plan
@@ -6418,6 +6465,20 @@ class Compiler {
   }
 
   /** WRT-97: the taped lines into the plan's `taped`, set on the rooms as drawn. */
+  /** WRT-109: the pattern lines on the plan as written, each on the wall along its room's side. */
+  private emitPatterns(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }, idOf: (fl: FloorDraft, id: string) => string): void {
+    if (!this.patternLines.written) return
+    const roomId = (floor: string | null, room: string): string => {
+      const fl = floor === null ? this.floors[0] : this.floors.find((f) => f.id === floor)
+      return fl === undefined ? room : idOf(fl, room)
+    }
+    const made = this.patternLines.finish(this.problems.length > 0 ? null : safeParseFloorPlan(plan), roomId, this.dflt.winSill)
+    this.problems.push(...made.problems)
+    for (const w of made.warnings) this.warn(w.code, w.line, w.message)
+    this.guesses.push(...made.guesses)
+    if (made.patterns !== undefined) plan.patterns = made.patterns
+  }
+
   private emitTaped(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }): void {
     if (!this.tapedLines.written) return
     const made = this.tapedLines.finish(this.problems.length > 0 ? null : safeParseFloorPlan(plan))

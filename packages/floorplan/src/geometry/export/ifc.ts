@@ -1335,7 +1335,9 @@ const WINDOW_OPERATION: Record<WindowKind, string> = {
   double: 'DOUBLE_PANEL_VERTICAL',
   sliding: 'DOUBLE_PANEL_VERTICAL',
   fixed: 'SINGLE_PANEL',
-  'high-level': 'SINGLE_PANEL'
+  'high-level': 'SINGLE_PANEL',
+  // WRT-109: a serving hatch is one opening panel.
+  hatch: 'SINGLE_PANEL'
 }
 
 /**

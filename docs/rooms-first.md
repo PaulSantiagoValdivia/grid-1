@@ -263,6 +263,17 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   Two leaves that slide past each other (a fusuma, a shoji, a wardrobe's doors, a patio's sashes)
   are the `sliding` kind, on a door or a window, also written `sliding double`, `double sliding`
   or `bypass` (WRT-104); the answer says once that the words were read as `sliding`.
+  A serving hatch (WRT-109), a reception's hatch onto its back office or a kitchen's pass, is the
+  window kind `hatch`, or a line of its own, `hatch <id> between <room> and <room>, ...`: a lined
+  hole with its sill and head and no glass, drawn with its jambs and its board and never said to
+  be a window between rooms. `head <m>` on any door or window line is the height of its top above
+  the floor, its height then what that leaves over its sill (`hatch h1 between reception and
+  office, 2 from south, 1.2 wide, sill 0.9, head 1.5`).
+  `height to roof` on a window line (WRT-109) makes its top follow the roof over its wall, a hand
+  (`roofGlazingHead`) under its underside: gable glazing from the floor to the ridge is one window,
+  a trapezoid under one slope or a pentagon under the ridge, its height its highest reach. A door,
+  or a line that also gives a height or a head, is refused; so is a window the roof would leave no
+  height somewhere (`window g1 in living west, centred, 4 wide, sill 0, height to roof, fixed`).
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -598,10 +609,26 @@ what to write: a unit placed inside itself, directly or through another; a unit 
 flat type in a flat type, `turn` and `along arc` inside a unit; and one line that places more than
 500 units, counting those inside.
 
-An [opening pattern](plan-file.md#opening-patterns) is not rooms text, in a unit or out of one: a
-`pattern` line is refused with where it goes. It lives in the plan file's `patterns`, naming its
-wall by id, and `grid write` keeps it, so a row's outside wall can carry a pattern on its own floor
-and, with its `floors`, on the floors copied from it. Its openings take ids of their own,
+An [opening pattern](plan-file.md#opening-patterns) is written on a room's side (WRT-109):
+
+```
+pattern dock in wh south, 60 doors 3 x 3.2, margins 1, roller
+pattern bays in hall north, windows 1.5 x 1.6, sill 0.8, every 3, margins 2 4, floors f1
+raw pattern {"id": "hi", "wall": "ext-west", "opening": {"type": "window", "width": 1, "height": 1, "sill": 2}, "count": 4}
+```
+
+A count before the openings, `every <m>` (the pitch, centre to centre), or both; `margins` kept
+clear at the side's west (or south) end and at its other end, one figure for both; a sill (a
+window's default, else 0), a kind and the floors above it repeats on. Once the walls are worked
+out, the side's one wall carries the pattern, its margins set so the openings stay on the room's
+stretch of it; the plan file keeps it by that wall's id, and the text keeps the room and side, so
+no wall id is written by hand. A side that is more than one wall, or none, is refused
+(`rooms/no-side`), and a pattern whose openings cannot all be placed is refused with the check's
+words. A unit cannot hold one: write it after the line that places the unit, naming a placed room.
+`grid describe --as rooms` writes every pattern back, on a room's side where one holds it, else as
+`raw pattern`; a text that writes no pattern line keeps the file's, as before, and
+`grid_add_opening` with `count` or `every` adds one to a plan already written. A row's outside wall
+can carry a pattern on its own floor and, with its `floors`, on the floors copied from it. Its openings take ids of their own,
 `<pattern>-<floor>-<n>`, beside the row's `l3-win-301`; an id that would be another part's is
 left out and named (`pattern/id-clash`). A pattern counts from its wall's start, so for a row that
 grows, write that wall to start where the row starts (`wall 1 north reversed`): then its openings,
@@ -711,7 +738,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m> or head <m> (its top above the floor), opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level, hatch (a serving hatch, no glass, between rooms by design; or a line of its own, hatch <id> ...)]; height to roof on a window: its top follows the roof (gable glazing to the ridge). pattern <id> in <room> <side>, [<n>] doors|windows|openings <w> x <h> [, sill <m>, every <m>, margins <m> [<m>], <kind>, floors <floor> ...] repeats them along that side. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0

@@ -26,6 +26,7 @@
  *
  * Pure: no DOM, no network.
  */
+import { openingFaceArea } from './roofOpenings'
 import type { FloorPlan, Opening, PlanIndex } from './plan'
 import { indexPlan } from './plan'
 import { floorOf } from './floors'
@@ -153,7 +154,8 @@ export function planSunTable(plan: FloorPlan, index: PlanIndex = indexPlan(plan)
       if (!openingGlazed(plan, opening) || !Number.isFinite(opening.offset) || !Number.isFinite(opening.width) || !Number.isFinite(opening.height)) continue
       const stretch = stretchOf(facing.walls, opening, room.id)
       if (stretch === null) continue
-      const window: SunWindow = { id: opening.id, width: opening.width, height: opening.height, area: opening.width * opening.height, ...(opening.type === 'door' && { door: true as const }) }
+      // WRT-109: a window whose top follows the roof counts its shape's area.
+      const window: SunWindow = { id: opening.id, width: opening.width, height: opening.height, area: openingFaceArea(plan, opening, index.wallsById.get(opening.wall)), ...(opening.type === 'door' && { door: true as const }) }
       byStretch.set(stretch, [...(byStretch.get(stretch) ?? []), window])
     }
     const walls: SunWall[] = []

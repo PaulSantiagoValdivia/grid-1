@@ -8,7 +8,9 @@
  */
 import { OPENING_KINDS, OUTDOOR_KINDS, ROOM_USES, type OutdoorKind } from '@ongrid/floorplan/types/floorplan'
 import { NAME_MAX } from '../command/planText'
+import { english, said } from '@ongrid/floorplan/messages'
 import { addOpening } from '../edit/addOpening'
+import { addPatternOpening } from '../edit/patternOpening'
 import { addRoom, IN_THE_WAY, OUTDOOR_EDGES, SIZE_BASES } from '../edit/addRoom'
 import { DIRECTIONS, type Direction } from '../edit/edits'
 import { mergeRooms } from '../edit/merge'
@@ -555,6 +557,7 @@ const addOpeningTool: GridTool = {
     'Use this when the person asks to put a door, window or doorless opening in a wall that has none there: "a door in the bathroom\'s north wall", "a window in the kitchen, 0.6 from the east side", "a door between the hall and the living room", "a 2.4 m opening into the garden room", "a sliding door to the terrace". '
     + 'It adds one opening to the plan as it is, with nothing else rewritten (so it works over a plan with phases, where it is new work, or one with parts written by hand). Say where: room with side (that side of the room\'s wall) or room with between (the wall the two rooms share). Centred unless from and distance place it, as rooms text does: "0.25 from west" is from and distance, from a side of room. '
     + 'width, height and sill default to rooms text\'s own (a door 0.9 × 2.1 m; a window 1.2 m wide, sill 0.9 m, 1.2 m high). A door opens into a room or "outside" with opens_into and is hinged on the left or right as seen from a room with hinged; given neither it has no swing drawn, and the answer says so. A width that does not fit is refused with the wall\'s free stretches, as grid_change_opening refuses one, and nothing is written. '
+    + 'With count, every or both it repeats the opening along that side of room instead, as one opening pattern on the wall there (margins clear at both ends of the side, floors the floors above it repeats on): "60 dock doors 3 × 3.2 along the warehouse\'s south side, a metre clear at each end" is one call, never sixty. '
     + 'Do not use to change, move or take out an opening already there (grid_change_opening), or to build a room (grid_add_room). In a plan with phases the change is building work; pass correction to fix the survey instead. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
@@ -568,17 +571,40 @@ const addOpeningTool: GridTool = {
     width: { type: 'number', length: true, description: 'The width of the hole in the wall, in metres. 0.9 for a door or opening, 1.2 for a window when left out.', examples: [0.9, 1.5], minimum: 0.3, maximum: limit('openingWidest') },
     height: { type: 'number', length: true, description: 'Its height, in metres. 2.1 for a door or opening, 1.2 for a window when left out.', examples: [2.1, 1.2], minimum: 0.2, maximum: 10 },
     sill: { type: 'number', length: true, description: 'The height of its lower edge above the floor, in metres. 0.9 for a window, 0 otherwise when left out.', examples: [0.9, 0], minimum: 0, maximum: 5 },
-    kind: { type: 'string', enum: [...OPENING_KINDS], description: 'Its kind. A door: single, double, sliding, pocket, folding, roller or garage. A window: single, double, sliding, fixed or high-level.', examples: ['sliding', 'double'] },
+    kind: { type: 'string', enum: [...OPENING_KINDS], description: 'Its kind. A door: single, double, sliding, pocket, folding, roller or garage. A window: single, double, sliding, fixed, high-level or hatch (a serving hatch, no glass).', examples: ['sliding', 'double'] },
     opens_into: { type: 'string', id: true, description: 'Doors: the room id it opens into, or "outside": one of the two sides of its wall.', examples: ['hall', 'outside'] },
     hinged: { type: 'string', enum: ['left', 'right'], description: 'Doors, with opens_into: the side it is hinged on as seen from seen_from, else from the room it opens into.', examples: ['left'] },
     seen_from: { type: 'string', id: true, description: 'Doors, with hinged: the room id it is seen from, or "outside". The room it opens into when left out.', examples: ['bedroom'] },
-    id: { type: 'string', id: true, description: 'Its id. Unstated, made from its type, room and side, and unique.', examples: ['door-bath'] },
+    id: { type: 'string', id: true, description: 'Its id (a pattern\'s, with count or every). Unstated, made from its type, room and side, and unique.', examples: ['door-bath'] },
+    count: { type: 'number', description: 'With side: how many to repeat along that side of room, spread evenly between its margins (with every, that many every so far).', examples: [60], minimum: 1, maximum: 1000 },
+    every: { type: 'number', length: true, description: 'With side: the pitch, centre to centre, from the side\'s first margin; as many as fit unless count is given too.', examples: [4.5], minimum: 0.1, maximum: 1000 },
+    margins: { type: 'number', length: true, description: 'With count or every: kept clear at both ends of the side, in metres. 0 when left out.', examples: [1], minimum: 0, maximum: 1000 },
+    floors: { type: 'array', items: { id: true }, minItems: 1, maxItems: 200, description: 'With count or every: the floors above it repeats on, the openings standing where they stand on this wall.', examples: [['first', 'second']] },
     correction: CORRECTION_ARG,
     out: OUT_ARG,
   },
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
     return writeCorrectable(context, args, (survey) => {
+      // WRT-109: with a count or a pitch, an opening pattern along the room's side.
+      if (args['count'] !== undefined || args['every'] !== undefined) {
+        const room = roomArg(survey.plan, args['room'])
+        if (args['side'] === undefined) throw new EditRefused(english(said('edit.pattern.side')))
+        return addPatternOpening(survey, {
+          type: args['type'] as 'door' | 'window' | 'opening',
+          room,
+          side: args['side'] as Direction,
+          ...(args['count'] !== undefined ? { count: args['count'] as number } : {}),
+          ...(args['every'] !== undefined ? { every: args['every'] as number } : {}),
+          ...(args['margins'] !== undefined ? { margins: args['margins'] as number } : {}),
+          ...(args['width'] !== undefined ? { width: args['width'] as number } : {}),
+          ...(args['height'] !== undefined ? { height: args['height'] as number } : {}),
+          ...(args['sill'] !== undefined ? { sill: args['sill'] as number } : {}),
+          ...(args['kind'] !== undefined ? { kind: args['kind'] as (typeof OPENING_KINDS)[number] } : {}),
+          ...(args['floors'] !== undefined ? { floors: args['floors'] as string[] } : {}),
+          ...(args['id'] !== undefined ? { id: args['id'] as string } : {}),
+        })
+      }
       const room = roomArg(survey.plan, args['room'])
       const between = args['between'] !== undefined ? roomArg(survey.plan, args['between'], 'between room') : undefined
       if (args['opens_into'] !== undefined && args['opens_into'] !== 'outside') roomArg(survey.plan, args['opens_into'], 'opens_into room')

@@ -1348,7 +1348,8 @@ The wall faults leave a curved wall out: none of them is about one, and `grid ti
 
 A facade's rhythm may be stated once, in the plan's `patterns` (LVL-8): one opening, the wall it
 goes in, how many or how far apart, the margins kept clear at the wall's ends, and the floors
-above to repeat it on.
+above to repeat it on. Rooms text writes one on a room's side (`pattern dock in wh south, 60 doors
+3 x 3.2, margins 1`, WRT-109), and Grid works out the wall and its margins.
 
 ```json
 "patterns": [
@@ -1945,6 +1946,7 @@ drawn and measured as before.
 | `garage` | a door that lifts overhead | | nothing | nothing; `swing` names the face it lifts into |
 | `fixed` | | glass that does not open | | |
 | `high-level` | | a window set high in its wall, above the plan's cut, drawn dashed | | |
+| `hatch` | | a serving hatch (WRT-109): a lined hole with its sill and head and no glass, drawn with its jambs and its board; never counted as glass, never said to be a window between rooms | | |
 
 `hinge` and `swing` stay in the wall's terms (`start` is the end nearer the wall's start, `left`
 the face its normal points at). An agent need not work them out: `grid_change_opening` takes

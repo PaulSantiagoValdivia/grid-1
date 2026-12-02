@@ -276,7 +276,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-63: five more, items and item_kinds on the merge, split and rename and their help.
   // CMD-67: five more, the help of grid_add_room's outdoor arguments.
   // CMD-69: six more, the rename's change of use with the rooms knocked in, the ensuites and doors.
-  'packages/cli/src/mcp/editTools.ts': [160, 'tools'],
+  // WRT-109: five more, grid_add_opening's count, every, margins and floors.
+  'packages/cli/src/mcp/editTools.ts': [165, 'tools'],
   // WRT-74: grid_set_facts, its help and its argument checks.
   'packages/cli/src/mcp/factsTool.ts': [13, 'tools'],
   // CNT-51: grid_set_finishes, its help and its argument checks.
@@ -687,7 +688,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-101: two more, what rampDrawnThickness and bayLineDrawn decide.
   // WRT-107: two more, what tapedAngleAgree decides.
   // VEW-103: seven more, what the robot map's resolution, margin, cells and thresholds decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [580, 'developer'],
+  // WRT-109: four more, what roofGlazingHead and roofGlazingStep decide.
+  'packages/floorplan/src/geometry/tolerances.ts': [584, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -707,11 +709,13 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-55: nine fewer, the gap, touching, overlap and wall-line refusals moved too.
   // WRT-66: one fewer, the corner cut's refusal that does not fit moved too.
   // WRT-69: one fewer, the walls line's word it cannot read moved into the message files.
-  'packages/floorplan/src/rooms/compile.ts': [101, 'notYet'],
+  // WRT-109: one fewer, a pattern line's refusal moved into the message files.
+  'packages/floorplan/src/rooms/compile.ts': [100, 'notYet'],
   'packages/floorplan/src/rooms/layout.ts': [4, 'notYet'],
   // WRT-42: one fewer, the raw floor's comment line, now in the messages.
   // WRT-81: one more, a part read back in another phase.
-  'packages/floorplan/src/rooms/read.ts': [23, 'notYet'],
+  // WRT-109: one more, a window read back with its top on the roof.
+  'packages/floorplan/src/rooms/read.ts': [24, 'notYet'],
   // CNT-46: the bay, bays and ramp lines' refusals, what they chose and their summaries.
   'packages/floorplan/src/rooms/parking.ts': [95, 'notYet'],
   // CNT-41: the site lines' refusals and notes, and north in words.

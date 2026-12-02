@@ -55,6 +55,14 @@ export function guessedDoorKind(width: number, values: KindValues & { readonly s
   return values.swing !== undefined && values.swing !== null && width <= 2 * wide ? 'double' : 'sliding'
 }
 
+/**
+ * WRT-109: whether an opening is a serving hatch: a window of the `hatch` kind, a lined hole with
+ * its sill and head and no glass, between two rooms by design.
+ */
+export function isHatch(opening: Pick<Opening, 'type'> & { readonly kind?: OpeningKind | null | undefined }): boolean {
+  return opening.type === 'window' && opening.kind === 'hatch'
+}
+
 /** The kind a window is drawn as: the kind it states, else one casement, drawn as before. */
 export function windowKindOf(kind: OpeningKind | null | undefined): WindowKind {
   return kind !== undefined && kind !== null && WINDOWS.has(kind) ? (kind as WindowKind) : 'single'

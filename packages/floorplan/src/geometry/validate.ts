@@ -59,6 +59,7 @@ import { expandPatterns, needsExpanding } from './patterns'
 import type { PlanState } from './phases'
 import { idsInPhase, phaseClashes, planHasPhases, planInState } from './phases'
 import { roofCover } from './roofCover'
+import { headLow, openingHead } from './roofOpenings'
 import { dormerPlace, floorRoofShape, risesToRoof, roofOverWall, rooflightPlace, topBetween, wallPeak, wallTopProfile } from './roofs'
 import { roomZones } from './zones'
 import { plotBoundary, ringFault } from './plot'
@@ -456,7 +457,15 @@ function validateOpening(
   const through = wall.through !== undefined && wall.through !== floorOf(wall)
   // LVL-20: a wall that rises to the roof over it is as high as it rises.
   const rise = through ? wallRise(index.plan, wall) : wall.virtual ? wall.height : wallPeak(index.plan, wall)
-  if (!wall.virtual && head > rise + overrun) {
+  // WRT-109: a window whose top follows the roof is as high as its head, under its wall's top: its
+  // head is checked to stand above its sill, not its rectangle against the roof.
+  const roofHead = !wall.virtual && !through ? openingHead(index.plan, opening, wall) : null
+  if (roofHead !== null) {
+    if (!(headLow(roofHead) > opening.sill + overrun)) {
+      issues.push(issue('opening', opening.id, 'opening/too-tall', said('issue.opening/roof-head', { opening: name(opening.id), low: num(exactMetres(headLow(roofHead))), sill: num(exactMetres(opening.sill)) }), 'error', []))
+      ok = false
+    }
+  } else if (!wall.virtual && head > rise + overrun) {
     // MSG-7: the tallest it can be at its sill, when it can be any height at all there.
     const tallest = rise - Math.max(opening.sill, 0)
     issues.push(

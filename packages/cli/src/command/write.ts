@@ -233,7 +233,7 @@ function patternsKept(before: FloorPlan, after: FloorPlan): string {
   const n = after.patterns?.length ?? 0
   const known = new Set(expandPatterns(before).issues.map((issue) => issue.message))
   const fresh = expandPatterns(after).issues.filter((issue) => !known.has(issue.message))
-  const kept = `Kept the plan's ${n === 1 ? 'opening pattern' : `${n} opening patterns`} as the file has ${n === 1 ? 'it' : 'them'}: rooms text does not write ${n === 1 ? 'it' : 'them'}.`
+  const kept = `Kept the plan's ${n === 1 ? 'opening pattern' : `${n} opening patterns`} as the file has ${n === 1 ? 'it' : 'them'}: this rooms text writes no pattern line.`
   if (fresh.length === 0) return kept
   return `${kept} With the walls written now: ${fresh[0]!.message}${fresh.length > 1 ? ` (and ${fresh.length - 1} more)` : ''}.`
 }
@@ -490,6 +490,8 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   if (plan.marks !== undefined) next['marks'] = plan.marks
   // WRT-107: and what needs to be accessible.
   if (plan.accessible !== undefined) next['accessible'] = plan.accessible
+  // WRT-109: the pattern lines replace the file's opening patterns; a text that writes none keeps the file's.
+  if (plan.patterns !== undefined) next['patterns'] = plan.patterns
   // WRT-75: the base the text names; a text with none, written over a fit-out as asked, takes it off.
   if (plan.base !== undefined) next['base'] = plan.base
   else delete next['base']
@@ -514,7 +516,7 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   const verdict = before === null || own === null || nothingToLose(own) ? null : withOutside(comparePlans(surveyPlan(withPatterns(before)), surveyPlan(withPatterns(nextPlan)), dryRun ? NOW_AND_TEXT : ['the plan before', 'the plan now'], { display }).verdict, before, nextPlan, { redrawn: true, display })
   // WRT-4 with LVL-8: the file's opening patterns are kept and name their walls by id, so the plan
   // written is counted with them, and what the new walls keep from being placed is said here.
-  const patterns = before?.patterns ?? []
+  const patterns = plan.patterns !== undefined ? [] : before?.patterns ?? []
   const kept: FloorPlan = patterns.length === 0 ? shelled : { ...shelled, patterns }
   // WRT-46: the plan as written, with the items, columns and other parts the file keeps, is the one
   // counted after, as the plan before was counted with them; its items are said with their rooms.

@@ -18,6 +18,7 @@
  *   it in. A warning, not a refusal: an open-plan opening is sometimes drawn that way.
  * - `opening/window-between-rooms`: a window in a wall with rooms on both sides, unless the wall
  *   is stated as an outside wall. It may be a borrowed light, so it is a warning, not a refusal.
+ *   A serving hatch (WRT-109) is between two rooms by design, so it is never named.
  *
  * Walls meet as the wall faults have them meet: an end within half the other wall's thickness
  * plus `gap` of its line. A meeting sharper than `mitreReach` half thicknesses is left out, as the
@@ -41,6 +42,7 @@ import { boxIndex, boxOfPoints, widenBox } from './boxIndex'
 import type { Said } from '../messages/say'
 import { english, name, num, said } from '../messages/say'
 import { withSaid } from './issueWords'
+import { isHatch } from './openingKinds'
 
 /** An `Issue`, plus the other things it names, so the result can list them. */
 export interface PlaceIssue extends Issue {
@@ -311,7 +313,7 @@ export function openingPlaceIssues(plan: FloorPlan, index: PlanIndex, broken: Re
           }
         }
 
-        if (opening.type === 'window' && !wall.virtual) {
+        if (opening.type === 'window' && !isHatch(opening) && !wall.virtual) {
           const sides = wallSides(index, wall.id)
           // A wall stated as outside is kept so (MSG-13), and a window in it is what was meant:
           // onto a light well drawn as a room, say.
