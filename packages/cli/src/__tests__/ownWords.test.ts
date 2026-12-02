@@ -196,6 +196,12 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/export/table.ts': [3, 'notWords'],
   // ARE-73: one more, the refusal of a zone's width.
   'packages/cli/src/firm/standards.ts': [19, 'command'],
+  // CMD-101: the figure packs: the answer of grid_measure what=figures, a pack file's refusals
+  // and how a figure is named by its status, the packs folder's problems, and the invented samples' provenance.
+  'packages/cli/src/figurePacks/answer.ts': [15, 'notYet'],
+  'packages/cli/src/figurePacks/pack.ts': [48, 'command'],
+  'packages/cli/src/figurePacks/read.ts': [5, 'command'],
+  'packages/cli/src/figurePacks/samples.ts': [12, 'provenance'],
   // CMD-30: one more, the refusal of a read-only file.
   // CMD-41: one more, a lock that is a folder.
   'packages/cli/src/fs/projectFiles.ts': [51, 'command'],
@@ -209,7 +215,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-73: one more, the 3D files page's.
   // VEW-80: two more, the plan-as-data page's.
   // CNT-64: two more, the page on using Grid from code's.
-  'packages/cli/src/guide/docPages.ts': [26, 'agent'],
+  // CMD-101: one more, the figure packs page's line.
+  'packages/cli/src/guide/docPages.ts': [27, 'agent'],
   // CNT-46: ten more, the car park's question.
   // CMD-63: eight more, the guide's section on structure and the site.
   'packages/cli/src/guide/guide.ts': [98, 'agent'],
@@ -323,7 +330,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-110: one more, grid_describe's word on the brief's open and assumed lines.
   // ARE-113: one more, grid_measure's pointer to what=exits.
   // ARE-120: one more, grid_areas by kind or zone in its description.
-  'packages/cli/src/mcp/readTools.ts': [474, 'tools'],
+  // CMD-101: one more, grid_measure what=figures's refusal of a name that is no sample pack.
+  'packages/cli/src/mcp/readTools.ts': [475, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -953,6 +961,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // mcp/readTools.ts 1), within the ceiling (odd/tasks/ARE-120.md).
     // and ARE-120 4: grid_areas's by, its argument, its line in the description and its output field
     // (mcp/areasByAnswer.ts 2, mcp/readTools.ts 1, mcp/outputFields.ts 1), within the ceiling (odd/tasks/ARE-120.md).
+    // and CMD-101 68: the figure packs' answer, a pack file's refusals and the packs folder's problems
+    // (figurePacks/answer.ts 15, figurePacks/pack.ts 48, figurePacks/read.ts 5), within the ceiling (odd/tasks/CMD-101.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 
