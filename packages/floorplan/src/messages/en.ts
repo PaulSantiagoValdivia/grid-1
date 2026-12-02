@@ -2177,6 +2177,9 @@ export const en = {
   'tool.budget.alike': '… and {n} more lines like these.',
   'tool.budget.skipped': '… {n} lines left out here.',
   // MSG-34: the words of every tool's answer in the plan's language.
+  'write.steps': 'Steps inside a floor, each drawn with a level mark beside it: {steps}.',
+  'write.step.below': '{room} {drop} mm below {other}',
+  'write.step.above': '{room} {drop} mm above {other}',
   'write.language.asked': "The plan's language is now {language}, as this call asked: every answer, drawing and sheet is in it when no language is asked (grid_set_plan changes it).",
   'write.language.names': "The rooms are named in {language}, so the plan's language is now {language}: every answer, drawing and sheet is in it when no language is asked (grid_set_plan changes it).",
   'drawing.comparison.key.removed': "Removed",
@@ -2707,6 +2710,9 @@ export const en = {
   'describe.beyond.left': 'a room left out',
   'describe.room': '{room}: {size}, {area} m², at {at}.',
   'describe.room.level': ' Its floor is at {level} m and it is {height} m high to its ceiling.',
+  'describe.room.steps': ' Its floor is {steps}.',
+  'describe.room.step.below': '{drop} mm below {room}\'s',
+  'describe.room.step.above': '{drop} mm above {room}\'s',
   'describe.room.next': ' Next to {rooms}.',
   'describe.room.odd': 'not a rectangle, {size} at its widest',
   // CMD-49: a room said by the shape a person names, not the box round it.

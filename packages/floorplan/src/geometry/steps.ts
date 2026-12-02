@@ -41,6 +41,8 @@ export interface PlanStep {
   readonly lower: string
   /** How much higher the upper room's floor is, in metres. Always more than `sameFloorLevel`. */
   readonly rise: number
+  /** VEW-112: the unit direction across the edge, at its middle, into the lower room. */
+  readonly down: Vec2
 }
 
 /**
@@ -95,6 +97,7 @@ export function planSteps(
         const from = Math.max(way.from, stretch.from)
         const to = Math.min(way.to, stretch.to)
         if (!(to - from > tolerance('noLength'))) continue
+        const { normal } = wallFrameAt(wall, (from + to) / 2)
         steps.push({
           wallId: wall.id,
           openingId: way.id,
@@ -102,7 +105,8 @@ export function planSteps(
           to: at(to),
           upper: (lowerOnLeft ? right : left).id,
           lower: (lowerOnLeft ? left : right).id,
-          rise: Math.abs(rise)
+          rise: Math.abs(rise),
+          down: lowerOnLeft ? normal : { x: -normal.x, y: -normal.y }
         })
       }
     }

@@ -2183,6 +2183,9 @@ export const es: Messages = {
   'tool.budget.alike': '… y {n} líneas más como estas.',
   'tool.budget.skipped': '… {n} líneas omitidas aquí.',
   // MSG-34: the words of every tool's answer in the plan's language.
+  'write.steps': 'Escalones dentro de una planta, cada uno dibujado con una marca de nivel al lado: {steps}.',
+  'write.step.below': '{room} a {drop} mm por debajo de {other}',
+  'write.step.above': '{room} a {drop} mm por encima de {other}',
   'write.language.asked': "El idioma del plano es ahora {language}, como pidió esta llamada: todas las respuestas, dibujos y hojas están en él cuando no se pide ningún idioma (grid_set_plan lo cambia).",
   'write.language.names': "Las estancias tienen nombres en {language}, así que el idioma del plano es ahora {language}: todas las respuestas, dibujos y hojas están en él cuando no se pide ningún idioma (grid_set_plan lo cambia).",
   'drawing.comparison.key.removed': "Quitado",
@@ -2711,6 +2714,9 @@ export const es: Messages = {
   'describe.beyond.left': 'una estancia excluida',
   'describe.room': '{room}: {size}, {area} m², en {at}.',
   'describe.room.level': ' Su suelo está a {level} m y mide {height} m de alto hasta el techo.',
+  'describe.room.steps': ' Su suelo está {steps}.',
+  'describe.room.step.below': 'a {drop} mm por debajo del de {room}',
+  'describe.room.step.above': 'a {drop} mm por encima del de {room}',
   'describe.room.next': ' Junto a {rooms}.',
   'describe.room.odd': 'no es un rectángulo, {size} en su parte más ancha',
   // CMD-49: una sala dicha por la forma que una persona nombra, no por la caja que la rodea.

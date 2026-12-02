@@ -59,6 +59,7 @@ import type { NumberedFault } from './faults'
 import { faultMarks, undrawnRoomText } from './faults'
 import { noteNodes, sketchNodes } from './writing'
 import { scheduleMarkNodes } from './drawingMarks'
+import { stepMarkNodes } from './stepMarks'
 import { dimensionClutter, layoutMarks } from './markLayout'
 import { crossesAny, withoutBlockedSizeLines } from './sizeLines'
 import { drawingText } from './words'
@@ -1446,6 +1447,8 @@ function planSceneIn(input: SceneInput): SvgNode[] {
       )
     )
   }
+  // VEW-112: one level mark for each pair of rooms a step joins, in the room further off its storey.
+  out.push(...stepMarkNodes(drawing.stepMarks ?? [], mpp, paint.rampSlope, paint.rampArrow))
 
   // A room that could not be drawn (MSG-8): the box round its walls, tinted and dashed, over the
   // walls so its edge shows. Drawing, not a target.

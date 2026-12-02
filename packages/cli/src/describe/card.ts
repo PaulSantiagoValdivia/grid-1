@@ -496,7 +496,7 @@ function personRoom(floor: FloorFacts, room: RoomFacts, names: PersonNames, w: W
   const of = room.zoneOf === undefined ? (room.outdoor === undefined ? '' : t(w, 'describe.room.outdoor', { kind: t(w, `outdoor.kind.${room.outdoor}`) })) : t(w, 'describe.room.zoneOf', { room: names.room(room.zoneOf) })
   // LVL-26: a room of its own height or floor says its floor's level and its height.
   const level = room.level === undefined ? '' : t(w, 'describe.room.level', { level: fig(w, room.level.floor), height: fig(w, room.level.height) })
-  const lines = [`${t(w, 'describe.room', { room: `${name}${of}`, size, area: area(w, shape.area), at: point(w, shape.at.x, shape.at.y) })}${level}${next.length > 0 ? t(w, 'describe.room.next', { rooms: listed(w, next.map((id) => names.room(id))) }) : ''}`]
+  const lines = [`${t(w, 'describe.room', { room: `${name}${of}`, size, area: area(w, shape.area), at: point(w, shape.at.x, shape.at.y) })}${level}${personSteps(room, names, w)}${next.length > 0 ? t(w, 'describe.room.next', { rooms: listed(w, next.map((id) => names.room(id))) }) : ''}`]
   const { openings, open } = roomOpenings(floor, room.id)
   for (const side of open) lines.push(`  ${t(w, 'describe.room.open', { room: names.room(side.other) })}`)
   for (const { opening, here, there } of openings) {
@@ -510,6 +510,18 @@ function personRoom(floor: FloorFacts, room: RoomFacts, names: PersonNames, w: W
     lines.push(`  ${t(w, 'describe.room.opening', { what: cap(t(w, `describe.word.${opening.type}`)), width: fig(w, opening.width), to, face: t(w, `describe.c.${here.face}`), corners })}`)
   }
   return lines
+}
+
+/** VEW-112: how far a room's floor stands below or above each room a step joins it to, in millimetres; '' with none. */
+function personSteps(room: RoomFacts, names: PersonNames, w: Words): string {
+  if (room.steps === undefined) return ''
+  const each = room.steps.map((step) => t(w, step.by < 0 ? 'describe.room.step.below' : 'describe.room.step.above', { drop: Math.round(Math.abs(step.by) * 1000), room: names.room(step.room) }))
+  return t(w, 'describe.room.steps', { steps: listed(w, each) })
+}
+
+/** VEW-112: the agent's token for the same: ` step:<room>+<m>` above it, ` step:<room>-<m>` below it. */
+function agentSteps(room: RoomFacts): string {
+  return (room.steps ?? []).map((step) => ` step:${step.room}${step.by < 0 ? '' : '+'}${m(step.by)}`).join('')
 }
 
 /** CMD-49: a room by the shape a person names, with the unit on every length. */
@@ -549,7 +561,7 @@ function agentRoomHead(room: RoomFacts): string {
   const use = room.use ?? '-'
   if (room.shape === null) return `${room.id} ${JSON.stringify(room.name)} ${use} LEFT OUT (grid check says why)`
   const { shape } = room
-  return `${room.id} ${JSON.stringify(room.name)} ${use} ${shape.rectangle ? '' : '~'}${m(shape.across)}x${m(shape.up)}${agentForm(shape.form)} @${m(shape.at.x)},${m(shape.at.y)} ${m(shape.area)}${room.zoneOf === undefined ? '' : ` zone-of:${room.zoneOf}`}${room.outdoor === undefined ? '' : ` outdoor:${room.outdoor}`}${room.level === undefined ? '' : ` floor@${m(room.level.floor)} h${m(room.level.height)}`}`
+  return `${room.id} ${JSON.stringify(room.name)} ${use} ${shape.rectangle ? '' : '~'}${m(shape.across)}x${m(shape.up)}${agentForm(shape.form)} @${m(shape.at.x)},${m(shape.at.y)} ${m(shape.area)}${room.zoneOf === undefined ? '' : ` zone-of:${room.zoneOf}`}${room.outdoor === undefined ? '' : ` outdoor:${room.outdoor}`}${room.level === undefined ? '' : ` floor@${m(room.level.floor)} h${m(room.level.height)}`}${agentSteps(room)}`
 }
 
 function agentRoom(floor: FloorFacts, room: RoomFacts): string {
@@ -646,7 +658,12 @@ function personWalls(floor: FloorFacts, names: PersonNames, w: Words): string[] 
   })
 }
 
-const AGENT_KEY_ROOMS = 'KEY metres, inside, N=+y. room: id "name" use WxD(~ not a rectangle; then round:across, band:long along its middle x wide, turned:degrees anticlockwise:own WxD, sides:going round, curves:r radius/length) @lower-left m2 (floor@level hheight: a room of its own height or floor) | next: across a wall, no way through | opening: id d/o/w(door/opening/window) or v(virtual wall) width >other side(none=outside window, OUT=outside, NONE=nothing drawn, LEFT=left out) side of this room, gaps to its corners'
+const AGENT_KEY_ROOMS = 'KEY metres, inside, N=+y. room: id "name" use WxD(~ not a rectangle; then round:across, band:long along its middle x wide, turned:degrees anticlockwise:own WxD, sides:going round, curves:r radius/length) @lower-left m2 (floor@level hheight: a room of its own height or floor; step:room+m or -m: its floor above or below that room, a step between) | next: across a wall, no way through | opening: id d/o/w(door/opening/window) or v(virtual wall) width >other side(none=outside window, OUT=outside, NONE=nothing drawn, LEFT=left out) side of this room, gaps to its corners'
+// VEW-112: the step token's key only when a room has a step, so a plan without one keeps its short key
+function agentKeyRooms(facts: PlanFacts): string {
+  if (facts.floors.some((floor) => floor.rooms.some((room) => room.steps !== undefined))) return AGENT_KEY_ROOMS
+  return AGENT_KEY_ROOMS.slice(0, AGENT_KEY_ROOMS.indexOf('; step:')) + AGENT_KEY_ROOMS.slice(AGENT_KEY_ROOMS.indexOf(') | next'))
+}
 const AGENT_KEY_WALLS = 'KEY metres, inside, N=+y. room: id "name" use WxD(~ not a rectangle; then round:across, band:long along its middle x wide, turned:degrees anticlockwise:own WxD, sides:going round, curves:r radius/length) @lower-left m2. wall: id start>end thickness x/i/p/s/v(exterior/interior/partition/separating/virtual) h=not the floor\'s usual | opening: id d/o/w offset+width room gaps to its side\'s corners(start end first)|other(none=outside, NONE=nothing drawn, LEFT=left out)'
 
 // The label leads every description (`describePlan`, MSG-3), so the close need not repeat it
@@ -765,7 +782,7 @@ function personCard(facts: PlanFacts, withWalls: boolean, w: Words): string[] {
 
 function agentCard(facts: PlanFacts, withWalls: boolean): string[] {
   const left = unsaid(facts, new PersonNames(facts, ENGLISH), ENGLISH).agent
-  const lines = [agentLine(facts), withWalls ? AGENT_KEY_WALLS : AGENT_KEY_ROOMS, ...(left.length === 0 ? [] : [`NOT IN PLAN ${left.join('; ')}`]), agentHeights(facts), ...agentStairs(facts)]
+  const lines = [agentLine(facts), withWalls ? AGENT_KEY_WALLS : agentKeyRooms(facts), ...(left.length === 0 ? [] : [`NOT IN PLAN ${left.join('; ')}`]), agentHeights(facts), ...agentStairs(facts)]
   const groups = repeatGroups(facts)
   for (const floor of facts.floors) {
     const repeat = floor.repeats

@@ -31,6 +31,8 @@ import { contextOn } from './buildings'
 import { boundaryEdgeCount } from '../types/floorplan'
 import { planOrientation } from './orientation'
 import { planSteps } from './steps'
+import type { StepLevelMark } from './stepLevels'
+import { stepLevelMarks } from './stepLevels'
 import type { RiserLine, StairLayout } from './stairs'
 import { planStairs } from './stairs'
 import type { StairSymbol } from './stairSymbol'
@@ -352,6 +354,8 @@ export interface PlanDrawing {
    * room stands on its storey's floor.
    */
   readonly steps: readonly PlanStep[]
+  /** VEW-112: one level mark for each pair of rooms a step joins. Left out when there is no step. */
+  readonly stepMarks?: readonly StepLevelMark[]
   /**
    * The stairs the plan states that start or end on this floor (LVL-3), each drawn on both. Empty
    * when the plan states none.
@@ -721,14 +725,17 @@ function buildDrawing(plan: FloorPlan, index: ReturnType<typeof indexPlan>, issu
     labelAt: alongLine(ramp.line, ramp.length / 2)
   }))
   for (const ramp of ramps ?? []) for (const piece of ramp.pieces) extent.push(...piece)
+  const steps = planSteps(plan, index, broken)
+  const stepMarks = stepLevelMarks(plan, steps)
   return {
-    walls, rooms, openings, steps: planSteps(plan, index, broken), items, undrawn, stairs, lifts, flats, sketch, notes, north, sketchBounds, site, siteBounds,
+    walls, rooms, openings, steps, items, undrawn, stairs, lifts, flats, sketch, notes, north, sketchBounds, site, siteBounds,
     ...(floorRing === null ? {} : { outline: floorRing }),
     ...(context.length === 0 ? {} : { context }),
     ...(columns === undefined ? {} : { columns }),
     ...(grids.length === 0 ? {} : { grids }),
     ...(bays === undefined ? {} : { bays }),
     ...(ramps === undefined ? {} : { ramps }),
+    ...(stepMarks.length === 0 ? {} : { stepMarks }),
     bounds: computeBounds(extent),
     issues
   }
