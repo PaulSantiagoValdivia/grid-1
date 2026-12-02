@@ -3254,7 +3254,7 @@ export const es: Messages = {
     "Línea {line}: '{word}' no es un uso de estancia. Un espacio exterior es una estancia de uso '-' (o un uso, como 'parking' para una cochera), con 'outdoor <tipo>' después de su tamaño y su sitio: uno de {kinds}.{offer}",
   'rooms.room.outdoorUse.offer': " Escribe '{written}'.",
   // WRT-76: the edges of outdoor space, and what 'walls' and 'height' on a room line set.
-  'rooms.edge.form': "Línea {line}: 'edge {word}' no se entiende. Escribe 'edge open' (sin muro en los lados que no dan a otra estancia), 'edge railing <h>' (una barandilla de esa altura) o 'edge wall [<h>]' (un muro tan grueso como su 'walls <t>', de la altura de la planta o <h>).",
+  'rooms.edge.form': "Línea {line}: 'edge {word}' no se entiende. Escribe 'edge open' (sin muro en los lados que no dan a otra estancia), 'edge railing <h>' (una barandilla de esa altura), 'edge wall [<h>]' (un muro tan grueso como su 'walls <t>', de la altura de la planta o <h>) o 'edge glazed [<h>]' (el mismo muro, todo de vidrio).",
   'rooms.walls.unused.outdoor': "Línea {line}: 'walls {thickness}' en el espacio exterior '{room}' no fija ningún muro: está abierto donde no da a otra estancia, y el muro entre él y el edificio es el muro exterior del edificio. Escribe 'edge railing <h>' o 'edge wall [<h>]' para bordes de ese grosor.",
   'rooms.walls.unused': "Línea {line}: 'walls {thickness}' en '{room}' no fija ningún muro: fija los muros entre la estancia y las que se sitúan junto a ella, y sus muros exteriores son los de la planta, de {outside} m. Escribe 'edge wall' en su línea para darles también {thickness} m.",
   'rooms.outdoor.height': "Línea {line}: 'height {height}' en el espacio exterior '{room}' es su altura libre, hasta un techo o una cubierta, no la altura de sus bordes. Para bordes bajos escribe 'edge wall {height}' o 'edge railing {height}'.",
@@ -3346,6 +3346,7 @@ export const es: Messages = {
   'rooms.wall.retainingLevel': "Línea {line}: el muro entre '{a}' y '{b}' contiene tierra, pero los suelos de los dos recintos están a la misma cota, así que Grid no sabe de qué lado está la tierra. Escribe 'retaining <room>' con el recinto del lado de la tierra.",
   // WRT-97
   'rooms.wall.faceOpen': "Línea {line}: una línea divisoria no tiene caras por las que situarla. Quita 'face', o haz de ella un muro.",
+  'rooms.wall.glazedOpen': "Línea {line}: una línea divisoria o una barandilla no es un muro, así que no puede ser acristalada. Quita 'glazed', o haz de ella un muro.",
   'rooms.wall.faceRoom': "Línea {line}: 'face {room}' nombra una estancia junto a la que este muro no está. Nombra '{a}' o '{b}', la estancia desde cuyo lado se midió el muro.",
   'rooms.wall.faceOwn': "Línea {line}: un muro exterior de '{own}' se sitúa por su cara hacia '{own}': escribe 'face' sin más, o 'face {own}'.",
   'edit.taped.nothing': 'Indica qué registrar (lines, o room con side, o con from y to, y length) o qué quitar (remove, o replace).',

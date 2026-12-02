@@ -42,6 +42,7 @@ import { roofHasLines, roofLines } from './roofs'
 import { columnLines } from './columns'
 import { gridLines } from './grids'
 import { fitOutReading, type BasePlan } from './base'
+import { GLAZED_WALL_TYPE, typesLeft, writtenGlazed } from './glazedWalls'
 
 type P = readonly [number, number]
 
@@ -663,7 +664,28 @@ function draftFloor(plan: FloorPlan, floor: string, rule: Rule, local: Map<strin
   for (const wall of plan.walls.filter((w) => floorOf(w) === floor && (index.roomsByWall.get(w.id)?.length ?? 0) === 0)) draft.raw.push(rawLine('wall', wall))
   // WRT-97: a wall placed by its face says it on its wall line, after every other word is said.
   for (const wall of plan.walls.filter((w) => floorOf(w) === floor && w.placedBy !== undefined)) faceSay(draft, wall, index.roomsByWall.get(wall.id) ?? [], polys, onFloor, local)
+  // WRT-104: a glass wall says it on its wall line.
+  for (const wall of plan.walls.filter((w) => floorOf(w) === floor && writtenGlazed(plan, w))) glazedSay(draft, wall, index.roomsByWall.get(wall.id) ?? [], polys, onFloor, local)
   return draft
+}
+
+/**
+ * WRT-104: `glazed` on the wall line of a glass wall: `wall <room> <side> glazed` for the outside
+ * wall of a room, else on the line between two rooms across it, the line already said for the
+ * two when there is one. The floor goes raw when the words do not give the wall back.
+ */
+function glazedSay(draft: FloorDraft, wall: Wall, rooms: readonly Room[], polys: Map<string, P[]>, onFloor: readonly Room[], local: Map<string, string>): void {
+  const name = (id: string): string => local.get(id) ?? id
+  for (const room of rooms) {
+    const poly = polys.get(room.id)
+    if (poly === undefined) continue
+    const side = outsideSide(poly, wall, onFloor.filter((r) => r !== room).map((r) => polys.get(r.id)).filter((x): x is P[] => x !== undefined))
+    if (side !== null) addWallSay(draft, `wall ${name(room.id)} ${side}`, ['glazed'])
+  }
+  for (const [a, b] of rooms.length >= 2 ? facingAcross(wall, rooms, polys) : []) {
+    const said = [...draft.walls.keys()].filter((h) => h === `wall between ${name(a)} and ${name(b)}` || h === `wall between ${name(b)} and ${name(a)}` || h.startsWith(`wall between ${name(a)} and ${name(b)} `) || h.startsWith(`wall between ${name(b)} and ${name(a)} `))
+    for (const handle of said.length > 0 ? said : [`wall between ${name(a)} and ${name(b)}`]) addWallSay(draft, handle, ['glazed'])
+  }
 }
 
 /**
@@ -1278,6 +1300,13 @@ function heldBy(plan: FloorPlan, written: FloorPlan | null): Held | null {
       for (const [id, part] of theirs) if (ours.get(id) !== part) holds = false
       const extra = [...ours.keys()].filter((id) => !theirs.has(id))
       if (extra.length > 0) missing.set(key, new Set(extra))
+      continue
+    }
+    // WRT-104: the text writes Grid's glazed wall type when a wall line says glazed; the plan's
+    // other types are kept by `grid write`, as when the text writes none.
+    if (key === 'types' && y !== undefined) {
+      if (!writtenGlazed({ types: x as FloorPlan['types'] }, { wallType: GLAZED_WALL_TYPE.id })) holds = false
+      if (typesLeft(x as FloorPlan['types']) !== null) notHeld.push(key)
       continue
     }
     if (CARRIED_FACTS.has(key) && Array.isArray(x) && Array.isArray(y)) {

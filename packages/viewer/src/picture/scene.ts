@@ -346,6 +346,8 @@ export function paints(named: Look, mpp: number, paperScale: number | undefined)
     doorArc: { fill: 'none', stroke: ink, 'stroke-width': width('doorArc') } as Attrs,
     windowFace: { stroke: ink, 'stroke-width': width('windowFace'), 'stroke-linecap': 'butt' } as Attrs,
     glass: { stroke: ink, 'stroke-width': width('glass'), 'stroke-linecap': 'butt' } as Attrs,
+    // WRT-104: a glass wall's cut, filled as a window's opening is, its faces at a window face's weight.
+    glassWall: { fill: look.window, stroke: ink, 'stroke-width': width('windowFace'), 'stroke-linejoin': 'miter' } as Attrs,
     undecided: {
       stroke: ink,
       'stroke-width': width('undecided'),
@@ -1160,11 +1162,20 @@ function planSceneIn(input: SceneInput): SvgNode[] {
               'data-selected': selected(wall.id),
               ...live.marks(wall.id),
               ...live.hit(wall.id),
-              ...(wall.low ? paint.edge : paint.wall(wallDrawnKind(wall), wall.phase, hatched(wall)))
+              'data-glazed': wall.glass !== undefined && !wall.low ? 'true' : undefined,
+              // WRT-104: a glass wall is filled as a window's glass is, its faces drawn as a window's.
+              ...(wall.low ? paint.edge : wall.glass !== undefined ? paint.glassWall : paint.wall(wallDrawnKind(wall), wall.phase, hatched(wall)))
             },
             [],
             String(index)
           )
+        ).concat(
+          // WRT-104: and its glass line along the middle of each solid run, straight or along its curve.
+          wall.low || tracing !== null
+            ? []
+            : (wall.glass ?? []).map((run, index) =>
+                el('path', { d: run.map((p, k) => `${k === 0 ? 'M' : 'L'}${lengthText(p.x)},${lengthText(-p.y)}`).join(''), 'data-part': 'wall-glass', 'data-wall': wall.id, 'pointer-events': 'none', fill: 'none', ...paint.glass }, [], `glass:${index}`)
+              )
         ),
         wall.id
       )
