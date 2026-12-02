@@ -21,7 +21,10 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
 
 - Lengths are in the person's units. A plain number is metres; a length may carry its unit in
   one word, with no space: `360cm`, `3600mm`, `12ft`, `12ft6in`, `12'6"`, `150in`, so
-  `room living "Living room" living 14ft x 12'6"` is as good as `4.267 x 3.81`. A `display` line
+  `room living "Living room" living 14ft x 12'6"` is as good as `4.267 x 3.81`. Feet and inches
+  are read as US drawings write them too, the space and the dash included: `23'-7 1/2"`,
+  `23'7-1/2"`, `23' 7 1/2"`, `7 1/2"`, `23'-7½"`, in a size, `at`, a polygon's points or a height
+  (WRT-103). A `display` line
   (`display ft-in`, `display mm`, `display m decimal comma`) records how the person reads lengths
   and areas: the drawings, the figures and the sheet follow it, so do the answer to a write and
   to the common edits (MSG-37; a wall's thickness in feet and inches in inches, `4 1/2"`), and

@@ -203,7 +203,7 @@ the edge, chosen per person:
 
 - **Reading.** Every length a tool or `grid edit` takes is a number in metres, or text with its
   unit: `3.81`, `3.81 m`, `381 cm`, `3810 mm`, `12'6"`, `12' 6"`, `12'-6"`, `12 ft 6 in`, `150"`,
-  `6 1/2"`, and in shaku or ken (ARE-109): `9 shaku`, `9shaku`, `9尺`, `3 ken`, `3間` (a shaku is
+  `6 1/2"`, `23'-7 1/2"`, `23'7-1/2"`, `7½"` (WRT-103), and in shaku or ken (ARE-109): `9 shaku`, `9shaku`, `9尺`, `3 ken`, `3間` (a shaku is
   10/33 m, a ken six shaku). With the call's `decimal` set to `comma` (`--decimal comma`), `3,81` is 3.81 m; without
   it, `3,81` is refused with one line that names the decimal comma. A length past Grid's largest,
   or text Grid cannot read, is refused in words, by the argument's name. A plan file that states

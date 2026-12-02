@@ -6,8 +6,9 @@
  * comment outside quotes; a comma at the end of a word is dropped, so a line may read like a
  * sentence. A plain number is metres. A length may instead carry its unit in one word, with no
  * space (`readLength` in `types/units.ts` reads it): `381cm`, `3810mm`, `3.81m`, `0.5km`, `12ft`,
- * `150in`, `12ft6in`, `12'6"`, `12'-6"`. A quote mark straight after a digit is a foot or inch mark, not a
- * quote. A number may be a sum written with digits and the signs + - * / and brackets, such as
+ * `150in`, `12ft6in`, `12'6"`, `12'-6"`, and as US drawings write them, `23'-7 1/2"`, `23'7-1/2"`,
+ * `7 1/2"`, `7½"` (WRT-103: `feetInches.ts` joins the pieces). A quote mark straight after a digit
+ * is a foot or inch mark, not a quote. A number may be a sum written with digits and the signs + - * / and brackets, such as
  * `3.0+0.3`, in metres: nothing else is evaluated. A point is two lengths with a comma between and
  * no space, each with or without its unit (`3.2,0`, `10ft,0ft`, WRT-62).
  *
@@ -22,6 +23,7 @@
 import { english, said } from '../messages/say'
 import { plainId } from '../types/planText'
 import { LengthRefused, readLength, type LengthUnit } from '../types/units'
+import { INCH_FRACTION_CHARACTERS, joinFeetAndInches } from './feetInches'
 
 /** A problem that stops the reading, with its code and the line it is on. */
 export class RoomsStop extends Error {
@@ -94,7 +96,8 @@ export function quotedWordsOf(line: string, at: number, asWritten = false): Line
       continue
     }
     // A foot or inch mark: 12'6", 150". A quote opens only where a digit does not end the word.
-    if ((c === '"' || c === "'") && started && /[0-9]$/.test(word)) {
+    // WRT-103: after an inch's fraction written as one character too: 7½".
+    if ((c === '"' || c === "'") && started && (/[0-9]$/.test(word) || INCH_FRACTION_CHARACTERS.includes(word.at(-1) ?? ' '))) {
       word += c
       continue
     }
@@ -121,7 +124,8 @@ export function quotedWordsOf(line: string, at: number, asWritten = false): Line
   }
   if (quote !== null) throw new RoomsStop('rooms/syntax', `line ${at}: a quote is opened and never closed.`, at)
   if (started) push()
-  return out
+  // WRT-103: a length written with a space in it, 23'-7 1/2", is one word.
+  return joinFeetAndInches(out
     .map((w) => (w.text.endsWith(',') ? { ...w, text: w.text.slice(0, -1) } : w))
     .map((w) => (asWritten || w.quoted ? w : { ...w, text: plainId(w.text) }))
     .filter((w) => w.text !== '')
@@ -130,7 +134,7 @@ export function quotedWordsOf(line: string, at: number, asWritten = false): Line
       // A word with no quotes is in plain letters now, so its `=` is found again.
       const split = w.quoted ? at : w.text.indexOf('=')
       return { ...w, pair: { name: w.text.slice(0, split), value: w.text.slice(split + 1), valueQuoted: w.pair.valueQuoted } }
-    })
+    }))
 }
 
 /** A sum of numbers: digits, a point, + - * / and brackets. Anything else is not read. */
@@ -190,8 +194,8 @@ function evaluate(text: string): number | null {
   return value !== null && i === text.length && Number.isFinite(value) ? value : null
 }
 
-/** A length with its unit in one word: `381cm`, `12ft6in`, `12'-6"`, `10km`. */
-const UNIT_WORD = /^[-+]?[0-9.]+\s*(mm|cm|km|m|ft|in|'|")/
+/** A length with its unit in one word: `381cm`, `12ft6in`, `12'-6"`, `10km`; WRT-103: `7 1/2"`, `7-1/2"`, `1/2"`, `7½"`. */
+const UNIT_WORD = /^[-+]?(?:[0-9.]+(?:[\s-]+[0-9]+\/[0-9]+)?[½¼¾⅛⅜⅝⅞]?|[0-9]+\/[0-9]+|[½¼¾⅛⅜⅝⅞])\s*(mm|cm|km|m|ft|in|'|")/
 
 /** WRT-22: whether a length word carries its unit (`250m`, `240000mm`), so it is taken as meant. */
 export function hasUnit(word: string): boolean {
