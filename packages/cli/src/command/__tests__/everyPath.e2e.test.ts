@@ -410,6 +410,11 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_record_taped', { plan: '@', room: 'lounge', side: 'south', length: 4 }), given: asIs },
     { arg: 'out', call: tool('grid_record_taped', { plan: PLAN, room: 'lounge', side: 'south', length: 4, out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  // WRT-105: rooms grouped into a flat, written into the plan.
+  grid_group_flat: [
+    { arg: 'plan', call: tool('grid_group_flat', { plan: '@', flat: 'F1', rooms: ['lounge'] }), given: asIs },
+    { arg: 'out', call: tool('grid_group_flat', { plan: PLAN, flat: 'F1', rooms: ['lounge'], out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // CNT-51: the finishes of many rooms, written into the plan.
   grid_set_finishes: [
     { arg: 'plan', call: tool('grid_set_finishes', { plan: '@', rooms: ['lounge'], floor_finish: 'Oak boards' }), given: asIs },

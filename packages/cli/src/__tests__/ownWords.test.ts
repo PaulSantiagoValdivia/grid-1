@@ -408,6 +408,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-97: grid_record_taped, its description, arguments and refusals.
   'packages/cli/src/mcp/stairTools.ts': [32, 'tools'],
   'packages/cli/src/mcp/tapedTool.ts': [22, 'tools'],
+  // WRT-105: grid_group_flat, rooms already written grouped into a flat.
+  'packages/cli/src/mcp/flatTool.ts': [13, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // ARE-105: what=capacity, its line in grid_measure's description, its arguments and refusals.
