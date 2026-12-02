@@ -70,6 +70,8 @@ is not asked whether it was typed in feet.
 | `radiusLineLongest` | tolerance | 10 m | The longest a radius dimension's line is drawn; a larger radius is drawn as this much of its line by the curve, with no centre mark, and still says the whole radius (VEW-79) |
 | `roomsWallWidest` | tolerance | 0.6 m | The widest gap inferred as one wall in rooms text without a wider thickness stated |
 | `roomsTouch` | tolerance | 0.02 m | Rooms written rooms first closer than this touch with no wall between them, refused unless they are open to each other |
+| `underStairStrip` | tolerance | 0.3 m | A strip of stair room narrower than this between a flight and the room's face, beside a room written under the flight in rooms text, is taken into that room, never left as a sliver (WRT-106) |
+| `underStairShare` | tolerance | 0.5 ratio | The share of a stair room's length along its run a room written under its flight takes from the high end when its line gives no length: to the flight's middle (WRT-106) |
 | `roomsCurveJoint` | tolerance | 0.001 m | Two pieces of a curve written rooms first whose ends are closer than this meet and are one curved wall; a wall ending this near a joint of the curve ends on the curve |
 | `curveSweep` | tolerance | 0.001 radian | Two curved sides of a room whose turns round their centre differ by less than this turn through the same angle, so a room between them is a curved band; a curved side this near a whole turn goes all the way round (CMD-49) |
 | `roomsCurveArea` | tolerance | 0.001 ratio | The share of a curved room's true area the area measured from its walls may differ by before the rooms-first answer says so |
