@@ -84,9 +84,9 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * WRT-109: every tool 200 more, to 54,700 (measured 54,668), and edit 200 more, to 30,500 (measured 30,402), for grid_add_opening's count and every (a pattern of openings along a room's side).
  * VEW-105: grid_view's paper and its longer paper_scale fit under these ceilings (measured all 54,699, view 9,354), so none is raised.
  * VEW-107: every tool 100 more, to 54,800 (measured 54,733), for grid_export's colliders.
- * VEW-109: MEASURE-ME for grid_view's minimap and bare looks
+ * VEW-109: every tool 100 more, to 54,900 (measured 54,833), and view 100 more, to 9,500 (measured 9,489), for grid_view's minimap and bare looks.
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 55_400, view: 10_000, areas: 7_900, write: 9_700, edit: 31_100 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 54_900, view: 9_500, areas: 7_300, write: 9_100, edit: 30_500 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {
