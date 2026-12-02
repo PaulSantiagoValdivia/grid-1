@@ -184,6 +184,9 @@
  *   rooflight <id> over <room> | at x,y, <w> x <l>     the floor's roof and its roof lights (WRT-79): `roofs.ts`
  *   canopy | brise-soleil <id> <side> depth <m> height <m> [width <m>] [at x,y] [blades <n>]
  *                                                       parts of the floor's roof (LVL-29); `overhang <m>` on the roof line
+ *   projection <id> ["<label>"] in <room> <side>, centred | <m> from <end>, <w> wide, <d> deep [through <floor>] [height <h>]
+ *                                                      a chimney breast or boxed riser on a wall, a column against
+ *                                                      the room's face (WRT-106): `projections.ts`
  *   column <id> [square|round] <w> [x <d>] at x,y [turn <deg>] [height <m>] [through <floor>] [on <floor>]
  *   columns <group> ... at x,y, count <n> [x <m>], every <s> [x <s>]   raw column { ... }
  *                                                      the plan's columns (WRT-79): `columns.ts`
@@ -271,6 +274,7 @@ import { inPlace, middleOf, nthTransform, readCopyWords, readRepeatFloors, repea
 import { PARKING_LINE_WORDS, ParkingLines } from './parking'
 import { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, RoofLines, roofOfWords, roofPartOfWords, rooflightOfWords } from './roofs'
 import { COLUMN_LINE_WORDS, ColumnLines } from './columns'
+import { PROJECTION_LINE_WORDS, ProjectionLines } from './projections'
 import { GRID_LINE_WORDS, GridLines } from './grids'
 import { likelyMeant } from '../types/nearest'
 import { outdoorNameIndoors } from './outdoorNames'
@@ -1245,6 +1249,8 @@ class Compiler {
   private readonly roofLines = new RoofLines()
   /** WRT-79: the columns, from their own lines and `raw column` (`columns.ts`). */
   private readonly columnLines = new ColumnLines()
+  /** WRT-106: projections on walls, columns against their rooms' faces (`projections.ts`). */
+  private readonly projectionLines = new ProjectionLines()
   /** WRT-83: the structural grids, from their own lines and `raw grid` (`grids.ts`). */
   private readonly gridLines = new GridLines()
 
@@ -1602,6 +1608,8 @@ class Compiler {
     if (PARKING_LINE_WORDS.includes(kw)) return this.parkingLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
     // WRT-79: the floor's roof and its roof lights (`roofs.ts`), and the columns (`columns.ts`).
     if (ROOF_LINE_WORDS.includes(kw)) return this.roofLine(t, at)
+    // WRT-106: a projection on a wall (`projections.ts`), placed against its room once the rooms are drawn.
+    if (PROJECTION_LINE_WORDS.includes(kw)) return this.projectionLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
     if (COLUMN_LINE_WORDS.includes(kw)) return this.columnLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
     // WRT-83: a structural grid, straight or radial (`grids.ts`); the planning module is read up front.
     if (GRID_LINE_WORDS.includes(kw)) return this.gridLines.read(t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
@@ -1699,7 +1707,7 @@ class Compiler {
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch.`
+          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch, column, projection.`
         )
     }
   }
@@ -6286,12 +6294,24 @@ class Compiler {
       this.problems.push(...grids.problems)
       if (grids.grids !== undefined) plan.grids = grids.grids
     }
-    if (!this.columnLines.written) return
+    if (!this.columnLines.written && !this.projectionLines.written) return
     const taken = new Set([...plan.walls, ...plan.rooms, ...plan.openings, ...(plan.stairs ?? [])].map((x) => x.id))
+    // WRT-106: each projection against its room's face on the floor whose line it is under.
+    const projected = this.projectionLines.finish(
+      (floor, id) => {
+        const fl = floor === null ? this.floors[0] : this.floors.find((f) => f.id === floor)
+        const room = fl?.rooms.get(id)
+        return fl !== undefined && room !== undefined && room.poly.length >= 3 ? { poly: room.poly, floor: fl.id } : { known: [...(fl?.rooms.keys() ?? [])] }
+      },
+      taken,
+      floorIds
+    )
+    this.problems.push(...projected.problems)
     const levels = new Map((plan.floors ?? []).map((f) => [f.id, f.level] as const))
-    const made = this.columnLines.finish(taken, floorIds, this.gridLines.grids(), levels)
+    const made = this.columnLines.written ? this.columnLines.finish(new Set([...taken, ...projected.columns.map((c) => c.id)]), floorIds, this.gridLines.grids(), levels) : { columns: [], problems: [] }
     this.problems.push(...made.problems)
-    if (made.columns !== undefined) plan.columns = made.columns
+    const columns = [...(made.columns ?? []), ...projected.columns]
+    if (columns.length > 0) plan.columns = columns
   }
 
   /** CNT-45: the item lines into the plan's `items`, placed in the rooms as drawn. */

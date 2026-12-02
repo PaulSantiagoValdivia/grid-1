@@ -3038,6 +3038,16 @@ export const en = {
   'rooms.under.cut': "line {line}: room '{room}' under stair '{stair}' would cut stair room '{host}' into pieces. Give the room its own size and place.",
   'rooms.under.low': "line {line}: the flight of stair '{stair}' is too low over a wall of room '{room}' for the wall to stand under it. Write a shorter length after 'under {stair}'.",
   'rooms.under.made': "Line {line}: room '{room}' stands under the high end of stair '{stair}' in room '{host}': {width} m by {depth} m inside, {area} m², its walls under the flight sloping up under it; room '{host}' is cut round it on this floor and whole on the floor above.",
+  // WRT-106: a projection on a wall, a column against a room's face.
+  'rooms.projection.form': "line {line}: '{word}' is not understood on a projection line. A projection on a wall (a chimney breast, a boxed riser, a pier) is written {form}, such as projection cb \"Chimney breast\" in front east, centred, 1.2 wide, 0.4 deep through first.",
+  'rooms.projection.taken': "line {line}: the projection id '{id}' is used already, by another projection or another part of the plan. Give it its own id.",
+  'rooms.projection.unknownRoom': "line {line}: projection '{id}' stands in room '{room}', which its floor does not have.{meant} Write the projection after the room, under its floor's line.",
+  'rooms.projection.meant': " Did you mean '{meant}'?",
+  'rooms.projection.unknownFloor': "line {line}: projection '{id}' rises through floor '{floor}', which the plan does not have. Its floors: {floors}.",
+  'rooms.projection.noSide': "line {line}: room '{room}' has no face looking {side} for projection '{id}' to stand against.",
+  'rooms.projection.sides': "line {line}: room '{room}' has {count} faces looking {side}: write {side}.1, {side}.2 and on, counted from the west, then the south, for the one projection '{id}' stands against.",
+  'rooms.projection.end': "line {line}: projection '{id}' is measured from its {end} end, but room '{room}''s {side} face runs across that way. Measure it from an end of the face.",
+  'rooms.projection.past': "line {line}: projection '{id}', {width} m wide, runs past the end of room '{room}''s {side} face, which is {length} m long. Measure it nearer, or make it narrower.",
   'rooms.flat.onRoom': "Line {line}: a room line does not say the flat it is in. Write the rooms, then one line for each flat: {form}, such as flat A1 \"Flat A1\" rooms living-a1 bed-a1 bath-a1. On a plan already written, {tool} groups its rooms into a flat.",
   'rooms.heightIntoFloor':
     "Line {line}: room '{room}' is {height} m high, so it rises past floor '{floor}', {level} m above its floor, where room '{other}' (line {otherLine}) stands over {area} m² of it. The two would stand in the same space. Lower the room's height to its storey, write that part of floor '{floor}' as a void, or move room '{other}'.",
