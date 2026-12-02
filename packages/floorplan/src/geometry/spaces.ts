@@ -40,6 +40,7 @@ import { roomNesting, tryRoomPolygon } from './room'
 import { roomZones } from './zones'
 import { landscapeWalls } from './landscape'
 import { statedOutline } from './massing'
+import { floorById } from './floorById'
 import type { Vec2 } from './vec2'
 import { signedArea } from './vec2'
 import { TOLERANCES, tolerance, tolerancesAsStated } from './tolerances'
@@ -588,7 +589,8 @@ export function floorSpaces(plan: FloorPlan, floor: string, options: SpacesOptio
     rooms.push(host ? { room, outline, region: host.region, area: host.area } : { room, outline, area: Math.abs(signedArea(outline)) })
   }
 
-  return keptSpaces(floor, walls, rooms, outline, () => {
+  // CMD-100: a massing floor, with no wall, is kept by its own record in the plan's list.
+  return keptSpaces(floor, walls, rooms, outline, walls[0] ?? floorById(plan.floors, floor), () => {
     const reach = reachOf(walls, outline)
     for (const grid of GRIDS) {
       try {
@@ -619,7 +621,7 @@ interface KeptComparison {
  * same rooms with the same outlines, the comparison is the same. A plan is never changed in
  * place once read. Nothing is kept while `withTolerances` is in force.
  */
-const comparisons = new WeakMap<Wall, KeptComparison[]>()
+const comparisons = new WeakMap<object, KeptComparison[]>()
 const KEPT_PER_WALL = 4
 
 function keptSpaces(
@@ -627,9 +629,9 @@ function keptSpaces(
   walls: readonly Wall[],
   rooms: readonly DrawnRoom[],
   outline: Polygon | null,
+  first: object | undefined,
   work: () => FloorSpaces | FloorSpacesUnknown
 ): FloorSpaces | FloorSpacesUnknown {
-  const first = walls[0]
   if (first === undefined || !tolerancesAsStated()) return work()
   const list = comparisons.get(first) ?? []
   const found = list.find(

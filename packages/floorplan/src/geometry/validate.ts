@@ -20,7 +20,7 @@ import { boundariesEdited } from '../rooms/stamp'
 import type { FloorPlan, Opening, PlanIndex, Wall } from './plan'
 import { indexPlan, openingsOf, roomWallIds } from './plan'
 import { keptFor } from './kept'
-import { floorOf, isFloorSlice, planFloors } from './floors'
+import { floorOf, isFloorSlice, planFloors, wholePlan } from './floors'
 import { keptByContent } from './sameContent'
 import { statedOpening, throughIssues, wallRise, wallStandsOn } from './through'
 import { stackingIssues } from './stacking'
@@ -32,7 +32,7 @@ import { curveFault, wallCurve } from './arc'
 import { openingReach, openingsCutting, runGuests } from './openingRun'
 import { RoomOutlineError, roomNesting, roomPolygon } from './room'
 import type { FloorPiece, FloorSpaces, RoomMismatch } from './spaces'
-import { floorOutline, planSpaces, spacesKnown } from './spaces'
+import { floorOutline, floorSpaces, planSpaces, spacesKnown } from './spaces'
 import { roofPartPlace } from './roofParts'
 import { ringOf } from './polygons'
 import type { RoomOverlap } from './overlaps'
@@ -916,7 +916,10 @@ function mismatchMessage(m: RoomMismatch): Said {
 function validateSpaces(plan: FloorPlan, index: PlanIndex, broken: ReadonlySet<string>, issues: Issue[], leftOut: readonly LeftOutPart[]): FloorSpaces[] {
   let floors: ReturnType<typeof planSpaces>
   try {
-    floors = planSpaces(plan, { index, broken })
+    // CMD-100: a floor's slice keeps the plan's whole list of floors, and their outlines; its
+    // spaces are its own floor's, so a site of a thousand floors is not joined again per floor.
+    const own = wholePlan(plan).floor
+    floors = own === null ? planSpaces(plan, { index, broken }) : planFloors(plan).some((f) => f.id === own) ? [floorSpaces(plan, own, { index, broken })] : []
   } catch {
     return []
   }

@@ -14,7 +14,7 @@ import { DEFAULT_FLOOR_ID, type BuildingType, type Floor } from '../types/floorp
 import type { FloorPlan, Opening, Wall } from './plan'
 import { hasWallsThrough, storeyWalls, throughFloorParts, wallStandsOn } from './through'
 import { sliceColumns } from './columns'
-import { keptFor } from './kept'
+import { keptIn, KEPT_SLICES } from './kept'
 import { DEFAULT_LANGUAGE, GROUND_FLOOR_NAME, type Language } from '../messages/languages'
 import { groundFloorName } from '../messages/words'
 
@@ -226,7 +226,8 @@ function collidingIds(plan: FloorPlan): ReadonlySet<string> {
  */
 export function planForFloor(plan: FloorPlan, floorId: string): FloorPlan {
   // CMD-51: a frozen plan's slice is kept with it, frozen, so what is kept against it lasts too.
-  return keptFor(plan, `floor ${floorId}`, () => floorSlice(plan, floorId))
+  // CMD-100: in a store of their own, so a plan of many floors keeps its index while sliced.
+  return keptIn(KEPT_SLICES, plan, `floor ${floorId}`, () => floorSlice(plan, floorId))
 }
 
 function floorSlice(plan: FloorPlan, floorId: string): FloorPlan {

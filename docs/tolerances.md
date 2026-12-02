@@ -258,6 +258,7 @@ is not asked whether it was typed in feet.
 | `pictureNarrowest` | limit | 200 count | The fewest pixels across a view picture may be asked at; narrower is refused (VEW-87) |
 | `pictureScaleMost` | limit | 4 ratio | The most pixels per picture pixel a view may be drawn at; more is refused (VEW-87) |
 | `drawingReadableSide` | limit | 1600 count | The most pixels an elevation or a section takes along its longer side from its own shape when no size is asked; a taller drawing is framed shorter, so its words stay readable (VEW-92) |
+| `siteBuildingsListed` | limit | 12 count | The most buildings whose every face and every pair `grid_measure what=site` writes a line each; on a site of more, each building is one line, its nearest face and nearest building, and every face is in the data only (CMD-100) |
 | `wallThinnest` | limit | 0.02 m | A thinner solid wall is questioned; a line with no substance should be virtual |
 | `wallThickest` | limit | 3 m (1.5 in a home) | A thicker wall is questioned |
 | `wallLowest` | limit | 0.1 m | A lower solid wall is questioned |

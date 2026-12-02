@@ -18,13 +18,15 @@ import { planFloors, wallStandsOn } from './floors'
 import { boundaryEdgeCount } from '../types/floorplan'
 import { signedArea } from './vec2'
 import { polygonArea } from './polygons'
+import { floorById } from './floorById'
 
 /**
  * The outline `floor` states, as one counter-clockwise ring closed on its first point, or null
  * when the floor states none (or one with a number that is not finite).
  */
 export function statedOutline(plan: Pick<FloorPlan, 'floors'>, floor: string): Polygon | null {
-  const points = plan.floors?.find((f) => f.id === floor)?.outline
+  // CMD-100: found by id through the list's index, so a site of many floors is not read through for each.
+  const points = floorById(plan.floors, floor)?.outline
   if (points === undefined || !points.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))) return null
   const open = boundaryEdgeCount(points) === points.length ? points : points.slice(0, -1)
   if (open.length < 3) return null

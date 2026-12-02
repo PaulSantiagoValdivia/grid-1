@@ -1613,6 +1613,17 @@ every line names the building it is about:
 - The floors no building names are measured together as one more building, named as the floors
   in no building (`rest`).
 
+A masterplan of more buildings than `siteBuildingsListed` (12, [tolerances.md](tolerances.md))
+is written one line per building (CMD-100): its area seen from above and the edge it comes
+nearest, how many faces it has and the one nearest what stands in front of it, and the building
+nearest it. Every face stays in the data (`faces`, `buildings[].faces`); `apart` then holds each
+building's nearest building, each pair once, and `apartListed` is `"nearest"`. A site of a few
+hundred buildings answers in seconds.
+
+```text
+  "Block 0": 120.00 m² seen from above, 10.00 m from the south boundary. 4 faces; the nearest is its south face, 10.00 m to the south boundary. The nearest building: "Block 1", 13.00 m away.
+```
+
 Every answer, with buildings or without, ends with the site's figures, for the whole site and then
 each building (`figures`): the plot coverage, the gross external area of the floors at or above
 the ground floor, the floor area ratio (that area over the plot's), the homes (`floors[].homes`,

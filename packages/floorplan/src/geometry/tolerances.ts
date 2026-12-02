@@ -2169,6 +2169,14 @@ export const TOLERANCES = {
     decides: 'The most pixels an elevation or a section takes along its longer side from its own shape, when no size is asked: past it a reader that shrinks large pictures shrinks its words too far, so a tall drawing is framed shorter instead.',
     basis: own
   },
+  // CMD-100: past this many buildings, the site answer writes each building in one line.
+  siteBuildingsListed: {
+    kind: 'limit',
+    value: 12,
+    unit: 'count',
+    decides: 'The most buildings whose every face and every pair grid_measure what=site writes a line each. On a site of more, each building is one line (its nearest face and nearest building) and every face is in the data only.',
+    basis: own
+  },
 
   // ── Limits: plausibility questions ────────────────────────────────────────────────────────
   wallThinnest: {

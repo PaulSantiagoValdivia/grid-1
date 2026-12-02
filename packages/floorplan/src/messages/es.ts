@@ -3999,6 +3999,12 @@ export const es: Messages = {
   'site.face.stops': '{face} de {length}: {distance} hasta {other}, que tiene delante; {edge} queda a {beyond}.',
   'site.face.stopsNoEdge': '{face} de {length}: {distance} hasta {other}, que tiene delante.',
   'site.edge.nearest': 'El edificio más cercano es {building}.',
+  // CMD-100: a site of many buildings, a line each.
+  'site.summary.heading': 'Cada uno de los {count} edificios en una línea: su superficie vista desde arriba, el lindero al que más se acerca, su fachada más cercana a lo que tiene delante y el edificio más cercano. Cada fachada, en perpendicular, y cada lindero están en los datos (faces, buildings); apart da el edificio más cercano a cada uno.',
+  'site.summary.faces': '{count} fachadas; la más cercana es su fachada {faces}, a {distance} de {front}.',
+  'site.summary.noFaces': 'Ninguna fachada medida.',
+  'site.summary.nearest': 'El edificio más cercano: {other}, a {distance}.',
+  'site.summary.touches': 'Toca o se solapa con {other}.',
   // VEW-91: los estanques y lagos de la parcela, medidos.
   'line.plan/site-thing-under-building.says': 'El elemento {label} de la parcela está bajo el edificio: {said}',
   'line.plan/site-thing-under-building.needed': 'los elementos de la parcela fuera de la huella del edificio',

@@ -650,7 +650,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-106: three more, what sightlineOverlap decides.
   // ARE-113: two more, what the large hall's area and seats decide.
   // ARE-117: two more, what walkableLift decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [561, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [562, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
