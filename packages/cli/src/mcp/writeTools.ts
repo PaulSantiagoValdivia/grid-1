@@ -1005,6 +1005,8 @@ const writeRoomsTool: GridTool = {
     units: { type: 'string', enum: ['m', 'cm', 'mm', 'in', 'ft'], description: 'With from and a DXF that states no unit (or the wrong one): the unit it is drawn in.', examples: ['mm'] },
     // CMD-54: rooms text tried against the plan, and nothing written.
     dry_run: { type: 'boolean', description: 'true to try rooms or roomsFile against the plan and answer as the write would, writing nothing: no plan file, no change log entry. false when left out.', examples: [true] },
+    // WRT-103: the decimal mark of the rooms text's lengths, as the edit tools take it.
+    decimal: { ...DECIMAL_IN_ARG, description: 'The decimal mark the rooms text\'s lengths are typed in: point (3.20) or comma (3,20 x 2,80). The text\'s display line, else point, when left out. A point is x,y either way, its lengths with a decimal point.' },
     replace: { type: 'boolean', description: 'true to write over a plan that was not written from this text, scan or drawing, or was changed since. Refused with the difference when left out.', examples: [true] },
     // BRF-6: a first layout from the brief, in place of rooms text.
     layout: { type: 'string', enum: [...LAYOUT_SHAPES], description: 'In place of rooms: a first layout from the brief beside the plan. tidy: a rectangle; sizes: every size kept.', examples: ['tidy'] },
@@ -1173,7 +1175,7 @@ const writeRoomsTool: GridTool = {
       const text = args['roomsFile'] === undefined ? (args['rooms'] as string) : readRoomsFile(project, args['roomsFile'] as string)
       // MSG-34: the person's language, recorded when the plan states none: the one the call asks, else the one the rooms are named in.
       const recorded = laid === null ? languageToRecord(project, file, context.language, text) : null
-      const done = laid?.done ?? writeRoomsIntoProject(project, text, file, { ...options, ...(recorded === null ? {} : { language: recorded.language }) })
+      const done = laid?.done ?? writeRoomsIntoProject(project, text, file, { ...options, ...(recorded === null ? {} : { language: recorded.language }), ...(args['decimal'] === undefined ? {} : { decimal: args['decimal'] as 'point' | 'comma' }) })
       const r = done.result
       const languageLine = recorded === null ? [] : [say(context.language ?? 'en', recorded.from === 'asked' ? 'write.language.asked' : 'write.language.names', { language: recorded.language })]
       return {

@@ -2953,6 +2953,11 @@ export const en = {
   'rooms.numbers.plain.cm': 'centimetres',
   'rooms.numbers.plain.mm': 'millimetres',
   'rooms.numbers.plain.ft': 'feet',
+  // WRT-103: a length with a decimal comma in a text read with a decimal point, and a point under a decimal comma.
+  'rooms.numbers.decimalComma':
+    "line {line}: '{word}' is written with a decimal comma, and rooms text reads a decimal point unless it is told otherwise. Write {point}, or name the decimal comma on the display line ('display m decimal comma') or with the write's decimal (--decimal comma).",
+  'rooms.numbers.pointComma':
+    "line {line}: '{word}' is a point, and the comma in a point parts x from y, under a decimal comma too. Write its lengths with a decimal point, such as 3.2,0.5.",
   // WRT-22: a room side past a building's, written with no unit.
   'rooms.size.width': 'width',
   'rooms.size.depth': 'depth',

@@ -24,7 +24,10 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   `room living "Living room" living 14ft x 12'6"` is as good as `4.267 x 3.81`. Feet and inches
   are read as US drawings write them too, the space and the dash included: `23'-7 1/2"`,
   `23'7-1/2"`, `23' 7 1/2"`, `7 1/2"`, `23'-7½"`, in a size, `at`, a polygon's points or a height
-  (WRT-103). A `display` line
+  (WRT-103). Under `display ... decimal comma`, or `grid write --decimal comma` (`decimal` on
+  `grid_write_rooms`, as the edit tools take it), `3,20 x 2,80` is read with its comma; without
+  either, `3,20` is refused as `rooms/units` with one line naming the decimal comma and both fixes.
+  A point stays `x,y`, its lengths written with a decimal point (`at 3.2,0.5`). A `display` line
   (`display ft-in`, `display mm`, `display m decimal comma`) records how the person reads lengths
   and areas: the drawings, the figures and the sheet follow it, so do the answer to a write and
   to the common edits (MSG-37; a wall's thickness in feet and inches in inches, `4 1/2"`), and

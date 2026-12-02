@@ -84,7 +84,7 @@ export const roomRowOpeningId = (row: string, k: number, kind: string): string =
 function sizeAt(t: readonly string[], i: number): { w: string; d: string; n: number } | null {
   const joined = /^([0-9.+\-*/()]+|\*)x([0-9.+\-*/()]+|\*)$/.exec(t[i]!)
   if (joined) return { w: joined[1]!, d: joined[2]!, n: 1 }
-  if (i + 2 < t.length && ['x', '×', 'by'].includes(t[i + 1]!) && (isNumberWord(t[i]!) || t[i] === '*')) return { w: t[i]!, d: t[i + 2]!, n: 3 }
+  if (i + 2 < t.length && ['x', '×', 'by'].includes(t[i + 1]!) && (isNumberWord(t[i]!, true) || t[i] === '*')) return { w: t[i]!, d: t[i + 2]!, n: 3 }
   return null
 }
 

@@ -22,7 +22,7 @@
  */
 import { english, said } from '../messages/say'
 import { plainId } from '../types/planText'
-import { LengthRefused, readLength, type LengthUnit } from '../types/units'
+import { LengthRefused, readLength, type DecimalMark, type LengthUnit } from '../types/units'
 import { INCH_FRACTION_CHARACTERS, joinFeetAndInches } from './feetInches'
 
 /** A problem that stops the reading, with its code and the line it is on. */
@@ -212,6 +212,30 @@ export interface PlainNumbers {
   readonly numbers: PlainUnit | null
   /** WRT-83: the planning module a `module` line sets, in metres, so `5mod` is five of it. */
   readonly module?: number
+  /**
+   * WRT-103: the decimal mark the text's lengths are typed in, from its display line or the
+   * write's `decimal`: under `comma`, `3,20` is 3.2 m. A point's comma still parts x from y.
+   */
+  readonly decimal?: DecimalMark
+}
+
+/**
+ * WRT-103: a word under the text's decimal mark: under a comma, each comma between two digits is
+ * the decimal mark (`3,20` reads 3.20, `3,0+0,3` 3.3); under a point, a length written with a
+ * decimal comma is refused with the two fixes, never read as something else.
+ */
+function withDecimalMark(word: string, at: number, plain: PlainNumbers): string {
+  const point = commasAsPoints(word)
+  if (point === null) return word
+  if (plain.decimal === 'comma') return point
+  throw new RoomsStop('rooms/units', english(said('rooms.numbers.decimalComma', { line: String(at), word, point })), at)
+}
+
+/** WRT-103: a word whose every comma stands between two digits, with them as points; null for any other. */
+function commasAsPoints(word: string): string | null {
+  if (!/\d,\d/.test(word)) return null
+  const point = word.replace(/(\d),(?=\d)/g, '$1.')
+  return point.includes(',') ? null : point
 }
 
 /** WRT-83: a length in planning modules: `5mod`, `2.5mod`, `3modules`. */
@@ -246,7 +270,8 @@ function plainLength(word: string, value: number, at: number, plain: PlainNumber
  * A length in metres: a word with its unit is read in that unit; a plain number is read as
  * `plain` says (WRT-34), metres in a text with no display line.
  */
-export function numberOf(word: string, at: number, plain: PlainNumbers = PLAIN_METRES): number {
+export function numberOf(written: string, at: number, plain: PlainNumbers = PLAIN_METRES): number {
+  const word = withDecimalMark(written, at, plain)
   const modules = MODULE_WORD.exec(word)
   if (modules) {
     if (plain.module === undefined) throw new RoomsStop('rooms/module', english(said('rooms.module.none', { line: String(at), word })), at)
@@ -271,6 +296,8 @@ export function numberOf(word: string, at: number, plain: PlainNumbers = PLAIN_M
 /** A point written `x,y` with no space. */
 export function pointOf(word: string, at: number, plain: PlainNumbers = PLAIN_METRES): [number, number] {
   const parts = word.split(',')
+  // WRT-103: under a decimal comma, a point's comma still parts x from y.
+  if (parts.length > 2 && plain.decimal === 'comma') throw new RoomsStop('rooms/syntax', english(said('rooms.numbers.pointComma', { line: String(at), word })), at)
   if (parts.length !== 2) {
     throw new RoomsStop('rooms/syntax', `line ${at}: expected a point written x,y with no space (for example 3.2,0), found '${word}'.`, at)
   }
@@ -291,8 +318,16 @@ export function pointHasUnit(word: string): boolean {
   return word.split(',').some((part) => hasUnit(part))
 }
 
-/** Is this word a number as `numberOf` reads it? */
-export function isNumberWord(word: string): boolean {
+/**
+ * Is this word a number as `numberOf` reads it? With `commaToo` (WRT-103), a length written with a
+ * decimal comma is one too, so the place that takes it reads it under a decimal comma and refuses
+ * it with the fix under a decimal point.
+ */
+export function isNumberWord(word: string, commaToo = false): boolean {
+  if (commaToo) {
+    const point = commasAsPoints(word)
+    if (point !== null && isNumberWord(point)) return true
+  }
   if (MODULE_WORD.test(word)) return true
   if (/^[0-9.+\-*/()]+$/.test(word)) return evaluate(word) !== null
   // A word that starts as a length with its unit is one, so a wrong one is refused as a length.

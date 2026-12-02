@@ -1064,6 +1064,8 @@ class Compiler {
   // written with none, and the reading gives it its floor's height or Grid's default.
   // WRT-47: the walls line in force; each floor keeps the one it started with (`FloorDraft.rule`).
   private rule: WallsRule = { ...ROOMS_WALLS, height: null, kind: 'interior', line: null }
+  /** WRT-103: the decimal mark the write was given (`--decimal`), read where the display line names none. */
+  private readonly typedDecimal: DecimalMark | undefined
   private dflt = { doorH: 2.1, winSill: 0.9, winH: 1.2 }
   private tkinds = new Map<number, WallKind>()
   /** LVL-26: the rooms that rise past their storey, and every written room's line, by its id in the plan. */
@@ -1157,6 +1159,7 @@ class Compiler {
     const scale = 10 ** places
     this.fix = places === 4 ? r4 : (v: number): number => {
       const r = Math.round(v * scale) / scale
+    this.typedDecimal = options.decimal
       return Object.is(r, -0) || r === 0 ? 0 : r
     }
   }
@@ -1487,7 +1490,7 @@ class Compiler {
     this.lines.forEach((text, i) => {
       if (!/^\s*display\b/.test(text)) return
       const { display, numbers } = displayOfWords(wordsOf(text, i + 1), i + 1)
-      plain = { display: display.length ?? 'm', numbers }
+      plain = { display: display.length ?? 'm', numbers, ...(display.decimal === undefined ? {} : { decimal: display.decimal }) }
     })
     // WRT-83: the planning module, so every length written `5mod` on any line is five of it.
     let moduleLine: number | null = null
@@ -1495,6 +1498,8 @@ class Compiler {
     this.lines.forEach((text, i) => {
       if (!/^\s*module\b/.test(text)) return
       const at = i + 1
+    // WRT-103: the write's decimal mark, when the display line names none.
+    if (plain.decimal === undefined && this.typedDecimal !== undefined) plain = { ...plain, decimal: this.typedDecimal }
       const t = wordsOf(text, at)
       if (moduleLine !== null) throw new RoomsStop('rooms/module', english(said('rooms.module.twice', { line: at, first: moduleLine })), at)
       if (t.length !== 2 || /mod/.test(t[1]!)) throw new RoomsStop('rooms/module', english(said('rooms.module.usage', { line: at })), at)
@@ -2055,7 +2060,7 @@ class Compiler {
         W = m[1]!
         D = m[2]!
         i++
-      } else if (i + 2 < t.length && ['x', '×', 'by'].includes(t[i + 1]!) && (isNumberWord(w) || w === '*')) {
+      } else if (i + 2 < t.length && ['x', '×', 'by'].includes(t[i + 1]!) && (isNumberWord(w, true) || w === '*')) {
         once(sizedBy, t.slice(i, i + 3).join(' '), 'rooms.room.sizedTwice')
         W = w
         D = t[i + 2]!
@@ -6487,6 +6492,11 @@ export function compileRoomsText(text: string, options: CompileOptions = {}): Ro
   const phased = phasedText(text)
   if (phased !== null) return compilePhased(text, phased, options, (state, o) => compiled(state, o).result)
   return compiled(text, options).result
+  /**
+   * WRT-103: the decimal mark the text's lengths are typed in (`grid write --decimal`), as the
+   * edit tools take it. The text's display line, when it names one, is read first.
+   */
+  readonly decimal?: DecimalMark
 }
 
 /**
