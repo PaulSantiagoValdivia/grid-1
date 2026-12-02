@@ -113,7 +113,10 @@ function endOf(plan: FloorPlan, word: string, which: 'from' | 'to', floors: read
 }
 
 /** The box round a room's inside faces, [x0, y0, x1, y1]. */
-type Box = readonly [number, number, number, number]
+export type Box = readonly [number, number, number, number]
+
+/** WRT-106: rooms' outlines as written, by id, before a room under a stair was cut out of them. */
+export type WholeRooms = ReadonlyMap<string, readonly { readonly x: number; readonly y: number }[]>
 
 /** The way from `a` to `b`, when it runs along a side of the drawing. */
 function wayOf(a: P, b: P): StairWay | null {
@@ -131,7 +134,7 @@ const across = (a: StairWay, b: StairWay): boolean => a !== b && OPPOSITE[a] !==
  * The walking line in a room's box: `α` along `runs` from the face behind the foot, `σ` across
  * from the face away from `turn`. Lengths refused when a flight would be too short.
  */
-function lineInBox(box: Box, width: number, shape: StairShape, runs: StairWay, turn: StairWay | undefined, along: StairWay | undefined, room: string): P[] {
+export function lineInBox(box: Box, width: number, shape: StairShape, runs: StairWay, turn: StairWay | undefined, along: StairWay | undefined, room: string): P[] {
   const [x0, y0, x1, y1] = box
   const ns = runs === 'north' || runs === 'south'
   const long = ns ? y1 - y0 : x1 - x0
@@ -169,8 +172,11 @@ function boxOf(poly: readonly { x: number; y: number }[]): Box {
   return [Math.min(...poly.map((p) => p.x)), Math.min(...poly.map((p) => p.y)), Math.max(...poly.map((p) => p.x)), Math.max(...poly.map((p) => p.y))]
 }
 
-/** The walking line of a stair laid in a room, by its words, with the room's id and box. */
-function roomLine(plan: FloorPlan, words: StairWords, ends: readonly string[], fallback: { readonly room: string; readonly which: 'from' | 'to' } | null): { line: P[]; room: string; poly: { x: number; y: number }[]; guessed: string | null } {
+/**
+ * The walking line of a stair laid in a room, by its words, with the room's id and box. WRT-106:
+ * `whole` gives a room's outline before a room under the stair was cut out of it, by its id.
+ */
+function roomLine(plan: FloorPlan, words: StairWords, ends: readonly string[], fallback: { readonly room: string; readonly which: 'from' | 'to' } | null, whole: WholeRooms): { line: P[]; room: string; poly: { x: number; y: number }[]; guessed: string | null } {
   const named = words.room ?? fallback?.room
   if (named === undefined) throw new StairRefused("say the room it goes in ('in <room>'), or give its walking line ('run x,y x,y ...').")
   if (words.runs === undefined) throw new StairRefused(`say the way it runs from ${words.from} ('runs north', 'runs east' and so on), the way its walking line goes up from the floor it starts on.`)
@@ -182,7 +188,7 @@ function roomLine(plan: FloorPlan, words: StairWords, ends: readonly string[], f
   if (shape !== 'straight' && words.along !== undefined) throw new StairRefused(`an ${shape} stair goes up against the side away from its turn: 'along' is for a straight one; say the way it turns with 'then'.`)
   if (words.then !== undefined && !across(words.runs, words.then)) throw new StairRefused(`a stair that runs ${words.runs} turns east or west, or north or south, across it: 'then ${words.then}' is not across.`)
   if (words.along !== undefined && !across(words.runs, words.along)) throw new StairRefused(`a stair that runs ${words.runs} goes along a side beside it: 'along ${words.along}' is not.`)
-  const poly = tryRoomPolygon(room, indexPlan(plan))
+  const poly = whole.get(room.id)?.map((p) => ({ x: p.x, y: p.y })) ?? tryRoomPolygon(room, indexPlan(plan))
   if (poly === null) throw new StairRefused(`Grid cannot draw room ${room.id}, so there is nothing to lay the stair in.`)
   const line = lineInBox(boxOf(poly), words.width, shape, words.runs, words.then, words.along, room.id)
   return { line, room: room.id, poly, guessed: words.room === undefined ? `the stair ${words.id} goes in room ${room.id}, the room ${fallback?.which ?? 'from'} names.` : null }
@@ -216,7 +222,7 @@ export function stairSummary(layout: StairLayout): string {
  * The stair its words give, laid out and checked as every stair is (`planStairs`). Throws
  * `StairRefused`, its sentence starting in small letters, for a caller to put its own start on.
  */
-export function layStair(plan: FloorPlan, words: StairWords): StairMade {
+export function layStair(plan: FloorPlan, words: StairWords, whole: WholeRooms = new Map()): StairMade {
   const floors = planFloors(plan).map((f) => f.id)
   if (!Number.isFinite(words.width) || words.width <= 0) throw new StairRefused("a stair is given its width across the walking line, more than 0: '<width> wide'.")
   if (words.risers !== undefined && (!Number.isInteger(words.risers) || words.risers < 1)) throw new StairRefused('risers is a whole number, 1 or more.')
@@ -234,7 +240,7 @@ export function layStair(plan: FloorPlan, words: StairWords): StairMade {
     if (words.run.length < 2) throw new StairRefused('a walking line has two points or more: its foot, each turn, and its head.')
     line = words.run.map((p) => [settled(p[0]), settled(p[1])] as P)
   } else {
-    const laid = roomLine(plan, words, [from.floor, to.floor], from.room !== null ? { room: from.room, which: 'from' } : to.room !== null ? { room: to.room, which: 'to' } : null)
+    const laid = roomLine(plan, words, [from.floor, to.floor], from.room !== null ? { room: from.room, which: 'from' } : to.room !== null ? { room: to.room, which: 'to' } : null, whole)
     line = laid.line
     room = laid.room
     poly = laid.poly
@@ -432,6 +438,17 @@ export class StairLines {
     return this.entries.length > 0
   }
 
+  /** WRT-106: the words of the stair line of this id (none for a raw stair), and its line. */
+  wordsOf(id: string): { readonly words: StairWords; readonly line: number } | null {
+    const entry = this.entries.find((e) => e.words?.id === id)
+    return entry === undefined ? null : { words: entry.words!, line: entry.line }
+  }
+
+  /** WRT-106: the ids of the stairs written as lines, for a refusal that names them. */
+  ids(): string[] {
+    return this.entries.map((e) => e.words?.id ?? e.raw!.id)
+  }
+
   /** The ids of the raw stairs: the plan file's own, which the check names but never refuses. */
   rawIds(): string[] {
     return this.entries.flatMap((e) => (e.raw === undefined ? [] : [e.raw.id]))
@@ -458,7 +475,7 @@ export class StairLines {
   }
 
   /** The plan's stairs, in the order of their lines, and what the lines say about them. */
-  finish(plan: FloorPlan | null): { stairs?: Stair[]; problems: StairNote[]; warnings: StairNote[]; guesses: string[] } {
+  finish(plan: FloorPlan | null, whole: WholeRooms = new Map()): { stairs?: Stair[]; problems: StairNote[]; warnings: StairNote[]; guesses: string[] } {
     const problems: StairNote[] = []
     const warnings: StairNote[] = []
     const guesses: string[] = []
@@ -479,7 +496,7 @@ export class StairLines {
       // A plan that cannot be read is refused for what else is wrong with it.
       if (plan === null) continue
       try {
-        const made = layStair({ ...plan, stairs: [] }, entry.words!)
+        const made = layStair({ ...plan, stairs: [] }, entry.words!, whole)
         stairs.push(made.stair)
         guesses.push(...made.guesses.map((g) => `Line ${entry.line}: ${g}`), `Line ${entry.line}: ${stairSummary(made.layout)}.`)
         warnings.push(...made.warnings.map((w) => ({ code: 'rooms/stair-end', line: entry.line, message: `line ${entry.line}: ${w}` })))

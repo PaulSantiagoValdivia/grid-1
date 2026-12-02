@@ -430,6 +430,25 @@ export const TOLERANCES = {
       'refused unless the rooms are said to be open to each other.',
     basis: own
   },
+  underStairStrip: {
+    kind: 'tolerance',
+    value: 0.3,
+    unit: 'm',
+    decides:
+      'A strip of stair room narrower than this between a flight and the room\'s face, beside a ' +
+      'room written under the flight in rooms text, is taken into that room, never left as a ' +
+      'sliver of stair room beside it (WRT-106).',
+    basis: own
+  },
+  underStairShare: {
+    kind: 'tolerance',
+    value: 0.5,
+    unit: 'ratio',
+    decides:
+      'The share of a stair room\'s length along its run that a room written under its flight in ' +
+      'rooms text takes from the high end when its line gives no length: to the flight\'s middle (WRT-106).',
+    basis: own
+  },
   roomsCurveJoint: {
     kind: 'tolerance',
     value: 0.001,

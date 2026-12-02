@@ -71,6 +71,8 @@
  *                                 the lowest floor and with outdoor, floor <m> or (un)conditioned
  *                rest       the room is what the floor's other rooms leave, less the wall round each: the
  *                                 box round them, or the outline its line gives (WRT-106, `rest.ts`)
+ *       under <stair> [<length>]   in place of a size and place: the room stands under the high end of
+ *                                 that straight stair's flight, in its stair room (WRT-106, `underStair.ts`)
  *                number "<text>"  dept <text>  facts <name>=<value> ...  its stated room number, its
  *                                 department and facts of the person's own (WRT-74), never in a unit
  *                through <floor>  the room, and so its walls, stands on every floor written after this
@@ -254,7 +256,7 @@ import { idsOfText } from './ids'
 import { factValueOf, f2, hasUnit, isNumberWord, isPointWord, metres, pointHasUnit, numberOf, PLAIN_METRES, PLAIN_UNITS, pointOf, quotedWordsOf, RoomsStop, wordsOf, type LineWord, type PlainNumbers, type PlainUnit } from './words'
 import { checkWritten } from './selfCheck'
 import { SITE_LINE_WORDS, SiteLines } from './site'
-import { STAIR_LINE_WORDS, StairLines } from './stairs'
+import { STAIR_LINE_WORDS, StairLines, StairRefused, type WholeRooms } from './stairs'
 import { BuildingLines, isKindLine } from './buildings'
 import { ITEM_LINE_WORDS, ItemLines, RAW_ITEM_KINDS } from './items'
 import { readRowLine, ROW_LINE_WORDS } from './rows'
@@ -276,6 +278,8 @@ import { FLAT_LINE_FORM, FLAT_LINE_WORDS, flatForm, flatOfWords, flatRooms, GROU
 import { flatsApart, SEPARATING, separatingGap, separatingUnstated, takeSeparating, WALLS_LINE_FORM } from './separating'
 import { bayOnSide, readBayLine, type BayAim } from './bayWindows'
 import { grownOutline, leftOver } from './rest'
+import { soffitAt, underStair, type UnderWords } from './underStair'
+import { planStairs } from '../geometry/stairs'
 import { wallClearRuns } from '../geometry/openingPlaces'
 import { bandShape, bowedSide, circleShape, rawWallEnds, cornerCount, curvedArea, curveOfPiece, curveWalls, facingAngle, frameAt, ovalShape, segmentShape, stationAt, type CurveCircle, type CurvedShape, type CurvedWall } from './curves'
 import { readingNotes } from '../types/reading'
@@ -439,6 +443,7 @@ const ROOM_LINE_WORDS: Readonly<Record<string, readonly string[]>> = {
   dept: ['"<text>"'],
   facts: ['<name>=<value>'],
   rest: [],
+  under: ['<stair>'],
 }
 /** WRT-78: the words that start a curved room's shape on a room line. */
 const CURVE_ROOM_WORDS: readonly string[] = ['circle', 'oval', 'arc', 'band']
@@ -704,6 +709,8 @@ interface RoomDraft {
   rest?: { bare: boolean }
   /** WRT-106: the holes in it, clockwise: the rooms standing free in a room left over (ARE-6). */
   holes?: P[][]
+  /** WRT-106: the stair it stands under (`under <stair> [<length>]`), placed with its floor's walls. */
+  under?: UnderWords
 }
 
 /** WRT-78: a curved room as its line writes it, before its place is known. */
@@ -1146,6 +1153,9 @@ class Compiler {
   private readonly homesThin = new Set<string>()
   /** WRT-105: the room lines whose outdoor name written indoors has been said. */
   private readonly outdoorNamed = new Set<number>()
+  /** WRT-106: the stair rooms cut round a room under their stair, as written, and the rooms under stairs. */
+  private readonly wholeRooms: Array<{ fl: FloorDraft; id: string; poly: P[] }> = []
+  private readonly underRooms: Array<{ fl: FloorDraft; room: string; host: string; stair: string; line: number }> = []
   /** WRT-17: the pairs of rooms whose wall's thickness, from their gap, has been said. */
   private readonly fromGap = new Set<string>()
   /** WRT-56: per floor, the pairs of rooms whose wall lies between faces out of parallel. */
@@ -1961,6 +1971,7 @@ class Compiler {
     const r = fl.rooms.get(ref)
     // WRT-106: a room left over with no outline of its own has no place until every room is placed.
     if (r?.rest?.bare === true) this.stop('rooms/syntax', at, english(said('rooms.rest.placedBy', { line: at, room: r.id })))
+    if (r?.under !== undefined) this.stop('rooms/syntax', at, english(said('rooms.under.placedBy', { line: at, room: r.id })))
     if (r) return { box: r.box, rooms: [r] }
     const inst = fl.inst.get(ref)
     if (inst) {
@@ -2278,6 +2289,10 @@ class Compiler {
           place.wallT = T
           place.wallKind = kind
         }
+      } else if (w === 'under' && i + 1 < t.length) {
+        // WRT-106: the room stands under a stair's flight (`underStair.ts`), with how far back it runs.
+        room.under = { stair: t[i + 1]!, length: i + 2 < t.length && isNumberWord(t[i + 2]!) ? numberOf(t[i + 2]!, at, this.plain) : null }
+        i += room.under.length === null ? 2 : 3
       } else if (w === 'rest') {
         // WRT-106: the room is what the floor's other rooms leave (`rest.ts`).
         room.rest = { bare: true }
@@ -2300,6 +2315,13 @@ class Compiler {
     if (room.conditioned !== null && room.outdoor !== null) {
       this.warn('rooms/conditioned-outdoor', at, english(said('rooms.room.conditionedNever', { line: at, room: sayName(id), word: room.conditioned ? 'conditioned' : 'unconditioned' })))
       room.conditioned = null
+    }
+    if (room.under !== undefined) {
+      // WRT-106: a room under a stair is placed by the stair, once its floor's rooms are placed.
+      const word = ctx !== null ? 'unit' : (sizedBy[0] ?? placedBy[0] ?? (room.through !== null ? 'through' : room.rest !== undefined ? 'rest' : room.void === true ? 'void' : null))
+      if (word !== null) this.stop('rooms/syntax', at, english(said('rooms.under.with', { line: at, room: id, stair: room.under.stair, word })))
+      room.poly = []
+      return room
     }
     if (room.rest !== undefined) {
       // WRT-106: the room left over is worked out once its floor's rooms are placed, on its own floor.
@@ -4016,6 +4038,7 @@ class Compiler {
   }
 
   private derive(fl: FloorDraft): { edges: Edge[]; raws: RawWall[] } {
+    this.underOn(fl)
     this.restOn(fl)
     const rooms = [...fl.rooms.values()]
     const order = new Map(rooms.map((r, i) => [r.id, i]))
@@ -4574,6 +4597,94 @@ class Compiler {
       // there, its centre line on that line, so the two sizes add up.
       if (room.size.basis === 'outside' && meeting.has(best)) best /= 2
       this.found.set(`${fl.id}|${room.id}|${compassOf(e.n, DIRS)}`, best)
+    }
+  }
+
+  /**
+   * WRT-106: each room under a stair's flight (`underStair.ts`), placed once its floor's rooms are:
+   * beneath the high end of the straight stair laid in its room, that room cut round it and its walls.
+   */
+  private underOn(fl: FloorDraft): void {
+    const by = new Map<string, string>()
+    for (const room of [...fl.rooms.values()].filter((r) => r.under !== undefined)) {
+      const { stair, length } = room.under!
+      const at = room.line
+      const values = { line: at, room: room.id, stair }
+      const found = this.stairLines.wordsOf(stair)
+      if (found === null) {
+        const ids = this.stairLines.ids()
+        this.stop('rooms/stair', at, english(said('rooms.under.noStair', { ...values, stairs: ids.length === 0 ? said('rooms.under.noStairs') : ids.join(', ') })))
+      }
+      const other = by.get(stair)
+      if (other !== undefined) this.stop('rooms/stair', at, english(said('rooms.under.twice', { ...values, other })))
+      by.set(stair, room.id)
+      const words = found.words
+      const floorOfWord = (word: string): FloorDraft | undefined => this.floors.find((f) => f.id === word) ?? this.floors.find((f) => f.rooms.has(word))
+      const from = floorOfWord(words.from)
+      const to = floorOfWord(words.to)
+      const lower = from === undefined || to === undefined ? undefined : from.level <= to.level ? from : to
+      if (lower !== undefined && lower !== fl) this.stop('rooms/stair', at, english(said('rooms.under.lowerFloor', { ...values, floor: lower.id })))
+      const hostId = words.room ?? (fl.rooms.has(words.from) ? words.from : fl.rooms.has(words.to) ? words.to : undefined)
+      const host = hostId === undefined ? undefined : fl.rooms.get(hostId)
+      if (host === undefined || host.under !== undefined || host.poly.length < 3 || from === undefined || to === undefined) this.stop('rooms/stair', at, english(said('rooms.under.noRoom', values)))
+      const t = this.gapBetween(room, [host], fl)
+      let placed: ReturnType<typeof underStair>
+      try {
+        placed = underStair(host.box, host.id, words, to.level > from.level, t, length)
+      } catch (error) {
+        if (!(error instanceof StairRefused)) throw error
+        this.stop('rooms/stair', at, `line ${at}: ${error.message}`)
+      }
+      if ('why' in placed) {
+        if (placed.why === 'noRoom') this.stop('rooms/stair', at, english(said('rooms.under.noRoom', values)))
+        if (placed.why === 'notStraight') this.stop('rooms/stair', at, english(said('rooms.under.notStraight', { ...values, shape: placed.shape })))
+        if (placed.why === 'pastFoot') this.stop('rooms/stair', at, english(said('rooms.under.pastFoot', { ...values, length: num(f2(length ?? 0)), most: num(f2(placed.most)) })))
+        this.stop('rooms/stair', at, english(said('rooms.under.narrow', { ...values, width: num(f2(words.width)) })))
+      }
+      const poly = boxPoly(placed.box)
+      const left = leftOver(host.poly, [grownOutline(poly, t)])
+      if ('pieces' in left || left.shape.holes.length > 0) this.stop('rooms/stair', at, english(said('rooms.under.cut', { ...values, host: host.id })))
+      this.wholeRooms.push({ fl, id: host.id, poly: host.poly })
+      this.underRooms.push({ fl, room: room.id, host: host.id, stair, line: at })
+      host.poly = cleanPoly(left.shape.outline)
+      host.box = boxOf([host.poly])
+      room.poly = poly
+      room.box = placed.box
+      const [x0, y0, x1, y1] = placed.box
+      this.guesses.push(english(said('rooms.under.made', { ...values, host: host.id, width: num(f2(x1 - x0)), depth: num(f2(y1 - y0)), area: num(f2((x1 - x0) * (y1 - y0))) })))
+    }
+  }
+
+  /**
+   * WRT-106: the walls between each room under a stair and the stair room, their tops set under the
+   * flight's soffit at their two ends, once the stairs are laid out.
+   */
+  private slopeUnderStairs(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }, idOf: (fl: FloorDraft, id: string) => string): void {
+    if (this.underRooms.length === 0 || this.problems.length > 0 || plan.stairs === undefined) return
+    const parsed = safeParseFloorPlan(plan)
+    if (parsed === null) return
+    const laid = planStairs(parsed, () => new Set())
+    // A top a hair under the soffit, so the wall never stands into the flight.
+    const under = (v: number): number => Math.floor(v * 1000) / 1000
+    for (const u of this.underRooms) {
+      const layout = laid.stairs.find((s) => s.id === u.stair)
+      const room = plan.rooms.find((r) => r.id === idOf(u.fl, u.room))
+      const host = plan.rooms.find((r) => r.id === idOf(u.fl, u.host))
+      if (layout === undefined || layout.flights.length !== 1 || room === undefined || host === undefined) continue
+      // The walls between the two alone: not an outside wall or a wall to a third room that both reach.
+      const others = new Set(plan.rooms.filter((r) => r !== room && r !== host).flatMap((r) => [...r.boundary, ...(r.holes ?? []).flat()]))
+      for (const wall of plan.walls) {
+        if (!room.boundary.includes(wall.id) || !host.boundary.includes(wall.id) || wall.kind === 'exterior' || others.has(wall.id)) continue
+        const start = under(soffitAt(layout, [wall.start[0], wall.start[1]]))
+        const end = under(soffitAt(layout, [wall.end[0], wall.end[1]]))
+        if (Math.min(start, end) < tolerance('diffLength')) {
+          this.problem('rooms/stair', u.line, english(said('rooms.under.low', { line: u.line, room: u.room, stair: u.stair })))
+          continue
+        }
+        wall.height = start
+        if (Math.abs(start - end) > tolerance('diffLength')) wall.heightEnd = end
+        else delete wall.heightEnd
+      }
     }
   }
 
@@ -6019,7 +6130,9 @@ class Compiler {
     withGlazedType(plan)
     this.emitBuildings(plan)
     this.emitSite(plan)
-    this.emitStairs(plan)
+    // WRT-106: a stair is laid in its room as written, before a room under it was cut out.
+    this.emitStairs(plan, new Map(this.wholeRooms.map((x) => [idOf(x.fl, x.id), x.poly.map((p) => ({ x: p[0], y: p[1] }))] as const)))
+    this.slopeUnderStairs(plan, idOf)
     this.refuseRisingIntoFloors(plan)
     this.refuseLowestVoids(plan)
     this.emitColumns(plan)
@@ -6153,9 +6266,9 @@ class Compiler {
   }
 
   /** LVL-21: the stair lines into the plan's `stairs`, laid out in the rooms as drawn. */
-  private emitStairs(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }): void {
+  private emitStairs(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }, whole: WholeRooms = new Map()): void {
     if (!this.stairLines.written) return
-    const made = this.stairLines.finish(this.problems.length > 0 ? null : safeParseFloorPlan(plan))
+    const made = this.stairLines.finish(this.problems.length > 0 ? null : safeParseFloorPlan(plan), whole)
     const capital = (note: { code: string; line: number | null; message: string }): RoomsProblem => ({ ...note, message: note.message.charAt(0).toUpperCase() + note.message.slice(1) })
     this.problems.push(...made.problems.map(capital))
     this.warnings.push(...made.warnings.map(capital))
