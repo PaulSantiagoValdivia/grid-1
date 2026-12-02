@@ -98,13 +98,32 @@ A key is there only when the plan states it.
 A swinging leaf (a single or a pair) is a node of its own whose origin is its hinge, on the leaf's
 centre line at its foot: turning the node about its Y axis swings the leaf, and turning it by a
 positive angle times `gridOpens` (+1 or -1) opens it toward the face the door swings to (the
-wall's left face for a door that does not say). `--doors` (`doors` for `grid_export`) chooses what
-a door is in the file:
+wall's left face for a door that does not say).
+
+VEW-106: a sliding leaf (each of a sliding pair, a pocket door's one leaf) is a node of its own too,
+whose origin is its foot, the middle of its footprint on the floor: moving the node along its
+`gridSlideAxis` by `gridTravel` opens it. A leaf of a pair slides toward the other until it lies
+over it; a pocket door's leaf slides into its wall toward the end the door opens toward (`hinge`;
+the start when the plan does not say), by its own length. A pair's leaves are two nodes,
+`leaf_<opening id>` and `leaf_<opening id>_2`. A folding or rolling door's leaves stay one mesh. Every
+leaf on a hinge or a track says how it moves:
+
+| Key | What it is |
+|---|---|
+| `gridLeaf`, `gridLeaves` | Which leaf of the door it is (its node's name says the same: none, `_2`) and how many it has |
+| `gridHinge` | A swinging leaf's hinge on the plan: `[x, y, z]` in plan metres, z up from its floor; the point its node stands on |
+| `gridAxis` | The axis a swinging leaf turns about, in its node's own frame: `[0, 1, 0]` |
+| `gridOpensInto` | The rooms on the face a swinging leaf opens toward, `[]` for outside; only when the plan states the swing |
+| `gridAngle`, `gridOpenAngle` | The angle, in degrees, a swinging leaf stands open in this file (0, or `doorOpenAngle` with `--doors open`) and the angle Grid opens it to |
+| `gridSlideAxis` | The way a sliding leaf slides open, a unit vector in its node's frame (glTF's axes, Y up) |
+| `gridTravel`, `gridSlid` | How far a sliding leaf slides to open, and how far it stands slid in this file, in metres |
+
+`--doors` (`doors` for `grid_export`) chooses what a door is in the file:
 
 | `--doors` | A door is |
 |---|---|
 | `closed` (left out) | Its frame and its leaves, shut, each swinging leaf on its hinge |
-| `open` | The same, each swinging leaf turned open 90 degrees (`doorOpenAngle` in [the tolerances](tolerances.md)), for renders and walk-throughs |
+| `open` | The same, each swinging leaf turned open 90 degrees (`doorOpenAngle` in [the tolerances](tolerances.md)), a sliding pair's leaf away from the end it opens toward slid over the other, and a pocket door's leaf slid into its wall, for renders and walk-throughs |
 | `gaps` | Its frame alone: no leaves and no door glass, a level to walk through |
 | `markers` | No geometry: an empty node `door_<opening id>` at the middle of its threshold, turned so its +X runs along the wall, with `gridWidth`, `gridHeight` and the door's other extras, for the engine to place a door of its own |
 

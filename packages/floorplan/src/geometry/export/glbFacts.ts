@@ -36,6 +36,8 @@ export interface GlbPartFacts {
   readonly properties?: GlbProperties
   /** A door's: the face it swings to, and its kind as stated. */
   readonly swing?: 'left' | 'right'
+  /** VEW-106: a door's end as stated (`hinge`, C20): the end it hangs from, or for one that slides the end it opens toward. Never written to a node itself. */
+  readonly hinge?: 'start' | 'end'
   readonly doorKind?: string
 }
 
@@ -140,6 +142,7 @@ export function glbFacts(floorPlan: FloorPlan): GlbFacts {
       type: opening.type === 'door' ? opening.doorType : opening.windowType,
       properties: opening.properties,
       swing: opening.type === 'door' ? opening.swing : undefined,
+      hinge: opening.type === 'door' ? opening.hinge : undefined,
       doorKind: opening.type === 'door' ? opening.kind : undefined
     })
   }
