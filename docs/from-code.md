@@ -75,6 +75,7 @@ if (merged.ok) console.log(merged.said, merged.file) // keep merged.file: it is 
 | `checkPlan(plan, options)` | The [result record](result-contract.md) of `grid_check` |
 | `planAreas(plan, options)` | The areas of `grid_areas` |
 | `planToSvg(plan, options)` | One floor drawn as SVG, as `grid draw` writes it |
+| `planViewer(plan, options)` | The plan as one HTML page to embed, as the [viewer below](#grids-viewer-in-your-own-page) |
 | `planJsonSchema()` | The plan file's structure as a JSON Schema; also the file `ongrid/plan.schema.json` |
 | `mergeRooms`, `splitRoom`, `addRoom`, `renameRoom`, `moveRoomSide` | The room changes, as `grid_merge_rooms`, `grid_split_room`, `grid_add_room`, `grid_rename_room`, `grid_move_room_side` |
 | `changeOpening`, `addOpening` | A door or window changed or added, as `grid_change_opening`, `grid_add_opening` |
@@ -83,6 +84,28 @@ if (merged.ok) console.log(merged.said, merged.file) // keep merged.file: it is 
 The library does not read a plan's files: a fit-out, whose base plan is a file, is refused, and a
 trace image is neither followed nor drawn. It draws no PNG, which needs the optional canvas; the
 command and the tool server do. For everything else, use the tool server.
+
+### Grid's viewer in your own page
+
+`planViewer(plan, { title, floor, look })` gives `{ ok: true, html }`: Grid's preview page written
+whole for one plan (VEW-110). It holds every floor's drawing (the viewer's SVG, each part with its
+`data-id`) and the 3D model, and loads nothing from anywhere: put it in an `iframe` (`srcdoc`, or
+a file you serve). The person switches between 2D and 3D and between floors, pans and zooms the
+drawing, turns, zooms, pans and walks through the model and cuts it at a floor, as in
+[the preview](tool-server.md#the-preview-shared-with-the-person). A click on a part, on the
+drawing or on the model, selects it by its plan id (shift-click adds), and the page posts the
+selection to the page it is in:
+
+```javascript
+window.addEventListener('message', (event) => {
+  if (event.data?.type !== 'grid-viewer/selection') return
+  // [{ id: 'kitchen', kind: 'room', name: 'Kitchen', floor: 'ground' }, ...]
+  console.log(event.data.selection)
+})
+```
+
+The page draws the model with WebGL; in a browser without it the 3D button is hidden. It is a
+picture of the plan as it was given: to show a changed plan, write the page again.
 
 ## The tool server over standard input and output
 

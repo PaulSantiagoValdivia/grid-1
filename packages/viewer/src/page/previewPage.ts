@@ -28,6 +28,7 @@ export interface PreviewCallResult {
 }
 
 export { PREVIEW_RESOURCE_MIME, PREVIEW_RESOURCE_URI, PREVIEW_SYNC_TOOL } from './names'
+import { live3dMain, type LiveCamera, type LiveModelData, type LiveView } from './live3d'
 
 /** What a running page offers its tests: stop it, and look at what it holds. */
 export interface PreviewPageHandle {
@@ -38,15 +39,19 @@ export interface PreviewPageHandle {
 
 /**
  * The page's script. `call` is given in tests; a page reads `data-grid-mode` on its body to
- * choose: `local` calls `POST call` on the server it came from, anything else talks to the host
- * over `postMessage`, as the MCP Apps standard has it.
+ * choose: `local` calls `POST call` on the server it came from, `static` (VEW-110, `planViewer`)
+ * answers its calls itself from the drawings and model written into the page and tells its parent
+ * page what was selected, and anything else talks to the host over `postMessage`, as the MCP Apps
+ * standard has it. `live` is the 3D view drawn in the page (`live3dMain`, VEW-110); without it, or
+ * without WebGL, the 3D view is the server's still.
  */
-export function previewPageMain(win: Window & typeof globalThis, given?: PreviewCall): PreviewPageHandle {
+export function previewPageMain(win: Window & typeof globalThis, given?: PreviewCall, live?: typeof live3dMain): PreviewPageHandle {
   const TOOL = 'grid_preview_sync'
   const doc = win.document
   const body = doc.body
   const local = body.getAttribute('data-grid-mode') === 'local'
-  const every = local ? 500 : 1500
+  const fixed = body.getAttribute('data-grid-mode') === 'static'
+  const every = local ? 500 : fixed ? 60000 : 1500
   const STILL_CLICK = 4
 
   type Result = PreviewCallResult
@@ -58,6 +63,8 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
   const $ = (id: string): HTMLElement => doc.getElementById(id) as HTMLElement
   const stage2d = $('plan2d')
   const stage3d = $('plan3d') as HTMLImageElement
+  const canvas3d = $('plan3dlive') as HTMLCanvasElement
+  const walkButton = $('walk')
   const floorPick = $('floor') as HTMLSelectElement
   const status = $('status')
   const noteLine = $('note')
@@ -71,12 +78,18 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
   let full: string | null = null
   let camera: Camera | null = null
   let shownAgentRevision = -1
+  let lookedRevision = -1
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | null = null
   let waiting: Array<() => void> = []
   let busy = false
   let started = false
   const dark = (): boolean => body.getAttribute('data-theme') === 'dark' || (body.getAttribute('data-theme') !== 'light' && !!win.matchMedia && win.matchMedia('(prefers-color-scheme: dark)').matches)
+  // VEW-110: the model drawn in the page, when it has WebGL.
+  let view3d: LiveView | null = null
+  let modelShown: unknown = null
+  let cutShown: string | null | undefined
+  let allFloors = false
 
   // -- talking to the server ---------------------------------------------------------------------
 
@@ -89,7 +102,52 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     send({ id, method, params })
   })
 
-  const call: PreviewCall = given ?? (local
+  /**
+   * VEW-110: a page written whole (`planViewer`) answers its own calls from what is written into it:
+   * each floor's drawing, the parts, the model and its camera. Its record lives in the page, and each
+   * selection is posted to the page it is embedded in.
+   */
+  const fixedCall = (): PreviewCall => {
+    type Data = { planFile: string | null; floors: Array<{ id: string; name: string }>; parts: Array<{ id: string; kind: string; name: string | null; floor: string }>; drawings: Record<string, { svg: string; boxes: Box[] }>; model: unknown; camera: Camera | null; eyeHeight: number }
+    const data = JSON.parse(doc.getElementById('grid-viewer-data')?.textContent ?? '{}') as Data
+    const byId = new Map((data.parts ?? []).map((p) => [p.id, p]))
+    const first = data.floors?.[0]?.id ?? ''
+    let own: Shared = { view: '2d', floor: first, selected: null, selection: [], highlight: [], frame: null, note: null, changedBy: null, revision: 0 }
+    let look3d: Camera | null = data.camera ?? null
+    const listed = (): Array<{ id: string; kind: string; name: string | null; floor: string }> => (own.selection ?? []).flatMap((s) => (byId.has(s.id) ? [byId.get(s.id)!] : []))
+    return async (_name, args) => {
+      const before = JSON.stringify(own.selection)
+      const next: Shared = { ...own }
+      if (typeof args['floor'] === 'string' && data.drawings[args['floor']]) next.floor = args['floor']
+      if (args['view'] === '2d' || args['view'] === '3d') next.view = args['view']
+      if (args['camera'] && typeof args['camera'] === 'object') {
+        look3d = args['camera'] as Camera
+        next.view = '3d'
+      }
+      const id = typeof args['select'] === 'string' ? args['select'] : null
+      if (id !== null && byId.has(id)) {
+        const part = byId.get(id)!
+        const one = { id, kind: part.kind, floor: part.floor }
+        const now = next.selection ?? []
+        next.selection = args['add'] !== true ? [one] : now.some((s) => s.id === id) ? now.filter((s) => s.id !== id) : [...now, one]
+      }
+      if (args['clear'] === true) next.selection = []
+      next.selected = next.selection && next.selection.length > 0 ? next.selection[next.selection.length - 1]! : null
+      const changed = JSON.stringify(next) !== JSON.stringify(own)
+      if (changed) own = { ...next, changedBy: 'person', revision: own.revision + 1 }
+      if (JSON.stringify(own.selection) !== before && win.parent !== win) win.parent.postMessage({ type: 'grid-viewer/selection', selection: listed() }, '*')
+      const key = `${own.view}.${own.view === '2d' ? own.floor : ''}`
+      const revision = `${key}.${own.revision}`
+      const base = { changed, revision, planFile: data.planFile, record: own, selected: own.selected ? byId.get(own.selected.id) ?? null : null, selection: listed(), camera: look3d }
+      if (typeof args['since'] === 'string' && args['since'].startsWith(`${key}.`)) return { structuredContent: { ...base, drawing: null } }
+      const drawing = own.view === '3d'
+        ? { view: '3d', floor: own.floor, camera: look3d, model: data.model, eyeHeight: data.eyeHeight }
+        : { view: '2d', floor: own.floor, ...data.drawings[own.floor ?? first] }
+      return { structuredContent: { ...base, floors: data.floors, parts: data.parts, drawing } }
+    }
+  }
+
+  const call: PreviewCall = given ?? (fixed ? fixedCall() : local
     ? async (name, args) => {
       const reply = await win.fetch('call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) })
       return (await reply.json()) as Result
@@ -112,7 +170,7 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
 
   /** Tells the host what the person selected, so the agent knows on its next turn. */
   const tellHost = (text: string, selected: unknown, selection: unknown): void => {
-    if (local || given) return
+    if (local || given || fixed) return
     request('ui/update-model-context', { content: [{ type: 'text', text }], structuredContent: { selected, selection } }).catch(() => undefined)
   }
 
@@ -122,9 +180,11 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
 
   const mark = (): void => {
     const svg = svgOf()
-    if (!svg || !record) return
+    if (!record) return
     const highlight = new Set(record.highlight)
     const selected = new Set((record.selection ?? (record.selected ? [record.selected] : [])).map((part) => part.id))
+    if (view3d) view3d.mark([...selected], [...highlight])
+    if (!svg) return
     svg.querySelectorAll('[data-id]').forEach((node) => {
       const id = node.getAttribute('data-id') ?? ''
       const part = node.getAttribute('data-part')
@@ -155,12 +215,16 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     noteLine.textContent = record?.note ?? ''
     noteLine.hidden = !record?.note
     for (const view of ['2d', '3d'] as const) buttons[view].setAttribute('aria-pressed', String(record?.view === view))
+    walkButton.hidden = canvas3d.hidden
   }
 
-  const floorsOf = (floors: Array<{ id: string; name: string }>, shown: string | null): void => {
-    const now = floors.map((f) => f.id).join('\n')
+  let floorCount = 0
+  /** The floor list; in the 3D view drawn in the page, with every floor at its head (VEW-110). */
+  const floorsOf = (floors: Array<{ id: string; name: string }>, shown: string | null, every: boolean): void => {
+    const listed = every ? [{ id: '', name: 'All floors' }, ...floors] : floors
+    const now = listed.map((f) => f.id).join('\n')
     if (floorPick.getAttribute('data-floors') !== now) {
-      floorPick.replaceChildren(...floors.map((f) => {
+      floorPick.replaceChildren(...listed.map((f) => {
         const option = doc.createElement('option')
         option.value = f.id
         option.textContent = f.name
@@ -168,8 +232,10 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
       }))
       floorPick.setAttribute('data-floors', now)
     }
+    floorCount = floors.length
     floorPick.hidden = floors.length < 2
-    if (shown !== null) floorPick.value = shown
+    if (every && allFloors) floorPick.value = ''
+    else if (shown !== null) floorPick.value = shown
   }
 
   const take = (result: Result): void => {
@@ -182,9 +248,10 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     if (typeof data['revision'] === 'string') since = data['revision'] as string
     if (data['record']) record = data['record'] as Shared
     if (Array.isArray(data['parts'])) parts = new Map((data['parts'] as Array<{ id: string; kind: string; name: string | null }>).map((p) => [p.id, { kind: p.kind, name: p.name }]))
-    const drawing = data['drawing'] as { view: string; floor: string; svg?: string; boxes?: Box[]; camera?: Camera } | null | undefined
+    const drawing = data['drawing'] as { view: string; floor: string; svg?: string; boxes?: Box[]; camera?: Camera; model?: LiveModelData; eyeHeight?: number } | null | undefined
     if (drawing) {
-      if (Array.isArray(data['floors'])) floorsOf(data['floors'] as Array<{ id: string; name: string }>, drawing.floor)
+      const drawn3d = drawing.view === '3d' && drawing.model !== undefined && view3d !== null
+      if (Array.isArray(data['floors'])) floorsOf(data['floors'] as Array<{ id: string; name: string }>, drawing.floor, drawn3d)
       if (drawing.view === '2d' && typeof drawing.svg === 'string') {
         const kept = svgOf()?.getAttribute('viewBox') ?? null
         const keep = full !== null && kept !== null && kept !== full
@@ -199,13 +266,45 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
         }
         boxes = drawing.boxes ?? []
         stage3d.hidden = true
+        canvas3d.hidden = true
         stage2d.hidden = false
+      } else if (drawn3d) {
+        // VEW-110: the model, drawn and turned in the page; looked at through the record's camera when new.
+        if (drawing.model !== modelShown) {
+          // A plan changed while the person looks keeps their view; the first model opens at the record's camera.
+          const first = modelShown === null
+          view3d!.load(drawing.model!, typeof drawing.eyeHeight === 'number' ? drawing.eyeHeight : 0)
+          modelShown = drawing.model
+          cutShown = undefined
+          if (first && drawing.camera) view3d!.look(drawing.camera as unknown as LiveCamera)
+        }
+        camera = drawing.camera ?? null
+        stage2d.hidden = true
+        stage3d.hidden = true
+        canvas3d.hidden = false
+        view3d!.draw()
       } else if (drawing.view === '3d') {
         const image = imageOf(result)
         if (image) stage3d.src = image
         camera = drawing.camera ?? null
         stage2d.hidden = true
+        canvas3d.hidden = true
         stage3d.hidden = false
+      }
+    }
+    if (view3d && modelShown !== null && record) {
+      // The agent's camera, once per change it made; the person's own turns stay in the page.
+      const agentCamera = (data['camera'] ?? null) as Camera | null
+      if (agentCamera && record.changedBy === 'agent' && record.revision !== lookedRevision) {
+        lookedRevision = record.revision
+        view3d.look(agentCamera as unknown as LiveCamera)
+        walkButton.setAttribute('aria-pressed', 'false')
+      }
+      if (agentCamera) camera = agentCamera
+      const cutAt = allFloors || floorCount < 2 ? null : record.floor
+      if (cutAt !== cutShown) {
+        view3d.cut(cutAt)
+        cutShown = cutAt
       }
     }
     if (record && record.changedBy === 'agent' && record.revision !== shownAgentRevision) {
@@ -223,8 +322,11 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     const asked: Args = { ...change }
     if (plan !== undefined) asked['plan'] = plan
     // A change always gets the whole answer back; a plain read names what the page has.
-    if (since !== '' && Object.keys(change).length === 0) asked['since'] = since
+    // VEW-110: with the model drawn in the page, a turn or a click needs no drawing back either.
+    const quiet = view3d !== null && modelShown !== null && Object.keys(change).every((key) => key === 'camera' || key === 'select' || key === 'add' || key === 'clear')
+    if (since !== '' && (Object.keys(change).length === 0 || quiet)) asked['since'] = since
     asked['look'] = dark() ? 'dark' : 'working'
+    if (view3d) asked['model'] = true
     try {
       take(await call(TOOL, asked))
     } catch (error) {
@@ -271,13 +373,9 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     svg.setAttribute('viewBox', `${panFrom.box[0]! - (event.clientX - panFrom.x) * scale} ${panFrom.box[1]! - (event.clientY - panFrom.y) * scale} ${panFrom.box[2]} ${panFrom.box[3]}`)
   })
   const still = (event: { clientX: number; clientY: number }): boolean => down === null || Math.hypot(event.clientX - down.x, event.clientY - down.y) <= STILL_CLICK
-  stage2d.addEventListener('click', (event) => {
-    panFrom = null
-    if (!still(event)) return
-    const hit = (event.target as Element | null)?.closest?.('[data-id]')
-    const id = hit && hit.getAttribute('data-part') !== 'dimension' ? hit.getAttribute('data-id') : null
+  /** A click on a part, on the drawing or (VEW-110) on the model drawn in the page: shown at once, then written. */
+  const selectPart = (id: string | null, add: boolean, where: string): void => {
     if (id) {
-      const add = event.shiftKey
       if (record) {
         const one = { id, kind: parts.get(id)?.kind ?? 'room', floor: record.floor ?? '' }
         const now = record.selection ?? (record.selected ? [record.selected] : [])
@@ -286,8 +384,15 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
       }
       mark()
       words()
-      void change({ select: id, ...(add ? { add: true } : {}) }).then(() => tellHost(selectionText(''), record?.selected ?? null, record?.selection ?? []))
-    } else if (!event.shiftKey) void change({ clear: true })
+      void change({ select: id, ...(add ? { add: true } : {}) }).then(() => tellHost(selectionText(where), record?.selected ?? null, record?.selection ?? []))
+    } else if (!add) void change({ clear: true })
+  }
+  stage2d.addEventListener('click', (event) => {
+    panFrom = null
+    if (!still(event)) return
+    const hit = (event.target as Element | null)?.closest?.('[data-id]')
+    const id = hit && hit.getAttribute('data-part') !== 'dimension' ? hit.getAttribute('data-id') : null
+    selectPart(id, event.shiftKey, '')
   })
   stage2d.addEventListener('wheel', (event) => {
     const svg = svgOf()
@@ -347,7 +452,31 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
 
   buttons['2d'].addEventListener('click', () => { void change({ view: '2d' }) })
   buttons['3d'].addEventListener('click', () => { void change({ view: '3d' }) })
-  floorPick.addEventListener('change', () => { void change({ floor: floorPick.value }) })
+  floorPick.addEventListener('change', () => {
+    // VEW-110: every floor, uncut, is the page's own choice; a floor is cut at and written.
+    allFloors = floorPick.value === ''
+    if (allFloors) {
+      if (view3d) view3d.cut(null)
+      cutShown = null
+      return
+    }
+    void change({ floor: floorPick.value })
+  })
+  walkButton.addEventListener('click', () => {
+    if (!view3d) return
+    walkButton.setAttribute('aria-pressed', String(view3d.walk(walkButton.getAttribute('aria-pressed') !== 'true')))
+  })
+
+  // VEW-110: the 3D view drawn in the page, when the page has WebGL; the server's stills otherwise.
+  if (live) {
+    const made = live(win, canvas3d, {
+      pick: (id, add) => selectPart(id !== null && parts.has(id) ? id : null, add, ' on the 3D model'),
+      moved: (now) => { void change({ camera: now }) },
+      paper: () => (dark() ? [0.11, 0.106, 0.098] : [0.984, 0.98, 0.969]),
+    })
+    view3d = made.ok ? made : null
+  }
+  if (fixed && !view3d) buttons['3d'].hidden = true
 
   // -- starting ----------------------------------------------------------------------------------
 
@@ -357,7 +486,7 @@ export function previewPageMain(win: Window & typeof globalThis, given?: Preview
     void loop()
   }
 
-  if (!local && !given) {
+  if (!local && !given && !fixed) {
     win.addEventListener('message', (event: MessageEvent) => {
       if (event.source !== win.parent) return
       const message = event.data as { id?: number; method?: string; params?: Args; result?: unknown; error?: { message?: string } }
@@ -418,12 +547,16 @@ html, body { margin: 0; height: 100%; }
 body { display: flex; flex-direction: column; min-height: 480px; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 header .views { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+#walk { border: 1px solid var(--line); border-radius: 6px; }
+#walk[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 header button { font: inherit; border: 0; padding: 4px 12px; background: transparent; color: var(--ink); cursor: pointer; }
 header button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 header select { font: inherit; padding: 3px 6px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
 #status { color: var(--soft); flex: 1 1 200px; overflow-wrap: anywhere; }
 main { position: relative; flex: 1 1 auto; min-height: 360px; overflow: hidden; }
-#plan2d, #plan3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+#plan2d, #plan3d, #plan3dlive { position: absolute; inset: 0; width: 100%; height: 100%; }
+#plan3dlive { display: block; cursor: grab; touch-action: none; outline: none; }
+[hidden] { display: none !important; }
 #plan2d { cursor: grab; touch-action: none; }
 #plan2d svg { width: 100%; height: 100%; display: block; }
 #plan3d { object-fit: contain; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
@@ -439,17 +572,25 @@ const BODY = `
 <header>
   <span class="views" role="group" aria-label="View"><button id="view-2d" type="button" aria-pressed="true">2D</button><button id="view-3d" type="button" aria-pressed="false">3D</button></span>
   <select id="floor" aria-label="Floor" hidden></select>
+  <button id="walk" type="button" aria-pressed="false" hidden title="Walk at eye height: arrow keys or W, A, S, D, drag to look">Walk</button>
   <span id="status" role="status">Reading the plan…</span>
 </header>
 <main>
   <div id="plan2d" aria-label="The floor plan; click a part to select it"></div>
   <img id="plan3d" alt="The 3D model of the plan; drag to turn it, click a part to select it" hidden>
+  <canvas id="plan3dlive" tabindex="0" aria-label="The 3D model of the plan; drag to turn it, the wheel to zoom, right-drag to move it, click a part to select it" hidden></canvas>
 </main>
 <p id="note" hidden></p>
 `
 
 function escapeAttribute(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function pageHtml(attributes: string, title: string, data: string): string {
+  // The script is the functions' own text: each must refer to nothing outside its body.
+  const script = `(${previewPageMain.toString()})(window, undefined, ${live3dMain.toString()});`.replace(/<\/script/gi, '<\\/script')
+  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${title}</title>\n<style>${STYLE}</style>\n</head>\n<body${attributes}>${BODY}${data}<script>${script}</script>\n</body>\n</html>\n`
 }
 
 /**
@@ -459,7 +600,28 @@ function escapeAttribute(text: string): string {
  */
 export function previewPageHtml(local?: { readonly plan: string | null }): string {
   const attributes = local ? ` data-grid-mode="local"${local.plan === null ? '' : ` data-grid-plan="${escapeAttribute(local.plan)}"`}` : ''
-  // The script is the function's own text: it must refer to nothing outside its body.
-  const script = `(${previewPageMain.toString()})(window);`.replace(/<\/script/gi, '<\\/script')
-  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Grid preview</title>\n<style>${STYLE}</style>\n</head>\n<body${attributes}>${BODY}<script>${script}</script>\n</body>\n</html>\n`
+  return pageHtml(attributes, 'Grid preview', '')
+}
+
+/** VEW-110: what a page written whole holds: what the tool server would answer it, worked out once. */
+export interface ViewerPageData {
+  readonly planFile: string | null
+  readonly floors: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  readonly parts: ReadonlyArray<{ readonly id: string; readonly kind: string; readonly name: string | null; readonly floor: string }>
+  /** Each floor's drawing, by floor id: the viewer's SVG, each part with its `data-id`, and each part's box. */
+  readonly drawings: Readonly<Record<string, { readonly svg: string; readonly boxes: ReadonlyArray<{ readonly id: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number }> }>>
+  readonly model: unknown
+  readonly camera: unknown
+  readonly eyeHeight: number
+}
+
+/**
+ * VEW-110: the same page, written whole with the plan's drawings and model, for a developer to
+ * embed (`planViewer` in the library): it calls nothing, answers its own calls, and posts each
+ * selection to the page it is in as `{ type: 'grid-viewer/selection', selection }`.
+ */
+export function viewerPageHtml(data: ViewerPageData, title = 'Grid viewer'): string {
+  // JSON inside a script element: no "<" may end it early.
+  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  return pageHtml(' data-grid-mode="static"', escapeAttribute(title), `<script type="application/json" id="grid-viewer-data">${json}</script>`)
 }

@@ -295,7 +295,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-14: grid_areas' outdoor_rules argument, its schema and its checks.
   // ARE-96: four more, the into and measured_to fields' descriptions and refusals.
   'packages/cli/src/mcp/outdoorRulesArg.ts': [16, 'tools'],
-  'packages/cli/src/mcp/previewTools.ts': [42, 'tools'],
+  'packages/cli/src/mcp/previewTools.ts': [44, 'tools'],
   // CMD-7: its instructions' paragraphs are in guide/paragraphs.ts now.
   'packages/cli/src/mcp/protocol.ts': [14, 'agent'],
   // ARE-14: one more, grid_areas' description of the party walls, free floor and outdoor_rules.
@@ -770,6 +770,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/rules/src/store/store.ts': [1, 'developer'],
   'packages/viewer/src/canvas2d/Canvas2D.tsx': [1, 'notWords'],
   'packages/viewer/src/page/previewPage.ts': [5, 'notYet'],
+  // VEW-110: a WebGL shader's source, read as three words.
+  'packages/viewer/src/page/live3d.ts': [1, 'notWords'],
   'packages/viewer/src/picture/facade.ts': [2, 'developer'],
   // HND-10: one more, the refusal of a trace image given as anything but a data: address.
   'packages/viewer/src/picture/planSvg.ts': [4, 'developer'],
