@@ -232,7 +232,12 @@ function checkFile(plan: FloorPlan, text: string, measured: FloorPlan = plan): R
       expect(ELEMENTS.has(object.type) || SPATIAL.has(object.type) || GROUPS.has(object.type), `properties on ${object.type}`).toBe(true)
     }
     if (set.type === 'IFCPROPERTYSET') {
-      for (const id of refs(set.args[4])) expect(entity(doc, id).type).toBe('IFCPROPERTYSINGLEVALUE')
+      for (const id of refs(set.args[4])) {
+        const property = entity(doc, id)
+        expect(['IFCPROPERTYSINGLEVALUE', 'IFCPROPERTYENUMERATEDVALUE']).toContain(property.type)
+        // VEW-114: an enumerated value (the element status) names an enumeration that exists.
+        if (property.type === 'IFCPROPERTYENUMERATEDVALUE') expect(entity(doc, ref(property.args[3])).type).toBe('IFCPROPERTYENUMERATION')
+      }
     } else {
       expect(str(set.args[2])).toMatch(/^Qto_\w+BaseQuantities$/)
       expect(str(set.args[4])).toBe('BaseQuantities')
@@ -316,6 +321,12 @@ function checkFile(plan: FloorPlan, text: string, measured: FloorPlan = plan): R
     expect(qto, str(space.args[7])).toBeDefined()
     expect(common, str(space.args[7])).toBeDefined()
     const id = typedText(grid!.get('Id'))
+    // VEW-114: a room to be demolished is a space with status demolish, and has no number
+    // in the building after the work.
+    if (grid!.get('Number') === undefined) {
+      expect(common!.has('Status'), `${id} has no number, so it is a demolished space`).toBe(true)
+      continue
+    }
     const stated = grid!.get('Number')
     const number = stated?.t === 'typed' && stated.v.t === 'str' ? typedText(stated) : String(typedNumber(stated))
     expect(str(space.args[2])).toBe(number)

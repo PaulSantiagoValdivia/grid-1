@@ -863,6 +863,27 @@ function propertySet(c: Context, key: string, name: string, properties: readonly
   relate(c, 'IFCRELDEFINESBYPROPERTIES', `pset:${key}`, refs([element]), ref(set))
 }
 
+/** VEW-114: the standard's element status words, and the one for each of the plan's phases. */
+const STATUS_WORDS = ['NEW', 'EXISTING', 'DEMOLISH', 'TEMPORARY', 'OTHER', 'NOTKNOWN', 'UNSET'] as const
+const STATUS_OF_PHASE: Readonly<Record<Phase, string>> = { new: 'NEW', existing: 'EXISTING', demolished: 'DEMOLISH' }
+const statusEnumerations = new WeakMap<StepWriter, number>()
+
+/**
+ * VEW-114: `Status`, the property the common sets (`Pset_WallCommon` and the like) keep an
+ * element's phase in, as an enumerated value of `PEnum_ElementStatus`, which BIM tools filter by.
+ * Nothing for a part with no phase, so a plan with none writes the file it wrote before.
+ */
+function statusProperty(c: Context, id: string): number[] {
+  const phase = c.phaseOf.get(id)
+  if (phase === undefined) return []
+  let enumeration = statusEnumerations.get(c.w)
+  if (enumeration === undefined) {
+    enumeration = c.w.add('IFCPROPERTYENUMERATION', str('PEnum_ElementStatus'), `(${STATUS_WORDS.map(label).join(',')})`, NULL)
+    statusEnumerations.set(c.w, enumeration)
+  }
+  return [c.w.add('IFCPROPERTYENUMERATEDVALUE', str('Status'), NULL, `(${label(STATUS_OF_PHASE[phase])})`, ref(enumeration))]
+}
+
 /** A base quantity: its kind, name, value in metres, m² or m³, and what it measures, when said. */
 type Quantity = readonly ['LENGTH' | 'AREA' | 'VOLUME', string, number, string?]
 
@@ -1225,7 +1246,7 @@ function writeWallProperties(c: Context, wall: Wall, element: number, outside: b
     ref(c.owner),
     str('Pset_WallCommon'),
     NULL,
-    refs([external])
+    refs([external, ...statusProperty(c, wall.id)])
   )
   relate(c, 'IFCRELDEFINESBYPROPERTIES', wall.id, refs([element]), ref(set))
 }
@@ -1571,7 +1592,8 @@ function writeOpening(c: Context, element: WallElement, opening: Opening): numbe
   // CMD-26: the set a BIM tool reads a door or window by: its reference (its id) and whether it is external.
   propertySet(c, `${opening.type}:${opening.id}`, opening.type === 'door' ? 'Pset_DoorCommon' : 'Pset_WindowCommon', [
     property(c, 'Reference', `IFCIDENTIFIER(${str(opening.id)})`),
-    property(c, 'IsExternal', `IFCBOOLEAN(${en(element.outside ? 'T' : 'F')})`)
+    property(c, 'IsExternal', `IFCBOOLEAN(${en(element.outside ? 'T' : 'F')})`),
+    ...statusProperty(c, opening.id)
   ], filler)
   typeOpening(c, opening, operation, filler)
   noteFacts(c, filler, opening.type, opening)
@@ -1693,7 +1715,8 @@ function writeSpaceData(
     ...covering('FloorCovering', finishes.floor),
     ...covering('WallCovering', finishes.walls),
     ...covering('CeilingCovering', finishes.ceiling),
-    ...covering('SkirtingBoard', finishes.skirting)
+    ...covering('SkirtingBoard', finishes.skirting),
+    ...statusProperty(c, room.id)
   ], space)
   writeSpaceFinishes(c, room, space)
 
@@ -2359,8 +2382,8 @@ function writeStoreyContents(building: Context, storey: Storey): void {
   const spaces: number[] = []
   for (const room of index.plan.rooms) {
     // A zone (CNT-8) is no space of its own: its floor is in its room's space, counted once.
-    // CNT-10: the spaces are the rooms after the work.
-    if (broken.has(room.id) || roomZones(index).zoneOf.has(room.id) || c.phaseOf.get(room.id) === 'demolished') continue
+    // CNT-10: a room to be demolished is a space too (VEW-114), its status demolish.
+    if (broken.has(room.id) || roomZones(index).zoneOf.has(room.id)) continue
     try {
       const space = writeSpace(c, storey, room)
       if (space !== null) {
@@ -2760,7 +2783,7 @@ export const IFC_PHASE_SET = 'Grid_Phase'
  * CNT-10: each element of a plan with phases gets one property set, `Grid_Phase`, holding
  * `Phase`: `existing`, `demolished` or `new`, as the plan says it. A demolished wall or opening is
  * written as it stood before the work, so a BIM tool can show or hide either state by this set;
- * the rooms written are those after the work. The set's name is Grid's own: `Pset_` names are the
+ * a demolished room is a space too (VEW-114), and each common set also carries `Status` (`statusProperty`). The set's name is Grid's own: `Pset_` names are the
  * standard's. Written after the facts, in the order the elements were written; a plan with no
  * phases writes the file it wrote before.
  */

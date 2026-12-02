@@ -2,7 +2,7 @@
  * CNT-10: the phase is kept in the hand-over files. The DXF puts each wall on its phase's layer
  * (`GRID-WALLS-EXISTING`, `-NEW`, `-DEMOLISHED`, a new wall's fill on `GRID-WALLS-FILL-NEW`) and
  * draws each opening to be demolished as a dashed outline on `GRID-OPENINGS-DEMOLISHED`; the IFC
- * gives each element a `Grid_Phase` set. Both stay byte-identical whatever order the plan lists
+ * gives each element a `Grid_Phase` set and `Status` in its common set (VEW-114), and writes a demolished room as a space. Both stay byte-identical whatever order the plan lists
  * its parts in (QAR-5), and a plan with no phases writes neither.
  */
 import { describe, expect, it } from 'vitest'
@@ -80,7 +80,45 @@ describe('the phase in the hand-over files (CNT-10)', () => {
       'IFCWINDOW:new': 1,
       'IFCSPACE:existing': 1,
       'IFCSPACE:new': 3,
+      'IFCSPACE:demolished': 3,
     })
+  })
+
+  it('sets the standard\'s Status in each common set, and nothing in a plan with no phases (VEW-114)', () => {
+    const ifc = text(exportPlan(refurbishment(), 'ifc', OPTIONS).data)
+    const lines = new Map<string, string>()
+    for (const line of ifc.split('\n')) {
+      const at = /^#(\d+)=(.*);$/.exec(line)
+      if (at) lines.set(`#${at[1]}`, at[2]!)
+    }
+    const counts: Record<string, number> = {}
+    for (const body of lines.values()) {
+      if (!body.startsWith('IFCRELDEFINESBYPROPERTIES(')) continue
+      const [, elements, set] = /\(([^()]*)\),(#\d+)\)$/.exec(body) ?? []
+      const setBody = lines.get(set!) ?? ''
+      const name = /^IFCPROPERTYSET\('[^']*',#\d+,'(\w+)'/.exec(setBody)?.[1]
+      if (name === undefined || !/^Pset_(Wall|Door|Window|Space)Common$/.test(name)) continue
+      const status = [...setBody.matchAll(/#\d+/g)]
+        .map((m) => lines.get(m[0]) ?? '')
+        .map((l) => /^IFCPROPERTYENUMERATEDVALUE\('Status',\$,\(IFCLABEL\('(\w+)'\)\),(#\d+)\)$/.exec(l))
+        .find((m) => m !== null)
+      expect(status, name).toBeTruthy()
+      expect(lines.get(status![2]!)).toMatch(/^IFCPROPERTYENUMERATION\('PEnum_ElementStatus',\(IFCLABEL\('NEW'\),IFCLABEL\('EXISTING'\),IFCLABEL\('DEMOLISH'\)/)
+      const type = /^(\w+)\(/.exec(lines.get(elements!.split(',')[0]!)!)![1]!
+      const key = `${type}:${status![1]}`
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    expect(counts['IFCWALLSTANDARDCASE:DEMOLISH']).toBe(1)
+    expect(counts['IFCWALLSTANDARDCASE:NEW']).toBe(1)
+    expect(counts['IFCWALLSTANDARDCASE:EXISTING']).toBe(6)
+    expect(counts['IFCSPACE:DEMOLISH']).toBe(3)
+    expect(counts['IFCSPACE:NEW']).toBe(3)
+    expect(counts['IFCDOOR:DEMOLISH']).toBe(2)
+    expect(counts['IFCWINDOW:NEW']).toBe(1)
+    const base = refurbishment()
+    const unphased = <T extends { phase?: unknown }>(parts: readonly T[]): T[] => parts.map((part) => ({ ...part, phase: undefined }))
+    const plain = { ...base, walls: unphased(base.walls), rooms: unphased(base.rooms), openings: unphased(base.openings) } as FloorPlan
+    expect(text(exportPlan(plain, 'ifc', OPTIONS).data)).not.toContain('PEnum_ElementStatus')
   })
 
   it('writes the same bytes whatever order the plan lists its parts in', () => {
