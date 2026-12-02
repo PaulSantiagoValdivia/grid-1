@@ -108,6 +108,8 @@ import { SIGHTLINE_RULE, SightlineRefused, sightlineAnswer } from '../quantities
 import { DEPTH_RULE, depthAnswer } from '../quantities/depth'
 import { localAreaData, localAreaLines, localAreas } from '../quantities/localAreas'
 import { areaTableData, areaTableLines, areaTableOf } from '../quantities/useGroups'
+import { AREAS_BY_ARG, areasByAnswer, areasByLines } from './areasByAnswer'
+import { AREAS_BY, type AreasBy } from '../quantities/areasBy'
 import { LIMITS_RULE, massingLines, siteLimits, storeysText } from '../quantities/limits'
 import { heightLimitLines, heightLimitRows, limitDrawnText, type HeightLimitLine } from '../quantities/heightLimits'
 import { figureOf, roomIndicators, USE_RULE, wideRoute, wideRouteLines } from '../quantities/use'
@@ -465,6 +467,7 @@ const areasTool: GridTool = {
     + 'It gives the living area under air (conditioned: the rooms heated or cooled, to the outside face of their walls, a garage out) and the total under roof (underRoof: the gross external area, garage in, plus roofed outdoor space) on every floor and in all; for a US plan they lead the answer. Mark a room heated or not with grid_rename_room conditioned. For a plan built in Spain it also gives the useful area and the built area without and with the shared parts, per flat; for a US plan, the area under air above the ground, a heated basement out (local). '
     + 'It gives the lettable area (the net of the rooms a tenant or buyer has the use of: by a room\'s stated tenure, else every use but stair, lift, plant, corridor and parking, or the uses and tenures you choose), the core (stair, lift and plant rooms) with its share of each floor plate, and efficiency, lettable over gross internal, per floor, per floor type and in all: quote it, not net to gross, which holds the core and corridors. With people (pupils, covers, keys, beds, capacity), or the brief\'s, it gives the area per one: gross internal per pupil, net per key, per cover. as_written gives each room\'s area to its walls\' centre lines beside its net, for stands and modules sold by nominal size. by=type adds the net by the types of room and block that repeat (module types, studios by size), as grid_schedule of=types finds them. '
     + 'On a plan that lists flats it gives each flat\'s area to the middle of its party walls too, and where fixtures stand the free floor beside the floor area, per room, zone, flat, floor and in all. Outdoor space is left out of every total unless outdoor_rules states a rule that counts part of it, and the answer says which. '
+    + 'For a building of mixed use, by=kind (each floor\'s stated kind: shop, hotel, flats) or by=zone (each room\'s zone fact) gives net by use, gross internal and gross external per group, the shared core and plant apart as its own group, and each group with its share of the core by the stated rule. '
     + 'Rooms named in outside_rooms (a balcony, a terrace, a garage) are the outside, as outdoor space is: the walls round them face outside, they are listed apart and are in no net, gross internal or gross external figure; a room Grid could not draw is named and left out of every figure. Do not use for wall lengths, plaster or skirting (grid_takeoff), or to compare plans (grid_compare). Figures are in the units argument, else the plan\'s display (how its person reads lengths), else metres.',
   args: {
     plan: PLAN_ARG,
@@ -506,8 +509,8 @@ const areasTool: GridTool = {
     lettable_tenures: LETTABLE_TENURES_ARG,
     people: PEOPLE_ARG,
     as_written: { type: 'boolean', description: 'true to give each room\'s area as written, to the middle of every wall it lies on, beside its net: the nominal size of a stand or a module. false when left out.', examples: [true] },
-    // CMD-76: the net by the types Grid finds (grid_schedule of=types).
-    by: { type: 'string', enum: ['type'], description: 'type to add the net by type: the rooms and blocks (flats, units) that repeat, grouped as grid_schedule of=types groups them, each with its count, its net each and in all. Left out, no such table.', examples: ['type'] },
+    // CMD-76: the net by the types Grid finds (grid_schedule of=types); ARE-120: or the areas per kind of building or zone, the core apart.
+    by: { type: 'string', enum: [...AREAS_BY, 'type'], examples: ['kind', 'zone', 'type'], description: `${AREAS_BY_ARG.description} type to add the net by type: the rooms and blocks (flats, units) that repeat, grouped as grid_schedule of=types groups them, each with its count, its net each and in all. Left out, no such table.` },
     state: stateArg('gives the area table of the work: each room, use, floor and the net and gross totals before the work (existing), after it (proposed) and the change, with the figures after the work in the data and the table in work', 'the building after the work'),
     units: UNITS_ARG,
     decimal: DECIMAL_ARG,
@@ -571,12 +574,14 @@ const areasTool: GridTool = {
     work: objectSchema({ rooms: { type: 'array' }, byUse: { type: 'object' }, floors: { type: 'array' }, net: { type: 'object' }, grossInternal: { type: 'object' }, grossExternal: { type: 'object' }, rule: STRING }),
     // ARE-79: the figures quoted where the plan will be built (ES, US); only there.
     local: { type: 'object' },
+    // ARE-120, only with by: the groups, the shared core and plant, and the share rule.
+    grouped: objectSchema({ by: STRING, groups: { type: 'array' }, core: { type: 'object' }, rule: STRING }),
     // ARE-116: the area table by use group quoted in DE, AT and CH; only there.
     areaTable: { type: 'object' },
     // CMD-76: only with by=type.
     byType: { type: 'array' },
     byTypeRule: STRING,
-  }), ['flats', 'notInFlats', 'notInFlatsToPartyWalls', 'stairs', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local', 'areaTable', 'byType', 'byTypeRule']),
+  }), ['grouped', 'flats', 'notInFlats', 'notInFlatsToPartyWalls', 'stairs', 'buildings', 'fixtures', 'free', 'outdoor', 'apart', 'partial', 'byRoomType', 'byTenure', 'people', 'state', 'work', 'local', 'areaTable', 'byType', 'byTypeRule']),
   run(args, context) {
     const { survey, floor, file, stated, asRead } = load(context, args['plan'], args['floor'], args['state'])
     const outside = (args['outside_rooms'] as string[] | undefined) ?? []
@@ -618,6 +623,8 @@ const areasTool: GridTool = {
     const local = localAreas(survey.plan, areas)
     // ARE-116: the area table by use group, where the outside face comes first.
     const table = areaTableOf(areas)
+    // ARE-120: by kind of building or zone, in the call's language.
+    const grouped = args['by'] === undefined || args['by'] === 'type' ? null : areasByAnswer(survey.plan, areas, args['by'] as AreasBy, speakerFor(language, units.decimal))
     // LVL-23: each building measured from its own ground, with its own storeys; ARE-76: the ground its height is measured from, and its split levels.
     const buildings = areas.buildings.map((b) => {
       const own = heights.get(b.id)
@@ -667,6 +674,7 @@ const areasTool: GridTool = {
       ...(local === null ? {} : { local: localAreaData(local) }),
       ...(byType === null ? {} : byType.data),
       ...(table === null ? {} : { areaTable: areaTableData(table) }),
+      ...(grouped === null ? {} : { grouped }),
     }
     // ARE-75: both, the area table of the work, with the figures after it in the data.
     if (args['state'] === 'both') {
@@ -790,6 +798,7 @@ const areasTool: GridTool = {
       if (groups !== undefined) lines.push(s.say(key, { groups: Object.entries(groups).map(([group, area]) => `${group} ${areaText(area, units)}`).join(', ') }))
     }
     if (byType !== null) lines.push(...byType.lines)
+    if (grouped !== null) lines.push(...areasByLines(grouped, areas.reader.gross, units, s))
     // ARE-60: the living area under air and the total under roof, each with its rule; first for a US plan.
     const airLines = !areas.underAir.shown ? [] : (['conditioned', 'underRoof'] as const).map((m) => {
       const value = areas[m]

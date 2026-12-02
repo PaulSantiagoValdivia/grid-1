@@ -271,6 +271,31 @@ nominal size. It is beside the net area and in no total. A 6 × 20 m shop inside
 120 m² net and 125.24 m² as written. In the library: `toWallMiddles` in
 `packages/floorplan/src/geometry/partyWalls.ts`.
 
+### By kind of building or zone
+
+A building of mixed use, such as a tower with shops at its foot, a hotel above and flats at the
+top, states its kind floor by floor (`building` on a floor, [plan-file.md](plan-file.md)).
+`grid_areas by=kind` gives each kind its floors, its net area by use, its gross internal and gross
+external area, and the same three with its share of the core; `by=zone` does the same by the zone
+each room states as its fact `zone`, else its floor's, for parts that do not follow the floors.
+Rooms and floors that state none are a group of their own, said as such (ARE-120):
+
+- **The shared core and plant** are the rooms used as stair, lift or plant that the net counts (a
+  shaft counted once, on the floor it rises from), a group of their own, never in a kind's net.
+- **Gross by group**: each floor's gross internal and gross external area are shared among the
+  groups on it, the core one of them, by their net area on that floor; a floor with no net, such
+  as massing, goes whole to its own kind or zone.
+- **The core's share**: the core is shared among the other groups by each one's net over the
+  floors measured.
+
+This is Grid's own rule, said in the answer, and no standard is named for it: the groups and the
+core add up to the net and to each gross area. The data is under `grouped` (`groups`, each with
+`net`, `byUse`, `grossInternal`, `grossExternal`, `coreShare` and `withCore`; `core`; `rule`). A
+client sheet's cover tables the net per kind, with its gross internal area and its net with its
+share of the core, when the floors state two kinds or more, else per zone when two zones or more
+are stated. In the library: `areasBy(plan, planAreas(survey), 'kind')` in
+`packages/cli/src/quantities/areasBy.ts`.
+
 ## Outdoor space
 
 A room the plan marks as outdoor space (CNT-7, [plan-file.md](plan-file.md#outdoor-space-roofed-or-open)),
