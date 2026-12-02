@@ -15,7 +15,7 @@ import { TOLERANCES } from '../tolerances'
 export const DXF_APP = 'GRID'
 
 /** What the extended data says a thing is. */
-export type DxfPartKind = 'wall' | 'room' | 'door' | 'window' | 'opening' | 'item' | 'column' | 'grid' | 'site' | 'sketch' | 'note' | 'floor' | 'stair'
+export type DxfPartKind = 'wall' | 'room' | 'door' | 'window' | 'opening' | 'item' | 'column' | 'grid' | 'site' | 'sketch' | 'note' | 'floor' | 'stair' | 'bay' | 'ramp'
 
 /** The part, or the parts, a thing in the file draws. */
 export interface DxfPartRef {

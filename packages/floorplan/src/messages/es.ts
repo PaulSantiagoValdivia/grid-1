@@ -4373,6 +4373,7 @@ export const es: Messages = {
   'drawing.section.taken.noStair.many': 'No se indica escalera en {count} cajas de escalera cortadas ({ids}): no se dibuja ningún tramo, solo las estancias y el hueco sobre ellas.',
   'drawing.section.taken.risers': 'Las contrahuellas de {ids} las calcula Grid: el plano no indica cuántas son.',
   'drawing.section.taken.waist': 'Los tramos de {ids} se dibujan con {waist} m de espesor bajo los peldaños, y sus mesetas como losas: el plano no indica el espesor de la losa.',
+  'drawing.section.taken.ramp': 'Las rampas {ids} se dibujan como losas de {thickness} m de espesor bajo su cara inclinada: el plano no indica el espesor de una rampa.',
   'drawing.section.note': 'La sección {what} que el plano no indica: cada una figura bajo el dibujo.',
   'drawing.section.note.hatched.one': 'marca una parte con contorno discontinuo',
   'drawing.section.note.hatched.many': 'marca {count} partes con contorno discontinuo',

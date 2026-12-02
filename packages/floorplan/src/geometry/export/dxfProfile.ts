@@ -52,6 +52,10 @@ export const DXF_CATEGORIES = [
   'stair-walking-line-above',
   'lift-shafts',
   'voids',
+  // VEW-101: the parking bays, each its outline, number and kind's mark, and the ramps between
+  // floors, each its outline, middle line, arrow and slope.
+  'parking-bays',
+  'ramps',
   // CMD-56: the plot and the site's things, on the floor the site is drawn on, and a massing
   // floor's outline with its height.
   'site-boundary',
@@ -153,6 +157,9 @@ export const NEUTRAL_DXF_PROFILE: DxfProfile = {
     'stair-walking-line-above': pen('GRID-STAIR-WALKLINE-ABOVE', 0.13, 7, 'dashed'),
     'lift-shafts': pen('GRID-LIFT-SHAFTS', 0.18),
     voids: pen('GRID-VOIDS', 0.18),
+    // VEW-101: a bay's marking and a ramp in the stair's pen, as the technical look draws them.
+    'parking-bays': pen('GRID-PARKING-BAYS', 0.18),
+    ramps: pen('GRID-RAMPS', 0.25),
     // CMD-56: the plot's boundary a bold chain line, as a site plan draws it; the set-backs dashed
     // inside it; the things on the ground fine; a massing floor's outline as an outside wall's.
     'site-boundary': pen('GRID-SITE-BOUNDARY', 0.35, 7, 'dash-dot'),

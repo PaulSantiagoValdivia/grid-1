@@ -51,12 +51,14 @@ export async function sectionAnswer(plan: FloorPlan, line: SectionLine, asked: L
   const walls = section.parts.filter((p) => p.kind === 'wall').length
   const stairs = section.parts.filter((p) => p.kind === 'stair').length
   const columns = section.parts.filter((p) => p.kind === 'column').length
+  // VEW-101: the ramps it cuts as sloping slabs.
+  const ramps = section.parts.filter((p) => p.kind === 'ramp').length
   const lines = [
     `Section from (${m(line.from.x)}, ${m(line.from.y)}) to (${m(line.to.x)}, ${m(line.to.y)}), looking to the ${line.toward} of the line, ${look}: ${view.width} × ${view.height} px, 1 m = ${view.pxPerMetre.toFixed(1)} px. Across the picture, x runs from its left; levels and heights are in ${display?.length ?? plan.display?.length ?? 'm'} from the ground floor's floor level (the data below is in metres). Look at the picture before you describe it.`,
     ...(paper === undefined ? [] : [say(DEFAULT_LANGUAGE, 'view.paperScale.drawn', { scale: `1:${paper}`, px: view.pxPerMetre.toFixed(1), title: sectionTitle('A', ENGLISH_WORDS, paper) })]),
     section.parts.length === 0
       ? 'The line cuts nothing of the building: draw it across the walls.'
-      : `It cuts ${count(walls, 'wall')}${stairs > 0 ? `, ${count(stairs, 'stair')}` : ''}${columns > 0 ? `, ${count(columns, 'column')}` : ''} and ${count(section.rooms.length, 'room')}; the cut parts join into ${count(section.cut.length, 'shape')}.`,
+      : `It cuts ${count(walls, 'wall')}${stairs > 0 ? `, ${count(stairs, 'stair')}` : ''}${ramps > 0 ? `, ${count(ramps, 'ramp')}` : ''}${columns > 0 ? `, ${count(columns, 'column')}` : ''} and ${count(section.rooms.length, 'room')}; the cut parts join into ${count(section.cut.length, 'shape')}.`,
     ...(section.reach.startInside ? [say(DEFAULT_LANGUAGE, 'drawing.section.reach.startInside')] : []),
     ...(section.reach.endInside ? [say(DEFAULT_LANGUAGE, 'drawing.section.reach.endInside')] : []),
     `Levels: ${section.levels.map((l) => `${q(l.name || l.floor)} ${levelText(l.level, display)}${l.source === 'worked-out' ? ' (worked out)' : ''}`).join(', ')}${section.roofs.length === 0 ? '' : `; roof ${section.roofs.map((r) => levelText(r.level, display)).join(', ')}`}; ground ${section.ground.profile !== undefined ? profileWords(section, display) : section.ground.fall === undefined ? levelText(section.ground.level, display) : `from ${levelText(section.ground.fall.at, display)} to ${levelText(section.ground.fall.at + section.ground.fall.perMetre * section.length, display)} along the line, on the slope the site states`}${section.ground.stated ? '' : ' (not stated)'}.`,

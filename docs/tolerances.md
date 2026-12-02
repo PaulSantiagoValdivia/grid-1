@@ -251,6 +251,8 @@ is not asked whether it was typed in feet.
 | `groundSplitsMost` | limit | 2000 count | How many points the ground's triangles may add on the middles of the breaklines and pad edges they miss, so each is an edge of a triangle (LVL-30) |
 | `retainingWallDrawn` | limit | 0.25 m | How thick a retaining wall on the site that states no width is taken to be, so the ground on each side runs up to its face and steps down across it; drawn only (ARE-90) |
 | `routeTableMost` | limit | 2000 count | The most routes one table of routes may walk, every start against every target; more is refused, with how many were asked (ARE-98) |
+| `rampDrawnThickness` | limit | 0.2 m | How thick a ramp between two floors is drawn under its sloping top, measured upright, in a section, the 3D view and the GLB, OBJ and IFC files: the plan states none; drawn only (VEW-101) |
+| `bayLineDrawn` | limit | 0.1 m | How wide the painted lines round a parking bay are drawn inside its footprint in the 3D view and the GLB and OBJ files; drawn only (VEW-101) |
 | `largest` | limit | 10000000 m | The largest coordinate or size Grid accepts (10,000 km); past it the part is refused |
 | `farFromOrigin` | limit | 500 m | A plan reaching further from the origin gets a warning: from `site.origin` where the plan states one, else from (0, 0) (HND-11) |
 | `cameraTilt` | limit | 89 degree | How far a camera may look down at, or up to, what it is pointed at, from level; straight down or up a picture has no up, so a camera turned further is refused (VEW-3) |

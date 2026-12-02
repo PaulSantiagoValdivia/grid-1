@@ -11,6 +11,7 @@ import { useReducedMotion } from '../preview/useReducedMotion'
 import { Slab3D } from './Slab3D'
 import { Stair3D } from './Stair3D'
 import { Column3D } from './Column3D'
+import { Parking3D } from './Parking3D'
 import { Item3D } from './Item3D'
 import { Opening3D } from './Opening3D'
 import { Massing3D, Shell3D } from './Shell3D'
@@ -220,6 +221,9 @@ export function Storey3D({
       {scene.stairs.map((stair) => (
         <Stair3D key={`stair:${stair.id}`} stair={stair} color={palette.floor} castShadow={shadows} glow={glow} />
       ))}
+      {scene.ramps !== undefined || scene.bays !== undefined ? (
+        <Parking3D ramps={scene.ramps ?? []} bays={scene.bays ?? []} rampColor={palette.floor} bayColor={palette.wallInterior} castShadow={shadows} glow={glow} />
+      ) : null}
       {(scene.columns ?? []).map((column) => (
         <Column3D key={`column:${column.id}`} column={column} color={palette.wallExterior} castShadow={shadows} glow={glow} />
       ))}

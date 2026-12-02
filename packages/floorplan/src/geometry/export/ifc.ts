@@ -72,6 +72,8 @@ import { brokenOnFloor, validatePlan } from '../validate'
 import type { StairLayout } from '../stairs'
 import { planStairs } from '../stairs'
 import { stairBlocks } from '../scene3d'
+import { bayFootprint, planRamps, soundBays, type RampLayout } from '../parking'
+import { rampBody, rampThickness, type RampStretch } from '../parkingSolids'
 import type { WallEnds } from '../wall'
 import { openingChord, openingSpan, wallAxis, wallPolygon } from '../wall'
 import { curveStations, wallCurve, type WallCurve } from '../arc'
@@ -2496,6 +2498,136 @@ function writeColumns(building: Context, plan: FloorPlan, storeys: readonly Stor
 }
 
 /**
+ * VEW-101: each ramp between floors as an IfcRamp on the storey of its lower floor, of an
+ * IfcRampFlight per straight stretch and a level IfcSlab (`LANDING`) per turn. A flight's body is
+ * its sloping side, from its top at either end down by `rampDrawnThickness`, swept across its
+ * width; a turn's is its square swept up by that thickness to its level. Its shape is a straight
+ * run with one stretch, else not defined; `Tag` is its id, and a `Grid_Ramp` set gives the floors
+ * it joins, its rise, its length and its slope as `planRamps` works them out. Written after the
+ * columns, so a plan with no ramps writes the same file.
+ */
+function writeRamps(building: Context, plan: FloorPlan, storeys: readonly Storey[]): void {
+  if ((plan.ramps ?? []).length === 0) return
+  const byFloor = new Map(storeys.map((storey) => [storey.model.floor.id, storey] as const))
+  const contained = new Map<string, number[]>()
+  for (const ramp of planRamps(plan).ramps) {
+    const storey = byFloor.get(ramp.lower.floor)
+    if (storey === undefined) continue
+    try {
+      const id = writeRamp(onFloor(building, ramp.lower.floor), storey, ramp)
+      contained.set(ramp.lower.floor, [...(contained.get(ramp.lower.floor) ?? []), id])
+    } catch {
+      // A ramp that cannot be built is left out.
+    }
+  }
+  for (const [floor, ids] of contained) relate(onFloor(building, floor), 'IFCRELCONTAINEDINSPATIALSTRUCTURE', `ramps:${floor}`, refs(ids), ref(byFloor.get(floor)!.id))
+}
+
+/** A stretch's sloping side in a vertical plane (x along it, y up), swept its width across it. */
+function rampFlightSolid(c: Context, stretch: RampStretch, width: number, base: number): number {
+  const thickness = rampThickness()
+  const [low, high] = [stretch.bottomLevel - base, stretch.topLevel - base]
+  const side = [
+    { x: 0, y: low - thickness },
+    { x: stretch.length, y: high - thickness },
+    { x: stretch.length, y: high },
+    { x: 0, y: low }
+  ]
+  const profile = footprintProfile(c, { outline: side, holes: [] })
+  // Local x along the stretch, local z (the sweep) to its right, so local y is up.
+  const across: Triple = [stretch.along.y, -stretch.along.x, 0]
+  const corner: Triple = [stretch.from.x - (across[0] * width) / 2, stretch.from.y - (across[1] * width) / 2, 0]
+  const position = c.w.add(
+    'IFCAXIS2PLACEMENT3D',
+    ref(c.w.add('IFCCARTESIANPOINT', reals(corner))),
+    ref(c.w.add('IFCDIRECTION', reals(across))),
+    ref(c.w.add('IFCDIRECTION', reals([stretch.along.x, stretch.along.y, 0])))
+  )
+  return c.w.add('IFCEXTRUDEDAREASOLID', ref(profile), ref(position), ref(c.shared.up), real(width))
+}
+
+function writeRamp(c: Context, storey: Storey, ramp: RampLayout): number {
+  const { stretches, turns } = rampBody(ramp)
+  const at = placement(c.w, storey.placement, [0, 0, 0])
+  const element = c.w.add(
+    'IFCRAMP',
+    str(c.guid('ramp', ramp.id)),
+    ref(c.owner),
+    str(ramp.name),
+    NULL,
+    NULL,
+    ref(at),
+    NULL,
+    str(ramp.id),
+    en(stretches.length === 1 && turns.length === 0 ? 'STRAIGHT_RUN_RAMP' : 'NOTDEFINED')
+  )
+  const parts: number[] = []
+  stretches.forEach((stretch, i) => {
+    // IfcRampFlight (IFC2x3): GlobalId, OwnerHistory, Name, Description, ObjectType, ObjectPlacement, Representation, Tag.
+    const body = bodyRepresentation(c, rampFlightSolid(c, stretch, ramp.width, storey.elevation))
+    parts.push(c.w.add('IFCRAMPFLIGHT', str(c.guid('ramp-flight', `${ramp.id}:${i}`)), ref(c.owner), str(`${ramp.name} ${i + 1}`), NULL, NULL, ref(placement(c.w, at, [0, 0, 0])), ref(productShape(c, [body])), NULL))
+  })
+  turns.forEach((turn, i) => {
+    const thickness = rampThickness()
+    const foot = placement(c.w, at, [0, 0, turn.level - storey.elevation - thickness])
+    const body = bodyRepresentation(c, extrusion(c, footprintProfile(c, { outline: turn.outline, holes: [] }), thickness))
+    parts.push(c.w.add('IFCSLAB', str(c.guid('ramp-landing', `${ramp.id}:${i}`)), ref(c.owner), str(`${ramp.name} ${stretches.length + i + 1}`), NULL, NULL, ref(foot), ref(productShape(c, [body])), NULL, en('LANDING')))
+  })
+  aggregate(c, `ramp:${ramp.id}`, element, parts)
+  propertySet(c, `ramp:${ramp.id}`, 'Grid_Ramp', [
+    property(c, 'LowerFloor', identifier(ramp.lower.floor)),
+    property(c, 'UpperFloor', identifier(ramp.upper.floor)),
+    property(c, 'Rise', `IFCLENGTHMEASURE(${real(ramp.rise)})`),
+    property(c, 'Length', `IFCLENGTHMEASURE(${real(ramp.length)})`),
+    property(c, 'SlopePercent', `IFCREAL(${real(ramp.slope)})`),
+    ...(ramp.statedSlope === null ? [] : [property(c, 'StatedSlopePercent', `IFCREAL(${real(ramp.statedSlope)})`)])
+  ], element)
+  return element
+}
+
+/**
+ * VEW-101: each parking bay as an IfcBuildingElementProxy of type `parking bay` on its floor's
+ * storey, named by its number (else its id), its footprint a thin plate on the floor, `Tag` its
+ * id, and a `Grid_ParkingBay` set with its number and its kind (standard when it states none).
+ * Never a space: a bay takes nothing off its room's area. Written after the ramps, so a plan with
+ * no bays writes the same file.
+ */
+function writeBays(building: Context, storeys: readonly Storey[]): void {
+  for (const storey of storeys) {
+    const { index, floor } = storey.model
+    if ((index.plan.bays ?? []).length === 0) continue
+    const c = onFloor(building, floor.id)
+    const written: number[] = []
+    for (const bay of soundBays(index.plan)) {
+      try {
+        const thickness = 2 * tolerance('floorLift')
+        const body = bodyRepresentation(c, extrusion(c, footprintProfile(c, { outline: bayFootprint(bay), holes: [] }), thickness))
+        const element = c.w.add(
+          'IFCBUILDINGELEMENTPROXY',
+          str(c.guid('bay', bay.id)),
+          ref(c.owner),
+          str(bay.number ?? bay.id),
+          NULL,
+          str('parking bay'),
+          ref(placement(c.w, storey.placement, [0, 0, 0])),
+          ref(productShape(c, [body])),
+          str(bay.id),
+          NULL
+        )
+        propertySet(c, `bay:${bay.id}`, 'Grid_ParkingBay', [
+          ...(bay.number === undefined ? [] : [property(c, 'Number', label(bay.number))]),
+          property(c, 'Kind', label(bay.kind ?? 'standard'))
+        ], element)
+        written.push(element)
+      } catch {
+        // A bay that cannot be built is left out.
+      }
+    }
+    if (written.length > 0) relate(c, 'IFCRELCONTAINEDINSPATIALSTRUCTURE', `bays:${floor.id}`, refs(written), ref(storey.id))
+  }
+}
+
+/**
  * LVL-33 (C23): each volumetric module as one IfcElementAssembly made in the factory, on the
  * storey of its own floor, placed at its middle and turned as the plan turns it. Its six parts
  * are aggregated in it, never in the storey: its floor (an IfcSlab, FLOOR), its four walls
@@ -2920,6 +3052,8 @@ function buildDocument(given: FloorPlan, options: IfcOptions): string {
   writeMassing(c, plan, storeys, origin)
   writeStairs(c, plan, storeys)
   writeColumns(c, plan, storeys)
+  writeRamps(c, plan, storeys)
+  writeBays(c, storeys)
   writeModules(c, storeys)
   writeZones(c, plan, storeys)
   writeFacts(c)
