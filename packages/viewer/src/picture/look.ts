@@ -563,6 +563,8 @@ export interface PhaseLook {
   readonly new: string | null
   /** The dashed outline of a wall or an opening to be demolished. */
   readonly demolished: string
+  /** VEW-104: the mark beside a new door, window or opening made through a wall that stands before the work. */
+  readonly newOpening: string
 }
 
 /** The names a look is chosen by. */
@@ -589,6 +591,13 @@ export const ELEVATION_PX = {
  * the app's stylesheet does not say it again, as it draws the outline only through this tree.
  */
 export const DEMOLISHED_PX = { width: 1.25, dash: [6, 4] } as const
+
+/**
+ * VEW-104: the mark beside a new opening in a wall that stands before the work, on screen, in
+ * pixels: a triangle `side` wide, `gap` off the wall's face. Grid's own choice; drawn only
+ * through this tree.
+ */
+export const NEW_MARK_PX = { side: 9, gap: 3 } as const
 
 /** The working look's lines: `LINE_PX`, the app's own, and the parts only other looks draw. */
 const SCREEN_LINES: ScreenLines = {
@@ -738,7 +747,8 @@ export const WORKING_LOOK: Look = {
   undecidedDoors: false,
   draftedDimensions: false,
   // CNT-10: what stays in a mid tone, the new walls as walls are drawn, the demolished dashed in ink.
-  phases: { existing: '#7f7a70', new: null, demolished: LIGHT_LOOK.wall },
+  // VEW-104: a new opening in an old wall marked in red, the colour new work often takes.
+  phases: { existing: '#7f7a70', new: null, demolished: LIGHT_LOOK.wall, newOpening: '#b3261e' },
   site: LIGHT_SITE,
   walls: { fill: wallFillsOf(LIGHT_LOOK) },
   aboveDashed: true,
@@ -754,7 +764,7 @@ export const DARK_WORKING_LOOK: Look = {
   colors: DARK_LOOK,
   ink: DARK_LOOK.wall,
   site: DARK_SITE,
-  phases: { existing: '#867e70', new: null, demolished: DARK_LOOK.wall },
+  phases: { existing: '#867e70', new: null, demolished: DARK_LOOK.wall, newOpening: '#ff8a80' },
   walls: { fill: wallFillsOf(DARK_LOOK) },
   tints: { uses: DARK_USE_FILLS, finishes: DARK_FINISH_FILLS }
 }
@@ -770,7 +780,7 @@ export const TECHNICAL_LOOK: Look = {
   undecidedDoors: true,
   draftedDimensions: true,
   // CNT-10: what stays in the grey tone walls have, the new walls filled black, the demolished dashed.
-  phases: { existing: null, new: '#000000', demolished: '#000000' },
+  phases: { existing: null, new: '#000000', demolished: '#000000', newOpening: '#000000' },
   site: TECHNICAL_SITE,
   // SHT-10: outside and inside walls outlined with the cut pen, a partition with the medium one;
   // each a tone of its own inside.

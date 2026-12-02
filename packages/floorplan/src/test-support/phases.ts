@@ -19,3 +19,14 @@ export function refurbishmentRaw(): Record<string, unknown> {
 export function refurbishment(): FloorPlan {
   return parseFloorPlan(refurbishmentRaw())
 }
+
+/** VEW-104: the refurbishment with a shed in the garden, taken down in the work. */
+export function withShed(): FloorPlan {
+  const raw = refurbishmentRaw() as { walls: unknown[]; rooms: unknown[] }
+  const wall = (id: string, start: [number, number], end: [number, number]) => ({ id, start, end, thickness: 0.1, height: 2.2, kind: 'exterior', phase: 'demolished' })
+  return parseFloorPlan({
+    ...raw,
+    walls: [...raw.walls, wall('h1', [14, 0], [17, 0]), wall('h2', [17, 0], [17, 3]), wall('h3', [17, 3], [14, 3]), wall('h4', [14, 3], [14, 0])],
+    rooms: [...raw.rooms, { id: 'shed', name: 'Shed', boundary: ['h1', 'h2', 'h3', 'h4'], phase: 'demolished' }]
+  })
+}

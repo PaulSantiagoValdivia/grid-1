@@ -81,7 +81,8 @@ export function lookPairs(look: Look): ColourPair[] {
     ['colors.dimension', c.dimension],
     ['colors.dimensionSoft', c.dimensionSoft],
     ['colors.warning', c.warning],
-    ['phases.demolished', look.phases.demolished]
+    ['phases.demolished', look.phases.demolished],
+    ['phases.newOpening', look.phases.newOpening]
   ]
   const pairs: ColourPair[] = []
   for (const [ground, on] of grounds) {
