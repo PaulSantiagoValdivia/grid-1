@@ -69,6 +69,7 @@ import { drawFlowTool } from './flowTool'
 import { VERSION_TOOLS } from './versionTools'
 import { helpTool } from './helpTool'
 import { respaceRowTool } from './roomRowTool'
+import { mapTool } from './mapTool'
 import { commonArgDescriptions, listedDefinition } from './toolList'
 import { REFUSAL_DATA_NAME, refusalRecord } from '../refusal/record'
 import { inGroups, type ToolGroup } from './toolGroups'
@@ -94,6 +95,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   previewTool,
   previewSyncTool,
   ...WRITE_TOOLS.filter((tool) => tool.hint === 'write-file'),
+  // VEW-103: a robot map, an occupancy grid, after the export and the sheet.
+  mapTool,
   // WRT-8: writes the markers file beside the plan, never the plan.
   markStartTool,
   // MSG-10: writes the marks file beside the plan, never the plan: the last of the files it writes.

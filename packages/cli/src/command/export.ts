@@ -45,16 +45,20 @@ export function isGridExportFormat(value: unknown): value is ExportFormat {
 }
 
 export const EXPORT_OPTIONS: OptionSpecs = {
-  '--format': { takesValue: true, help: `The file format: ${GRID_EXPORT_FORMATS.join(', ')}.` },
+  '--format': { takesValue: true, help: `The file format: ${GRID_EXPORT_FORMATS.join(', ')}, csv, xlsx, or map for a robot map, an occupancy grid (a PGM or PNG and its YAML per floor, every floor in one frame).` },
   '--floor': { takesValue: true, help: 'DXF, OBJ, GLB, GeoJSON and JSON: the floor to export, by its id or its name, or all for one file per floor. Left out, the file holds every floor: OBJ and GLB each at its elevation, DXF each on a layout of its own.' },
   '--scale': { takesValue: true, help: 'DXF: the scale its sheets show the plan at, 200 or 1:200. Left out, the scale dxf-layers.json states, else the largest standard scale every floor fits on A3 at.' },
   '--no-roofs': { takesValue: false, help: 'GLB and OBJ: leave out every roof and the parapets on them, to look into the model or walk through it.' },
   '--arc-segments': { takesValue: true, help: `GLB and OBJ: the straight pieces a whole circle of curved wall is written with, a whole number from ${ARC_SEGMENTS_RANGE.min} to ${ARC_SEGMENTS_RANGE.max}, such as 32 for a light model. Left out, as finely as the plan is measured.` },
-  '--doors': { takesValue: true, help: `GLB: what each door is in the file: ${GLB_DOOR_MODES.join(', ')}. closed has each leaf shut on its hinge, open turns the swinging leaves open, gaps leaves the leaves out and keeps the frames, markers writes an empty node in each door's place. Left out, closed.` },
+  '--doors': { takesValue: true, help: `GLB: what each door is in the file: ${GLB_DOOR_MODES.join(', ')}. closed has each leaf shut on its hinge, open turns the swinging leaves open, gaps leaves the leaves out and keeps the frames, markers writes an empty node in each door's place. Left out, closed. A map: open, closed, or stated (the default) by each door's door state fact.` },
+  // VEW-103: a robot map's own options.
+  '--image': { takesValue: true, help: 'A map: pgm (the default) or png.' },
+  '--resolution': { takesValue: true, help: 'A map: metres per cell, such as 0.05 (the default) or 0.1.' },
+  '--obstacles': { takesValue: true, help: 'A map: walls (with windows, columns and kept-out rooms), or fixtures (the default), fixtures and furniture too.' },
   '--walls': { takesValue: true, help: `GLB: ${GLB_WALL_MODES.join(' or ')}. rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by them. Left out, whole.` },
   '--walkable': { takesValue: false, help: 'GLB: write each floor\'s walkable floor as a mesh of its own, navmesh_<floor> under walkable_<floor>, for an engine\'s navigation.' },
   // VEW-97: where a GLB's zero is, and how big the model is.
-  '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan.` },
+  '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan. A map: the image's lower-left corner as x,y in the plan's metres. Left out, the building's corner less a margin.` },
   '--model-scale': { takesValue: true, help: 'GLB: the size the model is written at, 1:50 or a factor such as 0.02. One root node carries it; the parts keep their true sizes. Left out, 1:1. (--scale is the DXF sheets\' scale.)' },
   '--date': { takesValue: true, help: 'IFC: the time stamp to write, a date (2026-01-31) or a time (2026-01-31T09:00:00Z). SOURCE_DATE_EPOCH when left out, else now. The same date gives the same file.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in the format\'s extension. exports/ beside the plan when left out.' },

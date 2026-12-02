@@ -47,6 +47,7 @@ import { surveyPlan, type Survey } from '../quantities/survey'
 import { throughQuestions, type HomeQuestion } from '../quantities/homes'
 import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG } from './readTools'
 import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, type TableFormat } from './tableExport'
+import { MAP_FORMAT, mapData, mapLines, writeRobotMap } from './mapTool'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
 import { loadedFor, stateArg, stateLine } from './stateArg'
 import { GLB_CONTENTS_SCHEMA, glbAnswer, glbContentsLine } from './glbContents'
@@ -120,10 +121,11 @@ const exportTool: GridTool = {
     + 'A glb says what it holds, in the answer as contents (one entry per file) and in the file as asset.extras.gridContents: its size in bytes, units (metres), up axis, the plan\'s north, the origin offset, its bounds (min, max, size), its parts by kind, its materials and what it leaves out; no need to open the binary to find them. '
     + 'A geojson or json holds every floor in one frame, the plan\'s x and y in metres, each part with its floor and elevation: each room\'s polygon, holes, centre (a point on its floor), centroid and net area; each door, window and opening\'s centre, along and across directions, hole, width, clear width, rooms on each side, sill, height, kind, hinge, swing, opensInto and sweeps (the floor its leaves sweep, as polygons); each wall\'s solid runs, centre line, thickness, height, kind and glazed; each item\'s footprint; and every part\'s facts. A door\'s state and a keep-out zone are facts the person keeps with grid_set_facts (door state: open, closed, automatic or held open; keep out: true), written as state, automatic and keepOut. A geojson is one FeatureCollection whose coordinates are plan metres, not longitude and latitude. For one part\'s geometry, use grid_find with fields polygon, centre, centroid or clear width. '
     + `${ROOM_NAMES_TRAVEL} `
+    + 'map writes a robot map, an occupancy grid (a PGM and its YAML per floor, every floor in one frame, fixtures as obstacles, doors by their door state fact), the same as grid_map with its defaults; doors open or closed sets every door; for its resolution, origin, image or obstacles use grid_map. '
     + 'Do not use for a picture to look at (grid_view). For a PDF to read or print, use grid_sheet; JPG is not made. The plan must be a file inside the project folder: any other path is refused.',
   args: {
     plan: { type: 'string', maxLength: PATH_MAX, required: true, description: 'The plan file, as a path inside the project folder.', examples: ['floor-plan.json', 'plan.json'] },
-    format: { type: 'string', required: true, enum: [...GRID_EXPORT_FORMATS, ...TABLE_FORMATS], description: 'The file format.', examples: ['dxf', 'ifc', 'geojson', 'csv'] },
+    format: { type: 'string', required: true, enum: [...GRID_EXPORT_FORMATS, ...TABLE_FORMATS, MAP_FORMAT], description: 'The file format; map for a robot map, an occupancy grid.', examples: ['dxf', 'ifc', 'geojson', 'csv'] },
     // VEW-83: a table as a file.
     what: { type: 'string', enum: TABLE_WHATS, description: 'csv and xlsx only, and needed for them: the table: estimate (the bill of quantities, priced from rates.json beside the plan), takeoff, areas, doors, windows, rooms or finishes.', examples: ['areas', 'estimate'] },
     units: { ...UNITS_ARG, description: 'csv and xlsx only: the unit of the lengths, named in the column heads. The plan\'s own display, or m, when left out.' },
@@ -173,6 +175,8 @@ const exportTool: GridTool = {
     rows: NUMBER,
     separator: STRING,
     csv: STRING,
+    // VEW-103: a robot map: its frame and each floor's YAML and image, as grid_map answers them.
+    map: { type: 'object' },
   }, ['written', 'format', 'leftOut', 'leftOutParts', 'approximated', 'floors', 'floorsLeftOut', 'files', 'sheets', 'note', 'dxfProfile', 'materials', 'gridVersion']),
   run(args, context) {
     const project = projectOf(context)
@@ -193,6 +197,8 @@ const exportTool: GridTool = {
     const state = args['state'] === 'before' || args['state'] === 'after' ? (args['state'] as PlanState) : undefined
     // VEW-83: a table as a csv or xlsx file.
     if (isTableFormat(format)) return tableAnswer(context, args, format)
+    // VEW-103: a robot map, an occupancy grid, as grid_map writes it.
+    if (format === MAP_FORMAT) return mapAnswer(context, args)
     const tableOnly = ['what', 'units', 'decimal'].filter((name) => args[name] !== undefined)
     if (tableOnly.length > 0) throw new ToolRefusal(`${tableOnly.join(' and ')} ${tableOnly.length === 1 ? 'is' : 'are'} for csv and xlsx only: leave ${tableOnly.length === 1 ? 'it' : 'them'} out for ${format}.`)
     if (!isGridExportFormat(format)) throw new ToolRefusal(`Pass format: one of ${GRID_EXPORT_FORMATS.join(', ')}.`)
@@ -306,6 +312,36 @@ async function tableAnswer(context: ToolContext, args: Record<string, unknown>, 
         written, format, leftOut: 0, leftOutParts: [], approximated: [], floors: [], floorsLeftOut: [],
         files: [{ written, floors: [] }], sheets: [], note: done.note ?? null, dxfProfile: null, materials: null, gridVersion: version,
         what, columns: [...done.table.header], rows: done.table.rows.length, separator: done.separator, csv: done.csv,
+      },
+    }
+  } catch (error) {
+    if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof ExportWriteFailed) throw new ToolRefusal(error.message, { cause: error })
+    throw error
+  }
+}
+
+/** VEW-103: grid_export format=map: the robot map grid_map writes with its defaults, doors open or closed if asked. */
+function mapAnswer(context: ToolContext, args: Record<string, unknown>): Answer {
+  const others = ['what', 'units', 'decimal', 'scale', 'roofs', 'arcSegments', 'sun', 'walls', 'walkable', 'origin', 'modelScale', 'state'].filter((name) => args[name] !== undefined)
+  if (others.length > 0) throw new ToolRefusal(`${others.join(' and ')} ${others.length === 1 ? 'is' : 'are'} not for a map: leave ${others.length === 1 ? 'it' : 'them'} out, or use grid_map for a map's own choices.`)
+  const doors = args['doors']
+  if (doors !== undefined && doors !== 'open' && doors !== 'closed') throw new ToolRefusal(`doors ${quoted(String(doors))} is not for a map: give open or closed, or leave it out for each door's door state.`)
+  try {
+    const done = writeRobotMap(context, {
+      plan: args['plan'] as string,
+      ...(doors === undefined ? {} : { doors: doors as 'open' | 'closed' }),
+      ...(args['floor'] === undefined ? {} : { floor: args['floor'] as string }),
+      ...(args['out'] === undefined ? {} : { out: args['out'] as string }),
+    })
+    const project = done.project
+    const written = project.relative(done.files[0]!.yaml)
+    return {
+      text: mapLines(done).join('\n'),
+      data: {
+        written, format: MAP_FORMAT, leftOut: 0, leftOutParts: [], approximated: [],
+        floors: done.files.map((file) => ({ id: file.floor, elevation: file.elevation })), floorsLeftOut: [...done.floorsLeftOut],
+        files: done.files.flatMap((file) => [{ written: project.relative(file.yaml), floors: [file.floor] }, { written: project.relative(file.image), floors: [file.floor] }]),
+        sheets: [], note: done.note ?? null, dxfProfile: null, materials: null, gridVersion: version, map: mapData(done),
       },
     }
   } catch (error) {

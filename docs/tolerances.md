@@ -292,3 +292,10 @@ is not asked whether it was typed in feet.
 | `traceUnscaled` | limit | 0.01 m | A trace image with no scale of its own is drawn at this many metres a pixel, and said to be unscaled (HND-10) |
 | `lintelBearing` | limit | 0.15 m | The bearing taken at each end of a lintel over a new opening cut through a wall that stays, when the work is costed (`grid_takeoff` with `for: "change"`); the plan holds no lintels, so the line is marked assumed (ARE-71) |
 | `gradeStep` | limit | 0.5 m | How far apart the ground is read along each outside face of a building when a height limit is measured from the average finished ground round it; a face shorter than this is read at its middle (ARE-100) |
+| `mapResolution` | limit | 0.05 m | The side of one cell of a robot map (`grid_map`) when the call states no resolution (VEW-103) |
+| `mapResolutionFinest` | limit | 0.01 m | The finest resolution a robot map is written at; a finer one is refused (VEW-103) |
+| `mapResolutionCoarsest` | limit | 1 m | The coarsest resolution a robot map is written at; a coarser one is refused (VEW-103) |
+| `mapMargin` | limit | 0.5 m | The unknown border a robot map keeps round the building when the call states no origin (VEW-103) |
+| `mapCellsMost` | limit | 25000000 count | The most cells one floor of a robot map holds; a larger map is refused with the resolution it fits at (VEW-103) |
+| `mapOccupiedShare` | limit | 0.65 ratio | The occupied threshold a robot map's YAML states: a cell darker than this share is read as occupied (VEW-103) |
+| `mapFreeShare` | limit | 0.196 ratio | The free threshold a robot map's YAML states: a cell lighter than this share is read as free, and the grey of an unknown cell is just darker (VEW-103) |

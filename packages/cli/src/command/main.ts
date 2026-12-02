@@ -42,6 +42,7 @@ import { briefMissedText } from '../brief/answer'
 import { EDIT_SUMMARY, EDIT_USAGE, EditCommandRefused, runEdit } from './edit'
 import { isReadCommand, READ_COMMANDS, ReadCommandRefused, runRead } from './read'
 import { isTableFormat, isTableWhat, TABLE_WHATS, writeTable, type TableFormat, type TableWhat } from '../mcp/tableExport'
+import { mapCommand, mapRequestOf } from './mapCommand'
 import { ToolRefusal } from '../mcp/toolkit'
 import { checkDescribeRequest, DESCRIBE_OPTIONS, describePlan, describeRooms, describeWalk, walkOf } from './describe'
 import { walkPictures } from '../describe/walkPictures'
@@ -169,8 +170,8 @@ const COMMANDS = {
     options: DRAW_OPTIONS,
   },
   export: {
-    usage: 'grid export [<plan.json>] --format dxf|ifc|glb|obj|geojson|json|csv|xlsx [--what <table>] [--csv <table>] [--units <unit>] [--decimal point|comma] [--floor <id>] [--scale <n>] [--no-roofs] [--arc-segments <n>] [--doors closed|open|gaps|markers] [--walls whole|rooms] [--walkable] [--out <file>] [--project <folder>]',
-    summary: 'Writes the plan as a file for another program, or one of its tables as CSV or XLSX for a spreadsheet, into exports/ beside the plan unless --out names one.',
+    usage: 'grid export [<plan.json>] --format dxf|ifc|glb|obj|geojson|json|csv|xlsx|map [--what <table>] [--csv <table>] [--units <unit>] [--decimal point|comma] [--floor <id>] [--scale <n>] [--no-roofs] [--arc-segments <n>] [--doors closed|open|gaps|markers] [--walls whole|rooms] [--walkable] [--image pgm|png] [--resolution <m>] [--origin <x,y>] [--obstacles walls|fixtures] [--out <file>] [--project <folder>]',
+    summary: 'Writes the plan as a file for another program, one of its tables as CSV or XLSX for a spreadsheet, or a robot map (an occupancy grid), into exports/ beside the plan unless --out names one.',
     options: EXPORT_OPTIONS,
   },
   sheet: {
@@ -183,9 +184,15 @@ const COMMANDS = {
     summary: 'Lists the faults where walls meet, each with the fix Grid offers. With --apply, makes the fixes chosen on the plan file.',
     options: TIDY_OPTIONS,
   },
+  seats: {
+    usage: 'grid seats [<plan.json>] [--project <folder>]',
+    summary: 'Lists who sits where, from the occupancy file beside the plan (plan.occupancy.json), by room. No export carries it. For a robot map, an occupancy grid, use grid export --format map.',
+    options: PROJECT_OPTION,
+  },
+  // VEW-103: seats' earlier name, kept so a script that runs it still works.
   occupancy: {
     usage: 'grid occupancy [<plan.json>] [--project <folder>]',
-    summary: 'Lists who sits where, from the occupancy file beside the plan (plan.occupancy.json), by room. No export carries it.',
+    summary: 'The same as seats, under its earlier name.',
     options: PROJECT_OPTION,
   },
   preview: {
@@ -227,7 +234,7 @@ const OVERVIEW = [
   'starts from the folder Grid runs in; for the tools of grid serve, from the project folder.',
   '',
   `With no plan file named, every command uses ${PROJECT_PLAN} in the folder it runs in; a folder that holds ${PROJECT_FILE}, as grid init makes it, is a Grid project. There,`,
-  `write writes ${PROJECT_PLAN}, and check, describe, draw, export, sheet, tidy, occupancy, mark and diff read it when no plan file is named, and export`,
+  `write writes ${PROJECT_PLAN}, and check, describe, draw, export, sheet, tidy, seats, mark and diff read it when no plan file is named, and export`,
   'writes into exports/. grid init never replaces a file: it refuses a folder that already holds',
   `${PROJECT_FILE} or ${PROJECT_PLAN}.`,
   '',
@@ -675,7 +682,7 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
     return EXIT_OK
   }
 
-  if (name === 'occupancy') {
+  if (name === 'seats' || name === 'occupancy') {
     const project = openProject(projectOption, io.cwd)
     const loaded = loadPlan(project, planFile)
     const read = readOccupancy(project, planFile)
@@ -713,6 +720,12 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
     return EXIT_OK
   }
 
+  // VEW-103: a robot map, an occupancy grid, written by grid_map's own code.
+  const mapAsked = mapRequestOf(parsed, planFile)
+  if (mapAsked !== null) {
+    mapCommand(io, projectOption, mapAsked)
+    return EXIT_OK
+  }
   // VEW-83: a table as a CSV or XLSX file, written by grid_export's own code.
   const tableAsked = tableRequestOf(parsed)
   if (tableAsked !== null) return tableCommand(io, projectOption, planFile, tableAsked)
