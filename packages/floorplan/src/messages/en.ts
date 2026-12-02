@@ -2427,7 +2427,7 @@ export const en = {
   'tool.schedule.none.windows': "The plan has no windows.",
   'tool.schedule.none.windows.floor': "The plan has no windows on that floor.",
   'tool.schedule.none.openings': "The plan has no openings.",
-  'tool.schedule.flats.none': "The plan lists no flats, so there is no flat schedule or mix. List them in the plan's \"flats\", each with its rooms by id, or place a flat type in rooms text (unit <name> flat \"<type name>\").",
+  'tool.schedule.flats.none': "The plan lists no flats, so there is no flat schedule or mix. Group the rooms already written into flats with grid_group_flat (or a flat line in rooms text: flat <id> [\"<name>\"] rooms <room> ...), or place a flat type in rooms text (unit <name> flat \"<type name>\").",
   'tool.schedule.flats.noFloor': "no floor given",
   'tool.schedule.flats.noneOnFloors': "No flat has a room on the floors given.",
   'tool.schedule.flats.all': "All flats: {flats}, {area}{beds}. In no flat: {notInFlats}.",
@@ -3001,6 +3001,21 @@ export const en = {
   'rooms.separating.more': "{list} and {count} more pairs",
   'rooms.separating.placed':
     "The wall between '{a}' and '{b}' parts flats {pair}, so it is a separating wall, but the rooms as placed leave {thickness} m for it, not the walls line's separating {separating} m. Write 'wall between {a} and {b} {separating}' before the rooms, or move a room; until then it is {thickness} m.",
+  // WRT-105: rooms already written grouped into a flat, by a flat line or grid_group_flat.
+  'rooms.flat.form': "line {line}: {problem} A flat is written {form}: the rooms written above it, by id, that make one home, such as flat A1 \"Flat A1\" rooms living-a1 bed-a1 bath-a1. On a plan already written, {tool} groups its rooms into a flat.",
+  'rooms.flat.formCall': "{problem} A flat line is written {form}: the rooms by id that make one home, such as flat A1 \"Flat A1\" rooms living-a1 bed-a1 bath-a1.",
+  'rooms.flat.noId': "The flat needs its id after 'flat'.",
+  'rooms.flat.noRooms': "The flat needs its rooms after 'rooms'.",
+  'rooms.flat.word': "'{word}' is not understood on a flat line.",
+  'rooms.flat.notFlat': "'{word}' does not start a flat line.",
+  'rooms.flat.lineMeant': "'{word}' does not start a line: a home is a flat.",
+  'rooms.flat.twice': "Line {line}: flat '{flat}' names room '{room}' twice.",
+  'rooms.flat.unknownRoom': "Line {line}: flat '{flat}' names room '{room}', which no floor written above it has.{nearest} Name the rooms by their ids, after their room lines.",
+  'rooms.flat.nearest': " Did you mean '{nearest}'?",
+  'rooms.flat.manyFloors': "Line {line}: flat '{flat}' names room '{room}', which floors {floors} each have. Write the flat line under the floor line of the floor whose room it is.",
+  'rooms.flat.inTwo': "Line {line}: flat '{flat}' names room '{room}', which is already in flat '{other}'. A room is in one flat at most: take it out of one of the two.",
+  'rooms.flat.taken': "Line {line}: '{flat}' is already a flat's id. Give each flat its own id.",
+  'rooms.flat.onRoom': "Line {line}: a room line does not say the flat it is in. Write the rooms, then one line for each flat: {form}, such as flat A1 \"Flat A1\" rooms living-a1 bed-a1 bath-a1. On a plan already written, {tool} groups its rooms into a flat.",
   'rooms.heightIntoFloor':
     "Line {line}: room '{room}' is {height} m high, so it rises past floor '{floor}', {level} m above its floor, where room '{other}' (line {otherLine}) stands over {area} m² of it. The two would stand in the same space. Lower the room's height to its storey, write that part of floor '{floor}' as a void, or move room '{other}'.",
   'rooms.wallsHeight':
@@ -3273,6 +3288,9 @@ export const en = {
   'rooms.room.outdoorUse':
     "Line {line}: '{word}' is not a room use. Outdoor space is a room whose use is '-' (or a use, such as 'parking' for a carport), with 'outdoor <kind>' after its size and place: one of {kinds}.{offer}",
   'rooms.room.outdoorUse.offer': " Write '{written}'.",
+  // WRT-105: a room named like outdoor space, written indoors.
+  'rooms.room.outdoorNamed':
+    "Line {line}: room '{room}' is named '{name}', a {word}, but its line does not say 'outdoor', so it is drawn indoors: walled on the sides no room faces, roofed and counted in the floor area. If it is open to the air, add '{words}' to its line; if it is a room indoors, it stays as written.",
   // WRT-76: the edges of outdoor space, and what 'walls' and 'height' on a room line set.
   'rooms.edge.form': "Line {line}: 'edge {word}' is not understood. Write 'edge open' (no wall on the sides no room faces), 'edge railing <h>' (a railing that high there), 'edge wall [<h>]' (a wall as thick as the room's own 'walls <t>', as high as the storey or <h>) or 'edge glazed [<h>]' (the same wall, all of glass).",
   'rooms.walls.unused.outdoor': "Line {line}: 'walls {thickness}' on outdoor space '{room}' sets no wall: it is open where no room faces it, and the wall between it and the building is the building's outside wall. Write 'edge railing <h>' or 'edge wall [<h>]' for edges that thick.",
@@ -3288,9 +3306,6 @@ export const en = {
   'rooms.roomRow.count': "Line {line}: '{word}' is not how many rooms the row has: a whole number from 1 to {max} after the row's id. {form}",
   'rooms.roomRow.twice': "Line {line}: row '{row}' says '{word}' twice; a row is placed once, runs one way and fills one length.",
   'rooms.roomRow.runsWord': "Line {line}: 'runs' takes the way the row runs from its first room: north, south, east or west, not '{word}'.",
-  // WRT-105: a room named like outdoor space, written indoors.
-  'rooms.room.outdoorNamed':
-    "Line {line}: room '{room}' is named '{name}', a {word}, but its line does not say 'outdoor', so it is drawn indoors: walled on the sides no room faces, roofed and counted in the floor area. If it is open to the air, add '{words}' to its line; if it is a room indoors, it stays as written.",
   'rooms.roomRow.fillWord': "Line {line}: 'fill' takes the length the row fills, or a room it is as long as: 'fill 55.4' or 'fill corridor'.",
   'rooms.roomRow.door': "Line {line}: '{word} to' takes the room each room of the row opens to, then the opening's own words: '{word} to corridor 0.9 wide'.",
   'rooms.roomRow.inside': "Line {line}: row '{row}' cannot be cut out of a room's corner: place its first room at x,y or on a side of a room ('north of corridor').",
@@ -3373,6 +3388,19 @@ export const en = {
   'rooms.wall.glazedOpen': "Line {line}: a dividing line or a railing is not a wall, so it cannot be glazed. Leave out 'glazed', or make it a wall.",
   'rooms.wall.faceRoom': "Line {line}: 'face {room}' names a room this wall does not stand beside. Name '{a}' or '{b}', the room whose side the wall was measured from.",
   'rooms.wall.faceOwn': "Line {line}: an outside wall of '{own}' is placed by its face toward '{own}': write 'face' alone, or 'face {own}'.",
+  // WRT-105: rooms already written grouped into a flat (grid_group_flat).
+  'edit.flat.nothing': 'Give the flat to group (flat with rooms, or lines of flat lines) or the flats to take off (remove).',
+  'edit.flat.unknown': 'The plan lists no flat {flat}: its flats are {list}.',
+  'edit.flat.unknown.none': 'The plan lists no flat {flat}: it lists none.',
+  'edit.flat.unknownRoom': "{from}: flat {flat} names room {room}, which the plan does not have.{nearest} Name the rooms by their ids, as grid_describe gives them.",
+  'edit.flat.nearest': ' Did you mean {nearest}?',
+  'edit.flat.twice': '{from}: room {room} is named twice, in flat {flat} and before it. A room is in one flat at most.',
+  'edit.flat.removed': 'Flat {flat} is taken off; its rooms stay, in no flat.',
+  'edit.flat.left': 'Room {rooms} left flat {other} for flat {flat}.',
+  'edit.flat.emptied': 'Room {rooms} left flat {other} for flat {flat}, and flat {other}, with no room left, is taken off.',
+  'edit.flat.typeAdded': 'Flat type {type} is added to the plan\'s flat types.',
+  'edit.flat.grouped': 'Flat {flat} groups {count} rooms: {rooms}.',
+  'edit.flat.regrouped': 'Flat {flat} now groups {count} rooms: {rooms}.',
   'edit.taped.nothing': 'Give what to record (lines, or room with side, or with from and to, and length) or what to take off (remove, or replace).',
   'edit.taped.unknown': 'The plan keeps no taped length {which}: its taped lengths are {list}.',
   'edit.taped.unknown.none': 'The plan keeps no taped length {which}: it keeps none.',
