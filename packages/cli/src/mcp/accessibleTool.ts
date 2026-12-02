@@ -58,7 +58,7 @@ export const markAccessibleTool: GridTool = {
     'Use this when the person says which rooms or ways need to be accessible: a wheelchair user\'s bedroom and bathroom, a step-free way in to the dining room, an accessible toilet. '
     + 'It keeps them in the plan\'s accessible mark, so grid_measure what=access measures those rooms and the ways to them (each door\'s clear width, each corridor\'s narrowest point, turning space, the steps on the way in) instead of every room. It is a mark of what is needed, never a finding: no answer says a room is accessible. '
     + 'Give rooms by id, one route by route_to and route_from (left out, from the entrance), or many as lines, each a rooms text line: accessible bath bed1; route accessible from bed1 to bath. unmark and unmark_routes (bed1 to bath, or to bath) take marks off; replace takes every one off first. A room already marked is said and kept. '
-    + 'Do not use to measure: grid_measure what=access does. Rooms text writes the same with accessible at the end of a room line. It replaces the plan file unless out is given.',
+    + 'Do not use to measure: grid_measure what=access does. Rooms text writes the same with accessible at the end of a room line. It replaces the plan file unless out is given; the areas in its answer are square metres.',
   args: {
     plan: PLAN_ARG,
     rooms: { type: 'array', items: { id: true }, minItems: 1, maxItems: MOST, description: 'Rooms that need to be accessible, by id.', examples: [['bath', 'bed1']] },
