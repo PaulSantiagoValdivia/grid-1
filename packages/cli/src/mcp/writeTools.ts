@@ -24,7 +24,7 @@ import { nameNotes, PLAN_FILE_MAX_BYTES } from '../command/planText'
 import { occupancyFileOf } from '../occupancy/occupancy'
 import { keepRoomNumbers } from '../edit/numbers'
 import { PlanBusy, withPlanLock } from '../edit/revision'
-import { changeOpening, changeWallThickness, listed, DIRECTIONS, EditRefused, FROMS, insideAcross, KEEPS, MIRRORS, mirrorPlan, applyPatch, readingAfter, TURNS, turnPlanBy, type Direction, type From, type Mirror, type Patch, type Turn } from '../edit/edits'
+import { changeOpening, changeWallThickness, listed, DIRECTIONS, EditRefused, FROMS, insideAcross, KEEPS, MIRRORS, mirrorPlan, applyPatch, readingAfter, TURNS, turnPlanBy, type Direction, type From, type Mirror, type OpeningChangeRequest, type Patch, type Turn } from '../edit/edits'
 import { roomSide } from '../edit/sideNames'
 import { NARROWEST_ACROSS, newProblems, problemsText, sideMoveThatFits, type ProblemsOf } from '../edit/fit'
 import { parseSheetWordsChecked } from '../sheet/claims'
@@ -45,7 +45,8 @@ import { withOutside } from '../quantities/outside'
 import { displayFor } from '../quantities/units'
 import { surveyPlan, type Survey } from '../quantities/survey'
 import { throughQuestions, type HomeQuestion } from '../quantities/homes'
-import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG } from './readTools'
+import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG, WHERE_ARG } from './readTools'
+import { changeOpenings, pickOpenings } from '../edit/batch'
 import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, type TableFormat } from './tableExport'
 import { MAP_FORMAT, mapData, mapLines, writeRobotMap } from './mapTool'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
@@ -707,7 +708,8 @@ function writeChangeHeld(context: ToolContext, args: Record<string, unknown>, ma
   // WRT-59: a room renamed is renamed in the brief's wishes too, so they do not read as missed.
   const renamed = renamesIn(loaded.plan, patch)
   const briefRenamed = renamed.length === 0 ? null : renameInBrief(project, file, renamed, after)
-  const brief = briefAnswer(project, file, after)
+  // CMD-91: the brief's lines this change moved; the rest are counted in one line.
+  const brief = briefAnswer(project, file, after, loaded.plan)
   // HND-11 (lab WR-14): the taped lengths against the plan as it now is.
   const taped = tapedRows(after)
   // WRT-58: a use word read as another use (`gym` as `sport`) is said, so the person sees what it became.
@@ -742,14 +744,17 @@ const changeOpeningTool: GridTool = {
   hint: 'change-plan',
   description:
     'Use this when the person asks to make a door or window wider or narrower, change which room a door opens into or which side it is hinged on, make it a sliding, double, folding, pocket, roller or garage door (or a fixed, sliding or high-level window), raise or lower a sill, turn a window into a door, or take a door or window out: "bathroom door to 90 cm, opening outwards", "hinged on the left as seen from the bedroom", "make the dock door a roller door", "block the kitchen door", "a 4 m opening to the garden". '
-    + 'It changes one opening in place and answers with what changed and the area verdict. A width that does not fit is refused with the free stretches of the wall, and nothing is written. '
+    + 'It changes one opening in place, or (CMD-91) every opening named in openings or picked as grid_find picks them (floor, where: "name contains gate"), each the same way in one change ("every gate door 1.2 m and double"), and answers with what changed and the area verdict. A width that does not fit is refused with the free stretches of the wall, and nothing is written. '
     + 'To move it to another wall, pass room and side ("the bathroom door to its north wall"); to place it, from and distance, as rooms text does ("0.25 from west"): from a side of room, or without room from an end of its wall. Given from, it keeps that distance when walls move later (its anchor). '
     + 'A door on a hillside: onto_ground gives the level of the ground it opens onto ("the street door on the top floor opens onto the street at 5.6 m"), and front: true names it the front door, where the walk, the access routes and the way-out check start, on any floor. '
     + 'Do not use to move a wall (grid_move_room_side). Grid has no roof windows. In a plan with phases the change is building work; pass correction to fix the survey instead (grid_start_works and grid_set_phase set phases). It replaces the plan file unless out is given. Lengths are metres, or text with their unit (12\'6", 360 cm).',
   args: {
     plan: PLAN_ARG,
     decimal: DECIMAL_IN_ARG,
-    opening: { type: 'string', id: true, required: true, description: 'The id of the door, window or opening to change (grid_describe with for=agent lists them).', examples: ['door-bath', 'win-kitchen'] },
+    opening: { type: 'string', id: true, description: 'The id of the door, window or opening to change (grid_describe with for=agent lists them). Or name several in openings, or pick them with floor and where.', examples: ['door-bath', 'win-kitchen'] },
+    openings: { type: 'array', description: 'Several doors, windows or openings, by id, each given the same change in one call. With floor or where, only those of them that are picked.', examples: [['gate-1', 'gate-2', 'gate-3']], items: { id: true }, minItems: 1, maxItems: 500 },
+    floor: { ...FLOOR_ARG, description: 'Pick the doors, windows and openings on this floor: an id, a name or a level.' },
+    where: WHERE_ARG,
     width: { type: 'number', length: true, description: 'The new width of the hole in the wall, in metres. As wide as its wall allows.', examples: [0.9, 4], minimum: 0.3, maximum: limit('openingWidest') },
     keep: { type: 'string', enum: KEEPS, description: 'Which point stays put when the width changes: start (the end nearer the wall\'s start), centre or end. centre when left out.', examples: ['centre', 'start'] },
     height: { type: 'number', length: true, description: 'The new height of the opening, in metres.', examples: [2.1, 1.2], minimum: 0.2, maximum: 10 },
@@ -773,11 +778,22 @@ const changeOpeningTool: GridTool = {
   outputSchema: EDIT_OUTPUT,
   run(args, context) {
     return writeCorrectable(context, args, (survey) => {
-      const id = openingArg(survey.plan, args['opening'])
+      // CMD-91: several openings, named or picked, each given the same change.
+      const many = args['openings'] !== undefined || args['floor'] !== undefined || args['where'] !== undefined
+      if (!many && args['opening'] === undefined) throw new ToolRefusal(say('en', 'edit.batch.pickOpenings', {}))
+      const floor = floorArg(survey.plan, args['floor'])
+      const ids = many
+        ? pickOpenings(survey, {
+            ...(args['opening'] === undefined && args['openings'] === undefined ? {} : { ids: [...(args['opening'] === undefined ? [] : [openingArg(survey.plan, args['opening'])]), ...((args['openings'] as string[] | undefined) ?? [])] }),
+            ...(floor === undefined ? {} : { floor }),
+            ...(args['where'] === undefined ? {} : { where: args['where'] as string[] }),
+          })
+        : [openingArg(survey.plan, args['opening'])]
+      const id = ids[0]!
       if (args['room'] !== undefined) roomArg(survey.plan, args['room'])
       if (args['opens_into'] !== undefined && args['opens_into'] !== 'outside') roomArg(survey.plan, args['opens_into'], 'opens_into room')
       if (args['seen_from'] !== undefined && args['seen_from'] !== 'outside') roomArg(survey.plan, args['seen_from'], 'seen_from room')
-      const patch = changeOpening(survey, id, {
+      const request: OpeningChangeRequest = {
         ...(args['width'] !== undefined ? { width: args['width'] as number } : {}),
         ...(args['keep'] !== undefined ? { keep: args['keep'] as (typeof KEEPS)[number] } : {}),
         ...(args['height'] !== undefined ? { height: args['height'] as number } : {}),
@@ -795,7 +811,9 @@ const changeOpeningTool: GridTool = {
         ...(args['distance'] !== undefined ? { distance: args['distance'] as number } : {}),
         ...(args['onto_ground'] !== undefined ? { ontoGround: args['onto_ground'] as number } : {}),
         ...(args['front'] !== undefined ? { front: args['front'] as boolean } : {}),
-      })
+      }
+      if (ids.length > 1) return changeOpenings(survey, ids, request)
+      const patch = changeOpening(survey, id, request)
       // MSG-28: what lies on each side of it where it is after the change, and moved to another
       // wall, what lay on each side of its old one.
       const moved = patch.openings.get(id)?.wall !== undefined
