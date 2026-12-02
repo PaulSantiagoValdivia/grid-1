@@ -505,7 +505,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-72: two more, a layout's floors and the rooms an option could not keep, as counts.
   // ARE-93: three more, grid_change_opening's door on a hillside, onto_ground and front.
   // ARE-117: one more, grid_export's walkable.
-  'packages/cli/src/mcp/writeTools.ts': [202, 'tools'],
+  // VEW-102: one more, grid_export's description of what a glb says it holds.
+  // VEW-102: the descriptions of a GLB's contents' fields in grid_export's answer.
+  'packages/cli/src/mcp/writeTools.ts': [203, 'tools'],
+  'packages/cli/src/mcp/glbContents.ts': [9, 'tools'],
   'packages/cli/src/occupancy/occupancy.ts': [16, 'notYet'],
   // CMD-68: the tool server over HTTP: its refusals of an address, a request, a session or a project.
   'packages/cli/src/mcp/http.ts': [21, 'agent'],

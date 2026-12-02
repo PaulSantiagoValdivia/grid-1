@@ -4417,6 +4417,7 @@ export const en = {
   'drawing.section.roof': '{level} Roof',
   // ── After merging main at 90a933b1: HND-11's survey origin in a GLB file ────────────────────
   'drawing.glb.origin': "The points are from the plan's ({x}, {y}); the node {node} moves the model there. Plan x is glTF x, plan y is glTF -z.",
+  'drawing.export.glbContents': 'The GLB is {bytes} bytes, in metres, Y up. It holds {nodes} parts ({kinds}) in {materials} materials, from {min} to {max}, {size} in all (x, y, z).',
   'drawing.approximated.one': 'Grid wrote the curve of {n} part of the plan as straight pieces in this file, at most {off} m off the curve: this file writes no arc there. grid check measures the true curve.',
   'drawing.approximated.many': 'Grid wrote the curve of {n} parts of the plan as straight pieces in this file, at most {off} m off the curve: this file writes no arc there. grid check measures the true curve.',
   'drawing.approximated.group': '{what} ({n}): {names}',

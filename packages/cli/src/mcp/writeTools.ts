@@ -49,6 +49,7 @@ import { DECIMAL_ARG, LANGUAGE_ARG, openingBetween, UNITS_ARG } from './readTool
 import { isTableFormat, isTableWhat, TABLE_FORMATS, TABLE_WHATS, writeTable, type TableFormat } from './tableExport'
 import { ENGLISH_SPEAKER, languageOfNames, say, type Language } from '@ongrid/floorplan/messages'
 import { loadedFor, stateArg, stateLine } from './stateArg'
+import { GLB_CONTENTS_SCHEMA, glbAnswer, glbContentsLine } from './glbContents'
 import { briefAnswer } from '../brief/answer'
 import { renameInBrief } from '../brief/rename'
 import { causedText, newLines } from '../edit/caused'
@@ -116,6 +117,7 @@ const exportTool: GridTool = {
     + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; what draws a part names its Grid id in XDATA under GRID, and its handle stays while it is made of the same ids; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
     + 'A glb has flat normals, UVs in metres and a material named for each kind of part (wall, floor, door, frame, glass, slab, roof, stair, column, item, ceiling) and for each wall, door and window type and room finish (walltype_<id>, doortype_<id>, windowtype_<id>, finish_<name>; glazed ones as glass), every finished wall face lined and every room ceiled, and is Y up; an obj is Z up, names the same materials and comes with grid.mtl beside it, answered as materials. Room floors stand a few millimetres above the slab. roofs false leaves the roofs out; arcSegments writes a whole circle of curved wall with that many pieces, for a lighter model. '
     + 'A glb is ready for a game engine or a renderer: every part\'s node carries gridId, gridKind, gridFloor, gridRooms and, when the plan states them, gridUse, gridFinish, gridType and gridProperties in its extras; each floor\'s parts are grouped by kind under it (walls_ground, doors_ground ...); a swinging door leaf stands on its hinge, turned open about its Y axis the way gridOpens says; doors and walls choose what a door and a straight wall are written as; and every saved view is a camera. origin and modelScale set where its zero is (the plan\'s own, the ground floor\'s centre or corner, the front door or a point; height 0 is the ground floor\'s level) and its size (1:50 or a factor), on its root node, said in gridExport in the extras. '
+    + 'A glb says what it holds, in the answer as contents (one entry per file) and in the file as asset.extras.gridContents: its size in bytes, units (metres), up axis, the plan\'s north, the origin offset, its bounds (min, max, size), its parts by kind, its materials and what it leaves out; no need to open the binary to find them. '
     + 'A geojson or json holds every floor in one frame, the plan\'s x and y in metres, each part with its floor and elevation: each room\'s polygon, holes, centre (a point on its floor), centroid and net area; each door, window and opening\'s centre, along and across directions, hole, width, clear width, rooms on each side, sill, height, kind, hinge, swing, opensInto and sweeps (the floor its leaves sweep, as polygons); each wall\'s solid runs, centre line, thickness, height, kind and glazed; each item\'s footprint; and every part\'s facts. A door\'s state and a keep-out zone are facts the person keeps with grid_set_facts (door state: open, closed, automatic or held open; keep out: true), written as state, automatic and keepOut. A geojson is one FeatureCollection whose coordinates are plan metres, not longitude and latitude. For one part\'s geometry, use grid_find with fields polygon, centre, centroid or clear width. '
     + `${ROOM_NAMES_TRAVEL} `
     + 'Do not use for a picture to look at (grid_view). For a PDF to read or print, use grid_sheet; JPG is not made. The plan must be a file inside the project folder: any other path is refused.',
@@ -158,6 +160,8 @@ const exportTool: GridTool = {
     // VEW-72: every file written, one per floor for floor all, and each DXF sheet's scale and fit.
     files: listSchema(objectSchema({ written: STRING, floors: listSchema(STRING) }, ['written', 'floors'])),
     sheets: listSchema(objectSchema({ floor: NULLABLE_STRING, scale: NUMBER, stated: { type: 'boolean' }, fits: { type: 'boolean' }, fitsAt: { type: ['number', 'null'] } }, ['floor', 'scale', 'stated', 'fits', 'fitsAt'])),
+    // VEW-102: what each GLB written holds: its bytes, unit, up axis, north, origin, bounds, parts by kind, materials and what it leaves out.
+    contents: GLB_CONTENTS_SCHEMA,
     note: { type: ['string', 'null'] },
     dxfProfile: { type: ['string', 'null'] },
     // VEW-73: an obj's grid.mtl, written beside it.
@@ -249,13 +253,16 @@ const exportTool: GridTool = {
       // HND-1: a DXF names the project's profile when its layers and pens came from one.
       if (first.dxfProfile !== null) lines.push(dxfProfileLine(first.dxfProfile))
       const leftOutParts = files.flatMap((done) => done.leftOut)
+      // VEW-102: what a GLB holds, read back from the file as it was written.
+      const contents = glbAnswer(files.map((done) => ({ written: done.written, relative: project.relative(done.written) })))
+      for (const held of contents) lines.push(glbContentsLine(held))
       return {
         text: lines.join('\n'),
         data: {
           written: project.relative(first.written), format, leftOut: leftOutParts.length, leftOutParts, approximated: files.flatMap((done) => done.approximated),
           floors: files.flatMap((done) => done.floors), floorsLeftOut: each ? [] : first.floorsLeftOut,
           files: files.map((done) => ({ written: project.relative(done.written), floors: done.floors.map((held) => held.id) })),
-          sheets: files.flatMap((done) => done.sheets), note: files.map((done) => done.note).filter((note) => note !== undefined).join(' ') || null, dxfProfile: first.dxfProfile,
+          contents, sheets: files.flatMap((done) => done.sheets), note: files.map((done) => done.note).filter((note) => note !== undefined).join(' ') || null, dxfProfile: first.dxfProfile,
           materials: first.materials === null ? null : project.relative(first.materials), gridVersion: version,
           ...(opening === null ? {} : { state }),
         },
