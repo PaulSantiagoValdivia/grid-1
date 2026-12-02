@@ -785,6 +785,15 @@ export const TOLERANCES = {
       'named with both figures (`room/taped-differs`).',
     basis: own
   },
+  tapedAngleAgree: {
+    kind: 'tolerance',
+    value: 0.5,
+    unit: 'degree',
+    decides:
+      'An angle taped on site at a corner of a room and the same angle drawn agree when they are ' +
+      'no further apart than this, unless the taped angle states its own (WRT-107).',
+    basis: own
+  },
 
   // ── The plot (BRF-3) ──────────────────────────────────────────────────────────────────────
   setbackShort: {

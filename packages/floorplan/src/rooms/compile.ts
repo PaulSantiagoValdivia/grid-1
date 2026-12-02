@@ -220,6 +220,10 @@
  *   taped <room> <side> <length> [within <m>] [id <id>]
  *   taped <room> <corner> to <corner> <length> [within <m>] [id <id>]   raw taped { ... }
  *                                                      lengths taped on site, kept as checks (WRT-97): `taped.ts`
+ *   taped <room> height <h>   taped <room> angle <corner> <deg>   taped <room> <side> outside <length>
+ *   taped overall <room> <side> [outside] to <room> <side> [outside] <length>
+ *                                                      a height, an angle, an outside face and an
+ *                                                      overall, each with its unit (WRT-107): `taped.ts`
  *   overall <room> <room> ... <east-west|north-south> <length> [inside|outside] [within <m>]
  *                                                      a row of rooms and the walls between checked against
  *                                                      the overall taped across it (WRT-103): `overall.ts`

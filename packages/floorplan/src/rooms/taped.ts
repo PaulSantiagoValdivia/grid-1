@@ -4,6 +4,11 @@
  *
  *   taped <room> <side> <length> [within <m>] [id <id>]
  *   taped <room> <corner> to <corner> <length> [within <m>] [id <id>]
+ *   taped <room> <side> outside <length> ...           WRT-107: the wall's outside face, past every room on it
+ *   taped <room> height <length> ...                  WRT-107: the room's height, floor to ceiling
+ *   taped <room> angle <corner> <degrees> ...          WRT-107: the room's inside angle at that corner
+ *   taped overall <room> <side> [outside] to <room> <side> [outside] <length> ...
+ *                                                      WRT-107: across two faces, of one room or two
  *   raw taped { ...Grid's own JSON for one... }
  *
  * A side is a compass word, or `<side>.<k>` when more than one of the room's sides faces that
@@ -18,11 +23,15 @@
  * along that wall's face); a corner as the two walls that meet there, in the order written. A
  * side along a curved wall has no word: such a length is written `raw taped`.
  *
+ * WRT-107: a length written with its unit (`4215mm`, `13ft9in`), or under a display that is not
+ * metres, keeps the unit it was read in (`unit`), and the read-back writes it in that unit again.
+ * An angle is in degrees (`90`, `90deg`, `90°`).
+ *
  * Nothing is drawn or placed from a taped length: it is a check (`geometry/taped.ts`).
  *
  * Pure: words in, the plan's `taped` out, or the reason there is none.
  */
-import { TapedSchema, type FloorPlan, type Room, type Taped } from '../types/floorplan'
+import { TapedSchema, type FloorPlan, type Room, type Taped, type TapedUnit } from '../types/floorplan'
 import { indexPlan, type PlanIndex } from '../geometry/plan'
 import { roomOutline } from '../geometry/room'
 import { wallFaces } from '../geometry/wall'
@@ -31,7 +40,7 @@ import { floorOf } from '../geometry/floors'
 import { phaseReading, planHasPhases } from '../geometry/phases'
 import { english, said, type Said, type Values } from '../messages/say'
 import type { MessageKey } from '../messages/en'
-import { f2, metres, numberOf, PLAIN_METRES, RoomsStop, wordsOf, type PlainNumbers } from './words'
+import { f2, hasUnit, metres, numberOf, PLAIN_METRES, RoomsStop, wordsOf, type PlainNumbers } from './words'
 
 type P = readonly [number, number]
 
@@ -50,6 +59,23 @@ export interface TapedWords {
   /** The entry's own tolerance. */
   readonly within?: number
   readonly id?: string
+  /** WRT-107: a height, an angle or an overall; unstated, a side's length or a diagonal. */
+  readonly kind?: 'height' | 'angle' | 'overall'
+  /** WRT-107: an angle's corner word. */
+  readonly corner?: string
+  /** WRT-107: a side on its wall's outside face. */
+  readonly outside?: boolean
+  /** WRT-107: an overall's two faces, each a room's side, toward the room or its outside face. */
+  readonly faces?: readonly [TapedFaceWords, TapedFaceWords]
+  /** WRT-107: the unit the length was read in, when it is not plain metres. */
+  readonly unit?: TapedUnit
+}
+
+/** WRT-107: one face of an overall as words: a room, one of its sides, and whether its outside face. */
+export interface TapedFaceWords {
+  readonly room: string
+  readonly side: string
+  readonly outside?: boolean
 }
 
 /** Why words record nothing, in a sentence that names what to write instead. */
@@ -97,20 +123,66 @@ const listed = (words: readonly string[]): string => `${words.slice(0, 20).join(
 /** The words that take a value after them on a taped line. */
 const VALUE_WORDS = new Set(['within', 'id'])
 
+/** WRT-107: the unit a length word was read in: the one it carries, else the plain numbers'; none for plain metres. */
+function unitOf(word: string, plain: PlainNumbers): TapedUnit | undefined {
+  if (hasUnit(word)) {
+    const unit = /(mm|cm|km|m|ft|in|'|")$/.exec(word.trim())?.[1]
+    return unit === 'mm' || unit === 'cm' ? unit : unit === 'm' || unit === 'km' ? 'm' : 'ft-in'
+  }
+  const read = plain.numbers ?? (plain.display === 'ft-in' ? 'ft' : plain.display)
+  return read === 'm' ? undefined : read === 'ft' ? 'ft-in' : read
+}
+
+/** WRT-107: an angle in degrees, above 0 and below 360: `90`, `90deg`, `90°`. */
+function degreesOf(word: string, at: number): number {
+  const value = Number(word.replace(/(deg|°)$/, ''))
+  return Number.isFinite(value) && value > 0 && value < 360 ? value : stop(at, 'rooms.taped.angle', { word })
+}
+
 /** One line's words, `taped` first, into what it says. Refused with its line (`rooms/taped`). */
 export function tapedOfWords(t: readonly string[], at = 0, plain: PlainNumbers = PLAIN_METRES): TapedWords {
   const room = t[1]
   const first = t[2]
   if (t[0] !== 'taped' || room === undefined || first === undefined || VALUE_WORDS.has(room)) return stop(at, 'rooms.taped.usage')
-  const corners = t[3] === 'to'
-  if (corners && t[4] === undefined) return stop(at, 'rooms.taped.usage')
-  let i = corners ? 5 : 3
-  const lengthWord = t[i]
-  if (lengthWord === undefined || VALUE_WORDS.has(lengthWord)) return stop(at, 'rooms.taped.length')
-  const length = numberOf(lengthWord, at, plain)
-  if (!(length > 0)) return stop(at, 'rooms.taped.length')
-  i++
-  const out: { -readonly [K in keyof TapedWords]: TapedWords[K] } = { room, ...(corners ? { from: first, to: t[4]! } : { side: first }), length }
+  // WRT-107: the forms of a height, an angle, an outside face and an overall.
+  let head: { -readonly [K in keyof TapedWords]?: TapedWords[K] }
+  let i: number
+  if (room === 'overall' && t[3] !== 'to') {
+    const face = (k: number): { face: TapedFaceWords; next: number } => {
+      const [r, side] = [t[k], t[k + 1]]
+      if (r === undefined || side === undefined || r === 'to' || side === 'to') return stop(at, 'rooms.taped.usage')
+      return t[k + 2] === 'outside' ? { face: { room: r, side, outside: true }, next: k + 3 } : { face: { room: r, side }, next: k + 2 }
+    }
+    const a = face(2)
+    if (t[a.next] !== 'to') return stop(at, 'rooms.taped.usage')
+    const b = face(a.next + 1)
+    head = { room: a.face.room, kind: 'overall', faces: [a.face, b.face] }
+    i = b.next
+  } else if (first === 'height') {
+    head = { room, kind: 'height' }
+    i = 3
+  } else if (first === 'angle') {
+    if (t[3] === undefined || t[4] === undefined) return stop(at, 'rooms.taped.usage')
+    head = { room, kind: 'angle', corner: t[3], length: degreesOf(t[4], at) }
+    i = 5
+  } else if (t[3] === 'to') {
+    if (t[4] === undefined) return stop(at, 'rooms.taped.usage')
+    head = { room, from: first, to: t[4] }
+    i = 5
+  } else {
+    head = { room, side: first, ...(t[3] === 'outside' ? { outside: true } : {}) }
+    i = t[3] === 'outside' ? 4 : 3
+  }
+  if (head.kind !== 'angle') {
+    const lengthWord = t[i]
+    if (lengthWord === undefined || VALUE_WORDS.has(lengthWord)) return stop(at, 'rooms.taped.length')
+    const length = numberOf(lengthWord, at, plain)
+    if (!(length > 0)) return stop(at, 'rooms.taped.length')
+    const unit = unitOf(lengthWord, plain)
+    head = { ...head, length, ...(unit === undefined ? {} : { unit }) }
+    i++
+  }
+  const out = head as { -readonly [K in keyof TapedWords]: TapedWords[K] }
   while (i < t.length) {
     const word = t[i]!
     const value = t[i + 1]
@@ -314,9 +386,21 @@ export function tapedEntry(words: TapedWords, place: TapedPlace, blockFloor: str
   const room = roomNamed(words.room, place, blockFloor)
   const runs = sidesOf(room, place)
   if (runs === null) return refuse('rooms.taped.notDrawn', { room: room.id })
-  const record: Record<string, unknown> = { ...(words.id === undefined ? {} : { id: words.id }), room: room.id }
-  if (words.side !== undefined) record['wall'] = sideNamed(words.side, runs, room.id).walls[0]
-  else {
+  const record: Record<string, unknown> = { ...(words.id === undefined ? {} : { id: words.id }), room: room.id, ...(words.kind === undefined ? {} : { kind: words.kind }) }
+  if (words.kind === 'height') {
+    // WRT-107: a height names its room only.
+  } else if (words.kind === 'angle') record['corner'] = [...cornerNamed(words.corner!, runs, room.id)]
+  else if (words.kind === 'overall') {
+    record['faces'] = words.faces!.map((face, k) => {
+      const own = k === 0 ? room : roomNamed(face.room, place, blockFloor)
+      const ownRuns = k === 0 ? runs : sidesOf(own, place)
+      if (ownRuns === null) return refuse('rooms.taped.notDrawn', { room: own.id })
+      return { room: own.id, wall: sideNamed(face.side, ownRuns, own.id).walls[0], ...(face.outside === true ? { outside: true } : {}) }
+    })
+  } else if (words.side !== undefined) {
+    record['wall'] = sideNamed(words.side, runs, room.id).walls[0]
+    if (words.outside === true) record['outside'] = true
+  } else {
     const from = cornerNamed(words.from!, runs, room.id)
     const to = cornerNamed(words.to!, runs, room.id)
     if (new Set([...from, ...to]).size === 2 && from.every((w) => to.includes(w))) refuse('rooms.taped.sameCorner', { corner: words.from! })
@@ -325,6 +409,7 @@ export function tapedEntry(words: TapedWords, place: TapedPlace, blockFloor: str
   }
   record['length'] = words.length
   if (words.within !== undefined) record['tolerance'] = words.within
+  if (words.unit !== undefined) record['unit'] = words.unit
   const read = TapedSchema.safeParse(record)
   if (read.success) return read.data
   const issue = read.error.issues[0]!
@@ -333,6 +418,14 @@ export function tapedEntry(words: TapedWords, place: TapedPlace, blockFloor: str
 
 /** What a taped length is of, as the taped table says it: the side along a wall, or corner to corner. */
 export function tapedWhat(entry: Taped): Said {
+  // WRT-107: a height, an angle, an outside face and an overall.
+  if (entry.kind === 'height') return said('line.part.taped.height')
+  if (entry.kind === 'angle') return said('line.part.taped.angle', { a: entry.corner?.[0] ?? '', b: entry.corner?.[1] ?? '' })
+  if (entry.kind === 'overall') {
+    const face = (k: number): Said => said(entry.faces?.[k]?.outside === true ? 'line.part.taped.faceOutside' : 'line.part.taped.face', { wall: entry.faces?.[k]?.wall ?? '' })
+    return said('line.part.taped.faces', { a: face(0), b: face(1) })
+  }
+  if (entry.outside === true) return said('line.part.taped.outside', { wall: entry.wall ?? '' })
   if (entry.wall !== undefined) return said('line.part.taped.side', { wall: entry.wall })
   const [a, b] = entry.from ?? ['', '']
   const [c, d] = entry.to ?? ['', '']
@@ -344,32 +437,58 @@ export function tapedWhat(entry: Taped): Said {
 
 const sameEntry = (a: Taped, b: Taped): boolean => JSON.stringify(a) === JSON.stringify(b)
 
+/** The words that name a corner, by its two walls, the shortest first. */
+function cornerWordsOf(pair: readonly [string, string], runs: readonly SideRun[]): string[] {
+  const out: string[] = []
+  for (const c of cornersOf(runs)) {
+    if (c.walls[0] === pair[0] && c.walls[1] === pair[1]) out.push(`${c.a.word}/${c.b.word}`)
+    if (c.walls[0] === pair[1] && c.walls[1] === pair[0]) out.push(`${c.b.word}/${c.a.word}`)
+  }
+  for (const [short, [first, second]] of Object.entries(CORNER_WORDS)) {
+    for (const word of [...out]) {
+      const [x, y] = word.split('/') as [string, string]
+      if (x.split('.')[0] === first && y.split('.')[0] === second) out.unshift(short)
+    }
+  }
+  return [...new Set(out)]
+}
+
+/** WRT-107: a length as its unit writes it: `4215mm`, `421.5cm`, `165.9in`; plain metres with none. */
+function lengthWord(length: number, unit: Taped['unit']): string {
+  const fixed = (value: number): string => String(Number(value.toPrecision(12)))
+  if (unit === 'mm') return `${fixed(length * 1000)}mm`
+  if (unit === 'cm') return `${fixed(length * 100)}cm`
+  if (unit === 'ft-in') return `${fixed(length / 0.0254)}in`
+  return unit === 'm' ? `${metres(length)}m` : metres(length)
+}
+
 /** The words that may give an entry back, the shortest first. */
 function wordsFor(entry: Taped, place: TapedPlace): string[][] {
   const room = place.plan.rooms.find((r) => r.id === entry.room)
   const runs = room === undefined ? null : sidesOf(room, place)
   if (runs === null) return []
-  const tail = [metres(entry.length), ...(entry.tolerance === undefined ? [] : ['within', metres(entry.tolerance)]), ...(entry.id === undefined ? [] : ['id', entry.id])]
+  const reading = entry.kind === 'angle' ? String(entry.length) : lengthWord(entry.length, entry.unit)
+  const tail = [reading, ...(entry.tolerance === undefined ? [] : ['within', metres(entry.tolerance)]), ...(entry.id === undefined ? [] : ['id', entry.id])]
+  const sideWord = (own: readonly SideRun[], wall: string): string | null => own.find((r) => r.word !== null && r.walls.includes(wall))?.word ?? null
+  // WRT-107: a height, an angle and an overall.
+  if (entry.kind === 'height') return [['taped', entry.room, 'height', ...tail]]
+  if (entry.kind === 'overall') {
+    const faces = (entry.faces ?? []).map((face) => {
+      const own = place.plan.rooms.find((r) => r.id === face.room)
+      const ownRuns = own === undefined ? null : sidesOf(own, place)
+      const word = ownRuns === null ? null : sideWord(ownRuns, face.wall)
+      return word === null ? null : [face.room, word, ...(face.outside === true ? ['outside'] : [])]
+    })
+    if (faces.length !== 2 || faces.some((f) => f === null)) return []
+    return [['taped', 'overall', ...faces[0]!, 'to', ...faces[1]!, ...tail]]
+  }
+  if (entry.kind === 'angle') return cornerWordsOf(entry.corner!, runs).map((corner) => ['taped', entry.room, 'angle', corner, ...tail])
   if (entry.wall !== undefined) {
-    const run = runs.find((r) => r.word !== null && r.walls.includes(entry.wall!))
-    return run === undefined ? [] : [['taped', entry.room, run.word!, ...tail]]
+    const word = sideWord(runs, entry.wall)
+    return word === null ? [] : [['taped', entry.room, word, ...(entry.outside === true ? ['outside'] : []), ...tail]]
   }
-  const cornerWords = (pair: readonly [string, string]): string[] => {
-    const out: string[] = []
-    for (const c of cornersOf(runs)) {
-      if (c.walls[0] === pair[0] && c.walls[1] === pair[1]) out.push(`${c.a.word}/${c.b.word}`)
-      if (c.walls[0] === pair[1] && c.walls[1] === pair[0]) out.push(`${c.b.word}/${c.a.word}`)
-    }
-    for (const [short, [first, second]] of Object.entries(CORNER_WORDS)) {
-      for (const word of [...out]) {
-        const [x, y] = word.split('/') as [string, string]
-        if (x.split('.')[0] === first && y.split('.')[0] === second) out.unshift(short)
-      }
-    }
-    return [...new Set(out)]
-  }
-  const froms = cornerWords(entry.from!)
-  const tos = cornerWords(entry.to!)
+  const froms = cornerWordsOf(entry.from!, runs)
+  const tos = cornerWordsOf(entry.to!, runs)
   return froms.flatMap((from) => tos.map((to) => ['taped', entry.room, from, 'to', to, ...tail]))
 }
 

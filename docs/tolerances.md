@@ -109,6 +109,7 @@ is not asked whether it was typed in feet.
 | `diffPlace` | tolerance | 0.05 m | Two walls whose ends are this close, or two openings whose middles are, stand in the same place when two versions are compared by what stands where (WRT-8) |
 | `linkedPlace` | tolerance | 0.01 m | Two parts on two copies of a typical floor or of a unit type are copies of one another when each point of one, carried to the other copy, lies this close to the other's, and their widths and thicknesses differ by no more than this (LVL-37) |
 | `tapedAgree` | tolerance | 0.01 m | A length taped on site and the same length drawn agree when they are no further apart than this, unless the taped length states its own tolerance; further apart, `room/taped-differs` names both figures (HND-11) |
+| `tapedAngleAgree` | tolerance | 0.5 degree | An angle taped on site at a corner of a room and the same angle drawn agree when they are no further apart than this, unless the taped angle states its own (WRT-107) |
 | `setbackShort` | tolerance | 0.005 m | The building stands short of a set-back the person asked for when its outside face is more than this nearer the boundary than their figure; less rounds to the figure (`plan/setback-short`, BRF-3) |
 | `pastBoundary` | tolerance | 0.005 m | The building stands over an edge of the plot's boundary when its outside face reaches more than this past it (`plan/over-boundary`, BRF-3) |
 | `wallAboveStorey` | tolerance | 0.001 m | How far a wall may rise past the height its floor states; past it, `wall/above-storey` names both heights |
