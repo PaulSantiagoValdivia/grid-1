@@ -322,7 +322,7 @@ async function tableAnswer(context: ToolContext, args: Record<string, unknown>, 
 
 /** VEW-103: grid_export format=map: the robot map grid_map writes with its defaults, doors open or closed if asked. */
 function mapAnswer(context: ToolContext, args: Record<string, unknown>): Answer {
-  const others = ['what', 'units', 'decimal', 'scale', 'roofs', 'arcSegments', 'sun', 'walls', 'state'].filter((name) => args[name] !== undefined)
+  const others = ['what', 'units', 'decimal', 'scale', 'roofs', 'arcSegments', 'sun', 'walls', 'walkable', 'origin', 'modelScale', 'state'].filter((name) => args[name] !== undefined)
   if (others.length > 0) throw new ToolRefusal(`${others.join(' and ')} ${others.length === 1 ? 'is' : 'are'} not for a map: leave ${others.length === 1 ? 'it' : 'them'} out, or use grid_map for a map's own choices.`)
   const doors = args['doors']
   if (doors !== undefined && doors !== 'open' && doors !== 'closed') throw new ToolRefusal(`doors ${quoted(String(doors))} is not for a map: give open or closed, or leave it out for each door's door state.`)

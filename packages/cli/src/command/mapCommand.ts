@@ -10,10 +10,10 @@ import { openProject } from '../fs/projectFiles'
 import { ReadCommandRefused } from './read'
 import { textOf, UsageError, type ParsedArgs } from './options'
 
-/** The options only a map takes. */
-const MAP_ONLY = ['--image', '--resolution', '--origin', '--obstacles'] as const
+/** The options only a map takes. --origin is a GLB's too (VEW-97), so only its meaning differs. */
+const MAP_ONLY = ['--image', '--resolution', '--obstacles'] as const
 /** The options of the other formats a map refuses. */
-const NOT_MAP = ['--scale', '--no-roofs', '--arc-segments', '--walls', '--date', '--what', '--csv', '--units', '--decimal'] as const
+const NOT_MAP = ['--scale', '--no-roofs', '--arc-segments', '--walls', '--walkable', '--model-scale', '--date', '--what', '--csv', '--units', '--decimal'] as const
 
 /** The map asked for, or null when the format is another; options of the other kind refused by name. */
 export function mapRequestOf(parsed: ParsedArgs, planFile: string): MapRequest | null {

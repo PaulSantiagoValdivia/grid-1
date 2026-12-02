@@ -54,12 +54,11 @@ export const EXPORT_OPTIONS: OptionSpecs = {
   // VEW-103: a robot map's own options.
   '--image': { takesValue: true, help: 'A map: pgm (the default) or png.' },
   '--resolution': { takesValue: true, help: 'A map: metres per cell, such as 0.05 (the default) or 0.1.' },
-  '--origin': { takesValue: true, help: "A map: the image's lower-left corner as x,y in the plan's metres. Left out, the building's corner less a margin." },
   '--obstacles': { takesValue: true, help: 'A map: walls (with windows, columns and kept-out rooms), or fixtures (the default), fixtures and furniture too.' },
   '--walls': { takesValue: true, help: `GLB: ${GLB_WALL_MODES.join(' or ')}. rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by them. Left out, whole.` },
   '--walkable': { takesValue: false, help: 'GLB: write each floor\'s walkable floor as a mesh of its own, navmesh_<floor> under walkable_<floor>, for an engine\'s navigation.' },
   // VEW-97: where a GLB's zero is, and how big the model is.
-  '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan.` },
+  '--origin': { takesValue: true, help: `GLB: where the model's zero is: ${EXPORT_ORIGINS.join(', ')}, or a point as x,y in plan metres. plan is the plan's own (0, 0); centre and corner are the middle and the lowest x and y of the ground floor's walls; door is the middle of its widest outside door. Height 0 is the ground floor's level. Left out, plan. A map: the image's lower-left corner as x,y in the plan's metres. Left out, the building's corner less a margin.` },
   '--model-scale': { takesValue: true, help: 'GLB: the size the model is written at, 1:50 or a factor such as 0.02. One root node carries it; the parts keep their true sizes. Left out, 1:1. (--scale is the DXF sheets\' scale.)' },
   '--date': { takesValue: true, help: 'IFC: the time stamp to write, a date (2026-01-31) or a time (2026-01-31T09:00:00Z). SOURCE_DATE_EPOCH when left out, else now. The same date gives the same file.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in the format\'s extension. exports/ beside the plan when left out.' },
