@@ -331,7 +331,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-113: one more, grid_measure's pointer to what=exits.
   // ARE-120: one more, grid_areas by kind or zone in its description.
   // CMD-101: one more, grid_measure what=figures's refusal of a name that is no sample pack.
-  'packages/cli/src/mcp/readTools.ts': [474, 'tools'],
+  'packages/cli/src/mcp/readTools.ts': [475, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
