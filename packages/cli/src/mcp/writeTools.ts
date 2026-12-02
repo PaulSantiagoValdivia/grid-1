@@ -1006,7 +1006,7 @@ const writeRoomsTool: GridTool = {
     // CMD-54: rooms text tried against the plan, and nothing written.
     dry_run: { type: 'boolean', description: 'true to try rooms or roomsFile against the plan and answer as the write would, writing nothing: no plan file, no change log entry. false when left out.', examples: [true] },
     // WRT-103: the decimal mark of the rooms text's lengths, as the edit tools take it.
-    decimal: { ...DECIMAL_IN_ARG, description: 'The decimal mark the rooms text\'s lengths are typed in: point (3.20) or comma (3,20 x 2,80). The text\'s display line, else point, when left out. A point is x,y either way, its lengths with a decimal point.' },
+    decimal: DECIMAL_IN_ARG,
     replace: { type: 'boolean', description: 'true to write over a plan that was not written from this text, scan or drawing, or was changed since. Refused with the difference when left out.', examples: [true] },
     // BRF-6: a first layout from the brief, in place of rooms text.
     layout: { type: 'string', enum: [...LAYOUT_SHAPES], description: 'In place of rooms: a first layout from the brief beside the plan. tidy: a rectangle; sizes: every size kept.', examples: ['tidy'] },

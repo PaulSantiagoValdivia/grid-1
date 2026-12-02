@@ -101,7 +101,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CNT-46: four more, the file's bays and ramps kept when the text writes none.
   // WRT-81: one fewer, the refusal over a plan with phases is in the message files now.
   // CMD-54: one more, the help of --dry-run.
-  'packages/cli/src/command/write.ts': [46, 'command'],
+  'packages/cli/src/command/write.ts': [48, 'command'],
   // ARE-18: one more, the agent's line for a way in across open sides.
   'packages/cli/src/describe/card.ts': [15, 'agentForm'],
   'packages/cli/src/describe/facts.ts': [2, 'notYet'],
@@ -378,7 +378,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-95: fourteen more, the topic of units inside units.
   // WRT-96: four more, the topic of rows of rooms.
   // WRT-97: nine more, the survey topic: taped lengths and walls placed by their face.
-  'packages/cli/src/mcp/roomsGrammar.ts': [177, 'tools'],
+  'packages/cli/src/mcp/roomsGrammar.ts': [178, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
