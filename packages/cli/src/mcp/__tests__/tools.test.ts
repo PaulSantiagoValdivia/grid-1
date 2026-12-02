@@ -269,7 +269,7 @@ describe('tools/list', () => {
     // writing the whole plan again.
     // 90 since CMD-88: a wall taken down and rebuilt in its place, which agents did by hand-editing
     // the file into a wall demolished and one new, and the rooms on it fell out of every check.
-    // 91 since CMD-82: the stages of the work set and listed, which agents kept as one plan file per
+    // 92 since CMD-82: the stages of the work set and listed, which agents kept as one plan file per
     // stage and summed by hand, or rolled into the existing building with a script of their own.
     expect((await listed()).length).toBeLessThanOrEqual(92)
   })

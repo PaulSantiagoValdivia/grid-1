@@ -158,7 +158,6 @@ Notes for agents and people changing this repository.
   area table of the work. CMD-88: `geometry/rebuilds.ts` reads a demolished wall and a new wall in
   its place as one wall rebuilt, so the rooms and doors on it stand in both states;
   `grid_rebuild_wall` (`cli/src/edit/rebuild.ts`, in `phaseTools.ts`) makes one.
-  area table of the work.
   CMD-82: named, ordered stages of the work, kept beside the plan in `<plan>.stages.json`
   (`packages/cli/src/stages/`: `file.ts` the file, `model.ts` each part's stages and
   `planAtStage`, the plan with one stage's work as its phases, `read.ts` a loaded plan at a

@@ -272,6 +272,9 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   grid_count: [{ arg: 'plan', call: tool('grid_count', { plan: '@', kind: ['room'], by: 'use' }), given: asIs }],
   grid_measure: [{ arg: 'plan', call: tool('grid_measure', { plan: '@', what: 'room', room: 'lounge' }), given: asIs }],
   grid_lots: [{ arg: 'plan', call: tool('grid_lots', { plan: '@' }), given: asIs }],
+  // CMD-82: the stages of the work are kept beside the plan, so both tools take only the plan's path.
+  grid_stages: [{ arg: 'plan', call: tool('grid_stages', { plan: '@' }), given: asIs }],
+  grid_set_stages: [{ arg: 'plan', call: tool('grid_set_stages', { plan: '@', stages: [{ id: 'one', name: 'Stage one' }] }), given: asIs }],
   grid_view: [
     { arg: 'plan', call: tool('grid_view', { plan: '@', kind: 'plan' }), given: asIs },
     // VEW-62: the picture's own path, written inside the project only.

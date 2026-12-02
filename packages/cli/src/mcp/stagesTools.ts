@@ -152,7 +152,7 @@ export const setStagesTool: GridTool = {
       schema: { type: 'array', items: STAGE_ENTRY_SCHEMA, minItems: 1, maxItems: STAGES_MAX },
       read: (value) => readStageList(value),
     },
-    stage: { type: 'string', maxLength: 80, description: 'The stage builds and removes file parts under, by id, name or number from 1. Needed with builds or removes.', examples: ['phase-2'] },
+    stage: { type: 'string', maxLength: 80, description: 'The stage builds and removes put parts under, by id, name or number from 1. Needed with builds or removes.', examples: ['phase-2'] },
     builds: IDS('Walls, doors, windows and rooms, by id, the stage builds.', [['w-loft-1', 'loft']]),
     removes: IDS('Walls, doors, windows and rooms, by id, the stage takes out.', [['w-temp']]),
     clear: IDS('Parts, by id, to take out of every stage\'s lists, so they keep their phase again.', [['w-temp']]),
