@@ -2950,6 +2950,10 @@ export const es: Messages = {
   'rooms.numbers.plain.cm': 'centímetros',
   'rooms.numbers.plain.mm': 'milímetros',
   'rooms.numbers.plain.ft': 'pies',
+  'rooms.numbers.decimalComma':
+    "línea {line}: '{word}' está escrito con coma decimal, y el texto de estancias lee un punto decimal salvo que se le diga otra cosa. Escribe {point}, o nombra la coma decimal en la línea display ('display m decimal comma') o con el decimal de la escritura (--decimal comma).",
+  'rooms.numbers.pointComma':
+    "línea {line}: '{word}' es un punto, y la coma de un punto separa x de y, también con coma decimal. Escribe sus longitudes con punto decimal, como 3.2,0.5.",
   'rooms.size.width': 'anchura',
   'rooms.size.depth': 'profundidad',
   'rooms.size.bare':
@@ -3370,6 +3374,24 @@ export const es: Messages = {
   'rooms.taped.rawJson': 'un raw taped es un objeto JSON en el resto de la línea, como lo guarda el archivo del plano en su lista taped; este no se pudo leer.',
   'rooms.taped.raw': 'el raw taped no se leería: {why}.',
   'rooms.taped.kept': "Línea {line}: medida con cinta en '{room}', {what}, guardada junto al dibujo como comprobación: no se dibuja ni se sitúa nada a partir de ella.",
+  'rooms.overall.atLine': 'Línea {line}: {said}',
+  'rooms.overall.usage':
+    "escribe 'overall <room> <room> ... <east-west|north-south> <length>': las estancias en el orden en que están en la fila, la dirección en que corre y la cota total medida a lo largo de ella; luego inside (por defecto: las caras interiores de las estancias de los extremos) u outside (las caras exteriores de los muros más allá de ellas), y within <m> si hace falta.",
+  'rooms.overall.noRoom': "el plano no tiene ninguna estancia '{room}' con la que medir la fila: sus estancias son {rooms}.",
+  'rooms.overall.notDrawn': 'Grid no puede dibujar la estancia {room}, así que la fila no se puede medir.',
+  'rooms.overall.notInRow': 'las estancias {a} y {b} no están una junto a otra {way} en ese orden: escribe las estancias de la fila en el orden en que están, de un extremo al otro.',
+  'rooms.overall.between': 'la estancia {room} está entre {a} y {b} en la fila: nómbrala en la fila donde está, para que su tamaño cuente como suyo y no como un muro.',
+  'rooms.overall.noEndWall': "la estancia {room} no tiene muro a través de la fila en su lado {side} hasta cuya cara exterior medir: quita 'outside' para medir hasta su cara interior.",
+  'rooms.overall.differs':
+    'la fila {rooms} mide {sum} m {way}, {measure}: {chain}. La cota total escrita es {overall} m, {off} m {side}, más de {within} m. Cambia el tamaño o el muro que esté mal para que la fila cuadre, o la cota total si se leyó mal; within <m> admite una comprobación más holgada.',
+  'rooms.overall.more': 'menos que la fila',
+  'rooms.overall.less': 'más que la fila',
+  'rooms.overall.agrees': 'Línea {line}: la fila {rooms} suma {sum} m {way}, {measure} ({chain}), como dice su cota total. No se dibuja ni se guarda nada a partir de la línea.',
+  'rooms.overall.inside': 'de cara interior a cara interior',
+  'rooms.overall.outside': 'de cara exterior a cara exterior',
+  'rooms.overall.piece.room': '{room} {size}',
+  'rooms.overall.piece.wall': 'muro {size}',
+  'rooms.overall.piece.outsideWall': 'muro exterior {size}',
   'rooms.wallOnLine': "Línea {line}: el muro entre '{a}' y '{b}' se levanta sobre la línea donde se tocan las dos estancias, de {thickness} m, así que cada una queda {half} m más pequeña ahí de lo escrito. Para conservar los dos tamaños, deja {thickness} m entre las estancias.",
   'rooms.touching':
     "Las estancias '{a}' (línea {aLine}) y '{b}' (línea {bLine}) se tocan a lo largo de {along} m sin muro entre ellas (el hueco es de {gap} mm). Si el espacio es abierto, {open}. Si hay un muro, deja su grosor entre las estancias, o escribe 'wall between {a} and {b}' para levantarlo sobre la línea que comparten.",
