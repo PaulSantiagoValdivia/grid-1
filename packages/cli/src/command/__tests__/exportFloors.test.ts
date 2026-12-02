@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -97,5 +97,28 @@ describe('grid export: a GLB for a game engine or a renderer (VEW-82)', () => {
     const bad = await grid(dir, 'export', 'house.json', '--format', 'glb', '--doors', 'ajar')
     expect(bad.status).not.toBe(0)
     expect(bad.err).toContain('use one of closed, open, gaps, markers')
+  })
+})
+
+describe('grid export: a GLB\'s origin and scale (VEW-97)', () => {
+  it('writes them on the root node for a GLB', async () => {
+    const dir = folder()
+    const run = await grid(dir, 'export', 'house.json', '--format', 'glb', '--origin', 'centre', '--model-scale', '1:50')
+    expect(run.status).toBe(0)
+    const glb = readFileSync(join(dir, 'exports', 'house.glb'))
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as { nodes: { name: string; scale?: number[]; extras?: { gridExport?: { scale: { as: string } } } }[] }
+    const root = json.nodes.find((node) => node.name === 'building')!
+    expect(root.scale).toEqual([0.02, 0.02, 0.02])
+    expect(root.extras?.gridExport?.scale.as).toBe('1:50')
+  })
+
+  it('refuses them for another format, and words it cannot read', async () => {
+    const dir = folder()
+    expect((await grid(dir, 'export', 'house.json', '--format', 'obj', '--origin', 'centre')).err).toContain('--origin applies to GLB only')
+    expect((await grid(dir, 'export', 'house.json', '--format', 'dxf', '--model-scale', '1:50')).err).toContain('--model-scale applies to GLB only')
+    const bad = await grid(dir, 'export', 'house.json', '--format', 'glb', '--origin', 'middle')
+    expect(bad.status).not.toBe(0)
+    expect(bad.err).toContain('use plan, centre, corner, door')
+    expect((await grid(dir, 'export', 'house.json', '--format', 'glb', '--model-scale', '1:5000')).status).not.toBe(0)
   })
 })

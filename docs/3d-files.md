@@ -227,4 +227,18 @@ set above or below its floor (a stage, a sunken room) is raised from its own lev
   along the wall keep the finer outline, which runs into the wall, so no gap shows.
 
 Neither applies to DXF or IFC, and both are refused for them. `--doors`, `--walls` and `--walkable` apply
+GLB only.
+
+- `--origin <where>` (`origin`): `plan` (the default), `centre` or `corner` (the middle, or the
+  lowest x and y, of the ground floor's walls), `door` (the middle of the widest door in an
+  outside wall of the ground floor, the lowest id among equals; `gridExport.origin.door` names it)
+  or a point as `x,y` in plan metres. Height 0 is the ground floor's level.
+- `--model-scale <size>` (`modelScale`): `1:50` or a factor such as `0.02`, from 1:1000 to 1000
+  times. The root node's scale holds it, so a mesh keeps the plan's true size: read a size off a
+  mesh and multiply by the factor. (`--scale` is the DXF's sheet scale and keeps that meaning.)
+- A saved view's camera moves and scales with the model. OBJ, DXF and IFC refuse both.
+A GLB is written from the plan's own coordinates, so its zero is the plan's (0, 0). A GLB asked
+for an origin or a scale carries both on its root node, and says them in `gridExport` in the
+root node's extras and in `asset.extras`.
+## Where the model's zero is, and how big it is (VEW-97)
 to a GLB only.

@@ -96,7 +96,7 @@ export const EXPORT_TOOL_NAME = 'grid_export'
 
 /** The command's messages name its options; a tool names its arguments. */
 function asArguments(message: string): string {
-  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls|walkable)\b/g, '$1')
+  return message.replace(/--no-roofs\b/g, 'roofs false').replace(/--arc-segments\b/g, 'arcSegments').replace(/--(format|floor|layout|sheet|scale|out|doors|walls|walkable|origin)\b/g, '$1').replace(/--model-scale\b/g, 'modelScale')
 }
 
 /** What a written file leaves out of the plan, for the agent. */
@@ -115,7 +115,7 @@ const exportTool: GridTool = {
     + 'A dxf, glb or obj with no floor holds the whole building: a glb or obj each floor at its elevation (in a glb, a node per floor named by its id under one root node), a dxf each floor side by side in model space and on a paper layout of its own named after the floor. floor all writes one file per floor, each named after its floor, listed as files. The answer says which floors a file holds as floors and which it does not as floorsLeftOut. '
     + `A dxf is in metres, with doors and windows as blocks, one per schedule type, each insert carrying its MARK (the schedules' mark, the IFC's Tag), TYPE, WIDTH, HEIGHT and SILL, filled walls, dimensions, room tags and an A3 sheet per floor at the largest standard scale every floor fits at, or at scale; what draws a part names its Grid id in XDATA under GRID, and its handle stays while it is made of the same ids; sheets says the scale and any floor that does not fit. It takes its layer names and pens from ${DXF_PROFILE_FILE} in the project folder when there is one, and answers with that file as dxfProfile. A door's hand is the side of its hinges seen from the side it opens toward, in the schedule, the dxf and the ifc alike. `
     + 'A glb has flat normals, UVs in metres and a material named for each kind of part (wall, floor, door, frame, glass, slab, roof, stair, column, item, ceiling) and for each wall, door and window type and room finish (walltype_<id>, doortype_<id>, windowtype_<id>, finish_<name>; glazed ones as glass), every finished wall face lined and every room ceiled, and is Y up; an obj is Z up, names the same materials and comes with grid.mtl beside it, answered as materials. Room floors stand a few millimetres above the slab. roofs false leaves the roofs out; arcSegments writes a whole circle of curved wall with that many pieces, for a lighter model. '
-    + 'A glb is ready for a game engine or a renderer: every part\'s node carries gridId, gridKind, gridFloor, gridRooms and, when the plan states them, gridUse, gridFinish, gridType and gridProperties in its extras; each floor\'s parts are grouped by kind under it (walls_ground, doors_ground ...); a swinging door leaf stands on its hinge, turned open about its Y axis the way gridOpens says; doors and walls choose what a door and a straight wall are written as; and every saved view is a camera. '
+    + 'A glb is ready for a game engine or a renderer: every part\'s node carries gridId, gridKind, gridFloor, gridRooms and, when the plan states them, gridUse, gridFinish, gridType and gridProperties in its extras; each floor\'s parts are grouped by kind under it (walls_ground, doors_ground ...); a swinging door leaf stands on its hinge, turned open about its Y axis the way gridOpens says; doors and walls choose what a door and a straight wall are written as; and every saved view is a camera. origin and modelScale set where its zero is (the plan\'s own, the ground floor\'s centre or corner, the front door or a point; height 0 is the ground floor\'s level) and its size (1:50 or a factor), on its root node, said in gridExport in the extras. '
     + 'A geojson or json holds every floor in one frame, the plan\'s x and y in metres, each part with its floor and elevation: each room\'s polygon, holes, centre (a point on its floor), centroid and net area; each door, window and opening\'s centre, along and across directions, hole, width, clear width, rooms on each side, sill, height, kind, hinge, swing, opensInto and sweeps (the floor its leaves sweep, as polygons); each wall\'s solid runs, centre line, thickness, height, kind and glazed; each item\'s footprint; and every part\'s facts. A door\'s state and a keep-out zone are facts the person keeps with grid_set_facts (door state: open, closed, automatic or held open; keep out: true), written as state, automatic and keepOut. A geojson is one FeatureCollection whose coordinates are plan metres, not longitude and latitude. For one part\'s geometry, use grid_find with fields polygon, centre, centroid or clear width. '
     + `${ROOM_NAMES_TRAVEL} `
     + 'Do not use for a picture to look at (grid_view). For a PDF to read or print, use grid_sheet; JPG is not made. The plan must be a file inside the project folder: any other path is refused.',
@@ -138,6 +138,9 @@ const exportTool: GridTool = {
     walls: { type: 'string', enum: GLB_WALL_MODES, description: 'glb only: rooms writes each straight wall as a piece for each stretch between the rooms beside it, named by its wall and those rooms, never cut through a door or window; whole keeps a wall one mesh. Left out, whole.', examples: ['rooms'] },
     // ARE-117: the walkable floor, for an engine's navigation.
     walkable: { type: 'boolean', description: 'glb only: true writes each floor\'s walkable floor (the rooms joined through the doors a person passes, less the walls, fixtures, furniture and columns, as grid_measure what=walkable gives it) as one mesh, navmesh_<floor>, under a node walkable_<floor>, in a see-through material walkable, its extras gridArea and gridRooms, for an engine to build its navigation from. Left out, none.', examples: [true] },
+    // VEW-97: where a glb's zero is, and its size.
+    origin: { type: 'string', maxLength: 40, description: 'glb only: where the model\'s zero is. plan: the plan\'s own (0, 0), as before; centre or corner: the middle, or the lowest x and y, of the ground floor\'s walls; door: the middle of the widest door in an outside wall of the ground floor; or a point as "x,y" in plan metres. Height 0 is the ground floor\'s level. Written into the root node\'s extras and asset.extras as gridExport. Left out, plan.', examples: ['centre', 'door', '12.5,-3'] },
+    modelScale: { type: 'string', maxLength: 12, description: 'glb only: the size the model is written at, "1:50" or a factor such as "0.02": one root node scales it and the parts keep their true sizes (scale is the dxf sheets\' scale, not this). Written into gridExport. Left out, 1:1.', examples: ['1:50', '0.02'] },
     state: stateArg('is every part with its phase, as each format writes phases', 'as both'),
   },
   outputSchema: objectSchema({
@@ -180,6 +183,8 @@ const exportTool: GridTool = {
     const doors = args['doors'] as string | undefined
     const walls = args['walls'] as string | undefined
     const walkable = args['walkable'] as boolean | undefined
+    const origin = args['origin'] as string | undefined
+    const modelScale = args['modelScale'] as string | undefined
     // ARE-75: before or after the work, the building as it stands then; both, as left out, every part with its phase.
     const state = args['state'] === 'before' || args['state'] === 'after' ? (args['state'] as PlanState) : undefined
     // VEW-83: a table as a csv or xlsx file.
@@ -199,7 +204,7 @@ const exportTool: GridTool = {
       sunOfArg(readPlan(context, plan).loaded.plan, sun)
     }
     try {
-      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(walkable === true ? { walkable } : {}) }
+      const request = { format, floor, ...(scale === undefined ? {} : { scale: String(scale) }), ...(out === undefined ? {} : { out }), ...(roofs === false ? { roofs } : {}), ...(sun === undefined ? {} : { sun }), ...(arcSegments === undefined ? {} : { arcSegments: String(arcSegments) }), ...(doors === undefined ? {} : { doors }), ...(walls === undefined ? {} : { walls }), ...(walkable === true ? { walkable } : {}), ...(origin === undefined ? {} : { origin }), ...(modelScale === undefined ? {} : { modelScale }) }
       checkExportRequest(request)
       let files: readonly ExportDone[]
       let empty: readonly string[] = []
@@ -270,7 +275,7 @@ const exportTool: GridTool = {
 async function tableAnswer(context: ToolContext, args: Record<string, unknown>, format: TableFormat): Promise<Answer> {
   const what = args['what']
   if (!isTableWhat(what)) throw new ToolRefusal(`Pass what with format ${format}: the table to write, one of ${TABLE_WHATS.join(', ')}.`)
-  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls', 'walkable'].filter((name) => args[name] !== undefined)
+  const drawingOnly = ['scale', 'roofs', 'arcSegments', 'sun', 'doors', 'walls', 'walkable', 'origin', 'modelScale'].filter((name) => args[name] !== undefined)
   if (drawingOnly.length > 0) throw new ToolRefusal(`${drawingOnly.join(' and ')} ${drawingOnly.length === 1 ? 'is' : 'are'} for drawings and models, not a ${format} table: leave ${drawingOnly.length === 1 ? 'it' : 'them'} out.`)
   const project = projectOf(context)
   const plan = args['plan'] as string

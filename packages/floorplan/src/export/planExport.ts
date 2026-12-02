@@ -21,7 +21,7 @@
  */
 import type { FloorPlan } from '../types/floorplan'
 import type { ReadFault } from '../types/readParts'
-import { buildFloorPlan, buildScene, sceneGround, siteScene, dxfFactsOf, dxfSheets, floorElevations, inIdOrder, nearOrigin, planFloors, planForFloor, resolveFloor, roomNumbers, shownRoomNumber, toBuildingGlb, toBuildingObj, toDxfFloors, toIfc, walkableFloor, withPatterns } from '../geometry'
+import { buildFloorPlan, buildScene, sceneGround, siteScene, dxfFactsOf, dxfSheets, floorElevations, inIdOrder, nearOrigin, planFloors, planForFloor, resolveFloor, roomNumbers, shownRoomNumber, toBuildingGlb, toBuildingObj, toDxfFloors, toIfc, walkableFloor, withPatterns, type Placement } from '../geometry'
 import { toMtl } from '../geometry/export/obj'
 import type { BuildingGlbOptions, GlbNorth, GlbStorey, GlbSun } from '../geometry/export/gltf'
 import { glbFacts } from '../geometry/export/glbFacts'
@@ -99,6 +99,8 @@ export interface PlanExportOptions {
   readonly walls?: GlbWallMode
   /** ARE-117: GLB: true writes each floor's walkable floor (`walkableFloor`) as a mesh of its own. Left out, none. */
   readonly walkable?: boolean
+  /** VEW-97: GLB: where the file's zero is and how big the model is, from `resolvePlacement`; the plan's own place and size when left out. */
+  readonly placement?: Placement
 }
 
 /** CNT-58: the north and place a GLB carries, when the plan states either. */
@@ -343,7 +345,7 @@ export function exportPlan(stated: FloorPlan, format: ExportFormat, options: Pla
   } else {
     const { storeys, origin } = storeysOf(ordered, held, format === 'glb', materials, options)
     const site = format === 'glb' && whole ? glbSite(ordered, origin) : undefined
-    data = format === 'obj' ? toBuildingObj(storeys, note) : toBuildingGlb(storeys, { ...note, materials, origin, root: whole ? 'building' : 'floor', ...withNorthAndSun(plan, options), ...glbAsk(plan, options), ...(site === undefined ? {} : { site }) })
+    data = format === 'obj' ? toBuildingObj(storeys, note) : toBuildingGlb(storeys, { ...note, materials, origin, root: whole ? 'building' : 'floor', ...withNorthAndSun(plan, options), ...glbAsk(plan, options), ...(options.placement === undefined || format !== 'glb' ? {} : { placement: options.placement }), ...(site === undefined ? {} : { site }) })
     floors = storeys.map(({ id, elevation }) => ({ id, elevation }))
   }
   const heldIds = new Set(held)

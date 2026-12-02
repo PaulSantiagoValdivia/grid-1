@@ -278,6 +278,18 @@ describe('grid_export: a glb for a game engine or a renderer (VEW-82)', () => {
     expect(nodes.some((node) => node.name.startsWith('leaf_'))).toBe(false)
   })
 
+  it('sets the zero and the size of a glb with origin and modelScale (VEW-97)', async () => {
+    const reply = await b.call('grid_export', { plan: 'plan.json', format: 'glb', origin: 'corner', modelScale: '1:50', out: 'table.glb' })
+    expect(reply.isError).toBe(false)
+    const root = (nodesOf('table.glb') as unknown as { name: string; scale?: number[]; extras?: { gridExport?: { origin: { mode: string } } } }[]).find((node) => node.name === 'building')!
+    expect(root.scale).toEqual([0.02, 0.02, 0.02])
+    expect(root.extras?.gridExport?.origin.mode).toBe('corner')
+    const other = await b.call('grid_export', { plan: 'plan.json', format: 'obj', modelScale: '1:50' })
+    expect(other).toMatchObject({ isError: true, text: 'modelScale applies to GLB only: leave it out for this format.' })
+    const bad = await b.call('grid_export', { plan: 'plan.json', format: 'glb', origin: 'middle' })
+    expect(bad.isError).toBe(true)
+  })
+
   it('refuses doors and walls for another format, by the argument name', async () => {
     const doors = await b.call('grid_export', { plan: 'plan.json', format: 'obj', doors: 'open' })
     expect(doors).toMatchObject({ isError: true, text: 'doors applies to GLB only: leave it out for this format.' })

@@ -35,6 +35,7 @@ import type { GlbFacts, GlbPartFacts } from './glbFacts'
 import { pieceLabel, wallPieces } from './wallPieces'
 import { NO_SURFACES, floorMaterial, openingPartMaterial, wallMaterial, type PlanMaterial, type StoreySurfaces } from './surfaces'
 import { doorMarker, leafHinge, leafMotion, openAngle, turnAboutUp, type GlbDoorMode, type GlbWallMode, type ViewCamera } from './glbNodes'
+import { placementExtras, type Placement } from './placement'
 
 export { GLB_DOOR_MODES, GLB_WALL_MODES, type GlbDoorMode, type GlbWallMode } from './glbNodes'
 
@@ -435,12 +436,14 @@ const movedBy = (origin: readonly [number, number] | undefined): readonly [numbe
  * says so: a note in words, the count, and each part. `extras` is glTF's place for data of an
  * application's own, which every reader keeps and none acts on. JSON escapes the ids.
  */
-function assetOf(leftOut: readonly LeftOutPart[], origin: readonly [number, number] | null, approximations: Approximations, holder: string = GLB_ORIGIN_NODE, north?: GlbNorth): object {
+function assetOf(leftOut: readonly LeftOutPart[], origin: readonly [number, number] | null, approximations: Approximations, holder: string = GLB_ORIGIN_NODE, north?: GlbNorth, placement?: Placement): object {
   // MSG-3: the label travels in the file, where glTF keeps data of the file's own.
   const extras: Record<string, unknown> = { label: GENERAL_GUIDANCE_LABEL }
   // CNT-58: the plan's north and place, so a renderer can turn the model to the compass.
   if (north !== undefined) extras['gridNorth'] = north
-  if (origin !== null) {
+  // VEW-97: a placed model says where its zero is and its scale; the offset note would no longer hold.
+  if (placement !== undefined) extras['gridExport'] = placementExtras(placement)
+  if (origin !== null && placement === undefined) {
     extras['gridOrigin'] = {
       x: origin[0],
       y: origin[1],
@@ -668,6 +671,8 @@ export interface BuildingGlbOptions extends GlbOptions {
   readonly site?: { readonly ground: Pick<SceneGround, 'level' | 'tilt' | 'pieces' | 'facets'> | null; readonly blocks: readonly SiteBlock[] }
   /** CMD-55: the plan's own materials (`planMaterials`), which the storeys' surfaces name. */
   readonly materials?: readonly PlanMaterial[]
+  /** VEW-97: where the file's zero is and how big the model is (`resolvePlacement`); left out, the plan's own place and size. */
+  readonly placement?: Placement
 }
 
 /**
@@ -698,12 +703,15 @@ function walkablePart(storey: GlbStorey, nameOf: (prefix: string, id: string) =>
 
 
 /** VEW-82: the saved views' camera nodes, the n-th holding the n-th camera, and the cameras. */
-function cameraNodes(views: readonly ViewCamera[], nameOf: (prefix: string, id: string) => string): { nodes: object[]; cameras: object[] } {
-  const cameras = views.map((view) => ({ name: view.name, type: 'perspective', perspective: { yfov: view.yfov, aspectRatio: view.aspectRatio, znear: view.znear } }))
+function cameraNodes(views: readonly ViewCamera[], nameOf: (prefix: string, id: string) => string, placement?: Placement): { nodes: object[]; cameras: object[] } {
+  const s = placement?.scale ?? 1
+  // VEW-97: a camera stands in the plan's frame; a placed model moves and scales it with the model.
+  const put = (t: readonly number[]): number[] => (placement === undefined ? [...t] : [(t[0]! - placement.at[0]) * s, (t[1]! - placement.up) * s, (t[2]! + placement.at[1]) * s])
+  const cameras = views.map((view) => ({ name: view.name, type: 'perspective', perspective: { yfov: view.yfov, aspectRatio: view.aspectRatio, znear: view.znear * s } }))
   const nodes = views.map((view, k) => ({
     name: nameOf('view', view.name),
     camera: k,
-    translation: [...view.translation],
+    translation: put(view.translation),
     rotation: [...view.rotation],
     extras: { gridView: view.name, gridTarget: [...view.target], ...(view.room === undefined ? {} : { gridRoom: view.room }) }
   }))
@@ -761,8 +769,8 @@ export function toBuildingGlb(storeys: readonly GlbStorey[], options: BuildingGl
   const parts = [...perFloor.flatMap((floor) => floor.parts), ...ofSite]
   const moved = movedBy(options.origin)
   const holderName = asOne ? storeys[0]!.id : GLB_BUILDING_NODE
-  const asset = assetOf(options.leftOut ?? [], moved, options.approximations ?? NO_APPROXIMATIONS, holderName, options.north)
-  const views = cameraNodes(options.views ?? [], nameOf)
+  const asset = assetOf(options.leftOut ?? [], moved, options.approximations ?? NO_APPROXIMATIONS, holderName, options.north, options.placement)
+  const views = cameraNodes(options.views ?? [], nameOf, options.placement)
   const withViews = (gltf: Record<string, unknown>, first: number): Record<string, unknown> => {
     if (views.nodes.length === 0) return gltf
     const scenes = gltf['scenes'] as { nodes?: number[] }[]
@@ -805,16 +813,21 @@ export function toBuildingGlb(storeys: readonly GlbStorey[], options: BuildingGl
     groupsOf.push(groups)
     first += own.length
   }
+  // VEW-97: the root (a floor alone is its own root) is moved so the asked point is zero, and scaled.
+  const put = options.placement
+  const s = put?.scale ?? 1
+  const placed = (x: number, up: number, y: number): { translation?: number[]; scale?: number[] } =>
+    put === undefined ? translation(x, up, y) : { ...translation((x - put.at[0]) * s, (up - put.up) * s, (y - put.at[1]) * s), ...(s === 1 ? {} : { scale: [s, s, s] }) }
   const floorAt: number[] = []
   for (const [k, storey] of storeys.entries()) {
-    const lift = asOne ? translation(ox, storey.elevation, oy) : translation(0, storey.elevation, 0)
+    const lift = asOne ? placed(ox, storey.elevation, oy) : translation(0, storey.elevation, 0)
     const children = groupsOf[k]!
     floorAt.push(at())
     extra.push({
       name: storey.id,
       ...lift,
       ...(children.length === 0 ? {} : { children }),
-      extras: { gridFloor: storey.id, gridElevation: storey.elevation }
+      extras: { gridFloor: storey.id, gridElevation: storey.elevation, ...(asOne && put !== undefined ? { gridExport: placementExtras(put) } : {}) }
     })
   }
   if (asOne) return encodeGlb(withSun(withViews(documentOf(asset, written, extra, [floorAt[0]!]), at()), options.sun), written.binary)
@@ -826,6 +839,6 @@ export function toBuildingGlb(storeys: readonly GlbStorey[], options: BuildingGl
     extra.push({ name: GLB_SITE_NODE, children: ofSite.map((_, i) => siteFrom + i) })
   }
   const rootAt = at()
-  extra.push({ name: GLB_BUILDING_NODE, ...translation(ox, 0, oy), children: [...floorAt, ...siteAt] })
+  extra.push({ name: GLB_BUILDING_NODE, ...placed(ox, 0, oy), children: [...floorAt, ...siteAt], ...(put === undefined ? {} : { extras: { gridExport: placementExtras(put) } }) })
   return encodeGlb(withSun(withViews(documentOf(asset, written, extra, [rootAt]), at()), options.sun), written.binary)
 }
