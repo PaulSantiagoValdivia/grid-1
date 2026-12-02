@@ -63,7 +63,6 @@ export const CHANGE_RULES = {
   lintel: `Assumed: a lintel over each new door, window and doorless opening cut through a wall that stays whose head is below the wall's top, by the wall's kind and thickness, its width and ${limit('lintelBearing')} m bearing at each end, because the plan holds no lintels.`,
   rebuiltDown: say('en', 'takeoff.rebuilt.downRule'),
   rebuiltUp: say('en', 'takeoff.rebuilt.upRule'),
-  newFloor: 'The net floor area of the new rooms of this use, as grid_areas measures it after the work; the plan holds no finishes, so which finish goes down is the person\'s.',
 } as const
 
 /** A line of a change: an estimate line with the list it is in. */
