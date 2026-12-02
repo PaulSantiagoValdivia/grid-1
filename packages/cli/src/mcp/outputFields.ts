@@ -295,6 +295,8 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   lowered: LIST('the things lowered'),
   mark: 'The mark made, in words.',
   markers: LIST('markers'),
+  // WRT-107: grid_mark_source's marks set, each as the plan keeps it.
+  marked: LIST('marks of where values came from set, each as the plan keeps it'),
   marks: LIST('marks'),
   marksFile: 'The file the marks are kept in.',
   marksProblem: 'What is wrong with the marks file, if anything.',

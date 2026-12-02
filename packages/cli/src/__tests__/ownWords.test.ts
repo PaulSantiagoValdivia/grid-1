@@ -249,7 +249,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-116: one more, the description of the area table.
   // ARE-120: one more, grid_areas's grouped.
   // CMD-99: two more, the named flows and the doors they share.
-  'packages/cli/src/mcp/outputFields.ts': [480, 'tools'],
+  // WRT-107: one more, grid_mark_source's marks set.
+  'packages/cli/src/mcp/outputFields.ts': [481, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -382,7 +383,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-95: fourteen more, the topic of units inside units.
   // WRT-96: four more, the topic of rows of rooms.
   // WRT-97: nine more, the survey topic: taped lengths and walls placed by their face.
-  'packages/cli/src/mcp/roomsGrammar.ts': [178, 'tools'],
+  // WRT-107: one more, the survey topic's mark line.
+  'packages/cli/src/mcp/roomsGrammar.ts': [179, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
@@ -411,6 +413,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/tapedTool.ts': [22, 'tools'],
   // WRT-105: grid_group_flat, rooms already written grouped into a flat.
   'packages/cli/src/mcp/flatTool.ts': [13, 'tools'],
+  // WRT-107: grid_mark_source, where values came from, its description, arguments and refusals.
+  'packages/cli/src/mcp/markTool.ts': [16, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // ARE-105: what=capacity, its line in grid_measure's description, its arguments and refusals.
@@ -978,6 +982,8 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/areasByAnswer.ts 2, mcp/readTools.ts 1, mcp/outputFields.ts 1), within the ceiling (odd/tasks/ARE-120.md).
     // and CMD-101 68: the figure packs' answer, a pack file's refusals and the packs folder's problems
     // (figurePacks/answer.ts 15, figurePacks/pack.ts 48, figurePacks/read.ts 5), within the ceiling (odd/tasks/CMD-101.md).
+    // and WRT-107 18: grid_mark_source (mcp/markTool.ts 16), its output field (mcp/outputFields.ts 1)
+    // and the survey topic's mark line (mcp/roomsGrammar.ts 1) (odd/tasks/WRT-107.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 
