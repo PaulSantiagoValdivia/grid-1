@@ -49,6 +49,8 @@ export type EarlierVersion =
   | { readonly kind: 'revision'; readonly revision: string; readonly asked: string; readonly at: string | null }
   /** CMD-44: the plan file as it is now. */
   | { readonly kind: 'now'; readonly revision: string }
+  /** CMD-84: another plan file in the project, the earlier side of the comparison. */
+  | { readonly kind: 'file'; readonly file: string }
 
 export interface PlanDiffRun {
   readonly comparison: BuildingComparison
@@ -132,6 +134,7 @@ function versionName(version: EarlierVersion, planFile: string): string {
     case 'revision': return historySay('tool.history.named.revision', { file: base, revision: version.revision })
     case 'now': return base
     case 'phase': return base
+    case 'file': return historySay('tool.history.named.file', { file: path.basename(version.file) })
   }
 }
 
@@ -149,7 +152,8 @@ function versionTime(version: EarlierVersion, entries: readonly HistoryEntry[]):
 }
 
 /** The plan file against the version `since` names: a marker, `git`, or the default; CMD-44: up to `to`. */
-export function diffSince(project: Project, planFile: string, since: string | undefined, rooms?: readonly string[], to?: string): PlanDiffRun {
+export function diffSince(project: Project, planFile: string, since: string | undefined, rooms?: readonly string[], to?: string, against?: string): PlanDiffRun {
+  if (against !== undefined) return diffAgainst(project, planFile, against, since, rooms, to)
   let later: LoadedPlan
   let toVersion: EarlierVersion | null = null
   let laterBrief: BriefOf | null = null
@@ -190,6 +194,23 @@ export function diffSince(project: Project, planFile: string, since: string | un
   const until = toVersion === null ? null : versionTime(toVersion, entries)
   const history = from === null && version.kind !== 'git' ? [] : entries.filter((e) => (from === null || Date.parse(e.at) >= from) && (until === null || Date.parse(e.at) < until))
   return { comparison, earlier, later, since: version, to: toVersion, seenNew, fields: fields.changes, fieldsTotal: fields.total, history, brief }
+}
+
+/**
+ * CMD-84: the plan against another plan file, as it is against a marker: the file is the earlier
+ * version, a survey say, and the plan the later, a proposal. Pairing, issues and verdict are the
+ * comparison's own. The change log and the seen marks belong to one file, so none is read for the other.
+ */
+function diffAgainst(project: Project, planFile: string, against: string, since: string | undefined, rooms: readonly string[] | undefined, to: string | undefined): PlanDiffRun {
+  if (since !== undefined || to !== undefined) throw new MarkerRefused(historySay('tool.history.againstOnly', { other: since !== undefined ? 'since' : 'to' }))
+  const later = loadPlan(project, planFile)
+  const earlier = loadPlan(project, against)
+  const notes = { before: inspectPlan(earlier.text ?? earlier.plan).lines, after: inspectPlan(later.text ?? later.plan).lines }
+  const comparison = compareBuildings(earlier.plan, later.plan, { ...(rooms === undefined ? {} : { rooms }), notes })
+  const fields = earlier.text !== undefined && later.text !== undefined ? fieldChangesOfTexts(earlier.text, later.text) : fieldChanges(earlier.plan, later.plan)
+  const before = readBrief(project, against)
+  const briefs = compareBriefOf(before.problem === null ? { brief: before.brief } : { why: historySay('tool.brief.whyNow', { problem: before.problem }) }, briefNow(project, planFile))
+  return { comparison, earlier, later, since: { kind: 'file', file: against }, to: null, seenNew: [], fields: fields.changes, fieldsTotal: fields.total, history: [], brief: briefs }
 }
 
 /**
@@ -245,6 +266,7 @@ export function sinceWords(since: EarlierVersion): string {
     return historySay(since.at === null ? 'tool.history.words.revision' : 'tool.history.words.replaced', { revision: since.revision, at: since.at === null ? '' : timeWords(since.at), asked })
   }
   if (since.kind === 'now') return historySay('tool.history.words.now', { revision: since.revision })
+  if (since.kind === 'file') return historySay('tool.history.words.file', { file: since.file })
   if (since.ref !== undefined && since.ref !== GIT_VERSION) return historySay('tool.history.words.commit', { commit: since.commit.slice(0, 7), ref: since.ref })
   return `the plan as last committed${since.branch === null ? '' : ` on ${since.branch.replace(/^refs\/heads\//, '')}`} (${since.commit.slice(0, 7)})`
 }
@@ -297,6 +319,7 @@ export function pictureVersion(version: EarlierVersion): ComparisonVersion {
   if (version.kind === 'git') return { kind: 'git', name: version.commit.slice(0, 7), at: null }
   if (version.kind === 'revision') return { kind: 'revision', name: version.revision, at: version.at === null ? null : timeWords(version.at) }
   if (version.kind === 'now') return { kind: 'now', name: null, at: null }
+  if (version.kind === 'file') return { kind: 'revision', name: path.basename(version.file), at: null }
   return { kind: 'phase', name: null, at: null }
 }
 
@@ -456,6 +479,7 @@ function versionData(version: EarlierVersion): Record<string, unknown> {
     case 'git': return { kind: 'git', name: version.ref ?? null, at: null, commit: version.commit, revision: null, by: null, note: null }
     case 'revision': return { kind: 'revision', name: version.asked, at: version.at, commit: null, revision: version.revision, by: null, note: null }
     case 'now': return { kind: 'now', name: null, at: null, commit: null, revision: version.revision, by: null, note: null }
+    case 'file': return { kind: 'file', name: version.file, at: null, commit: null, revision: null, by: null, note: null }
   }
 }
 
