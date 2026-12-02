@@ -98,6 +98,14 @@ describe('grid export: a GLB for a game engine or a renderer (VEW-82)', () => {
     expect(bad.status).not.toBe(0)
     expect(bad.err).toContain('use one of closed, open, gaps, markers')
   })
+
+  it('takes --colliders for a GLB and refuses it for another format (VEW-107)', async () => {
+    const dir = folder()
+    expect((await grid(dir, 'export', 'house.json', '--format', 'glb', '--colliders')).status).toBe(0)
+    const obj = await grid(dir, 'export', 'house.json', '--format', 'obj', '--colliders')
+    expect(obj.status).not.toBe(0)
+    expect(obj.err).toContain('--colliders applies to GLB only')
+  })
 })
 
 describe('grid export: a GLB\'s origin and scale (VEW-97)', () => {

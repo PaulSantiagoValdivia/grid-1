@@ -140,6 +140,25 @@ whole. `--walls whole`, the default, keeps every wall one mesh.
 
 ### The walkable floor (ARE-117)
 
+A box is an empty node named `collider_<id>` (a wall piece's name with `--walls rooms`) with no
+mesh: its translation is the box's middle, its rotation a turn about up and its scale the box's
+size, so a unit cube collider (1 m each way, centred on the node) put on it in the engine is the
+box. Its extras say `gridCollider: "box"`, `gridSize` (along, up, across, metres), `gridId`,
+`gridKind`, `gridFloor`, and for a wall `gridFrom` and `gridTo` along it. A sloped wall top is boxed
+to its highest point; a curved wall is boxed by its straight pieces. A leaf's box stands where the
+closed leaf stands and does not turn with the leaf's node: an engine that opens the door drops or
+moves it. No physics extension is written; the floors, stairs and columns get no box, so an engine
+gives those their own.
+| Box | Where |
+|---|---|
+| `gridPart: wall` | Each stretch of a wall between its openings, its full height; at the wall's ends it reaches to the farther face's corner, so corners are closed |
+| `gridPart: sill`, `gridPart: head` | The wall under and over each opening, where it has height there; a door has no sill, so its doorway is open from the floor up to its head |
+| `gridKind: item` | Each fixture or piece of furniture, the tightest box round its blocks |
+| `gridKind: door`, `gridPart: leaf` | Each leaf of a closed door, with `--doors closed` (the default) only |
+`--colliders` (`colliders: true` for `grid_export`) adds simple boxes to stand for what is solid,
+so an engine need not put a mesh collider on the whole model, which blocks every doorway with its
+closed leaf. Each floor gets one more group, `colliders_<floor>` (`gridKind: collider`), holding a
+box for:
 `--walkable` (`walkable: true`) writes each floor's walkable floor, the one `grid_measure
 what=walkable` gives ([the tool server](tool-server.md#the-walkable-floor-as-polygons-are-117)), as
 one mesh, `navmesh_<floor>`, in a node `walkable_<floor>` under the floor, for an engine to build
@@ -148,6 +167,7 @@ the lower of its two rooms, `walkableLift` above the room floor so the two never
 material, `walkable`, is a see-through green, and its extras carry `gridKind` `walkable`,
 `gridFloor`, `gridArea` (m²) and `gridRooms`. It is written only when asked, and never into an
 OBJ: a viewer draws every mesh, so the floor would be drawn twice.
+### Colliders
 
 ### Saved views as cameras
 

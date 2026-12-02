@@ -733,7 +733,7 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
   // VEW-83: a table as a CSV or XLSX file, written by grid_export's own code.
   const tableAsked = tableRequestOf(parsed)
   if (tableAsked !== null) return tableCommand(io, projectOption, planFile, tableAsked)
-  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), origin: textOf(parsed, '--origin'), modelScale: textOf(parsed, '--model-scale'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}), ...(parsed.values.has('--walkable') ? { walkable: true } : {}) }
+  const request = { format: textOf(parsed, '--format'), floor: textOf(parsed, '--floor'), out: textOf(parsed, '--out'), date: textOf(parsed, '--date'), scale: textOf(parsed, '--scale'), arcSegments: textOf(parsed, '--arc-segments'), doors: textOf(parsed, '--doors'), walls: textOf(parsed, '--walls'), origin: textOf(parsed, '--origin'), modelScale: textOf(parsed, '--model-scale'), ...(parsed.values.has('--no-roofs') ? { roofs: false } : {}), ...(parsed.values.has('--walkable') ? { walkable: true } : {}), ...(parsed.values.has('--colliders') ? { colliders: true } : {}) }
   const format = checkExportRequest(request)
   const project = openProject(projectOption, io.cwd)
   if (request.out === undefined) {
@@ -790,7 +790,7 @@ function tableRequestOf(parsed: ReturnType<typeof parseOptions>): { format: Tabl
   }
   if (csvWhat !== undefined && format !== undefined && format !== 'csv') throw new UsageError(`--csv writes CSV, not ${format}: leave --format out, or use --format ${format} --what ${csvWhat}.`)
   if (csvWhat !== undefined && parsed.values.has('--what')) throw new UsageError('--csv names the table already: leave --what out.')
-  const drawingOnly = ['--scale', '--no-roofs', '--arc-segments', '--doors', '--walls', '--walkable', '--date'].filter((option) => parsed.values.has(option))
+  const drawingOnly = ['--scale', '--no-roofs', '--arc-segments', '--doors', '--walls', '--walkable', '--colliders', '--date'].filter((option) => parsed.values.has(option))
   if (drawingOnly.length > 0) throw new UsageError(`${drawingOnly.join(' and ')} ${drawingOnly.length === 1 ? 'is' : 'are'} for drawings and models, not a table: leave ${drawingOnly.length === 1 ? 'it' : 'them'} out.`)
   const what = csvWhat ?? textOf(parsed, '--what')
   if (what === undefined) throw new UsageError(`--format ${format} needs --what: the table, one of ${TABLE_WHATS.join(', ')}.`)
