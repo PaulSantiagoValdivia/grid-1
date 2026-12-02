@@ -9,7 +9,7 @@
  * Pure: no DOM, no React.
  */
 import type { PlanDrawing, PlanNote, PlanSketch, Vec2, WallDrawnKind } from '@ongrid/floorplan/geometry'
-import { hatchLines, isPointKind, wallDrawnKind } from '@ongrid/floorplan/geometry'
+import { FLOW_KINDS, flowKindOf, hatchLines, isPointKind, wallDrawnKind } from '@ongrid/floorplan/geometry'
 import { POINT_KINDS } from '@ongrid/floorplan/types/floorplan'
 import type { RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { estimateTextWidth } from '../canvas2d/labelPlacement'
@@ -25,13 +25,49 @@ const n = (value: number): string => lengthText(value)
 const pixelGroup = (at: Vec2, mpp: number, turn = 0): string =>
   `translate(${at.x} ${-at.y}) scale(${mpp})${turn === 0 ? '' : ` rotate(${n((-turn * 180) / Math.PI)})`}`
 
-/** The sketch layer, in the plan's order: soft lines in screen pixels, its text upright. */
+/**
+ * CMD-99: each kind of named flow's own line, its colour and its dash in screen pixels (none for a
+ * solid line), so two kinds stay apart in colour and in black and white. A kind Grid has no look
+ * for takes the last one.
+ */
+const FLOW_LOOKS: Readonly<Record<(typeof FLOW_KINDS)[number] | 'other', { readonly colour: string; readonly dash: readonly number[] }>> = {
+  clean: { colour: '#1d6fb8', dash: [] },
+  dirty: { colour: '#a8432a', dash: [8, 4] },
+  staff: { colour: '#2e7d4f', dash: [10, 3, 2, 3] },
+  material: { colour: '#c27a12', dash: [2, 3] },
+  patient: { colour: '#7b4ea3', dash: [] },
+  visitor: { colour: '#17808a', dash: [8, 4] },
+  waste: { colour: '#5a5650', dash: [10, 3, 2, 3] },
+  goods: { colour: '#8a7a1f', dash: [2, 3] },
+  other: { colour: '#5a5650', dash: [14, 4] },
+}
+
+/** CMD-99: a named flow's line, a little heavier than a sketch line, in pixels. */
+const FLOW_LINE_PX = 2
+
+/** CMD-99: the look of a named flow of a kind. */
+export function flowLook(kind: string): { readonly colour: string; readonly dash: readonly number[] } {
+  return (FLOW_KINDS as readonly string[]).includes(kind) ? FLOW_LOOKS[kind as (typeof FLOW_KINDS)[number]] : FLOW_LOOKS.other
+}
+
+/**
+ * The sketch layer, in the plan's order: soft lines in screen pixels, its text upright. CMD-99: a
+ * named flow (a route whose category is `flow-<kind>`) is drawn in its kind's own line, with its
+ * arrowhead, as a part of its own (`flow`).
+ */
 export function sketchNodes(sketch: readonly PlanSketch[], mpp: number, look: PlanLook): SvgNode[] {
   const line: Attrs = { fill: 'none', stroke: look.labelSoft, 'stroke-width': n(LINE_PX.sketch * mpp), 'stroke-linejoin': 'round' }
   const words: Attrs = { fill: look.labelSoft, 'font-family': look.font, 'font-size': TEXT_PX.sketch, 'text-anchor': 'middle' }
   return sketch.map((item, index) => {
-    const attrs = { 'data-part': 'sketch', 'data-kind': item.kind, 'data-category': item.category, 'data-id': item.id, 'pointer-events': 'none' }
+    const flow = flowKindOf(item.category)
+    const attrs = { 'data-part': flow === null ? 'sketch' : 'flow', 'data-kind': item.kind, 'data-category': item.category, 'data-id': item.id, 'pointer-events': 'none' }
     const key = `sketch:${item.id}:${index}`
+    if (flow !== null && item.points.length > 0 && item.text === null && item.arc === null) {
+      const own = flowLook(flow)
+      const d = `M${item.points.map((p) => `${n(p.x)},${n(-p.y)}`).join('L')}`
+      const dash = own.dash.length === 0 ? {} : { 'stroke-dasharray': own.dash.map((v) => n(v * mpp)).join(' ') }
+      return el('path', { ...attrs, 'data-flow': flow, d, fill: 'none', stroke: own.colour, 'stroke-width': n(FLOW_LINE_PX * mpp), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...dash }, [], key)
+    }
     if (item.text) {
       return el('g', { ...attrs, transform: pixelGroup(item.text.at, mpp) }, [el('text', { dy: '4', ...words }, [item.text.text])], key)
     }
@@ -139,6 +175,8 @@ export interface KeyEntry {
   readonly symbol?: { readonly rings: readonly (readonly Vec2[])[]; readonly lines: readonly (readonly Vec2[])[]; readonly size: readonly [number, number] }
   /** CNT-52: a number swatch's number, as its mark on the plan carries it. */
   readonly number?: number
+  /** CMD-99: a line swatch's dash, in pixels; solid when left out. */
+  readonly dash?: readonly number[]
 }
 
 /**
@@ -231,7 +269,10 @@ export function keyEntries(
   entries.push(...pointKeyEntries(drawing, look, words), ...(shown.tags ?? []))
   if (shown.sketch) {
     for (const category of new Set(drawing.sketch.map((item) => item.category))) {
-      entries.push({ swatch: 'line', color: look.labelSoft, words: say('drawing.key.sketch', { category }) })
+      // CMD-99: a named flow by its kind, in its own line.
+      const flow = flowKindOf(category)
+      if (flow !== null) entries.push({ swatch: 'line', color: flowLook(flow).colour, dash: flowLook(flow).dash, words: say('drawing.key.flow', { kind: flow }) })
+      else entries.push({ swatch: 'line', color: look.labelSoft, words: say('drawing.key.sketch', { category }) })
     }
   }
   // WRT-6: drawn dashed in the warning colour (`paints.assumed`).
@@ -321,7 +362,7 @@ function swatchOf(entry: KeyEntry, look: PlanLook): SvgNode {
     case 'fill':
       return el('rect', { 'data-part': 'key-swatch', x: 0, y: 0, width: w, height: h, fill: entry.color, stroke: look.labelSoft, 'stroke-width': 0.5 })
     case 'line':
-      return el('path', { 'data-part': 'key-swatch', d: `M0,${h / 2}L${w},${h / 2}`, fill: 'none', stroke: entry.color, 'stroke-width': 1.5 })
+      return el('path', { 'data-part': 'key-swatch', d: `M0,${h / 2}L${w},${h / 2}`, fill: 'none', stroke: entry.color, 'stroke-width': 1.5, ...(entry.dash === undefined || entry.dash.length === 0 ? {} : { 'stroke-dasharray': entry.dash.join(' ') }) })
     case 'dash':
       return el('path', { 'data-part': 'key-swatch', d: `M0,${h / 2}L${w},${h / 2}`, fill: 'none', stroke: entry.color, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' })
     case 'door':

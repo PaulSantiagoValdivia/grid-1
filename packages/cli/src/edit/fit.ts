@@ -27,10 +27,11 @@ export type ProblemsOf = (patch: Patch) => DrawingIssue[]
  * extension does; a wall whose stated kind the rooms round it read otherwise, kept as stated; a
  * fixture's fit, which `grid_place_item` answers; a stair's short going (LVL-35), a question
  * the stair's tools answer with, never a refusal; and (ARE-118) a bay's place against the walls,
- * columns, doorways and rooms round it, which `grid check` says.
+ * columns, doorways and rooms round it, which `grid check` says; and a door flows of different kinds share
+ * (CMD-99), which `grid_draw_flow` answers with.
  */
 const BAY_PLACE = new Set(['plan/bay-in-wall', 'plan/bay-on-column', 'plan/bay-blocks-doorway', 'plan/bay-in-room', 'plan/bay-outside-rooms'])
-const MAY_ADD = (issue: DrawingIssue): boolean => issue.severity !== 'error' && (issue.code.startsWith('item/') || BAY_PLACE.has(issue.code) || issue.code === 'floor/out-of-line' || issue.code === 'floor/set-back' || issue.code === 'floor/split-level' || issue.code === 'wall/kind-differs' || issue.code === 'stair/going-short')
+const MAY_ADD = (issue: DrawingIssue): boolean => issue.severity !== 'error' && (issue.code.startsWith('item/') || BAY_PLACE.has(issue.code) || issue.code === 'floor/out-of-line' || issue.code === 'floor/set-back' || issue.code === 'floor/split-level' || issue.code === 'wall/kind-differs' || issue.code === 'stair/going-short' || issue.code === 'plan/flows-share-door')
 
 /**
  * The drawing's problems after a change that it did not have before, of any severity, matched

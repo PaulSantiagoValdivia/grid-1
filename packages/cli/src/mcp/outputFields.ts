@@ -200,6 +200,8 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   floors: LIST('floors, each by name'),
   floorsLeftOut: LIST('floors left out of the answer'),
   focalLength: `The camera's focal length. In millimetres.`,
+  // CMD-99: the named flows on the plan, each with its rooms and doors.
+  flows: LIST('named flows (clean, dirty, staff, material), each by name, or with its kind, floor, rooms and doors'),
   folder: 'The project folder.',
   for: 'Who or what it is for.',
   forced: 'True when a refusal was overridden.',
@@ -472,6 +474,8 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   shape: `The shape: its name, or its number of sides. ${COUNT}`,
   share: `A share of the whole. A ratio from 0 to 1, no unit.`,
   sheets: LIST('sheets'),
+  // CMD-99: the doors flows of different kinds pass through.
+  shared: LIST('doors passed by flows of different kinds, each with the flows through it'),
   shift: LIST('the shift in x and y, in metres'),
   shown: `How many are shown. ${COUNT}, or whether it is shown.`,
   sideBySide: 'The one it is set beside.',

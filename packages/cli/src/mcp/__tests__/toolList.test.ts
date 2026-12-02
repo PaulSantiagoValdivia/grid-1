@@ -73,8 +73,9 @@ async function listed(groups?: readonly ToolGroup[]): Promise<Listed[]> {
  * ken and areas in tsubo and jo (grid_set_plan's mat).
  * WRT-103: every tool 100 more, to 52,000, and write 100 more, to 9,100, for grid_write_rooms' decimal (rooms text typed with a
  * decimal comma).
+ * CMD-99: every tool 400 more, to 52,400 (measured 52,349), and edit 400 more, to 28,700, for grid_draw_flow (a named flow through rooms and doors).
  */
-const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 52_000, view: 9_000, areas: 7_300, write: 9_100, edit: 28_300 }
+const CEILINGS: Readonly<Record<ToolGroup | 'all', number>> = { all: 52_400, view: 9_000, areas: 7_300, write: 9_100, edit: 28_700 }
 
 describe('the tool list (CMD-52)', () => {
   it('is a fraction of the tools in full, and each list is under its ceiling in tokens', async () => {

@@ -4180,6 +4180,13 @@ export const en = {
   'drawing.key.above': 'Above: the floor over this one',
   'drawing.key.use': 'Room: {use}',
   'drawing.key.sketch': '{category}',
+  // CMD-99: named flows between rooms.
+  'drawing.key.flow': '{kind} flow',
+  'issue.part.flow': 'the {kind} flow {flow}',
+  'issue.plan/flows-share-door': 'Door {door} is passed by flows of different kinds: {flows}. Each kind of flow is kept to doors of its own.',
+  'line.plan/flows-share-door.says': 'Flows of different kinds pass through one door',
+  'line.plan/flows-share-door.needed': 'each kind of flow through doors no flow of another kind passes',
+  'line.plan/flows-share-door.fix': 'Draw one of the flows through another door (grid_draw_flow), or add a door for it.',
   // CNT-52: a point kind shown, by its symbol, and a tag by its number.
   'drawing.key.point.extinguisher': 'Fire extinguisher',
   'drawing.key.point.aed': 'Defibrillator (AED)',

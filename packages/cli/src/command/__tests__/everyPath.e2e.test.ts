@@ -560,6 +560,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_annotate', { plan: '@', kind: 'tag', text: 'Exit', at: '1,1' }), given: asIs },
     { arg: 'out', call: tool('grid_annotate', { plan: PLAN, kind: 'tag', text: 'Exit', at: '1,1', out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  grid_draw_flow: [
+    { arg: 'plan', call: tool('grid_draw_flow', { plan: '@', kind: 'clean', through: ['kitchen', 'lounge'] }), given: asIs },
+    { arg: 'out', call: tool('grid_draw_flow', { plan: PLAN, kind: 'clean', through: ['kitchen', 'lounge'], out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // VEW-3: a camera saved by name, written into the plan.
   grid_save_view: [
     { arg: 'plan', call: tool('grid_save_view', { plan: '@', name: 'Corner', camera: CAMERA }), given: asIs },

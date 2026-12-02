@@ -62,6 +62,7 @@ import { PARKING_TOOLS } from './parkingTools'
 import { MODULE_TOOLS } from './moduleTools'
 import { placeTraceTool } from './traceTool'
 import { annotateTool } from './annotateTool'
+import { drawFlowTool } from './flowTool'
 import { VERSION_TOOLS } from './versionTools'
 import { helpTool } from './helpTool'
 import { respaceRowTool } from './roomRowTool'
@@ -156,6 +157,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   placeTraceTool,
   // SHT-22: writing on the drawing and its sketch, never the building or the ground.
   annotateTool,
+  // CMD-99: a named flow drawn through rooms and doors, a route on the drawing of its own kind.
+  drawFlowTool,
   // VEW-3: changes the plan's saved views only, never the building: the last of the changes.
   saveViewTool,
 ]
