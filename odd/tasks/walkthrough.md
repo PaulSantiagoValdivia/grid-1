@@ -5,8 +5,9 @@ corner and a dot that always shows where you stand (reference: a social media vi
 
 Approval: the owner approved doing this in Grid on 2 Dec 2026 ("hagámoslo nosotros ... complementemos esta feature en su
 repositorio"). Integration target: `main` of ongrid-arch/grid, through a PR from the fork (the local `gh` account has
-read access only). Still gated on a separate yes: opening the issue that CONTRIBUTING.md asks for before a large change
-(a public post), and the PR itself.
+read access only). On 2 Dec 2026 the owner set the flow: "trabaja como fork, debes probarlo en bucle hasta que no encuentres fallas,
+mejoras etc": the work lives on the fork (`fork` remote, branch `feat/walkthrough`), tested and reviewed in a loop until
+a pass finds nothing. Still gated on a separate yes: the issue upstream and the PR to ongrid-arch/grid.
 
 ## What exists (origin/main 7bde6942)
 
