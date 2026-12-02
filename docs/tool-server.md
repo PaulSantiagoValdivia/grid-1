@@ -1188,6 +1188,7 @@ holds (`items`); furniture, radiators and the swing of a leaf are not in the pla
 | Is there room beside the bath? | `what=use`, `room`, `clearance` | `use/space-by-fixture`: the clear floor straight out from the front and each side of every fixture to the nearest wall face, doorway or fixture. Fixtures standing flush end to end are one run: a joined side is named, not measured, so only the run's ends are; a kitchen run or a shower has no sides; a front another fixture stops is said as an aisle to it |
 | Does anything block the window? | `what=use`, `room` | `use/window-blocked`: how much of a window's width a fixture higher than its sill stands in front of |
 | Does a 0.7 m wheelchair get from the bedroom to the front door? | `what=route`, `room`, `to`, `width` | `use/passage-width` along the way: each doorway's clear width and the way through each room; when the way with the fewest rooms is too narrow, what stops it and another way that is wide enough, if one is |
+| Does that way meet a stair, or a refuge? | `what=route`, `room`, `to`, `width` | `meets` (CMD-102): a way that ends in a stair room or runs through one says a body this wide is followed on its floor only, so it does not go up or down the stair; a refuge mark (`grid_place_item` kind `refuge`) standing in a room on the way, a stair's landing or any room, ends the route there. `null` when the way meets neither |
 
 ### Activity zones in front of fixtures, per kind
 

@@ -703,6 +703,11 @@ export const es: Messages = {
   'edit.doorState.window': '{via} es una ventana, que nunca es un paso, así que no tiene estado: nombre una puerta o un hueco sin puerta.',
   'route.otherWays': 'Otros caminos entre las plantas: {ways}.',
   'route.byLift': 'Ninguna escalera une estas plantas en el camino, así que va por el ascensor: el trayecto en él no entra en la longitud recorrida, y un ascensor nunca es una salida.',
+  // CMD-102: a route para un cuerpo de un ancho encuentra una escalera, o una marca de refugio la termina.
+  'route.meets.stairEnd': 'El camino termina en {room}, una escalera: un cuerpo o carro de {width} de ancho se sigue solo en su planta, así que no sube ni baja la escalera, y el ancho de la escalera no se mide aquí. Marca un refugio (grid_place_item kind=refuge) en su rellano o en la sala si el camino debe terminar allí.',
+  'route.meets.stairThrough': 'El camino pasa por {room}, una escalera: un cuerpo o carro de {width} de ancho se sigue solo en su planta, así que no sigue por la escalera, y el ancho de la escalera no se mide aquí. Marca un refugio (grid_place_item kind=refuge) en su rellano o en la sala si el camino debe terminar allí.',
+  'route.meets.refuge': 'El camino encuentra un refugio ({refuges}) en {room}: la ruta termina allí, y el cuerpo no se sigue más allá.',
+  'route.meets.refuge.stair': 'El camino encuentra un refugio ({refuges}) en {room}, una escalera: la ruta termina allí, y el cuerpo no se sigue por la escalera.',
   // ARE-81: a route from a room's or a floor's farthest point.
   'route.farthest.room': 'El punto más lejano de {room} desde {to}, por su camino más cercano, está en {x}, {y}: {length} recorridos.',
   'route.farthest.floor': 'El punto más lejano de cada estancia de {floor} desde {to}, por su camino más cercano, el recorrido más largo primero: {rooms}. La ruta de abajo parte del más lejano de ellos.',
