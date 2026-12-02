@@ -79,7 +79,7 @@ import { hasIdentity, IDENTITY_FACTS, type Identity } from '../../types/identity
 import { indexPlan } from '../plan'
 import { roomZones } from '../zones'
 import { DXF_APP, DXF_XDATA_BYTES, Handles, KeyedNumbers, wallsOfRings, type DxfPartKind, type DxfPartRef } from './dxfIds'
-import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_PROFILE, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile, type DxfUnit } from './dxfProfile'
+import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_BLOCKS, NEUTRAL_DXF_PROFILE, type DxfBlockNames, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile, type DxfUnit } from './dxfProfile'
 import { displayOf, showLength } from '../../types/units'
 import { writeVertical } from './dxfVertical'
 
@@ -308,6 +308,8 @@ interface Doc {
   readonly k: number
   readonly handles: Handles
   readonly profile: DxfProfile
+  /** VEW-115: the block and attribute names the file uses. */
+  readonly blocks: DxfBlockNames
   /** Each category's layer name, spelt as the first category with that name spells it. */
   readonly layerOf: Readonly<Record<DxfCategory, string>>
   /** The layers something is drawn on, keyed in capitals, with their pens. */
@@ -735,19 +737,19 @@ function openingBlocks(drawings: readonly { readonly drawing: PlanDrawing; reado
  * a door or window of a kind (CNT-14) adds its kind and the part that opens (`-P800`):
  * `GRID-DOOR-SLIDING-2400x2100-W200`.
  */
-function blockNames(blocks: readonly OpeningBlock[]): Map<string, string> {
+function blockNames(blocks: readonly OpeningBlock[], prefix: string, reserved: readonly string[]): Map<string, string> {
   const names = new Map<string, string>()
-  const taken = new Set<string>()
+  const taken = new Set<string>(reserved.map((name) => name.toUpperCase()))
   for (const block of blocks) {
     const kind = block.symbol === null ? '' : `-${block.symbol.kind.toUpperCase()}`
     const named = block.named === null ? '' : `-${block.named}`
     const size = block.height === null ? `${mm(block.stated)}` : `${mm(block.stated)}x${mm(block.height)}`
     const part = block.symbol?.part == null ? '' : `-P${block.symbol.part}`
     const height = block.height !== null || block.symbol?.height == null ? '' : `-H${block.symbol.height}`
-    const base = `GRID-${block.kind.toUpperCase()}${kind}${named}-${size}-W${mm(block.thickness)}${block.handed === null ? '' : `-${block.handed}`}${part}${height}`
+    const base = `${prefix}${block.kind.toUpperCase()}${kind}${named}-${size}-W${mm(block.thickness)}${block.handed === null ? '' : `-${block.handed}`}${part}${height}`
     let name = base
-    for (let n = 2; taken.has(name); n++) name = `${base}-${n}`
-    taken.add(name)
+    for (let n = 2; taken.has(name.toUpperCase()); n++) name = `${base}-${n}`
+    taken.add(name.toUpperCase())
     names.set(block.key, name)
   }
   return names
@@ -789,7 +791,7 @@ function blockWord(text: string): string {
  * the insertion point, its back towards -Y) and inserted at its middle, turned as the plan turns
  * it. So a CAD program counts the fixtures and furniture by their blocks and swaps one for all.
  */
-function itemBlocks(drawings: readonly PlanDrawing[]): { blocks: ItemBlock[]; places: ItemPlace[][]; names: Map<string, string> } {
+function itemBlocks(drawings: readonly PlanDrawing[], prefix: string, reserved: readonly string[]): { blocks: ItemBlock[]; places: ItemPlace[][]; names: Map<string, string> } {
   const blocks = new Map<string, ItemBlock>()
   const places = drawings.map((drawing) => {
     const placed: ItemPlace[] = []
@@ -807,12 +809,12 @@ function itemBlocks(drawings: readonly PlanDrawing[]): { blocks: ItemBlock[]; pl
   const sorted = [...blocks.values()].sort((a, b) => a.base.localeCompare(b.base) || a.width - b.width || a.depth - b.depth || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   // `GRID-DOUBLE-BED-1400x2000`: the library entry's name, or the kind, then the width and depth in millimetres.
   const names = new Map<string, string>()
-  const taken = new Set<string>()
+  const taken = new Set<string>(reserved.map((name) => name.toUpperCase()))
   for (const block of sorted) {
-    const name0 = `GRID-${block.base}-${mm(block.width)}x${mm(block.depth)}`
+    const name0 = `${prefix}${block.base}-${mm(block.width)}x${mm(block.depth)}`
     let name = name0
-    for (let n = 2; taken.has(name); n++) name = `${name0}-${n}`
-    taken.add(name)
+    for (let n = 2; taken.has(name.toUpperCase()); n++) name = `${name0}-${n}`
+    taken.add(name.toUpperCase())
     names.set(block.key, name)
   }
   return { blocks: sorted, places, names }
@@ -858,9 +860,10 @@ const OPENING_PROMPTS: Readonly<Record<keyof typeof DXF_OPENING_ATTRIBUTES, stri
 function drawOpeningBlock(space: Space, block: OpeningBlock): void {
   drawOpeningShape(space, block)
   const { size } = space.doc
+  const tags = space.doc.blocks.openingAttributes
   for (const field of Object.keys(DXF_OPENING_ATTRIBUTES) as (keyof typeof DXF_OPENING_ATTRIBUTES)[]) {
     const shown = field === 'mark'
-    space.attributeDefinition({ tag: DXF_OPENING_ATTRIBUTES[field], prompt: OPENING_PROMPTS[field], at: shown ? markPoint(block, size) : { x: 0, y: 0 }, height: size.text, invisible: !shown })
+    space.attributeDefinition({ tag: tags[field], prompt: OPENING_PROMPTS[field], at: shown ? markPoint(block, size) : { x: 0, y: 0 }, height: size.text, invisible: !shown })
   }
 }
 
@@ -1311,6 +1314,7 @@ function layoutNames(floors: readonly DxfFloor[], several: boolean): string[] {
 function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, scale: number | 'fit', several: boolean, asked: DxfUnit = 'm'): string {
   const sheets = dxfSheets(floors, scale, !several)
   const profile: DxfProfile = { ...(given ?? NEUTRAL_DXF_PROFILE), scale: sheets[0]?.scale ?? (scale === 'fit' ? DXF_SHEET_SCALES[0] : scale) }
+  const blockSet = given?.blocks ?? NEUTRAL_DXF_BLOCKS
   const handles = new Handles()
   const unit: DxfUnit = given?.units ?? asked
   const perMetre = DXF_UNIT_FILE[unit].perMetre
@@ -1327,7 +1331,7 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
     })
   ) as Record<DxfCategory, string>
 
-  const doc: Doc = { unit, k: perMetre, handles, profile, layerOf, used: new Map(), size, style: STYLE.name }
+  const doc: Doc = { unit, k: perMetre, handles, profile, blocks: blockSet, layerOf, used: new Map(), size, style: STYLE.name }
   doc.used.set('0', { name: '0', pen: { layer: '0', colour: 7, lineweight: -1, linetype: 'continuous' } })
 
   const fixed = (name: string): string => handles.take('frame', name)
@@ -1347,18 +1351,18 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
 
   // What the drawing needs as blocks: the openings', the room tag and one per dimension.
   const openings = openingBlocks(floors.map((floor) => ({ drawing: floor.drawing, facts: floor.openings })), unit)
-  const names = blockNames(openings.blocks)
+  const names = blockNames(openings.blocks, blockSet.prefix, [blockSet.roomTag])
   const dims = floors.map((floor) => placedDimensions(floor.drawing, size, unit))
   const blocks: BlockDef[] = openings.blocks.map((block) => blockDef(names.get(block.key)!, `opening|${block.key}`, 2, (space) => drawOpeningBlock(space, block)))
   // CNT-20: each fixture and piece of furniture, one block per entry and size.
-  const items = itemBlocks(floors.map((floor) => floor.drawing))
+  const items = itemBlocks(floors.map((floor) => floor.drawing), blockSet.prefix, [blockSet.roomTag])
   for (const block of items.blocks) blocks.push(blockDef(items.names.get(block.key)!, `item|${block.key}`, 0, (space) => drawItemBlock(space, block)))
   const tag = { number: { x: 0, y: size.name * 1.4 }, name: { x: 0, y: 0 }, area: { x: 0, y: -size.name * 1.4 } }
   if (floors.some((floor) => floor.drawing.rooms.length > 0)) {
-    blocks.push(blockDef(DXF_ROOM_TAG.block, 'room tag', 2, (space) => {
-      space.attributeDefinition({ tag: DXF_ROOM_TAG.number, prompt: 'Room number', at: tag.number, height: size.text })
-      space.attributeDefinition({ tag: DXF_ROOM_TAG.name, prompt: 'Room name', at: tag.name, height: size.name })
-      space.attributeDefinition({ tag: DXF_ROOM_TAG.area, prompt: 'Room area', at: tag.area, height: size.text })
+    blocks.push(blockDef(blockSet.roomTag, 'room tag', 2, (space) => {
+      space.attributeDefinition({ tag: blockSet.roomTagAttributes.number, prompt: 'Room number', at: tag.number, height: size.text })
+      space.attributeDefinition({ tag: blockSet.roomTagAttributes.name, prompt: 'Room name', at: tag.name, height: size.name })
+      space.attributeDefinition({ tag: blockSet.roomTagAttributes.area, prompt: 'Room area', at: tag.area, height: size.text })
     }))
   }
   // CMD-62: a dimension's block is numbered from what it measures, so an unchanged one keeps it.
@@ -1633,8 +1637,9 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     const turn = (place.rotation * Math.PI) / 180
     const local = markPoint(place.block, size)
     const markAt = { x: place.at.x + local.x * Math.cos(turn) - local.y * Math.sin(turn), y: place.at.y + local.x * Math.sin(turn) + local.y * Math.cos(turn) }
+    const tags = space.doc.blocks.openingAttributes
     const attributes = (Object.keys(DXF_OPENING_ATTRIBUTES) as (keyof typeof DXF_OPENING_ATTRIBUTES)[]).map((field): Attribute =>
-      field === 'mark' ? { tag: DXF_OPENING_ATTRIBUTES.mark, value: place.values.mark, at: markAt, height: size.text } : { tag: DXF_OPENING_ATTRIBUTES[field], value: place.values[field], at: place.at, height: size.text, invisible: true })
+      field === 'mark' ? { tag: tags.mark, value: place.values.mark, at: markAt, height: size.text } : { tag: tags[field], value: place.values[field], at: place.at, height: size.text, invisible: true })
     space.of(place.kind, [place.id], () => space.insert(layer, parts.names.get(place.key)!, place.at, place.rotation, attributes))
   }
 
@@ -1659,10 +1664,10 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
     if (!writablePoints([at])) continue
     const value = (tag: string, words: string, offset: Vec2, height: number): Attribute => ({ tag, value: words, at: add(at, offset), height })
     const layer = space.layer('room-tags')
-    space.of('room', [room.id], () => space.insert(layer, DXF_ROOM_TAG.block, at, 0, [
-      value(DXF_ROOM_TAG.number, parts.numbers?.get(room.id) ?? '', parts.tag.number, size.text),
-      value(DXF_ROOM_TAG.name, room.name, parts.tag.name, size.name),
-      value(DXF_ROOM_TAG.area, writable(room.area) ? `${areaText(room.area)} m²` : '', parts.tag.area, size.text)
+    space.of('room', [room.id], () => space.insert(layer, space.doc.blocks.roomTag, at, 0, [
+      value(space.doc.blocks.roomTagAttributes.number, parts.numbers?.get(room.id) ?? '', parts.tag.number, size.text),
+      value(space.doc.blocks.roomTagAttributes.name, room.name, parts.tag.name, size.name),
+      value(space.doc.blocks.roomTagAttributes.area, writable(room.area) ? `${areaText(room.area)} m²` : '', parts.tag.area, size.text)
     ]))
   }
 

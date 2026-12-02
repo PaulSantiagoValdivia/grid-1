@@ -54,6 +54,18 @@ describe('the DXF profile of a project (HND-1)', () => {
     expect(dxf()).toContain('Scale 1:50 on A3')
   })
 
+  it('names the blocks and the room tag\'s attributes as the office chose, from a preset (VEW-115)', async () => {
+    b.write(DXF_PROFILE_FILE, { preset: 'plain', blocks: { prefix: 'ACME-', roomTag: 'RMTAG', roomTagAttributes: { number: 'RM_NO' } } })
+    const reply = await b.call('grid_export', { plan: 'plan.json', format: 'dxf' })
+    expect(reply.isError).toBe(false)
+    const text = dxf()
+    expect(layers(text).some((line) => line.startsWith('DOORS '))).toBe(true)
+    expect(text).toContain('ACME-DOOR-')
+    expect(text).toContain('RMTAG')
+    expect(text).toContain('RM_NO')
+    expect(text).not.toContain('GRID-ROOM-TAG')
+  })
+
   it('is not read for the other formats', async () => {
     b.write(DXF_PROFILE_FILE, { layers: { doors: { colour: 0 } } })
     const reply = await b.call('grid_export', { plan: 'plan.json', format: 'obj' })

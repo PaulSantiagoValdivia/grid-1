@@ -483,22 +483,91 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
   (`$INSUNITS` 1) and its dimensions read `39'-4 1/2"`. The `GRID` dimension style reads and
   prints in the same unit, and text and dimension sizes, line type dashes and the sheet's scale
   stay as they were on paper. `in` is the same file with plain inches in its dimensions.
-- The categories: `walls-outside`, `walls-inside`, `dividing-lines`, `wall-fill`, `rooms`,
-  `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `walls-existing`,
-  `walls-new`, `walls-demolished`, `wall-fill-new`, `openings-demolished`, `doors-new`,
-  `windows-new`, `openings-new` (CNT-10, VEW-104: a plan with phases), `fixtures`,
-  `fixtures-above` (CNT-55: an item hung above the cut, dashed), `stairs`, `stair-treads`,
-  `stair-walking-line`, `stair-arrows`, `stair-cut`, `stairs-above`, `stair-treads-above`,
-  `stair-walking-line-above`, `lift-shafts`, `voids` (VEW-100), `site-boundary`, `setbacks`,
-  `paving`, `paths`, `fences`, `pools`, `trees`, `massing` (CMD-56), `dimensions`, `notes`,
-  `sketch` (a prefix: each category goes on it, a dash and its name), `facts`, `left-out`,
-  `label`, `sheet` and `viewport`.
+- The categories, 51 of them, each with the layer Grid gives it when the file says nothing
+  (`layers.<category>`):
+
+| Category | Grid's layer | What is on it |
+| --- | --- | --- |
+| `walls-outside` | `GRID-WALLS-EXTERIOR` | outside walls, cut through |
+| `walls-inside` | `GRID-WALLS-INTERIOR` | inside walls |
+| `dividing-lines` | `GRID-WALLS-VIRTUAL` | dividing lines: a room's edge with no wall |
+| `wall-fill` | `GRID-WALLS-FILL` | the fill of the walls |
+| `walls-existing` | `GRID-WALLS-EXISTING` | walls that stand, in a plan with phases (CNT-10) |
+| `walls-new` | `GRID-WALLS-NEW` | walls to be built, in a plan with phases |
+| `walls-demolished` | `GRID-WALLS-DEMOLISHED` | walls to be taken down, dashed, in a plan with phases |
+| `wall-fill-new` | `GRID-WALLS-FILL-NEW` | the fill of the new walls, apart from the rest |
+| `rooms` | `GRID-ROOMS` | the rooms' outlines |
+| `room-tags` | `GRID-ROOM-TAGS` | the room tags, each a block with the room's number, name and area |
+| `doors` | `GRID-DOORS` | the doors' blocks |
+| `door-swings` | `GRID-DOOR-SWINGS` | the doors' leaves and swings |
+| `windows` | `GRID-WINDOWS` | the windows' blocks |
+| `openings` | `GRID-OPENINGS` | openings that are neither a door nor a window |
+| `openings-above` | `GRID-OPENINGS-ABOVE` | what an opening shows above the cut or hidden in the wall, dashed (CNT-14) |
+| `openings-demolished` | `GRID-OPENINGS-DEMOLISHED` | an opening to be taken out, a dashed outline where it stood |
+| `doors-new` | `GRID-DOORS-NEW` | a new door, in a plan with phases (VEW-104) |
+| `windows-new` | `GRID-WINDOWS-NEW` | a new window, in a plan with phases |
+| `openings-new` | `GRID-OPENINGS-NEW` | a new opening, in a plan with phases |
+| `fixtures` | `GRID-FIXTURES` | fixtures and furniture, each a block |
+| `fixtures-above` | `GRID-FIXTURES-ABOVE` | an item hung above the cut, dashed (CNT-55) |
+| `columns` | `GRID-COLUMNS` | the columns, cut through as the walls are (CNT-16) |
+| `structural-grid` | `GRID-STRUCTURAL-GRID` | the structural grid's lines and names |
+| `stairs` | `GRID-STAIRS` | a stair's flights and landings (VEW-100) |
+| `stair-treads` | `GRID-STAIR-TREADS` | a stair's treads' lines |
+| `stair-walking-line` | `GRID-STAIR-WALKLINE` | a stair's walking line |
+| `stair-arrows` | `GRID-STAIR-ARROWS` | a stair's up arrow |
+| `stair-cut` | `GRID-STAIR-CUT` | the break line at the plan's cut |
+| `stairs-above` | `GRID-STAIRS-ABOVE` | a stair above the cut, dashed |
+| `stair-treads-above` | `GRID-STAIR-TREADS-ABOVE` | its treads' lines, dashed |
+| `stair-walking-line-above` | `GRID-STAIR-WALKLINE-ABOVE` | its walking line, dashed |
+| `lift-shafts` | `GRID-LIFT-SHAFTS` | a lift shaft's outline and cross |
+| `voids` | `GRID-VOIDS` | a void's outline and cross |
+| `parking-bays` | `GRID-PARKING-BAYS` | the parking bays, each its outline, number and kind's mark (VEW-101) |
+| `ramps` | `GRID-RAMPS` | the ramps between floors, each its outline, middle line, arrow and slope |
+| `site-boundary` | `GRID-SITE-BOUNDARY` | the plot's boundary (CMD-56) |
+| `setbacks` | `GRID-SITE-SETBACKS` | the set-backs inside the plot, dashed |
+| `paving` | `GRID-SITE-PAVING` | paving |
+| `paths` | `GRID-SITE-PATHS` | paths |
+| `fences` | `GRID-SITE-FENCES` | fences |
+| `pools` | `GRID-SITE-POOLS` | pools |
+| `trees` | `GRID-SITE-TREES` | trees |
+| `massing` | `GRID-MASSING` | a massing floor's outline with its height |
+| `dimensions` | `GRID-DIMENSIONS` | the dimensions |
+| `notes` | `GRID-NOTES` | notes |
+| `sketch` | `GRID-SKETCH` | the sketch; a prefix: each of its categories goes on it, a dash and its name |
+| `facts` | `GRID-FACTS` | the person's own facts on parts |
+| `left-out` | `GRID-LEFT-OUT` | what the file leaves out of the plan, under the dimensions |
+| `label` | `GRID-LABELS` | the label "General guidance, not your local rules" |
+| `sheet` | `GRID-SHEET` | the paper layout's frame |
+| `viewport` | `GRID-VIEWPORT` | the layout's viewport, which does not plot |
 - Each takes `layer` (1 to 255 characters, none of `< > / \ " : ; ? * | = ,` or a backtick),
   `colour` (a drawing colour number, 1 to 255), `lineweight` (in millimetres, one of those the
   format holds: 0, 0.05, 0.09, 0.13, 0.15, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.53, 0.6, 0.7,
   0.8, 0.9, 1, 1.06, 1.2, 1.4, 1.58, 2 or 2.11) and `linetype` (`continuous`, `dashed`, `dotted`
   or `dash-dot`).
 - Two categories may share a layer only with the same pen.
+- `preset` (VEW-115): a naming style to start from, `grid` (Grid's own, as above), `plain` (the
+  same names without the `GRID-` start: `WALLS-EXTERIOR`, `DOORS`) or `discipline` (the same names
+  starting `A-`: `A-WALLS-EXTERIOR`). A preset renames every layer and the blocks' prefix and
+  changes no pen; the file's own `layers` and `blocks` win over it, category by category. The
+  presets are Grid's own styles and copy no standard's names.
+- `blocks` (VEW-115): what the blocks and their attributes are called, so the CAD team does not
+  rename them. Every part is optional and a part left out keeps Grid's name:
+  - `prefix`: starts every block Grid names, the openings' (`GRID-DOOR-900x2100-W200-RH`), the
+    fixtures' and furniture's (`GRID-BED-1400x2000`) and the room tag's. It may be empty. With a
+    `preset` it is the preset's.
+  - `roomTag`: the room tag's block, instead of the prefix and `ROOM-TAG`.
+  - `roomTagAttributes`: the tags of the room tag's attributes, `number` (`NUMBER`), `name`
+    (`NAME`) and `area` (`AREA`).
+  - `openingAttributes`: the tags of an opening's attributes, `mark` (`MARK`), `type` (`TYPE`),
+    `width` (`WIDTH`), `height` (`HEIGHT`) and `sill` (`SILL`).
+
+  A block name follows the rules of a layer name; a tag has no space either, and the tags of one
+  block must differ. Two blocks never share a name: a generated name that would repeat the room
+  tag's takes a number.
+
+```json
+{ "preset": "discipline", "blocks": { "roomTag": "ROOMTAG", "roomTagAttributes": { "number": "RM_NO" } } }
+```
 
 A profile that is there and wrong refuses the export with exit code 1, naming every part that is
 wrong and never repeating what it holds, and no file is written: `dxf-layers.json in the project
