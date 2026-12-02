@@ -1759,6 +1759,24 @@ export const TOLERANCES = {
       'higher than the wall it is in (VEW-63). The plan holds no head: it only draws the facade.',
     basis: own
   },
+  roofGlazingHead: {
+    kind: 'limit',
+    value: 0.05,
+    unit: 'm',
+    decides:
+      'The strip of wall kept between a window whose top follows the roof and the roof\'s ' +
+      'underside over it: its head stands this far under its wall\'s top (WRT-109).',
+    basis: own
+  },
+  roofGlazingStep: {
+    kind: 'limit',
+    value: 0.1,
+    unit: 'm',
+    decides:
+      'The widest piece a window whose top follows the roof is raised in, in 3D: its frame and ' +
+      'glass are cut into pieces no wider than this, each as high as its head over it (WRT-109).',
+    basis: own
+  },
 
   // ── Columns and structural grids (CNT-16) ─────────────────────────────────────────────────
   columnRoundPieces: {

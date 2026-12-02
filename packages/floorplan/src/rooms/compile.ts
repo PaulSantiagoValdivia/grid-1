@@ -255,6 +255,7 @@ import { doorKindOf, kindFits, sweepsFloor } from '../geometry/openingKinds'
 import { kindPhrase, kindPhraseSaid, swingsBothWaysSaid } from './doorKinds'
 import { HATCH_LINE_WORD, hatchAsWindow } from './hatches'
 import { PATTERN_LINE_WORD, PatternLines } from './sidePatterns'
+import { roofWindows, toRoofRefused } from './roofWindows'
 import { GLAZED_WALL_TYPE, glazedSide, isGlazedWord, withGlazedType } from './glazedWalls'
 import { hingeSeenFrom } from '../geometry/handing'
 import { indexPlan } from '../geometry/plan'
@@ -1054,6 +1055,8 @@ interface OpeningWords {
   readonly openingKind: OpeningKind | null
   readonly seenFrom: string | null
   readonly part: { width: number; height?: number } | null
+  /** WRT-109: `height to roof`: its top follows the roof over its wall. */
+  readonly toRoof: boolean
 }
 
 interface RawWall {
@@ -5329,6 +5332,7 @@ class Compiler {
     let height: number | null = null
     // WRT-109: the height of its top above the floor, which with its sill gives its height.
     let head: number | null = null
+    let toRoof = false
     let opens: string | null = null
     let hinged: string | null = null
     // CNT-14: its kind, the side it is hinged on as seen from a room, and the part that opens.
@@ -5356,6 +5360,10 @@ class Compiler {
       } else if (w === 'sill' && i + 1 < t.length) {
         sill = numberOf(t[i + 1]!, at, this.plain)
         i += 2
+      } else if (w === 'height' && t[i + 1] === 'to' && t[i + 2] === 'roof') {
+        // WRT-109: its top follows the roof over its wall (`roofWindows.ts`).
+        toRoof = true
+        i += 3
       } else if (w === 'height' && i + 1 < t.length) {
         height = numberOf(t[i + 1]!, at, this.plain)
         i += 2
@@ -5406,12 +5414,17 @@ class Compiler {
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${w}' is not understood on a ${kind} line. Write the place ('centred' or '<m> from <north|south|east|west> [of <room>]'), '<m> wide', and optionally 'sill <m>', 'height <m>' or 'head <m>', 'opens into <room>|out|in', 'hinged <north|south|east|west>' or 'hinged left|right [seen from <room>]', 'no-swing', a kind (${OPENING_KINDS.join(', ')}) and 'part <m> [x <m>]'.`
+          `line ${at}: '${w}' is not understood on a ${kind} line. Write the place ('centred' or '<m> from <north|south|east|west> [of <room>]'), '<m> wide', and optionally 'sill <m>', 'height <m>', 'height to roof' or 'head <m>', 'opens into <room>|out|in', 'hinged <north|south|east|west>' or 'hinged left|right [seen from <room>]', 'no-swing', a kind (${OPENING_KINDS.join(', ')}) and 'part <m> [x <m>]'.`
         )
       }
     }
     if (width === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' has no width. Write for example '0.9 wide'.`)
     if (pos === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' does not say where along the wall. Write 'centred' or '<m> from <side>'.`)
+    // WRT-109: a window's top may follow the roof, in place of a height or a head.
+    if (toRoof) {
+      const refused = toRoofRefused(at, kind, oid, height !== null || head !== null)
+      if (refused !== null) this.stop('rooms/syntax', at, refused)
+    }
     // WRT-109: a head is the top's height above the floor: the height is what it leaves over the sill.
     if (head !== null) {
       if (height !== null) this.stop('rooms/syntax', at, english(said('rooms.head.withHeight', { line: at, kind, id: oid })))
@@ -5424,7 +5437,7 @@ class Compiler {
       this.warn('rooms/swings-both-ways', at, swingsBothWaysSaid(at, oid))
       opens = null
     }
-    return { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part }
+    return { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof }
   }
 
   /** A distance along a wall running `u` is measured from one of the two ways it runs, or the line is refused. */
@@ -5585,7 +5598,7 @@ class Compiler {
     } else {
       this.stop('rooms/syntax', at, `line ${at}: after the id write 'between <room> and <room>' or 'in <room> <side>'.`)
     }
-    const { pos, width: wordsWidth, sill, height, opens, hinged, openingKind, seenFrom, part } = this.openingWords(t, i, at, kind, oid)
+    const { pos, width: wordsWidth, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof } = this.openingWords(t, i, at, kind, oid)
     let width = wordsWidth
     let u: P
     let s = 0
@@ -5707,12 +5720,14 @@ class Compiler {
       openingSill = r4(sill ?? 0)
       openingHeight = r4(height ?? this.dflt.doorH)
     }
-    if (openingSill + openingHeight > wallHeight + tolerance('openingOverrun')) {
+    // WRT-109: a window whose top follows the roof takes its height from the roof once the plan is written.
+    if (!toRoof && openingSill + openingHeight > wallHeight + tolerance('openingOverrun')) {
       this.problem('rooms/opening-too-high', at, openingTooHigh({ line: at, kind, id: oid, top: num(f2(openingSill + openingHeight)), height: num(f2(wallHeight)) }, wallHeight, null))
       return null
     }
     const item: { -readonly [K in keyof Opening]: Opening[K] } = { id: oid, wall: w.id, type: kind, offset: r4(offset), width: r4(width), sill: openingSill, height: openingHeight }
     if (openingKind !== null) item.kind = openingKind
+    if (toRoof) item.toRoof = true
     if (part !== null) item.opens = { width: r4(part.width), ...(part.height !== undefined ? { height: r4(part.height) } : {}) }
     // CNT-14: a door that slides, rolls or lifts needs no swing: nothing is guessed for it.
     const swingless = kind === 'door' && !sweepsFloor(doorKindOf(openingKind))
@@ -5824,7 +5839,7 @@ class Compiler {
     for (const x of named) {
       if (!rawIds.has(x) && !fl.rooms.has(x)) this.stop('rooms/unknown-room', at, english(said('rooms.rawRoom.unknown', { line: at, room: x, floor: fl.id, rooms: [...fl.rooms.keys(), ...rawIds].join(', ') })))
     }
-    const { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part } = this.openingWords(t, between ? 6 : 5, at, kind, oid)
+    const { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part, toRoof } = this.openingWords(t, between ? 6 : 5, at, kind, oid)
     const openingSill = kind === 'window' ? r4(sill ?? this.dflt.winSill) : r4(sill ?? 0)
     const openingHeight = r4(height ?? (kind === 'window' ? this.dflt.winH : this.dflt.doorH))
     const rawName = named.find((x) => rawIds.has(x))!
@@ -5897,12 +5912,13 @@ class Compiler {
       this.problem('rooms/opening-fit', at, english(said('rooms.rawRoom.fit', { line: at, kind, id: oid, width: num(f2(width)), from: num(f2(offset)), to: num(f2(offset + width)), wall: wall.id, length: num(f2(L)) })))
       return null
     }
-    if (openingSill + openingHeight > wall.height + tolerance('openingOverrun')) {
+    if (!toRoof && openingSill + openingHeight > wall.height + tolerance('openingOverrun')) {
       this.problem('rooms/opening-too-high', at, openingTooHigh({ line: at, kind, id: oid, top: num(f2(openingSill + openingHeight)), height: num(f2(wall.height)) }, wall.height, wall.id))
       return null
     }
     const item: { -readonly [K in keyof Opening]: Opening[K] } = { id: oid, wall: wall.id, type: kind, offset: r4(offset), width: r4(width), sill: openingSill, height: openingHeight }
     if (openingKind !== null) item.kind = openingKind
+    if (toRoof) item.toRoof = true
     if (part !== null) item.opens = { width: r4(part.width), ...(part.height !== undefined ? { height: r4(part.height) } : {}) }
     // The rooms on the wall's two faces, by the plan's ids, as the plan's rooms name it.
     const onWall = plan.rooms.filter((r) => (!this.explicitFloors || r.floor === fl.id) && wallsOf(r).includes(wall.id))
@@ -6236,6 +6252,10 @@ class Compiler {
         if (Math.abs(area - truth) > tolerance('areaReported') + (tracedSlack.get(room.id) ?? 0)) this.warn('rooms/area-differs', null, `Grid measures room '${room.id}' at ${area.toFixed(2)} m², but its inside is ${truth.toFixed(2)} m².`)
       }
     }
+    // WRT-109: each window whose top follows the roof takes its reach as its height, the roof now known.
+    const reached = roofWindows(plan)
+    for (const p of reached.problems) this.problem('rooms/opening-too-high', this.openingLines.get(p.id) ?? null, p.message)
+    if (this.problems.length > 0) return null
     this.rawFacts(plan)
     this.writtenByFace(plan)
     return plan

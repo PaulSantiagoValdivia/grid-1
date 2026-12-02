@@ -113,6 +113,8 @@ export const en = {
   'issue.opening/out-of-wall.offsets': 'An offset from 0.00 to {to} m fits',
   'issue.opening/out-of-wall.wider': 'It is {by} wider than the wall is long',
   'issue.opening/out-of-wall.widths': '; at its offset of {offset} m, a width up to {width} m fits',
+  // WRT-109: a window whose top follows the roof, its head at or under its sill somewhere.
+  'issue.opening/roof-head': 'Window {opening} follows the roof, but its head comes down to {low} m, not above its sill at {sill} m',
   'issue.opening/too-tall': 'Opening {opening} reaches {head} m on a wall {height} m high',
   'issue.opening/too-tall.fits':
     'Opening {opening} reaches {head} m on a wall {height} m high: at its sill of {sill} m, a height up to {tallest} m fits',
@@ -3543,6 +3545,10 @@ export const en = {
   'rooms.kindPhrase.bothWays': "Line {line}: door '{id}' is double-acting and swings into the rooms on both sides of its wall, so the side it opens into is left out; 'hinged <side>' names the jamb it hangs from.",
   'rooms.kindPhrase.fact': '; double-acting, swinging into both rooms',
   // WRT-109: a head on a door or window line, the height of its top above the floor.
+  // WRT-109: a window whose top follows the roof (`roofWindows.ts`).
+  'rooms.toRoof.kind': "Line {line}: {kind} '{id}' cannot take 'height to roof': only a window's top follows the roof.",
+  'rooms.toRoof.sized': "Line {line}: window '{id}' gives 'height to roof' and a height or a head: give one.",
+  'rooms.toRoof.under': "Window '{id}' follows the roof, but the roof over it comes down to {low} m, which is not above its sill at {sill} m: lower its sill or move it.",
   'rooms.head.withHeight': "Line {line}: {kind} '{id}' gives its head and its height: give one. Its head is how high its top stands above the floor; its height is that less its sill.",
   'rooms.head.belowSill': "Line {line}: {kind} '{id}' has its head at {head} m, which is not above its sill at {sill} m.",
   // WRT-109: opening patterns on a room's side (`sidePatterns.ts`).

@@ -536,7 +536,9 @@ function openingLine(o: Opening, wall: Wall, plan: FloorPlan, polys: Map<string,
   let line = `${o.type} ${local.get(o.id) ?? o.id} in ${local.get(host) ?? host} ${where}, ${placed(s0)} from ${from}, ${placed(width)} wide`
   if (o.type === 'window') {
     if (!sameNumber(o.sill, rule.winSill)) line += `, sill ${metres(o.sill)}`
-    if (!sameNumber(o.height, rule.winH)) line += `, height ${metres(o.height)}`
+    // WRT-109: a window whose top follows the roof writes that, its height worked out again.
+    if (o.toRoof === true) line += ', height to roof'
+    else if (!sameNumber(o.height, rule.winH)) line += `, height ${metres(o.height)}`
   } else {
     if (!sameNumber(o.sill, 0)) line += `, sill ${metres(o.sill)}`
     if (!sameNumber(o.height, rule.doorH)) line += `, height ${metres(o.height)}`

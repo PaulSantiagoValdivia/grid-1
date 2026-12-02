@@ -86,6 +86,7 @@ import { itemRoom, itemSolid, roomShapes } from './items'
 import { standsOutdoor } from './itemKinds'
 import { roomFloorOffset } from './steps'
 import { windowKindOf } from './openingKinds'
+import { openingHead, type HeadPoint } from './roofOpenings'
 import { curveFault, wallCurve } from './arc'
 import { outlineKnown, slabOutline } from './outline'
 import { buildingPlan, isOutdoor, outdoorOnlyWalls } from './outdoor'
@@ -191,6 +192,12 @@ export interface FacadeOpening {
   readonly reveal: number
   /** VEW-63: for a window, its parts as seen; a door and a doorless opening have none. */
   readonly window?: FacadeWindow
+  /**
+   * WRT-109: for a window whose top follows the roof, its shape as seen, `[u, z]` from its sill at
+   * its left edge round to its sill at its right, its head following the roof; it then has no
+   * `window` parts, and `top` is its highest reach.
+   */
+  readonly outline?: readonly (readonly [number, number])[]
 }
 
 /** VEW-63: a rectangle across a facade: `u0` to `u1` left to right, `bottom` to `top` up. */
@@ -806,6 +813,19 @@ function windowSeen(seen: FacadeOpening, opening: Opening, wall: Wall, direction
   }
 }
 
+/** WRT-109: a window whose top follows the roof as the facade sees it: its sill, its head along it, from left to right. */
+function seenShape(seen: FacadeOpening, opening: Opening, wall: Wall, head: readonly HeadPoint[], across: Vec2): (readonly [number, number])[] {
+  const from = opening.offset
+  const forward = dot(wallPointAt(wall, from + opening.width), across) - dot(wallPointAt(wall, from), across) >= 0
+  const uAt = (s: number): number => {
+    const t = (s - from) / opening.width
+    return fine(forward ? seen.u0 + t * (seen.u1 - seen.u0) : seen.u1 - t * (seen.u1 - seen.u0))
+  }
+  const floor = seen.bottom - opening.sill
+  const points = head.map((p) => [uAt(p.u), fine(floor + p.z)] as const).sort((a, b) => a[0] - b[0])
+  return [[points[0]![0], seen.bottom], ...points, [points[points.length - 1]![0], seen.bottom]]
+}
+
 /** A face as it is drawn, with what it was found from and its depth. */
 interface DrawnFace {
   readonly s: Seen
@@ -1126,6 +1146,9 @@ function workOutFacade(stated: FloorPlan, side: FacadeSide): Facade {
         const opening = openingById.get(o.id)
         const owner = wallById.get(o.wall)
         if (o.type !== 'window' || opening === undefined || owner === undefined || !(opening.height > 0) || !(opening.width > 0)) return o
+        // WRT-109: a window whose top follows the roof is seen as its shape.
+        const head = openingHead(plan, opening, owner)
+        if (head !== null) return { ...o, outline: seenShape(o, opening, owner, head, across) }
         return { ...o, window: windowSeen(o, opening, owner, direction, across, Math.min(...zs), Math.max(...zs)) }
       })
       const depth = depthOf(s)

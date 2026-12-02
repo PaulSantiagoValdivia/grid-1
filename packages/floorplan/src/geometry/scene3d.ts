@@ -55,6 +55,7 @@ import { openingAxis, openingsCutting, runGuests, type AxisPoint } from './openi
 import { statedKind } from './openingKinds'
 import { openingGlazed, wallGlazed } from './partTypes'
 import { massingBlock } from './massingScene'
+import { followsRoof, headAlong, openingShape, underHead } from './roofOpenings'
 
 /** A point in model space: XY is the plan, Z is height. */
 export interface Vec3 {
@@ -358,9 +359,11 @@ export interface SceneOpening {
  * `walls` are the walls about it, for an opening that runs on past its wall's end along a smooth
  * run (`openingRun.ts`).
  */
-export function sceneOpening(opening: Opening, wall: Wall, walls: readonly Wall[] = [wall]): SceneOpening | null {
+export function sceneOpening(opening: Opening, wall: Wall, walls: readonly Wall[] = [wall], top: readonly WallTopPoint[] | null = null): SceneOpening | null {
   if (opening.type === 'opening') return null
-  const parts = openingParts(opening, wall)
+  // WRT-109: a window whose top follows the roof, its frame and glass cut to its head.
+  const boxes = openingParts(opening, wall)
+  const parts = followsRoof(opening) ? underHead(boxes, opening, headAlong(opening, wall, top)) : boxes
   if (parts.length === 0) return null
   const span = openingSpan(opening)
   const axis = openingAxis(walls, opening, wall)
@@ -546,7 +549,8 @@ export function wallElevation(
   return {
     wallId: wall.id,
     outline,
-    holes: openings.map(holeFrom),
+    // WRT-109: a window whose top follows the roof is cut to its shape under the wall's top.
+    holes: openings.map((o) => (followsRoof(o) ? openingShape(o, headAlong(o, wall, top)) : holeFrom(o))),
     thickness: wall.thickness,
     length,
     height,
@@ -763,7 +767,7 @@ export function buildScene(stated: FloorPlan, options: SceneOptions = {}): Scene
     for (const opening of usable) {
       // A copy cut from another wall's opening is drawn there, once.
       if (opening.wall !== wall.id) continue
-      const parts = sceneOpening(opening, wall, sound)
+      const parts = sceneOpening(opening, wall, sound, top)
       if (parts !== null) openings.push(parts.type === 'door' && openingGlazed(plan, opening) ? { ...parts, glazed: true } : parts)
     }
   }

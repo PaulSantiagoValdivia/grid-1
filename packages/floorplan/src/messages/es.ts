@@ -115,6 +115,8 @@ export const es: Messages = {
   'issue.opening/out-of-wall.offsets': 'Cabe con una posición de 0,00 a {to} m',
   'issue.opening/out-of-wall.wider': 'Es {by} más ancho de lo que mide el muro',
   'issue.opening/out-of-wall.widths': '; en su posición de {offset} m, cabe una anchura de hasta {width} m',
+  // WRT-109
+  'issue.opening/roof-head': 'La ventana {opening} sigue la cubierta, pero su dintel baja hasta {low} m, sin quedar por encima de su antepecho a {sill} m',
   'issue.opening/too-tall': 'El hueco {opening} llega a {head} m en un muro de {height} m de altura',
   'issue.opening/too-tall.fits':
     'El hueco {opening} llega a {head} m en un muro de {height} m de altura: con su antepecho de {sill} m, cabe una altura de hasta {tallest} m',
@@ -3522,6 +3524,10 @@ export const es: Messages = {
   'rooms.kindPhrase.bothWays': "Línea {line}: la puerta '{id}' es de vaivén y abre hacia las estancias a ambos lados de su muro, así que se omite hacia dónde abre; 'hinged <side>' nombra la jamba de la que cuelga.",
   'rooms.kindPhrase.fact': '; de vaivén, abre hacia ambas estancias',
   // WRT-109
+  // WRT-109
+  'rooms.toRoof.kind': "Línea {line}: {kind} '{id}' no admite 'height to roof': solo el dintel de una ventana sigue la cubierta.",
+  'rooms.toRoof.sized': "Línea {line}: la ventana '{id}' da 'height to roof' y una altura o un dintel: da uno.",
+  'rooms.toRoof.under': "La ventana '{id}' sigue la cubierta, pero la cubierta sobre ella baja hasta {low} m, que no queda por encima de su antepecho a {sill} m: baja su antepecho o muévela.",
   'rooms.head.withHeight': "Línea {line}: {kind} '{id}' da su dintel y su altura: da uno. Su dintel es a qué altura queda su parte alta sobre el suelo; su altura es eso menos su antepecho.",
   'rooms.head.belowSill': "Línea {line}: {kind} '{id}' tiene el dintel a {head} m, que no queda por encima de su antepecho a {sill} m.",
   // WRT-109

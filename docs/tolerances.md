@@ -208,6 +208,8 @@ is not asked whether it was typed in feet.
 | `facadeSameDepth` | tolerance | 0.05 m | Faces of a facade within this of each other, front to back, are one plane, drawn with one line weight; a face set back further is drawn lighter (LVL-8) |
 | `facadeSillDepth` | limit | 0.05 m | How deep a window's sill is drawn on a facade, under its hole and running past each side as far as a sill stands out on a plan drawn in detail (VEW-63) |
 | `facadeHeadDepth` | limit | 0.15 m | How deep a window's head is drawn on a facade, over its hole and as wide as it, no higher than its wall (VEW-63) |
+| `roofGlazingHead` | limit | 0.05 m | The strip of wall kept between a window whose top follows the roof and the roof's underside over it: its head stands this far under its wall's top (WRT-109) |
+| `roofGlazingStep` | limit | 0.1 m | The widest piece a window whose top follows the roof is raised in, in 3D: its frame and glass are cut into pieces no wider than this, each as high as its head over it (WRT-109) |
 | `columnRoundPieces` | limit | 32 count | How many straight sides a round column is drawn and exported with, and cut to its room with; its own area, and what it takes off a room it stands wholly in, is the true circle's (CNT-16) |
 | `gridLinesMost` | limit | 100 count | The most lines one set of a structural grid may have; a set with more is refused (CNT-16) |
 | `languageNamesLeast` | limit | 2 count | The fewest room names that are one language's word for a use, and none another's, before writing rooms text records that language as the plan's own (MSG-34) |

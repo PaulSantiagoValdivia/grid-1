@@ -269,6 +269,11 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   be a window between rooms. `head <m>` on any door or window line is the height of its top above
   the floor, its height then what that leaves over its sill (`hatch h1 between reception and
   office, 2 from south, 1.2 wide, sill 0.9, head 1.5`).
+  `height to roof` on a window line (WRT-109) makes its top follow the roof over its wall, a hand
+  (`roofGlazingHead`) under its underside: gable glazing from the floor to the ridge is one window,
+  a trapezoid under one slope or a pentagon under the ridge, its height its highest reach. A door,
+  or a line that also gives a height or a head, is refused; so is a window the roof would leave no
+  height somewhere (`window g1 in living west, centred, 4 wide, sill 0, height to roof, fixed`).
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -733,7 +738,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m> or head <m> (its top above the floor), opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level, hatch (a serving hatch, no glass, between rooms by design; or a line of its own, hatch <id> ...)]. pattern <id> in <room> <side>, [<n>] doors|windows|openings <w> x <h> [, sill <m>, every <m>, margins <m> [<m>], <kind>, floors <floor> ...] repeats them along that side. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m> or head <m> (its top above the floor), opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level, hatch (a serving hatch, no glass, between rooms by design; or a line of its own, hatch <id> ...)]; height to roof on a window: its top follows the roof (gable glazing to the ridge). pattern <id> in <room> <side>, [<n>] doors|windows|openings <w> x <h> [, sill <m>, every <m>, margins <m> [<m>], <kind>, floors <floor> ...] repeats them along that side. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0
