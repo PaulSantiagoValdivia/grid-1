@@ -4453,6 +4453,10 @@ export const en = {
   // VEW-91: a pond or lake on the site plan.
   'drawing.site.water': 'water level {level}',
   'drawing.site.key.water': 'Water, the top of its bank dashed round it',
+  // VEW-108: a floor's flats drawn as one footprint each, on a site-sized plan.
+  'drawing.footprints.picture.one': 'Site plan, {count} flat drawn as its footprint',
+  'drawing.footprints.picture.many': 'Site plan, {count} flats each drawn as its footprint',
+  'drawing.footprints.untyped': 'Flat with no type stated',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Section {label}–{label}',
   'drawing.section.title.one': '{section} through {count} room',

@@ -4424,6 +4424,10 @@ export const es: Messages = {
   // VEW-91: un estanque o lago en el plano de situación.
   'drawing.site.water': 'nivel del agua {level}',
   'drawing.site.key.water': 'Agua, con la coronación del talud a trazos',
+  // VEW-108: a floor's flats drawn as one footprint each, on a site-sized plan.
+  'drawing.footprints.picture.one': 'Plano de situación, {count} vivienda dibujada por su huella',
+  'drawing.footprints.picture.many': 'Plano de situación, {count} viviendas, cada una dibujada por su huella',
+  'drawing.footprints.untyped': 'Vivienda sin tipo indicado',
   // ── After merging main at e486ccba: LVL-9's sections and plan marks ─────────────────────────
   'drawing.section.name': 'Sección {label}–{label}',
   'drawing.section.title.one': '{section}, que corta {count} estancia',

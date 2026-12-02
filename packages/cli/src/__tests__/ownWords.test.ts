@@ -692,7 +692,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-107: two more, what tapedAngleAgree decides.
   // VEW-103: seven more, what the robot map's resolution, margin, cells and thresholds decide.
   // WRT-109: four more, what roofGlazingHead and roofGlazingStep decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [584, 'developer'],
+  'packages/floorplan/src/geometry/tolerances.ts': [585, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -1016,6 +1016,7 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // and VEW-103 63: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3, mcp/outputFields.ts 10), grid export
     // --format map (command/export.ts 3, command/main.ts 1, command/mapCommand.ts 3), the map's own
     // words (export/robotMap.ts 4) and what its figures decide (geometry/tolerances.ts 7) (odd/tasks/VEW-103.md).
+    // and VEW-108 1: what footprintShare decides (geometry/tolerances.ts 1), within the ceiling (odd/tasks/VEW-108.md).
     expect(left).toBeLessThanOrEqual(3013)
   })
 
