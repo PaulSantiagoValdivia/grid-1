@@ -79,6 +79,7 @@ import { roomZones } from '../zones'
 import { DXF_APP, DXF_XDATA_BYTES, Handles, KeyedNumbers, wallsOfRings, type DxfPartKind, type DxfPartRef } from './dxfIds'
 import { DXF_CATEGORIES, DXF_LINETYPES, NEUTRAL_DXF_PROFILE, type DxfCategory, type DxfLinetype, type DxfPen, type DxfProfile, type DxfUnit } from './dxfProfile'
 import { displayOf, showLength } from '../../types/units'
+import { writeVertical } from './dxfVertical'
 
 export * from './dxfProfile'
 export { DXF_APP, DXF_XDATA_BYTES, type DxfPartKind, type DxfPartRef } from './dxfIds'
@@ -113,6 +114,17 @@ export const DXF_LAYERS = {
   fixturesAbove: neutral('fixtures-above'),
   columns: neutral('columns'),
   structuralGrid: neutral('structural-grid'),
+  // VEW-100: the stairs, lift shafts and voids (`dxfVertical.ts`).
+  stairs: neutral('stairs'),
+  stairTreads: neutral('stair-treads'),
+  stairWalkingLine: neutral('stair-walking-line'),
+  stairArrows: neutral('stair-arrows'),
+  stairCut: neutral('stair-cut'),
+  stairsAbove: neutral('stairs-above'),
+  stairTreadsAbove: neutral('stair-treads-above'),
+  stairWalkingLineAbove: neutral('stair-walking-line-above'),
+  liftShafts: neutral('lift-shafts'),
+  voids: neutral('voids'),
   // CMD-56: the site and the massing.
   siteBoundary: neutral('site-boundary'),
   setbacks: neutral('setbacks'),
@@ -1137,6 +1149,8 @@ export interface DxfOptions {
    * profile's `units` wins over it.
    */
   readonly units?: DxfUnit
+  /** VEW-100: the ids of the rooms this floor marks void, drawn on the voids layer; none when left out. */
+  readonly voids?: readonly string[]
 }
 
 /** VEW-72: one floor of a DXF of several: its drawing and what is written with it. */
@@ -1360,7 +1374,7 @@ function writeDxf(floors: readonly DxfFloor[], given: DxfProfile | undefined, sc
     entities.shift = shift
     entities.k = doc.k
     const model = new Space(doc, entities, frame.modelRecord, ['model', floor.id])
-    const extent = writeModel(model, floor.drawing, { floor: floor.id, leftOut: floor.leftOut ?? [], approximations: floor.approximations ?? NO_APPROXIMATIONS, facts, setbacks: floor.setbacks ?? [], massing: floor.massing ?? null, frame: planFrames[k]!, places: openings.places[k]!, names, items: { places: items.places[k]!, names: items.names }, dims: dims[k]!, dimBlocks: dimBlocks[k]!, tag, numbers: floor.roomNumbers, title })
+    const extent = writeModel(model, floor.drawing, { floor: floor.id, leftOut: floor.leftOut ?? [], approximations: floor.approximations ?? NO_APPROXIMATIONS, facts, setbacks: floor.setbacks ?? [], massing: floor.massing ?? null, frame: planFrames[k]!, places: openings.places[k]!, names, items: { places: items.places[k]!, names: items.names }, dims: dims[k]!, dimBlocks: dimBlocks[k]!, tag, numbers: floor.roomNumbers, title, voids: floor.voids ?? [] })
     entities.shift = { x: 0, y: 0 }
     entities.k = 1
     extents.push(computeBounds([add(extent.min, shift), add(extent.max, shift)]))
@@ -1437,6 +1451,8 @@ interface ModelParts {
   readonly numbers: ReadonlyMap<string, string> | undefined
   /** VEW-72: a floor's title above its drawing, in a file of several floors; null in a file of one. */
   readonly title: string | null
+  /** VEW-100: the rooms this floor marks void. */
+  readonly voids: readonly string[]
 }
 
 /** Model space, back to front, as the 2D plan draws it. Returns the box round what it drew. */
@@ -1474,6 +1490,9 @@ function writeModel(space: Space, drawing: PlanDrawing, parts: ModelParts): Boun
       if (place.label !== null) space.text(space.layer(place.raised ? 'fixtures-above' : 'fixtures'), place.at, place.label, size.fact)
     })
   }
+
+  // VEW-100: the stairs, lift shafts and voids, over the rooms and under the walls they meet.
+  writeVertical(space, drawing, parts.voids)
 
   // Each wall: its fill, then its outlines over the fill, one closed outline per solid run
   // between its openings, with its corners joined (SHT-2). A dividing line has no substance: it

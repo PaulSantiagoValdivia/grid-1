@@ -330,7 +330,7 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
 - **Grid's ids** (CMD-62). Everything in model space that draws a part says which, in extended
   data (XDATA) under the application name `GRID`: `1001 GRID`, then a `1000` with the part's kind
   (`wall`, `room`, `door`, `window`, `opening`, `item`, `column`, `grid`, `site`, `sketch`,
-  `note` or `floor`) and one `1000` for each id. It is on the entity itself: an insert (door,
+  `note`, `floor` or `stair`) and one `1000` for each id. It is on the entity itself: an insert (door,
   window, room tag, fixture), an outline, a fill, a line, a text (a fact's among them).
   Straight walls that touch are one outline and one fill, so an outline names every wall with a
   face along it and a fill every wall of its outlines; a wall can be on several. An entity holds
@@ -381,6 +381,17 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
 - **A fixture hung above the cut** (CNT-55: a wall unit, a hood, an item whose `elevation` is 1 m
   or more) is inserted on `GRID-FIXTURES-ABOVE`, dashed, and a commercial kitchen's piece (a
   range, a fryer, a prep table, a dishwasher, a hood) has its label written at its middle.
+- **Stairs, lift shafts and voids** (VEW-100). A stair the plan states is drawn on both floors
+  it joins, as the 2D plan draws it. On the floor it rises from it is cut at the plan's cut
+  height: up to the cut its flights and landings (`GRID-STAIRS`), a line at every riser
+  (`GRID-STAIR-TREADS`) and its walking line (`GRID-STAIR-WALKLINE`) are solid, the break line
+  across the flight is on `GRID-STAIR-CUT`, and what lies above the cut is dashed on
+  `GRID-STAIRS-ABOVE`, `GRID-STAIR-TREADS-ABOVE` and `GRID-STAIR-WALKLINE-ABOVE`. On the floor it
+  arrives on the whole stair is solid. On both, the walking line ends in a filled arrow head
+  pointing up, on `GRID-STAIR-ARROWS`. A room used as a lift is its outline and a cross on
+  `GRID-LIFT-SHAFTS` on every floor it is on, and a room marked void its outline and a cross on
+  `GRID-VOIDS` on its own floor. A stair names itself `stair` in the extended data; a shaft or a
+  void the `room` it is.
 - **Dimensions** are dimension entities on `GRID-DIMENSIONS`, in the style `GRID` (ticks, metres
   to two places): the chains outside the plan and the room sizes inside it that the drawing
   shows ([the sizes on a drawing](#the-sizes-on-a-drawing)); a curve's radius is a radial
@@ -408,7 +419,7 @@ pen its own way, one floor or every floor ([above](#every-floor-in-one-dxf-at-a-
   (`GRID-SKETCH-` and the category), the notes (`GRID-NOTES`), the facts (`GRID-FACTS`), what the
   file leaves out (`GRID-LEFT-OUT`, under the dimensions) and the label, "General guidance, not
   your local rules", above the dimensions (`GRID-LABELS`). A layer is listed only when something
-  is drawn on it. Stairs, lifts, steps and the floor above are not in the DXF yet.
+  is drawn on it. Steps between room levels and the floor above are not in the DXF yet.
 
 #### An office's own layers and pens: `dxf-layers.json`
 
@@ -442,7 +453,9 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
   stay as they were on paper. `in` is the same file with plain inches in its dimensions.
 - The categories: `walls-outside`, `walls-inside`, `dividing-lines`, `wall-fill`, `rooms`,
   `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `fixtures`,
-  `fixtures-above` (CNT-55: an item hung above the cut, dashed), `site-boundary`, `setbacks`,
+  `fixtures-above` (CNT-55: an item hung above the cut, dashed), `stairs`, `stair-treads`,
+  `stair-walking-line`, `stair-arrows`, `stair-cut`, `stairs-above`, `stair-treads-above`,
+  `stair-walking-line-above`, `lift-shafts`, `voids` (VEW-100), `site-boundary`, `setbacks`,
   `paving`, `paths`, `fences`, `pools`, `trees`, `massing` (CMD-56), `dimensions`, `notes`,
   `sketch` (a prefix: each category goes on it, a dash and its name), `facts`, `left-out`,
   `label`, `sheet` and `viewport`.

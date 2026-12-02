@@ -39,6 +39,19 @@ export const DXF_CATEGORIES = [
   // CNT-16: the columns, cut through as the walls are, and the structural grid's lines and names.
   'columns',
   'structural-grid',
+  // VEW-100: a stated stair's flights and landings, its treads' lines, its walking line, its up
+  // arrow and the break line at the plan's cut; what lies above the cut on dashed layers of their
+  // own; a lift shaft's outline and cross; a void's outline and cross.
+  'stairs',
+  'stair-treads',
+  'stair-walking-line',
+  'stair-arrows',
+  'stair-cut',
+  'stairs-above',
+  'stair-treads-above',
+  'stair-walking-line-above',
+  'lift-shafts',
+  'voids',
   // CMD-56: the plot and the site's things, on the floor the site is drawn on, and a massing
   // floor's outline with its height.
   'site-boundary',
@@ -128,6 +141,18 @@ export const NEUTRAL_DXF_PROFILE: DxfProfile = {
     // CNT-16: a column with the outside walls' pen, filled; the grid's lines a fine chain line.
     columns: pen('GRID-COLUMNS', 0.5),
     'structural-grid': pen('GRID-STRUCTURAL-GRID', 0.13, 7, 'dash-dot'),
+    // VEW-100: a stair's outline in an inside wall's lighter pen, its lines inside it fine, and
+    // what lies above the cut dashed, as the technical look draws it.
+    stairs: pen('GRID-STAIRS', 0.25),
+    'stair-treads': pen('GRID-STAIR-TREADS', 0.13),
+    'stair-walking-line': pen('GRID-STAIR-WALKLINE', 0.13),
+    'stair-arrows': pen('GRID-STAIR-ARROWS', 0.13),
+    'stair-cut': pen('GRID-STAIR-CUT', 0.18),
+    'stairs-above': pen('GRID-STAIRS-ABOVE', 0.18, 7, 'dashed'),
+    'stair-treads-above': pen('GRID-STAIR-TREADS-ABOVE', 0.13, 7, 'dashed'),
+    'stair-walking-line-above': pen('GRID-STAIR-WALKLINE-ABOVE', 0.13, 7, 'dashed'),
+    'lift-shafts': pen('GRID-LIFT-SHAFTS', 0.18),
+    voids: pen('GRID-VOIDS', 0.18),
     // CMD-56: the plot's boundary a bold chain line, as a site plan draws it; the set-backs dashed
     // inside it; the things on the ground fine; a massing floor's outline as an outside wall's.
     'site-boundary': pen('GRID-SITE-BOUNDARY', 0.35, 7, 'dash-dot'),
