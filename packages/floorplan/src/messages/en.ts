@@ -2993,6 +2993,14 @@ export const en = {
   // LVL-26: a walltype line, and a room that would rise into a floor written above it.
   'rooms.walltype.syntax':
     "line {line}: write 'walltype <thickness> <interior|partition|exterior> [height <h>]': every inside wall of that thickness gets that kind, and every wall of it that height.",
+  // WRT-105: the walls between homes, separating walls with their own thickness on the walls line.
+  'rooms.walls.form': " The walls line is written {form}, such as walls outside 365mm separating 240mm inside 115mm height 2.7: 'separating' gives the walls between two flats (party walls) their own thickness.",
+  'rooms.separating.twice': "line {line}: the walls line gives 'separating <t>' twice. Give the thickness of the walls between homes once: {form}.",
+  'rooms.separating.unstated':
+    "The walls between flats {pairs} are separating walls (party walls), {inside} m thick, the inside walls' thickness: the walls line gives them none of their own. To give them theirs, write it on the walls line before the rooms: {form}, such as walls outside 365mm separating 240mm inside 115mm.",
+  'rooms.separating.more': "{list} and {count} more pairs",
+  'rooms.separating.placed':
+    "The wall between '{a}' and '{b}' parts flats {pair}, so it is a separating wall, but the rooms as placed leave {thickness} m for it, not the walls line's separating {separating} m. Write 'wall between {a} and {b} {separating}' before the rooms, or move a room; until then it is {thickness} m.",
   'rooms.heightIntoFloor':
     "Line {line}: room '{room}' is {height} m high, so it rises past floor '{floor}', {level} m above its floor, where room '{other}' (line {otherLine}) stands over {area} m² of it. The two would stand in the same space. Lower the room's height to its storey, write that part of floor '{floor}' as a void, or move room '{other}'.",
   'rooms.wallsHeight':

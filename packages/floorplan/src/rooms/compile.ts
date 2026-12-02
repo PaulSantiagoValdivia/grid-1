@@ -19,8 +19,9 @@
  *                                      refused as a question (WRT-34); `numbers` is not kept in the plan
  *   building <home|office|shop|...>    what kind of building the plan is (CNT-5)
  *   based on <revision>                the plan this text was read from (written by the read-back)
- *   walls outside <t> inside <t> [interior|partition] height <h>      the thickness rule, for
- *       the floor it is on (before its rooms) and every floor after it (WRT-47)
+ *   walls outside <t> [separating <t>] inside <t> [interior|partition] height <h>      the thickness rule, for
+ *       the floor it is on (before its rooms) and every floor after it (WRT-47); `separating <t>`
+ *       the walls between two flats, separating walls (WRT-105, `separating.ts`)
  *   walltype <t> <kind> [height <h>]   every inside wall of that thickness gets that kind, and
  *                                      every wall of it that height (LVL-26)
  *   sizes inside|centre|outside        what a room's size measures to, when its line does not say
@@ -152,6 +153,9 @@
  *       WRT-92: round a circle (about 0,0 unless written), the middle of each unit's south side on
  *       it facing the centre; the first at 'from' (east 0, counter-clockwise; 90 unless written),
  *       each next 'every' on, else as far as half of each one's width and the gap take as a chord
+ *   flat <id> ["<name>"] rooms <room> ...
+ *       WRT-105: rooms written above grouped into a flat of no type (`flatLines.ts`); the walls
+ *       between it and another flat are separating walls
  *   copy <floor> [with openings]   rename <room> <new id> "<name>" [use]   remove <id>
  *       a copy takes the floor's rooms and its raw floor fields (LVL-16), its openings only when
  *       asked; an id written on several floors is kept on the first and has the floor's id in
@@ -265,6 +269,7 @@ import { isRoofPartLine, isRooflightLine, ROOF_LINE_WORDS, RoofLines, roofOfWord
 import { COLUMN_LINE_WORDS, ColumnLines } from './columns'
 import { GRID_LINE_WORDS, GridLines } from './grids'
 import { likelyMeant } from '../types/nearest'
+import { flatsApart, SEPARATING, separatingGap, separatingUnstated, takeSeparating, WALLS_LINE_FORM } from './separating'
 import { bayOnSide, readBayLine, type BayAim } from './bayWindows'
 import { wallClearRuns } from '../geometry/openingPlaces'
 import { bandShape, bowedSide, circleShape, rawWallEnds, cornerCount, curvedArea, curveOfPiece, curveWalls, facingAngle, frameAt, ovalShape, segmentShape, stationAt, type CurveCircle, type CurvedShape, type CurvedWall } from './curves'
@@ -689,6 +694,8 @@ interface RoomDraft {
   curves?: CurveCircle[]
 }
 
+  /** WRT-105: the key of the flat it is in (a placement of a flat type, or a `flat` line), when it is in one. */
+  flat?: string
 /** WRT-78: a curved room as its line writes it, before its place is known. */
 type CurveWords =
   | { kind: 'circle'; d: number }
@@ -774,6 +781,8 @@ interface WallsRule {
   line: number | null
 }
 
+  /** WRT-105: how thick a wall between two flats is (`separating <t>`), null when the line states none. */
+  separating: number | null
 interface Unit {
   openSides: string[]
   params: Map<string, string>
@@ -855,12 +864,16 @@ interface StoreyAbove {
 /** CNT-4: one placement of a flat type; WRT-94: with the rooms of its storeys on the floors above. */
 interface FlatDraft {
   label: string
-  unit: string
+  /** The flat type placed; WRT-105: null for a flat a `flat` line groups, which is of no type. */
+  unit: string | null
   mirrored: boolean
   rooms: RoomDraft[]
   upper?: Array<{ fl: FloorDraft; rooms: RoomDraft[] }>
 }
 
+  /** WRT-105: the key its rooms carry (`RoomDraft.flat`), and a `flat` line's name. */
+  key: string
+  name?: string
 // ---------------------------------------------------------------------------------------------
 // The answer
 
@@ -1077,7 +1090,7 @@ class Compiler {
   // WRT-6 (lab AU3-6): no height until the text states one. A wall the text gives no height is
   // written with none, and the reading gives it its floor's height or Grid's default.
   // WRT-47: the walls line in force; each floor keeps the one it started with (`FloorDraft.rule`).
-  private rule: WallsRule = { ...ROOMS_WALLS, height: null, kind: 'interior', line: null }
+  private rule: WallsRule = { ...ROOMS_WALLS, height: null, kind: 'interior', line: null, separating: null }
   private dflt = { doorH: 2.1, winSill: 0.9, winH: 1.2 }
   private tkinds = new Map<number, WallKind>()
   /** LVL-26: the rooms that rise past their storey, and every written room's line, by its id in the plan. */
@@ -1117,6 +1130,10 @@ class Compiler {
   private readonly statedT = new Set<number>()
   /** WRT-17: the pairs of rooms whose wall's thickness, from their gap, has been said. */
   private readonly fromGap = new Set<string>()
+  /** WRT-105: each flat's label by its key, and the walls between homes the answer speaks of, once a pair. */
+  private readonly flatLabels = new Map<string, string>()
+  private readonly homesUnstated = new Set<string>()
+  private readonly homesThin = new Set<string>()
   /** WRT-56: per floor, the pairs of rooms whose wall lies between faces out of parallel. */
   private readonly turned = new Map<string, Map<string, { a: string; b: string; sine: number; off: number }>>()
   /** WRT-17: the line each opening was written on, for a refusal that names it. */
@@ -1583,8 +1600,12 @@ class Compiler {
         if (t[1] !== 'on' || t.length !== 3) this.stop('rooms/syntax', at, `line ${at}: write 'based on <revision>', as the read-back writes it.`)
         this.basedOn = t[2]!
         return
-      case 'walls':
-        this.readPairs(t.slice(1), at, { outside: 'outside', inside: 'inside', height: 'height' }, this.rule as unknown as Record<string, unknown>, true)
+      case 'walls': {
+        // WRT-105: `separating <t>`, the thickness of the walls between homes; a bare `separating` is the kind.
+        const separating = takeSeparating(t.slice(1))
+        if (separating.twice) this.stop('rooms/syntax', at, english(said('rooms.separating.twice', { line: at, form: WALLS_LINE_FORM })))
+        this.readPairs(separating.words, at, { outside: 'outside', inside: 'inside', height: 'height' }, this.rule as unknown as Record<string, unknown>, true, WALLS_LINE_FORM)
+        if (separating.thickness !== null) this.rule.separating = numberOf(separating.thickness, at, this.plain)
         this.rule.line = at
         this.wallsLine(at)
         return
@@ -1595,6 +1616,7 @@ class Compiler {
         this.readPairs(t.slice(1), at, { sill: 'winSill', height: 'winH' }, this.dflt as unknown as Record<string, unknown>, false)
         return
       case 'sizes': {
+      }
         const basis = BASIS_WORDS[t[1] ?? '']
         if (t.length !== 2 || basis === undefined) this.stop('rooms/syntax', at, `line ${at}: write 'sizes inside', 'sizes centre' or 'sizes outside': what a room's size measures to.`)
         this.sizes = { basis, stated: true }
@@ -1692,14 +1714,16 @@ class Compiler {
     const was = fl.rule
     const now = this.rule
     const same = (a: number | null, b: number | null): boolean => (a === null ? b === null : b !== null && Math.abs(a - b) <= tolerance('diffLength'))
-    if (same(was.outside, now.outside) && same(was.inside, now.inside) && same(was.height, now.height) && was.kind === now.kind) return
+    if (same(was.outside, now.outside) && same(was.inside, now.inside) && same(was.height, now.height) && same(was.separating, now.separating) && was.kind === now.kind) return
     const key: MessageKey = was.height === null ? 'rooms.wallsLate' : 'rooms.wallsLate.height'
     this.warn('rooms/walls-late', at, english(said(key, { line: String(at), floor: fl.id, outside: f2(was.outside), inside: f2(was.inside), height: f2(was.height ?? 0) })))
   }
 
-  private readPairs(t: string[], at: number, keys: Record<string, string>, target: Record<string, unknown>, kinds: boolean): void {
-    const known = joined([...Object.keys(keys), ...(kinds ? ['interior', 'partition'] : [])], 'join.comma')
-    const refuse = (key: MessageKey, values: Values): never => this.stop('rooms/syntax', at, `line ${at}: ${english(said(key, values))}`)
+  private readPairs(t: string[], at: number, keys: Record<string, string>, target: Record<string, unknown>, kinds: boolean, form?: string): void {
+    const known = joined([...Object.keys(keys), ...(kinds ? ['interior', 'partition', SEPARATING] : [])], 'join.comma')
+    // WRT-105: the walls line's refusals show its whole form.
+    const refuse = (key: MessageKey, values: Values): never =>
+      this.stop('rooms/syntax', at, `line ${at}: ${english(said(key, values))}${form === undefined ? '' : english(said('rooms.walls.form', { form }))}`)
     let i = 0
     while (i < t.length) {
       const w = t[i]!
@@ -1990,6 +2014,9 @@ class Compiler {
     if (ts.length > 0) return Math.max(...ts)
     return outdoorPair ? fl.rule.outside : fl.rule.inside
   }
+    // WRT-105: two homes are set apart by the walls line's separating thickness.
+    const apart = outdoorPair ? null : separatingGap(room, others, fl.rule.separating)
+    if (apart !== null) return apart
 
   /**
    * WRT-74: a room line's number and facts: `number <text>`, `dept <text>` (the fact
@@ -3180,6 +3207,9 @@ class Compiler {
         const touching = boxAt(0)
         const moved = rooms.map((r) => ({ room: r, box: [r.box[0] + touching[0] - ub[0], r.box[1] + touching[1] - ub[1], r.box[2] + touching[0] - ub[0], r.box[3] + touching[1] - ub[1]] as Box }))
         gap = this.gapAcross(moved, touching, dir, rrooms) ?? undefined
+    // WRT-105: a flat type's rooms carry its flat's key before they are set apart from the rooms beside them.
+    const flatKey = upper !== null ? upper.flat?.key : this.flatTypes.has(name) ? this.newFlatKey(label) : undefined
+    if (flatKey !== undefined) for (const room of rooms) room.flat = flatKey
       }
       if (gap === undefined && this.unitOpensOnto(rooms, ub, dir, rrooms)) gap = 0
       if (gap === undefined) {
@@ -3213,7 +3243,7 @@ class Compiler {
     // WRT-94: a storey above adds its rooms to the flat its lowest storey made.
     let flat = upper?.flat ?? null
     if (upper === null && this.flatTypes.has(name)) {
-      flat = { label, unit: name, mirrored: mx !== my, rooms }
+      flat = { label, unit: name, mirrored: mx !== my, rooms, key: flatKey! }
       fl.flats.push(flat)
     } else if (flat !== null) flat.upper = [...(flat.upper ?? []), { fl, rooms }]
     fl.openings.push(...pending)
@@ -3769,7 +3799,7 @@ class Compiler {
     // CNT-4: the flats placed on the floor copied are flats here too, of the copied rooms.
     for (const flat of src.flats) {
       const rooms = flat.rooms.flatMap((r) => (src.rooms.get(r.id) === r && fl.rooms.has(r.id) ? [fl.rooms.get(r.id)!] : []))
-      fl.flats.push({ label: flat.label, unit: flat.unit, mirrored: flat.mirrored, rooms })
+      fl.flats.push({ label: flat.label, unit: flat.unit, mirrored: flat.mirrored, rooms, key: flat.key, ...(flat.name === undefined ? {} : { name: flat.name }) })
     }
     for (const [k, v] of src.between) fl.between.set(k, { ...v })
     // LVL-22: a wall line's side turns with its room.
@@ -3991,10 +4021,10 @@ class Compiler {
     }
     let junc = fl.rule.outside
     const thicknessStated = (t: number): boolean =>
-      [fl.rule.inside, fl.rule.outside, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
+      [fl.rule.inside, fl.rule.outside, ...separatingT, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
     // WRT-67: what a wall between two indoor rooms may be without a word: the inside thickness, or one a line states.
     const insideStated = (t: number): boolean =>
-      [fl.rule.inside, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
+      [fl.rule.inside, ...separatingT, ...this.statedT, ...[...this.tkinds.keys()].map((k) => k / 1000)].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
     // WRT-31: what a wall between a room and outdoor space may be without a word: the outside thickness, or one a line states.
     const outsideStated = (t: number): boolean => [fl.rule.outside, ...this.statedT].some((s) => Math.abs(s - t) <= tolerance('diffLength'))
     // WRT-92: between faces not square to the drawing, or a little out of parallel, corners written
@@ -4011,6 +4041,8 @@ class Compiler {
     const reported = new Set<string>()
     for (const e of edges) {
       const taken: Array<[number, number]> = []
+    // WRT-105: the separating thickness is a stated one too.
+    const separatingT = fl.rule.separating === null ? [] : [fl.rule.separating]
       // A stretch no wider than a wall, crossed by the two faces of a wall between other rooms
       // (two rooms stacked between two others, or a room cut out of a corner of the next), is
       // that wall seen end on: the rooms beyond it leave no gap (WRT-10).
@@ -4147,6 +4179,8 @@ class Compiler {
             virtual = true
             d = 0
             kind = 'interior'
+          // WRT-105: the wall between two homes is a separating wall.
+          (flatsApart(A, B) ? 'separating' : null) ??
           } else {
             const beside = (B.beside ?? []).includes(A.id) || (A.beside ?? []).includes(B.id)
             const open = beside ? said('rooms.touching.openBeside', { a: A.id, b: B.id }) : said('rooms.touching.openNamed', { a: A.id, b: B.id })
@@ -4181,6 +4215,8 @@ class Compiler {
             this.warn('rooms/wall-from-gap', B.line, english(said('rooms.wallFromGap.outdoor', values)))
           }
         }
+        // WRT-105: a wall between two homes, kept for the answer: by the flats it parts, and as thick as it came out.
+        if (!virtual && kind === 'separating' && flatsApart(A, B)) this.homesParted(fl, A, B, d, spec !== undefined && spec.t !== null)
         const f = c.f
         // WRT-56: between faces out of parallel the wall runs midway between them. Each end is
         // midway between a corner and the other face: the corner of the other face where its
@@ -6304,8 +6340,10 @@ class Compiler {
    * is not in its flat; a flat with no room left is not written.
    */
   private emitFlats(plan: { flatTypes?: FloorPlan['flatTypes']; flats?: FloorPlan['flats'] }, idOf: (fl: FloorDraft, id: string) => string): void {
-    if (this.flatTypes.size === 0) return
-    plan.flatTypes = [...this.flatTypes].map(([id, type]) => ({ id, name: type.name }))
+    // WRT-105: the walls between homes written with no thickness of their own, said once.
+    if (this.homesUnstated.size > 0) this.guesses.push(separatingUnstated([...this.homesUnstated].sort(), this.floors[0]?.rule.inside ?? ROOMS_WALLS.inside))
+    if (this.flatTypes.size === 0 && this.floors.every((fl) => fl.flats.length === 0)) return
+    if (this.flatTypes.size > 0) plan.flatTypes = [...this.flatTypes].map(([id, type]) => ({ id, name: type.name }))
     // LVL-16: a label on several floors stays as written on the first that places it.
     const labels = new Map<string, string>()
     for (const fl of this.floors) for (const f of fl.flats) if (!labels.has(f.label)) labels.set(f.label, fl.id)
@@ -6315,10 +6353,33 @@ class Compiler {
         // WRT-94: a home on several floors holds its rooms on each, its stair on each too.
         const rooms = [{ fl, rooms: flat.rooms }, ...(flat.upper ?? [])].flatMap((on) => on.rooms.filter((r) => on.fl.rooms.get(r.id) === r).map((r) => idOf(on.fl, r.id)))
         if (rooms.length === 0) continue
-        const type = this.flatTypes.get(flat.unit)!
         const id = labels.get(flat.label) === fl.id ? flat.label : `${fl.id}-${flat.label}`
         flats.push({
           id,
+  /** WRT-105: a new flat's key, the label it is said by kept with it. */
+  private newFlatKey(label: string): string {
+    const key = `flat-${this.flatLabels.size + 1}`
+    this.flatLabels.set(key, label)
+    return key
+  }
+
+  /**
+   * WRT-105: a wall worked out between two homes. With no separating thickness stated it is kept
+   * for the answer's one line; one thinner or thicker than the thickness stated, which the rooms
+   * as placed leave and no wall line states, is said once a pair, with the fix.
+   */
+  private homesParted(fl: FloorDraft, A: RoomDraft, B: RoomDraft, d: number, stated: boolean): void {
+    const [a, b] = [this.flatLabels.get(A.flat!) ?? A.flat!, this.flatLabels.get(B.flat!) ?? B.flat!].sort()
+    const pair = `${a} and ${b}`
+    if (fl.rule.separating === null) {
+      this.homesUnstated.add(pair)
+      return
+    }
+    if (stated || Math.abs(d - fl.rule.separating) <= tolerance('diffLength') || this.homesThin.has(`${fl.id}|${pair}`)) return
+    this.homesThin.add(`${fl.id}|${pair}`)
+    this.warn('rooms/separating-thickness', B.line, english(said('rooms.separating.placed', { a: A.id, b: B.id, pair, thickness: num(f2(d)), separating: num(f2(fl.rule.separating)) })))
+  }
+
           ...(type.flatName === null ? {} : { name: withLevel(type.flatName.split('{n}').join(flat.label), fl.level) }),
           type: flat.unit,
           rooms,
@@ -6364,6 +6425,12 @@ class Compiler {
             'rooms/openings-overlap',
             this.openingLines.get(b.id) ?? null,
             english(
+        // WRT-105: a flat a `flat` line groups is of no type, with the name its line gives.
+        if (flat.unit === null) {
+          flats.push({ id, ...(flat.name === undefined ? {} : { name: flat.name }), rooms })
+          continue
+        }
+        const type = this.flatTypes.get(flat.unit)!
               said('rooms.openingsOverlap', {
                 line: lineOf(b),
                 opening: `${b.type} '${b.id}'`,
