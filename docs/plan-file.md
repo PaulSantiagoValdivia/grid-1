@@ -2361,6 +2361,18 @@ the drawing.
 | `length` | The length taped, in metres |
 | `tolerance` | Optional: how far the drawing may be from it and still agree. Unstated, `tapedAgree` (0.01 m, [tolerances.md](tolerances.md)) |
 | `id` | Optional: the person's own reference for it |
+| `kind` | Optional (WRT-107): `length`, `diagonal`, `height`, `angle` or `overall`. Unstated, a side is a length and two corners a diagonal |
+| `outside` | Optional, with `wall` (WRT-107): the side measured on the wall's outside face, along the floor's outline, past every room on it |
+| `corner` | An angle's corner, the two walls that meet there (WRT-107); `length` is then the angle, in degrees |
+| `faces` | An overall's two faces (WRT-107), each `{ "room", "wall", "outside"? }`: the wall's face toward the room, or its outside face; `room` is then the first face's room |
+| `unit` | Optional (WRT-107): the unit it was read in, `m`, `cm`, `mm`, `ft-in` or `deg`; the figure stays in metres (degrees for an angle), and rooms text writes it back in that unit |
+
+A height is set against the room's ceiling over its floor, the nearest of its lowest and highest
+(so a sloping ceiling agrees with a tape run anywhere under it); an angle against the inside angle
+of the room's outline at that corner, within `tapedAngleAgree` (0.5 degree) unless it states its
+own; an overall against the distance square across its two faces, which must be parallel. Rooms
+text writes them `taped kitchen height 2.45`, `taped kitchen angle sw 90`, `taped kitchen south
+outside 12.4` and `taped overall kitchen west to living east outside 9.8`.
 
 Both are measured on the room's outline along the inside faces of its walls, the outline its area
 is measured on. A tape was run on the building as surveyed, so a plan with [phases](#existing-demolished-and-new) is read in its existing state, never the one the work proposes: the check and every change's answer give the same rows, and a length taped in a room that is new is not measured. Along a [curved wall](#a-curved-wall), a side is the outline round the curve, its
@@ -2812,6 +2824,10 @@ no marks reads exactly as before.
 
 A mark on a value wins over a mark on its part; of two marks on the same value, the first is read.
 A part no mark names says nothing about where it came from: it is not taken as given.
+Rooms text writes them at the end of a room, door or window line (`room bed "Bedroom" bedroom 3 x 4
+east of living assumed`, `door d1 ... 0.9 wide measured width within 0.005`) or as a `mark` line for
+any part by id (`mark wall s assumed height`), and `grid_mark_source` sets them on a plan already
+written (WRT-107). The read-back writes each mark as a mark line.
 These marks are part of the plan. A note of `grid check` the person sets aside as seen is kept
 apart, in `plan.seen.json` beside the plan ([a note set aside as seen](tool-server.md#a-note-set-aside-as-seen)).
 
@@ -2925,6 +2941,10 @@ the steps on the way in with their heights, set only against the person's own fi
 brief. With no mark it measures every room, and says so. An id the mark names that is no room
 is said in that answer and not measured; the plan is never refused for it. A mark that cannot be
 read is left out with a line (`plan/value-left-out`) and the rest of the plan is kept.
+
+Rooms text writes it with `accessible` at the end of a room line, an `accessible <room> [<room> ...]`
+line and a `route accessible [from <room>] to <room>` line, and `grid_mark_accessible` marks a plan
+already written (WRT-107); the read-back writes it as those lines.
 
 `grid check` gives a plan that marks anything one line, `plan/not-checked-access`: what is
 marked was not checked, as Grid holds no figure for it that a named person has confirmed. No

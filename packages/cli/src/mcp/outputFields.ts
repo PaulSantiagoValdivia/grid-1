@@ -295,6 +295,11 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   lowered: LIST('the things lowered'),
   mark: 'The mark made, in words.',
   markers: LIST('markers'),
+  // WRT-107: grid_mark_accessible's rooms and routes marked.
+  routes: LIST('routes, each to a room and from a room or the entrance'),
+  accessible: 'The rooms and routes marked as needing to be accessible, by id.',
+  // WRT-107: grid_mark_source's marks set, each as the plan keeps it.
+  marked: LIST('marks of where values came from set, each as the plan keeps it'),
   marks: LIST('marks'),
   marksFile: 'The file the marks are kept in.',
   marksProblem: 'What is wrong with the marks file, if anything.',
@@ -368,6 +373,10 @@ export const OUTPUT_FIELDS: Readonly<Record<string, string>> = {
   output: 'The output file, if one was written.',
   output_schema: 'The tool\'s output schema, as JSON Schema.',
   outside: LIST('things outside'),
+  // WRT-107: a taped overall's faces, each its wall's outside face or not.
+  outsideFaces: 'For each face of a taped overall, whether it is its wall\'s outside face.',
+  // WRT-107: a taped angle's corner.
+  corner: LIST('the two walls that meet at a corner, by id'),
   overlaps: LIST('overlaps'),
   page: `The page of a long answer, from 1. ${COUNT}`,
   pages: `How many pages the answer has. ${COUNT}, or the pages.`,

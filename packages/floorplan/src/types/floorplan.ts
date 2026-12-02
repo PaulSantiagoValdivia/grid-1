@@ -181,6 +181,12 @@
  *   one of its walls, or the distance between two of its corners (a diagonal), each with the
  *   length taped. They are checks, never geometry: nothing is drawn or placed from them, and
  *   every run says each one taped against drawn. Optional and never defaulted (version 1).
+ *   WRT-107 widens it: a reading MAY state its `kind` (`length`, `diagonal`, `height`, `angle`,
+ *   `overall`; unstated, a side is a length and two corners a diagonal) and the `unit` it was read
+ *   in. A height is the room's, floor to ceiling; an angle is the room's inside angle at a
+ *   `corner`, in degrees; a side MAY be measured on its wall's `outside` face, along the floor's
+ *   outline; an overall is between two `faces`, each a room's wall and its face toward the room
+ *   or its outside one. Optional and never defaulted (version 1).
  *
  * C16 · Phases, and a fit-out on a base plan (CNT-10, lab EL-10, CP4-4)
  *   A wall, an opening and a room MAY state its `phase`: `existing` (it stands before the work and
@@ -2900,6 +2906,20 @@ export const ViewSchema = z
     if (view.bearingFrom === 'north' && view.north === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['north'], message: 'is needed when the bearing is from north: the north it was read from' })
   })
 
+/** WRT-107 (C15): the kinds of reading a taped entry may be. */
+export const TAPED_KINDS = ['length', 'diagonal', 'height', 'angle', 'overall'] as const
+export type TapedKind = (typeof TAPED_KINDS)[number]
+/** WRT-107 (C15): the units a reading may have been taken in; `ft-in` is feet and inches. */
+export const TAPED_UNITS = ['m', 'cm', 'mm', 'ft-in', 'deg'] as const
+export type TapedUnit = (typeof TAPED_UNITS)[number]
+
+/** WRT-107 (C15): one face of an overall: a room, one of its walls, and that wall's outside face (`outside`) or its face toward the room. */
+export const TapedFaceSchema = z.object({
+  room: text('id').pipe(z.string().min(1)),
+  wall: text('id').pipe(z.string().min(1)),
+  outside: z.literal(true).optional(),
+})
+
 /**
  * HND-11 (C15, lab WR-14): a length taped on site, kept beside the drawing as a check. `room` is
  * the room it was taped in; then either `wall`, the room's side along that wall (its inside face,
@@ -2913,14 +2933,39 @@ export const TapedSchema = z
   .object({
     id: text('id').pipe(z.string().min(1)).optional(),
     room: text('id').pipe(z.string().min(1)),
+    // WRT-107: what kind of reading it is; unstated, a side is a length and two corners a diagonal.
+    kind: z.enum(TAPED_KINDS).optional(),
     wall: text('id').pipe(z.string().min(1)).optional(),
+    // WRT-107: the side measured on its wall's outside face, along the floor's outline.
+    outside: z.literal(true).optional(),
     from: z.tuple([text('id').pipe(z.string().min(1)), text('id').pipe(z.string().min(1))]).optional(),
     to: z.tuple([text('id').pipe(z.string().min(1)), text('id').pipe(z.string().min(1))]).optional(),
+    // WRT-107: an angle's corner, the two walls that meet there.
+    corner: z.tuple([text('id').pipe(z.string().min(1)), text('id').pipe(z.string().min(1))]).optional(),
+    // WRT-107: an overall's two faces.
+    faces: z.tuple([TapedFaceSchema, TapedFaceSchema]).optional(),
+    // In metres; WRT-107: an angle's in degrees.
     length: finite().positive(),
     tolerance: finite().positive().optional(),
+    // WRT-107: the unit it was read in, to say it back in; the figure stays in metres (degrees).
+    unit: z.enum(TAPED_UNITS).optional(),
   })
   .superRefine((taped, ctx) => {
     const corners = taped.from !== undefined || taped.to !== undefined
+    // WRT-107: a height, an angle and an overall name what they name, and nothing else.
+    const kind = taped.kind
+    if (kind === 'height' || kind === 'angle' || kind === 'overall') {
+      const own = { height: [], angle: ['corner'], overall: ['faces'] }[kind] as readonly string[]
+      const stray = (['wall', 'outside', 'from', 'to', 'corner', 'faces'] as const).find((key) => taped[key] !== undefined && !own.includes(key))
+      if (stray !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [stray], message: `is not part of a taped ${kind}: ${kind === 'height' ? 'a height names its room only' : kind === 'angle' ? 'an angle names its corner, the two walls that meet there' : 'an overall names its two faces'}` })
+      for (const key of own) if (taped[key as 'corner' | 'faces'] === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `is needed: a taped ${kind} names ${key === 'corner' ? 'its corner, the two walls that meet there' : 'its two faces'}` })
+      if (kind === 'angle' && !(taped.length < 360)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['length'], message: 'is an angle in degrees, less than 360' })
+      if (taped.unit !== undefined && (kind === 'angle') !== (taped.unit === 'deg')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unit'], message: kind === 'angle' ? 'is deg for an angle' : 'is a length unit for a length' })
+      return
+    }
+    if (taped.unit === 'deg') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unit'], message: 'is deg only for an angle' })
+    for (const key of ['corner', 'faces'] as const) if (taped[key] !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `is part of a taped ${key === 'corner' ? 'angle' : 'overall'}: give kind ${key === 'corner' ? 'angle' : 'overall'}` })
+    if (taped.outside !== undefined && taped.wall === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['outside'], message: 'is on a side: give wall too' })
     if (taped.wall !== undefined && corners) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['wall'], message: 'names a side and corners at once: give wall, or from and to' })
     } else if (taped.wall === undefined && !corners) {
@@ -3730,6 +3775,7 @@ export type View = z.infer<typeof ViewSchema>
 export type Accessible = z.infer<typeof AccessibleSchema>
 export type AccessibleRoute = z.infer<typeof AccessibleRouteSchema>
 export type Taped = z.infer<typeof TapedSchema>
+export type TapedFace = z.infer<typeof TapedFaceSchema>
 export type FlatType = z.infer<typeof FlatTypeSchema>
 export type Flat = z.infer<typeof FlatSchema>
 export type FloorType = z.infer<typeof FloorTypeSchema>

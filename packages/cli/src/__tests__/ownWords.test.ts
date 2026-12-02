@@ -249,7 +249,9 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-116: one more, the description of the area table.
   // ARE-120: one more, grid_areas's grouped.
   // CMD-99: two more, the named flows and the doors they share.
-  'packages/cli/src/mcp/outputFields.ts': [480, 'tools'],
+  // WRT-107: five more, grid_mark_source's marks set, grid_mark_accessible's mark and its routes, and a taped
+  // reading's corner and outside faces.
+  'packages/cli/src/mcp/outputFields.ts': [485, 'tools'],
   // ARE-67: eight more, the seats, desks and covers keys' help.
   // ARE-69: thirty more, the description and schema of totals, scopes, the three figures and add, remove and update.
   // CNT-66: two more, what the bed side and bed foot figures' values are.
@@ -382,7 +384,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-95: fourteen more, the topic of units inside units.
   // WRT-96: four more, the topic of rows of rooms.
   // WRT-97: nine more, the survey topic: taped lengths and walls placed by their face.
-  'packages/cli/src/mcp/roomsGrammar.ts': [178, 'tools'],
+  // WRT-107: five more, the survey topic's mark, accessible and taped example lines.
+  'packages/cli/src/mcp/roomsGrammar.ts': [183, 'tools'],
   // CNT-46: grid_place_bays and grid_add_ramp, their descriptions, arguments and refusals.
   // LVL-33: grid_place_modules's description, its arguments and the refusal of a count that is not whole.
   // LVL-35: one more, a ramp people walk up in grid_add_ramp's description.
@@ -411,6 +414,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/tapedTool.ts': [22, 'tools'],
   // WRT-105: grid_group_flat, rooms already written grouped into a flat.
   'packages/cli/src/mcp/flatTool.ts': [13, 'tools'],
+  // WRT-107: grid_mark_source, where values came from, its description, arguments and refusals.
+  'packages/cli/src/mcp/markTool.ts': [16, 'tools'],
+  // WRT-107: grid_mark_accessible, the rooms and routes that need to be accessible.
+  'packages/cli/src/mcp/accessibleTool.ts': [16, 'tools'],
   // CNT-58: the sun's arguments, their help and refusals.
   'packages/cli/src/mcp/sunArgs.ts': [12, 'tools'],
   // ARE-105: what=capacity, its line in grid_measure's description, its arguments and refusals.
@@ -665,7 +672,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-99: two more, what flowAtDoor decides.
   // WRT-106: five more, what underStairStrip and underStairShare decide.
   // VEW-101: two more, what rampDrawnThickness and bayLineDrawn decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [571, 'developer'],
+  // WRT-107: two more, what tapedAngleAgree decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [573, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
@@ -720,7 +728,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-91: one more, a second datum with one id.
   // LVL-37: three more, the typical floors' and unit types' refusals.
   // ARE-95: one more, a lot's id another of the site's things holds.
-  'packages/floorplan/src/types/floorplan.ts': [87, 'notYet'],
+  // WRT-107: seven more, a taped height's, angle's and overall's refusals.
+  'packages/floorplan/src/types/floorplan.ts': [94, 'notYet'],
   'packages/floorplan/src/types/places.ts': [7, 'notYet'],
   // CMD-7: the plan JSON Schema's title, its description, and the error for a schema part it cannot write.
   'packages/floorplan/src/types/planSchema.ts': [3, 'developer'],
@@ -978,6 +987,10 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // (mcp/areasByAnswer.ts 2, mcp/readTools.ts 1, mcp/outputFields.ts 1), within the ceiling (odd/tasks/ARE-120.md).
     // and CMD-101 68: the figure packs' answer, a pack file's refusals and the packs folder's problems
     // (figurePacks/answer.ts 15, figurePacks/pack.ts 48, figurePacks/read.ts 5), within the ceiling (odd/tasks/CMD-101.md).
+    // and WRT-107 48: grid_mark_source (mcp/markTool.ts 16), grid_mark_accessible (mcp/accessibleTool.ts 16),
+    // their output fields and a taped reading's (mcp/outputFields.ts 5), the survey topic (mcp/roomsGrammar.ts 5),
+    // a taped reading's refusals (types/floorplan.ts 7) and what tapedAngleAgree decides (geometry/tolerances.ts 2)
+    // (odd/tasks/WRT-107.md).
     expect(left).toBeLessThanOrEqual(2950)
   })
 

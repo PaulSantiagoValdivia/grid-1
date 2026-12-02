@@ -57,7 +57,11 @@ function linesOf(lines: readonly string[]): Array<{ words?: TapedWords; raw?: Ta
   })
 }
 
-const RECORDED = objectSchema({ place: NUMBER, id: STRING, room: STRING, wall: STRING, from: listSchema(STRING), to: listSchema(STRING), length: NUMBER, tolerance: NUMBER }, ['place', 'room', 'length'])
+const RECORDED = objectSchema(
+  // WRT-107: and a reading's kind, its unit, an angle's corner, a side's outside face and an overall's faces.
+  { place: NUMBER, id: STRING, room: STRING, kind: STRING, wall: STRING, outside: { type: 'boolean' }, from: listSchema(STRING), to: listSchema(STRING), corner: listSchema(STRING), faces: listSchema(objectSchema({ room: STRING, wall: STRING, outside: { type: 'boolean' } }, ['room', 'wall'])), length: NUMBER, tolerance: NUMBER, unit: STRING },
+  ['place', 'room', 'length']
+)
 
 export const recordTapedTool: GridTool = {
   name: RECORD_TAPED_TOOL_NAME,
@@ -66,7 +70,7 @@ export const recordTapedTool: GridTool = {
   description:
     'Use this when the person or a survey gives lengths measured on site with a tape or a laser: a room\'s side ("the kitchen is 4.215 along its north wall"), a diagonal ("corner to corner 5.12"), any corner to any corner. '
     + 'It keeps each in the plan\'s taped list, beside the drawing: nothing is drawn or placed from it, and every change and grid_check set each one against the drawing, taped against drawn, agreeing within its own tolerance (within) or Grid\'s. '
-    + 'Give one by room and side (north, or north.2 when more than one of the room\'s sides faces north, counted from the west, then the south) or by from and to, two corners (ne, nw, se, sw, or two sides with a slash, north.2/east), with length; or many as lines, each a rooms text line: taped kitchen north 4.215; taped kitchen sw to ne 5.12 within 0.01 id d1; raw taped {...} with the walls by id. remove takes entries off by id or by place (#2), replace takes off every one first. '
+    + 'Give one by room and side (north, or north.2 when more than one of the room\'s sides faces north, counted from the west, then the south) or by from and to, two corners (ne, nw, se, sw, or two sides with a slash, north.2/east), with length; or many as lines, each a rooms text line: taped kitchen north 4.215; taped kitchen sw to ne 5.12 within 0.01 id d1; raw taped {...} with the walls by id. Lines take every kind of reading: a height (taped kitchen height 2.45), an angle at a corner in degrees (taped kitchen angle sw 90), a side along its wall\'s outside face, past every room on it (taped kitchen south outside 12.4), an overall across two faces of one room or two (taped overall kitchen west to living east outside 9.8); each keeps the unit its length was written in (4215mm). remove takes entries off by id or by place (#2), replace takes off every one first. '
     + 'It answers with each entry recorded, the wall or corners it names, and the table of each taped length against the drawing. '
     + 'Do not use to move the walls to the tape: write the rooms again (grid_write_rooms), a wall line with face <room> to place that wall by the face the tape ran along, so a thickness changed later grows away from the room. Rooms text writes the same taped lines. It replaces the plan file unless out is given. Lengths are metres, or text with their unit.',
   args: {
@@ -79,7 +83,7 @@ export const recordTapedTool: GridTool = {
     length: { type: 'number', length: true, minimum: 0.001, maximum: 10_000, description: 'The length taped, in metres, or text with its unit.', examples: [4.215] },
     within: { type: 'number', length: true, minimum: 0.0001, maximum: 10, description: 'How far the drawing may be from this length and agree; Grid\'s own when left out.', examples: [0.01] },
     id: { type: 'string', id: true, description: 'The entry\'s own id, for the person\'s reference and for remove.', examples: ['d1'] },
-    lines: { type: 'array', items: { maxLength: LINE_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Many entries at once, each a rooms text line: taped <room> <side> <length> [within <m>] [id <id>]; taped <room> <corner> to <corner> <length> [within <m>] [id <id>]; raw taped {...}, the record as the plan keeps it.', examples: [['taped kitchen north 4.215', 'taped kitchen sw to ne 5.12 id d1']] },
+    lines: { type: 'array', items: { maxLength: LINE_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Many entries at once, each a rooms text line: taped <room> <side> [outside] <length> [within <m>] [id <id>]; taped <room> <corner> to <corner> <length> ...; taped <room> height <length> ...; taped <room> angle <corner> <degrees> ...; taped overall <room> <side> [outside] to <room> <side> [outside] <length> ...; raw taped {...}, the record as the plan keeps it.', examples: [['taped kitchen north 4.215', 'taped kitchen sw to ne 5.12 id d1']] },
     remove: { type: 'array', items: { maxLength: WORD_MAX }, minItems: 1, maxItems: LINES_MAX, description: 'Entries to take off first, by id or by place in the list from 1 (#2).', examples: [['d1', '#2']] },
     replace: { type: 'boolean', description: 'Take off every taped length the plan keeps before recording these.', examples: [true] },
     out: OUT_ARG,

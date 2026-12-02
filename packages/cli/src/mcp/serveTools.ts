@@ -43,6 +43,8 @@ import { tidyTool } from './tidyTool'
 import { setFactsTool } from './factsTool'
 import { recordTapedTool } from './tapedTool'
 import { groupFlatTool } from './flatTool'
+import { markSourceTool } from './markTool'
+import { markAccessibleTool } from './accessibleTool'
 import { setFinishesTool } from './finishesTool'
 import { markZoneTool } from './zoneTool'
 import { setDoorStateTool } from './doorStateTool'
@@ -122,6 +124,10 @@ export const GRID_TOOLS: readonly GridTool[] = [
   recordTapedTool,
   // WRT-105: rooms already written grouped into a flat: like a fact, no part of the building.
   groupFlatTool,
+  // WRT-107: where values came from, given, measured, scanned or assumed: like a fact, no part of the building.
+  markSourceTool,
+  // WRT-107: the rooms and routes that need to be accessible: a mark of what is needed, no part of the building.
+  markAccessibleTool,
   // CNT-51: the finishes of many rooms, per wall face and in height bands.
   setFinishesTool,
   // CMD-75: zones marked inside one open room, by an outline or a strip along a side, no wall drawn.

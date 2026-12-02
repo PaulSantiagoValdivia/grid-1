@@ -11,9 +11,17 @@
  * A taped length agrees when the drawing is within its own `tolerance`, or `tapedAgree`. Nothing
  * is drawn or placed from a taped length: it is a check, and every run says each one.
  *
+ * WRT-107: a reading of another kind is set against the drawing the same way. A height against
+ * the room's ceiling over its floor (`roomHeadroom`): the nearest of its lowest and highest, so a
+ * sloping ceiling agrees with a tape run anywhere under it. An angle against the inside angle of
+ * the room's outline at the corner where the two walls' faces meet, within `tapedAngleAgree`. A
+ * side on its wall's outside face against the floor's outline (`slabOutline`): every edge of it on
+ * that face, past every room along it. An overall across two faces, the faces of two rooms' walls
+ * toward their rooms or their outside ones, measured square across when they are parallel.
+ *
  * Pure: a plan in, plain data out.
  */
-import { DEFAULT_FLOOR_ID, type Taped } from '../types/floorplan'
+import { DEFAULT_FLOOR_ID, type Taped, type TapedKind, type TapedUnit } from '../types/floorplan'
 import { english, joined, name, num, said, type Said, type Value } from '../messages/say'
 import { planInState } from './phases'
 import { indexPlan, type FloorPlan, type PlanIndex, type Wall } from './plan'
@@ -23,9 +31,11 @@ import { tolerance } from './tolerances'
 import { wallFaces } from './wall'
 import { curvePieceCount, wallCurve, type WallCurve } from './arc'
 import { add, cross, distance, dot, intersectLines, scale, sub, type Line, type Vec2 } from './vec2'
+import { roomHeadroom } from './roofs'
+import { outlineKnown, slabOutline } from './outline'
 
-/** What a taped length is of. */
-export type TapedWhat = 'side' | 'corners'
+/** What a taped length is of. WRT-107: a height, an angle, a side's outside face or two faces too. */
+export type TapedWhat = 'side' | 'corners' | 'height' | 'angle' | 'outside' | 'faces'
 
 /**
  * Why a taped length could not be set against the drawing: the room or a wall is not in the
@@ -33,7 +43,7 @@ export type TapedWhat = 'side' | 'corners'
  * outline cannot be drawn. ARE-31: or the length itself is not a number above zero, so there is
  * nothing to set against the drawing.
  */
-export type TapedMissing = 'bad-length' | 'no-room' | 'no-wall' | 'not-the-rooms' | 'no-corner' | 'not-drawn'
+export type TapedMissing = 'bad-length' | 'no-room' | 'no-wall' | 'not-the-rooms' | 'no-corner' | 'not-drawn' | 'not-parallel' | 'no-outside'
 
 export interface TapedRow {
   /** Its place in the plan's `taped` list, from 0. */
@@ -46,8 +56,14 @@ export interface TapedRow {
   /** The room's floor; the ground floor when the plan has no such room. */
   readonly floor: string
   readonly what: TapedWhat
-  /** For a side, its wall; for corners, the two walls of `from`, then the two of `to`. */
+  /** WRT-107: the kind of reading, stated or read from what it names. */
+  readonly kind: TapedKind
+  /** WRT-107: the unit it was read in, when the entry states one. */
+  readonly unit: TapedUnit | null
+  /** For a side, its wall; for corners, the two walls of `from`, then the two of `to`; WRT-107: an angle's two, an overall's two, a height's none. */
   readonly walls: readonly string[]
+  /** WRT-107: for an overall, whether each face is its wall's outside one. */
+  readonly outsideFaces?: readonly boolean[]
   readonly taped: number
   /** The same length on the drawing, or null when it cannot be measured. */
   readonly drawn: number | null
@@ -247,8 +263,94 @@ interface Measured {
   readonly missingWalls?: readonly string[]
 }
 
+/** The room's outline as drawn, worked out once; null when it cannot be drawn. */
+function outlineOf(room: FloorPlan['rooms'][number], index: PlanIndex, outlines: Map<string, RoomOutline | null>): RoomOutline | null {
+  if (!outlines.has(room.id)) {
+    let outline: RoomOutline | null = null
+    try {
+      const traced = roomOutline(room, index)
+      outline = traced.fault === null ? traced : null
+    } catch {
+      outline = null
+    }
+    outlines.set(room.id, outline)
+  }
+  return outlines.get(room.id) ?? null
+}
+
+/** WRT-107: the kind of reading an entry is: stated, or a side's length and two corners' diagonal. */
+export function tapedKind(entry: Pick<Taped, 'kind' | 'wall'>): TapedKind {
+  return entry.kind ?? (entry.wall !== undefined ? 'length' : 'diagonal')
+}
+
+/** WRT-107: the face of a room's wall, toward the room or (`outside`) the far one, as a line; why not when it has none. */
+function faceOfRoom(roomId: string, wallId: string, outside: boolean, index: PlanIndex, outlines: Map<string, RoomOutline | null>): Line | Measured {
+  const room = index.plan.rooms.find((r) => r.id === roomId)
+  if (room === undefined) return { drawn: null, missing: 'no-room' }
+  const wall = index.wallsById.get(wallId)
+  if (wall === undefined) return { drawn: null, missing: 'no-wall', missingWalls: [wallId] }
+  const outline = outlineOf(room, index, outlines)
+  if (outline === null) return { drawn: null, missing: 'not-drawn' }
+  const side = outline.sides.find((s) => s.wallId === wall.id)
+  if (side === undefined || wall.arc !== undefined) return { drawn: null, missing: 'not-the-rooms', missingWalls: [wallId] }
+  return wallFaces(wall)[outside ? (side.face === 'left' ? 'right' : 'left') : side.face]
+}
+const isLine = (x: Line | Measured): x is Line => 'dir' in x
+
+/** WRT-107: the inside angle of an outline at one of its corners, in degrees. */
+function insideAngle(polygon: readonly Vec2[], at: number): number {
+  let area = 0
+  polygon.forEach((p, i) => (area += cross(p, polygon[(i + 1) % polygon.length]!)))
+  const v = polygon[at]!
+  const a = sub(polygon[(at + polygon.length - 1) % polygon.length]!, v)
+  const b = sub(polygon[(at + 1) % polygon.length]!, v)
+  const turn = (Math.atan2(Math.sign(area) * cross(b, a), dot(b, a)) * 180) / Math.PI
+  return turn < 0 ? turn + 360 : turn
+}
+
+/** WRT-107: a height, an angle, a side's outside face or an overall, set against the drawing. */
+function measureMore(entry: Taped, index: PlanIndex, outlines: Map<string, RoomOutline | null>): Measured {
+  const room = index.plan.rooms.find((r) => r.id === entry.room)
+  if (room === undefined) return { drawn: null, missing: 'no-room' }
+  const kind = tapedKind(entry)
+  if (kind === 'height') {
+    const headroom = roomHeadroom(index.plan, room)
+    return headroom === null ? { drawn: null, missing: 'not-drawn' } : { drawn: Math.min(Math.max(entry.length, headroom.lowest), headroom.highest) }
+  }
+  if (kind === 'overall') {
+    const [a, b] = entry.faces!.map((face) => faceOfRoom(face.room, face.wall, face.outside === true, index, outlines))
+    if (!isLine(a!)) return a!
+    if (!isLine(b!)) return b!
+    if (Math.abs(cross(a.dir, b.dir)) > tolerance('noTurn')) return { drawn: null, missing: 'not-parallel', missingWalls: entry.faces!.map((f) => f.wall) }
+    return { drawn: Math.abs(cross(a.dir, sub(b.point, a.point))) }
+  }
+  const walls = kind === 'angle' ? [...entry.corner!] : [entry.wall!]
+  const unknown = walls.filter((id) => !index.wallsById.has(id))
+  if (unknown.length > 0) return { drawn: null, missing: 'no-wall', missingWalls: unknown }
+  const outline = outlineOf(room, index, outlines)
+  if (outline === null) return { drawn: null, missing: 'not-drawn' }
+  if (kind === 'angle') {
+    const faces = walls.map((id) => faceOfRoom(room.id, id, false, index, outlines))
+    const notTheRooms = walls.filter((_, k) => !isLine(faces[k]!))
+    if (notTheRooms.length > 0) return { drawn: null, missing: 'not-the-rooms', missingWalls: notTheRooms }
+    const corner = walls[0] === walls[1] ? null : cornerOf(outline.polygon, faces[0] as Line, faces[1] as Line)
+    if (corner === null) return { drawn: null, missing: 'no-corner', missingWalls: walls }
+    return { drawn: insideAngle(outline.polygon, outline.polygon.indexOf(corner)) }
+  }
+  // A side on its wall's outside face: the floor's outline along that face, past every room on it.
+  const face = faceOfRoom(room.id, entry.wall!, true, index, outlines)
+  if (!isLine(face)) return face
+  const floor = slabOutline(index.plan, room.floor ?? DEFAULT_FLOOR_ID, new Set())
+  if (!outlineKnown(floor)) return { drawn: null, missing: 'not-drawn' }
+  let total = 0
+  for (const piece of floor.pieces) for (const ring of piece) total += sideAlong(ring.map(([x, y]) => ({ x, y })), face) ?? 0
+  return total > 0 ? { drawn: total } : { drawn: null, missing: 'no-outside', missingWalls: [entry.wall!] }
+}
+
 function measure(entry: Taped, index: PlanIndex, outlines: Map<string, RoomOutline | null>): Measured {
   if (!Number.isFinite(entry.length) || entry.length <= 0) return { drawn: null, missing: 'bad-length' }
+  // WRT-107: the readings of other kinds.
+  if (entry.kind === 'height' || entry.kind === 'angle' || entry.kind === 'overall' || entry.outside === true) return measureMore(entry, index, outlines)
   const room = index.plan.rooms.find((r) => r.id === entry.room)
   if (room === undefined) return { drawn: null, missing: 'no-room' }
   const walls = entry.wall !== undefined ? [entry.wall] : [...(entry.from ?? []), ...(entry.to ?? [])]
@@ -325,7 +427,8 @@ export function tapedLengths(whole: FloorPlan, given?: PlanIndex): TapedRow[] {
   return list.map((entry, at) => {
     const room = plan.rooms.find((r) => r.id === entry.room)
     const measured = measure(entry, index, outlines)
-    const within = entry.tolerance ?? tolerance('tapedAgree')
+    const kind = tapedKind(entry)
+    const within = entry.tolerance ?? tolerance(kind === 'angle' ? 'tapedAngleAgree' : 'tapedAgree')
     const off = measured.drawn === null ? null : measured.drawn - entry.length
     const state = off === null ? 'not-measured' : Math.abs(off) <= within + tolerance('lengthEqual') ? 'agrees' : 'differs'
     return {
@@ -334,8 +437,11 @@ export function tapedLengths(whole: FloorPlan, given?: PlanIndex): TapedRow[] {
       room: entry.room,
       roomName: room?.name ?? entry.room,
       floor: room?.floor ?? DEFAULT_FLOOR_ID,
-      what: entry.wall !== undefined ? 'side' : 'corners',
-      walls: entry.wall !== undefined ? [entry.wall] : [...(entry.from ?? []), ...(entry.to ?? [])],
+      what: tapedWhatOf(entry),
+      kind,
+      unit: entry.unit ?? null,
+      walls: tapedWalls(entry),
+      ...(entry.faces === undefined ? {} : { outsideFaces: entry.faces.map((f) => f.outside === true) }),
       taped: entry.length,
       drawn: measured.drawn,
       off,
@@ -347,36 +453,68 @@ export function tapedLengths(whole: FloorPlan, given?: PlanIndex): TapedRow[] {
   })
 }
 
+/** WRT-107: what an entry is of, as a row says it. */
+function tapedWhatOf(entry: Taped): TapedWhat {
+  const kind = tapedKind(entry)
+  if (kind === 'height' || kind === 'angle') return kind
+  if (kind === 'overall') return 'faces'
+  if (entry.outside === true) return 'outside'
+  return entry.wall !== undefined ? 'side' : 'corners'
+}
+
+/** The walls an entry names, in the order a row lists them. */
+function tapedWalls(entry: Taped): string[] {
+  if (entry.faces !== undefined) return entry.faces.map((f) => f.wall)
+  if (entry.corner !== undefined) return [...entry.corner]
+  if (entry.wall !== undefined) return [entry.wall]
+  return [...(entry.from ?? []), ...(entry.to ?? [])]
+}
+
 // ---------------------------------------------------------------------------------------------
 // In words: one wording, for the record's lines, `grid check` and every change's answer. MSG-11:
 // each is a sentence by key (`line.part.taped.*`), said in the reader's language; the `…Text`
 // forms are its English.
 
 const metres = (value: number): Said => said('issue.part.metres', { n: num(fixedText(value, 3)) })
+/** WRT-107: an angle's figure, to the tenth of a degree. */
+const degrees = (value: number): Said => said('line.part.taped.degrees', { n: num(fixedText(value, 1)) })
+/** WRT-107: a reading's figure, in metres or, for an angle, degrees. */
+export const tapedFigureSaid = (row: Pick<TapedRow, 'kind'>, value: number): Said => (row.kind === 'angle' ? degrees(value) : metres(value))
 const walls = (ids: readonly string[]): Value => joined(ids.map(name), 'join.comma', 'join.and')
 
 /**
  * What was taped: `the side along wall "ext-s"`, `corner "ext-s"/"ext-w" to corner "row"/"bed-hall"`;
  * with `capital`, as a sentence starts it.
  */
-export function tapedWhatSaid(row: Pick<TapedRow, 'what' | 'walls'>, capital = false): Said {
+export function tapedWhatSaid(row: Pick<TapedRow, 'what' | 'walls' | 'outsideFaces'>, capital = false): Said {
   if (row.what === 'side') return said(capital ? 'line.part.taped.Side' : 'line.part.taped.side', { wall: name(row.walls[0] ?? '') })
+  // WRT-107: the readings of other kinds.
+  if (row.what === 'height') return said(capital ? 'line.part.taped.Height' : 'line.part.taped.height')
+  if (row.what === 'angle') return said(capital ? 'line.part.taped.Angle' : 'line.part.taped.angle', { a: name(row.walls[0] ?? ''), b: name(row.walls[1] ?? '') })
+  if (row.what === 'outside') return said(capital ? 'line.part.taped.Outside' : 'line.part.taped.outside', { wall: name(row.walls[0] ?? '') })
+  if (row.what === 'faces') {
+    const face = (k: number): Said => said(row.outsideFaces?.[k] === true ? 'line.part.taped.faceOutside' : 'line.part.taped.face', { wall: name(row.walls[k] ?? '') })
+    return said(capital ? 'line.part.taped.Faces' : 'line.part.taped.faces', { a: face(0), b: face(1) })
+  }
   const [a = '', b = '', c = '', d = ''] = row.walls
   return said(capital ? 'line.part.taped.Corners' : 'line.part.taped.corners', { a: name(a), b: name(b), c: name(c), d: name(d) })
 }
 
 /** The two figures: `3.552 m drawn against 3.470 m taped, 0.082 m longer`; the taped one alone when nothing is drawn. */
-export function tapedFiguresSaid(row: Pick<TapedRow, 'taped' | 'drawn' | 'off'>): Said {
-  if (row.drawn === null || row.off === null) return metres(row.taped)
+export function tapedFiguresSaid(row: Pick<TapedRow, 'taped' | 'drawn' | 'off'> & Partial<Pick<TapedRow, 'kind'>>): Said {
+  const figure = (value: number): Said => tapedFigureSaid({ kind: row.kind ?? 'length' }, value)
+  if (row.drawn === null || row.off === null) return figure(row.taped)
+  // WRT-107: an angle is wider or narrower, a length longer or shorter.
+  const angle = row.kind === 'angle'
   const off =
     Math.abs(row.off) < tolerance('lengthEqual')
       ? said('line.part.taped.same')
-      : said(row.off > 0 ? 'line.part.taped.longer' : 'line.part.taped.shorter', { off: metres(Math.abs(row.off)) })
-  return said('line.part.taped.figures', { drawn: metres(row.drawn), taped: metres(row.taped), off })
+      : said(row.off > 0 ? (angle ? 'line.part.taped.wider' : 'line.part.taped.longer') : angle ? 'line.part.taped.narrower' : 'line.part.taped.shorter', { off: figure(Math.abs(row.off)) })
+  return said('line.part.taped.figures', { drawn: figure(row.drawn), taped: figure(row.taped), off })
 }
 
-/** How close they may be: `0.010 m`. */
-export const tapedWithinSaid = (row: Pick<TapedRow, 'within'>): Said => metres(row.within)
+/** How close they may be: `0.010 m`, or for an angle `0.5°`. */
+export const tapedWithinSaid = (row: Pick<TapedRow, 'within'> & Partial<Pick<TapedRow, 'kind'>>): Said => tapedFigureSaid({ kind: row.kind ?? 'length' }, row.within)
 
 /** Why a taped length is not measured, or null when it is. */
 export function tapedMissingSaid(row: Pick<TapedRow, 'missing' | 'missingWalls' | 'room'>): Said | null {
@@ -396,17 +534,21 @@ export function tapedMissingSaid(row: Pick<TapedRow, 'missing' | 'missingWalls' 
       return said('line.part.taped.missing.no-corner', { walls: list })
     case 'not-drawn':
       return said('line.part.taped.missing.not-drawn')
+    case 'not-parallel':
+      return said('line.part.taped.missing.not-parallel', { walls: list })
+    case 'no-outside':
+      return said('line.part.taped.missing.no-outside', { walls: list })
   }
 }
 
 /** `tapedWhatSaid` in English. */
-export const tapedWhatText = (row: Pick<TapedRow, 'what' | 'walls'>): string => english(tapedWhatSaid(row))
+export const tapedWhatText = (row: Pick<TapedRow, 'what' | 'walls' | 'outsideFaces'>): string => english(tapedWhatSaid(row))
 
 /** `tapedFiguresSaid` in English. */
-export const tapedFiguresText = (row: Pick<TapedRow, 'taped' | 'drawn' | 'off'>): string => english(tapedFiguresSaid(row))
+export const tapedFiguresText = (row: Pick<TapedRow, 'taped' | 'drawn' | 'off'> & Partial<Pick<TapedRow, 'kind'>>): string => english(tapedFiguresSaid(row))
 
 /** `tapedWithinSaid` in English. */
-export const tapedWithinText = (row: Pick<TapedRow, 'within'>): string => english(tapedWithinSaid(row))
+export const tapedWithinText = (row: Pick<TapedRow, 'within'> & Partial<Pick<TapedRow, 'kind'>>): string => english(tapedWithinSaid(row))
 
 /** `tapedMissingSaid` in English, or null when it is measured. */
 export function tapedMissingText(row: Pick<TapedRow, 'missing' | 'missingWalls' | 'room'>): string | null {

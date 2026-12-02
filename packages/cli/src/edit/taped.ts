@@ -66,7 +66,7 @@ export function recordTaped(survey: Survey, request: TapedRequest): Patch {
   const taped = [...kept, ...added]
   const lines = [
     ...(removed.length === 0 ? [] : [english(removed.length === 1 ? said('edit.taped.removed.one', { list: removed[0]! }) : said('edit.taped.removed.many', { count: removed.length, list: listed(removed) }))]),
-    ...added.map((entry, k) => english(said('edit.taped.recorded', { n: kept.length + k + 1, room: entry.room, what: tapedWhat(entry), length: num(String(entry.length)) }))),
+    ...added.map((entry, k) => english(said(entry.kind === 'angle' ? 'edit.taped.recordedAngle' : 'edit.taped.recorded', { n: kept.length + k + 1, room: entry.room, what: tapedWhat(entry), length: num(String(entry.length)) }))),
     ...(added.length === 0 ? [] : [english(said('edit.taped.note'))]),
     ...(taped.length === 0 ? [english(said('edit.taped.none'))] : []),
   ]

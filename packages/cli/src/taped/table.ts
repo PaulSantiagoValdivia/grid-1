@@ -10,7 +10,7 @@
 import { fixedText, tapedLengths, tapedMissingSaid, tapedWhatSaid, type FloorPlan, type TapedRow } from '@ongrid/floorplan/geometry'
 import { num } from '@ongrid/floorplan/messages'
 import { t, tv } from '../command/words'
-import { NULLABLE_NUMBER, NULLABLE_STRING, NUMBER, STRING, listSchema, objectSchema } from '../mcp/toolkit'
+import { BOOLEAN, NULLABLE_NUMBER, NULLABLE_STRING, NUMBER, STRING, listSchema, objectSchema } from '../mcp/toolkit'
 
 /** How many rows a change's answer lists, the ones that differ first; `grid check` lists them all. */
 export const TAPED_ROWS_IN_AN_EDIT = 12
@@ -24,7 +24,10 @@ export const TAPED_OUTPUT = listSchema(
       roomName: STRING,
       floor: STRING,
       what: STRING,
+      kind: STRING,
+      unit: NULLABLE_STRING,
       walls: listSchema(STRING),
+      outsideFaces: listSchema(BOOLEAN),
       taped: NUMBER,
       drawn: NULLABLE_NUMBER,
       off: NULLABLE_NUMBER,
@@ -33,14 +36,16 @@ export const TAPED_OUTPUT = listSchema(
       missing: STRING,
       missingWalls: listSchema(STRING),
     },
-    ['id', 'room', 'roomName', 'floor', 'what', 'walls', 'taped', 'drawn', 'off', 'within', 'state']
+    ['id', 'room', 'roomName', 'floor', 'what', 'kind', 'unit', 'walls', 'taped', 'drawn', 'off', 'within', 'state']
   )
 )
 
 const m = (value: number): string => t('issue.part.metres', { n: num(fixedText(value, 3)) })
-/** Drawn less taped, to the millimetre, signed unless it is none: `+0.082`, `-0.105`, `0.000`. */
-const offText = (off: number): string => {
-  const text = fixedText(Math.abs(off), 3)
+/** WRT-107: a row's figure, in metres or, for an angle, degrees to the tenth. */
+const figure = (row: Pick<TapedRow, 'kind'>, value: number): string => (row.kind === 'angle' ? t('line.part.taped.degrees', { n: num(fixedText(value, 1)) }) : m(value))
+/** Drawn less taped, to the millimetre (an angle to the tenth of a degree), signed unless it is none: `+0.082`, `-0.105`, `0.000`. */
+const offText = (off: number, places = 3): string => {
+  const text = fixedText(Math.abs(off), places)
   return tv(num(Number(text) === 0 ? text : `${off > 0 ? '+' : '-'}${text}`))
 }
 
@@ -68,10 +73,10 @@ export function tapedTable(rows: readonly TapedRow[], options: { readonly max?: 
   const shown = options.max === undefined ? order : order.slice(0, options.max)
   const cells = shown.map((row) => [
     t('report.taped.row', { room: row.roomName, what: tapedWhatSaid(row) }),
-    m(row.taped),
-    row.drawn === null ? '-' : m(row.drawn),
-    row.off === null ? '-' : offText(row.off),
-    row.state === 'not-measured' ? t('report.taped.state.not-measured', { why: tapedMissingSaid(row) ?? '' }) : t(`report.taped.state.${row.state}`, { within: m(row.within) }),
+    figure(row, row.taped),
+    row.drawn === null ? '-' : figure(row, row.drawn),
+    row.off === null ? '-' : offText(row.off, row.kind === 'angle' ? 1 : 3),
+    row.state === 'not-measured' ? t('report.taped.state.not-measured', { why: tapedMissingSaid(row) ?? '' }) : t(`report.taped.state.${row.state}`, { within: figure(row, row.within) }),
   ])
   const head = [t('report.taped.column.what'), t('report.taped.column.taped'), t('report.taped.column.drawn'), t('report.taped.column.off'), '']
   const width = head.map((_, k) => Math.max(head[k]!.length, ...cells.map((cell) => cell[k]!.length)))

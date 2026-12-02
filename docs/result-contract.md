@@ -535,14 +535,17 @@ and every change's receipt, empty there for a plan that keeps none) holds:
 | `index` | Its place in the plan's `taped` list, from 0 |
 | `id` | The plan's id for it, or null |
 | `room`, `roomName`, `floor` | The room it was taped in, its name and its floor |
-| `what` | `side` (along one wall) or `corners` (corner to corner) |
-| `walls` | The side's wall, or the four walls that name its two corners |
-| `taped` | The length taped, in metres |
+| `what` | `side` (along one wall) or `corners` (corner to corner); WRT-107: `height`, `angle`, `outside` (a side along its wall's outside face) or `faces` (an overall) |
+| `kind` | WRT-107: `length`, `diagonal`, `height`, `angle` or `overall`, stated or read from what it names |
+| `unit` | WRT-107: the unit it was read in (`m`, `cm`, `mm`, `ft-in`, `deg`), or null |
+| `walls` | The side's wall, or the four walls that name its two corners; an angle's two, an overall's two, a height's none |
+| `outsideFaces` | Only for an overall: whether each face is its wall's outside one |
+| `taped` | The length taped, in metres; an angle in degrees |
 | `drawn` | The same length on the drawing's inside faces, or null when it cannot be measured |
 | `off` | Drawn less taped, positive when the drawing is longer; null with no drawn length |
-| `within` | How far apart they may be and agree: the taped length's own `tolerance`, else `tapedAgree` (0.01 m) |
+| `within` | How far apart they may be and agree: the taped length's own `tolerance`, else `tapedAgree` (0.01 m); an angle's `tapedAngleAgree` (0.5 degree) |
 | `state` | `agrees`, `differs` or `not-measured` |
-| `missing`, `missingWalls` | Only when not measured: `bad-length`, `no-room`, `no-wall`, `not-the-rooms`, `no-corner` or `not-drawn`, and the walls it is about |
+| `missing`, `missingWalls` | Only when not measured: `bad-length`, `no-room`, `no-wall`, `not-the-rooms`, `no-corner`, `not-drawn`, `not-parallel` (an overall's faces) or `no-outside` (a wall with no outside face on the floor's outline), and the walls it is about |
 
 A row that differs is also a line, `room/taped-differs`, and one that cannot be measured is
 `plan/taped-not-measured`; both are worth a look. A row that agrees is no line.

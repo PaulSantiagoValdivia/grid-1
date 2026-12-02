@@ -220,9 +220,20 @@
  *   taped <room> <side> <length> [within <m>] [id <id>]
  *   taped <room> <corner> to <corner> <length> [within <m>] [id <id>]   raw taped { ... }
  *                                                      lengths taped on site, kept as checks (WRT-97): `taped.ts`
+ *   taped <room> height <h>   taped <room> angle <corner> <deg>   taped <room> <side> outside <length>
+ *   taped overall <room> <side> [outside] to <room> <side> [outside] <length>
+ *                                                      a height, an angle, an outside face and an
+ *                                                      overall, each with its unit (WRT-107): `taped.ts`
  *   overall <room> <room> ... <east-west|north-south> <length> [inside|outside] [within <m>]
  *                                                      a row of rooms and the walls between checked against
  *                                                      the overall taped across it (WRT-103): `overall.ts`
+ *   <room, door, window or opening line> <given|measured|scanned|assumed> [<value> ...] [within <m>]
+ *   mark <room|door|window|opening|wall|floor|item> <id> <source> [<value> ...] [within <m>]
+ *                                                      where a part's values came from, the plan's
+ *                                                      marks (WRT-107): `marks.ts`
+ *   <room line> accessible   accessible <room> [<room> ...]   route accessible [from <room>] to <room>
+ *                                                      the rooms and routes that need to be accessible,
+ *                                                      the plan's accessible (WRT-107): `accessible.ts`
  *
  * An opening pattern (LVL-8) is not rooms text, in a unit or out of one: a `pattern` line is
  * refused with where a pattern goes instead (`patternLine`). It lives in the plan file's
@@ -267,6 +278,8 @@ import { foldRowGuesses, ROOM_ROW_LINE_WORDS, roomRowLines, roomRowOfWords } fro
 import { NOTE_LINE_WORDS, NoteLines } from './notes'
 import { TAPED_LINE_WORDS, TapedLines } from './taped'
 import { OVERALL_LINE_WORDS, OverallLines } from './overall'
+import { MARK_LINE_WORDS, MarkLines, takeMarkWords } from './marks'
+import { AccessibleLines, isAccessibleLine, takeAccessibleWord } from './accessible'
 import { BASE_LINE_WORDS, BaseLine, restOnBase, type BasePlan } from './base'
 import { edgeWords, mirroredSide, OPEN_SIDES, outdoorWordKind, outsideEdge, type EdgeWord } from './edges'
 import { countedLabel, hasLevelMark, withLevel } from './levels'
@@ -1235,6 +1248,10 @@ class Compiler {
   private readonly tapedLines = new TapedLines()
   /** WRT-103: the rows of rooms checked against their overall. */
   private readonly overallLines = new OverallLines()
+  /** WRT-107: where values came from, from the end of room and opening lines and from mark lines. */
+  private readonly markLines = new MarkLines<FloorDraft>()
+  /** WRT-107: the rooms and routes that need to be accessible, from room lines and accessible lines. */
+  private readonly accessibleLines = new AccessibleLines<FloorDraft>()
   /** WRT-97: the walls written by a face, by their record, set once every step has read their centre lines. */
   private readonly byFace = new WeakMap<WrittenWall, WallFace>()
   /** WRT-75: the base plan a fit-out names (`base.ts`). */
@@ -1594,12 +1611,16 @@ class Compiler {
     if (ROOM_ROW_LINE_WORDS.includes(kw)) return this.stRoomRow(t, at)
     // CNT-47: items laid out in rows (`rows.ts`), placed with the item lines.
     if (ROW_LINE_WORDS.includes(kw)) return readRowLine(this.itemLines, t, quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain)
+    // WRT-107: what needs to be accessible (`accessible.ts`), read before a drawn route.
+    if (isAccessibleLine(t)) return this.accessibleLines.read(t, at, this.cur?.id ?? null)
     // SHT-22: writing on the drawing and the sketch (`notes.ts`), on the floor of the block it is under.
     if (NOTE_LINE_WORDS.includes(kw)) return this.noteLines.read(quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
     // WRT-97: a length taped on site (`taped.ts`), set on the rooms once they are drawn.
     if (TAPED_LINE_WORDS.includes(kw)) return this.tapedLines.read(t, at, this.plain, this.cur?.id ?? null)
     // WRT-103: a row of rooms and its overall (`overall.ts`), checked once the rooms are drawn.
     if (OVERALL_LINE_WORDS.includes(kw)) return this.overallLines.read(t, at, this.plain, this.cur?.id ?? null)
+    // WRT-107: where a part's values came from (`marks.ts`), set on the plan's ids once it is written.
+    if (MARK_LINE_WORDS.includes(kw)) return this.markLines.read(t, at, this.plain, this.cur?.id ?? null)
     // WRT-75: the base plan a fit-out is written on (`base.ts`).
     if (BASE_LINE_WORDS.includes(kw)) return this.baseLine.read(this.lines[at - 1] ?? '', at)
     // WRT-88: a bay window on a room's side (`bayWindows.ts`); a parking bay line never has 'in' after 'bay'.
@@ -1669,7 +1690,9 @@ class Compiler {
         this.stFloor(t, at)
         return
       case 'room': {
-        const room = this.readRoom(t, at, null)
+        const own = this.marked(t, at, 'room')
+        const room = this.readRoom(own.words, at, null)
+        own.keep(room.id)
         this.addRoom(room, null)
         if (room.through !== null) this.risers.push({ room: room.id, from: this.floor().id, through: room.through, line: at })
         return
@@ -1679,9 +1702,13 @@ class Compiler {
         return
       case 'door':
       case 'window':
-      case 'opening':
-        this.floor().openings.push(openingLine(t, at))
+      case 'opening': {
+        const own = this.marked(t, at, 'opening')
+        const line = openingLine(own.words, at)
+        own.keep(line.words[1] ?? '')
+        this.floor().openings.push(line)
         return
+      }
       case 'place':
         this.stPlace(t, at)
         return
@@ -1707,7 +1734,7 @@ class Compiler {
         this.stop(
           'rooms/syntax',
           at,
-          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch, column, projection.`
+          `line ${at}: '${kw}' is not a word this way of writing knows. A line starts with one of: plan, building, based, walls, walltype, sizes, doors, windows, floor, room, rooms, wall, door, window, opening, unit, flat, place, repeat, copy, rename, remove, raw, plot, site, street, setback, north, stair, item, row, base, bay, bays, ramp, note, tag, symbol, key, route, sketch, column, projection, taped, overall, mark, accessible.`
         )
     }
   }
@@ -3246,8 +3273,17 @@ class Compiler {
     }
     const inner: Nest = { ctx, label, rename, chain: [...(nest?.chain ?? []), name], flat: (nest?.flat ?? false) || this.flatTypes.has(name) }
     for (const { line, words } of lines) {
-      if (words[0] === 'room') this.addRoom(this.readRoom(words, line, ctx), ctx)
-      else if (words[0] === 'door' || words[0] === 'window' || words[0] === 'opening') pending.push(openingLine(words, line))
+      if (words[0] === 'room') {
+        const own = this.marked(words, line, 'room')
+        const room = this.readRoom(own.words, line, ctx)
+        own.keep(room.id)
+        this.addRoom(room, ctx)
+      } else if (words[0] === 'door' || words[0] === 'window' || words[0] === 'opening') {
+        const own = this.marked(words, line, 'opening')
+        const read = openingLine(own.words, line)
+        own.keep(read.words[1] ?? '')
+        pending.push(read)
+      }
       else if (words[0] === 'wall') this.stWall(words, line)
       else if (words[0] === 'pattern') this.stop('rooms/syntax', line, patternLine(line, true))
       // WRT-95: units inside a unit, placed in its frame among its rooms.
@@ -6148,6 +6184,7 @@ class Compiler {
     this.emitParking(plan)
     this.emitNotes(plan)
     this.emitTaped(plan)
+    this.emitMarks(plan, idOf)
     // WRT-103: each overall line checked against the rows as drawn; nothing is kept from it.
     if (this.problems.length === 0) {
       const checked = this.overallLines.finish(safeParseFloorPlan(plan))
@@ -6344,6 +6381,40 @@ class Compiler {
     this.guesses.push(...made.guesses)
     if (made.annotations !== undefined) plan.annotations = made.annotations
     if (made.sketch !== undefined) plan.sketch = made.sketch
+  }
+
+  /**
+   * WRT-107: a room or opening line with the mark at its end taken off (`marks.ts`), and what keeps
+   * the mark for the part once its id is known.
+   */
+  private marked(t: string[], at: number, part: 'room' | 'opening'): { words: string[]; keep: (id: string) => void } {
+    const first = part === 'room' ? 4 : 2
+    // WRT-107: a room line's `accessible`, before or after its mark.
+    const after = part === 'room' ? takeAccessibleWord(t, first) : { words: t, accessible: false }
+    const { words: marked, mark } = takeMarkWords(after.words, part, first, at, this.plain)
+    const before = part === 'room' && !after.accessible ? takeAccessibleWord(marked, first) : { words: marked, accessible: false }
+    const fl = this.floor()
+    return {
+      words: before.words,
+      keep: (id) => {
+        if (mark !== null) this.markLines.onPart(part, id, fl, mark, at)
+        if (after.accessible || before.accessible) this.accessibleLines.onRoom(id, fl, at)
+      },
+    }
+  }
+
+  /** WRT-107: the marks into the plan's `marks`, and what needs to be accessible into its `accessible`, on the plan's ids. */
+  private emitMarks(plan: { -readonly [K in keyof WrittenPlan]: WrittenPlan[K] }, idOf: (fl: FloorDraft, id: string) => string): void {
+    const made = this.markLines.finish(plan as unknown as FloorPlan, idOf)
+    this.problems.push(...made.problems)
+    this.warnings.push(...made.warnings)
+    this.guesses.push(...made.guesses)
+    if (made.marks !== undefined) plan.marks = made.marks
+    if (!this.accessibleLines.written) return
+    const access = this.accessibleLines.finish(plan, idOf)
+    this.warnings.push(...access.warnings)
+    this.guesses.push(...access.guesses)
+    if (access.accessible !== undefined) plan.accessible = access.accessible
   }
 
   /** WRT-97: the taped lines into the plan's `taped`, set on the rooms as drawn. */
