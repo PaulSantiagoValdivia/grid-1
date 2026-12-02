@@ -493,7 +493,7 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
   `paving`, `paths`, `fences`, `pools`, `trees`, `massing` (CMD-56), `dimensions`, `notes`,
   `sketch` (a prefix: each category goes on it, a dash and its name), `facts`, `left-out`,
   `label`, `sheet` and `viewport`.
-- The categories, 36 of them, each with the layer Grid gives it when the file says nothing
+- The categories, 51 of them, each with the layer Grid gives it when the file says nothing
   (`layers.<category>`):
 
 | Category | Grid's layer | What is on it |
@@ -514,10 +514,25 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
 | `openings` | `GRID-OPENINGS` | openings that are neither a door nor a window |
 | `openings-above` | `GRID-OPENINGS-ABOVE` | what an opening shows above the cut or hidden in the wall, dashed (CNT-14) |
 | `openings-demolished` | `GRID-OPENINGS-DEMOLISHED` | an opening to be taken out, a dashed outline where it stood |
+| `doors-new` | `GRID-DOORS-NEW` | a new door, in a plan with phases (VEW-104) |
+| `windows-new` | `GRID-WINDOWS-NEW` | a new window, in a plan with phases |
+| `openings-new` | `GRID-OPENINGS-NEW` | a new opening, in a plan with phases |
 | `fixtures` | `GRID-FIXTURES` | fixtures and furniture, each a block |
 | `fixtures-above` | `GRID-FIXTURES-ABOVE` | an item hung above the cut, dashed (CNT-55) |
 | `columns` | `GRID-COLUMNS` | the columns, cut through as the walls are (CNT-16) |
 | `structural-grid` | `GRID-STRUCTURAL-GRID` | the structural grid's lines and names |
+| `stairs` | `GRID-STAIRS` | a stair's flights and landings (VEW-100) |
+| `stair-treads` | `GRID-STAIR-TREADS` | a stair's treads' lines |
+| `stair-walking-line` | `GRID-STAIR-WALKLINE` | a stair's walking line |
+| `stair-arrows` | `GRID-STAIR-ARROWS` | a stair's up arrow |
+| `stair-cut` | `GRID-STAIR-CUT` | the break line at the plan's cut |
+| `stairs-above` | `GRID-STAIRS-ABOVE` | a stair above the cut, dashed |
+| `stair-treads-above` | `GRID-STAIR-TREADS-ABOVE` | its treads' lines, dashed |
+| `stair-walking-line-above` | `GRID-STAIR-WALKLINE-ABOVE` | its walking line, dashed |
+| `lift-shafts` | `GRID-LIFT-SHAFTS` | a lift shaft's outline and cross |
+| `voids` | `GRID-VOIDS` | a void's outline and cross |
+| `parking-bays` | `GRID-PARKING-BAYS` | the parking bays, each its outline, number and kind's mark (VEW-101) |
+| `ramps` | `GRID-RAMPS` | the ramps between floors, each its outline, middle line, arrow and slope |
 | `site-boundary` | `GRID-SITE-BOUNDARY` | the plot's boundary (CMD-56) |
 | `setbacks` | `GRID-SITE-SETBACKS` | the set-backs inside the plot, dashed |
 | `paving` | `GRID-SITE-PAVING` | paving |
