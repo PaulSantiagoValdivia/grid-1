@@ -1006,9 +1006,9 @@ describe("Grid's own sentences come from the message files (MSG-11)", () => {
     // a taped reading's refusals (types/floorplan.ts 7) and what tapedAngleAgree decides (geometry/tolerances.ts 2)
     // (odd/tasks/WRT-107.md).
     // and VEW-103 53: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3), grid export
+    // and VEW-103 63: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3, mcp/outputFields.ts 10), grid export
     // --format map (command/export.ts 3, command/main.ts 1, command/mapCommand.ts 3), the map's own
     // words (export/robotMap.ts 4) and what its figures decide (geometry/tolerances.ts 7) (odd/tasks/VEW-103.md).
-    // and VEW-103 63: a robot map, grid_map (mcp/mapTool.ts 32, mcp/writeTools.ts 3, mcp/outputFields.ts 10), grid export
     expect(left).toBeLessThanOrEqual(3013)
   })
 
