@@ -96,7 +96,7 @@ drawing, turns, zooms, pans and walks through the model and cuts it at a floor, 
 drawing or on the model, selects it by its plan id (shift-click adds), and the page posts the
 selection to the page it is in:
 
-```js
+```javascript
 window.addEventListener('message', (event) => {
   if (event.data?.type !== 'grid-viewer/selection') return
   // [{ id: 'kitchen', kind: 'room', name: 'Kitchen', floor: 'ground' }, ...]
