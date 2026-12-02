@@ -486,6 +486,8 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   if (plan.sketch !== undefined) next['sketch'] = plan.sketch
   // WRT-97: the taped lines replace the file's taped lengths; a text that writes none keeps the file's.
   if (plan.taped !== undefined) next['taped'] = plan.taped
+  // WRT-107: the marks a text writes replace the file's; a text that writes none keeps the file's.
+  if (plan.marks !== undefined) next['marks'] = plan.marks
   // WRT-75: the base the text names; a text with none, written over a fit-out as asked, takes it off.
   if (plan.base !== undefined) next['base'] = plan.base
   else delete next['base']

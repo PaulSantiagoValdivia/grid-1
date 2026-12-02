@@ -2812,6 +2812,10 @@ no marks reads exactly as before.
 
 A mark on a value wins over a mark on its part; of two marks on the same value, the first is read.
 A part no mark names says nothing about where it came from: it is not taken as given.
+Rooms text writes them at the end of a room, door or window line (`room bed "Bedroom" bedroom 3 x 4
+east of living assumed`, `door d1 ... 0.9 wide measured width within 0.005`) or as a `mark` line for
+any part by id (`mark wall s assumed height`), and `grid_mark_source` sets them on a plan already
+written (WRT-107). The read-back writes each mark as a mark line.
 These marks are part of the plan. A note of `grid check` the person sets aside as seen is kept
 apart, in `plan.seen.json` beside the plan ([a note set aside as seen](tool-server.md#a-note-set-aside-as-seen)).
 
