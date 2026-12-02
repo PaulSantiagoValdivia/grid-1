@@ -345,7 +345,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-120: one more, grid_areas by kind or zone in its description.
   // CMD-101: one more, grid_measure what=figures's refusal of a name that is no sample pack.
   // VEW-99: one more, grid_view's colours refused without a fact to colour by.
-  'packages/cli/src/mcp/readTools.ts': [476, 'tools'],
+  // VEW-105: two more, grid_view's paper and the longer paper_scale description.
+  'packages/cli/src/mcp/readTools.ts': [478, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.

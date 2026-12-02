@@ -31,6 +31,8 @@ import { forSkia } from './skiaText'
 import { captionHeight, captioned, withLabelMetadata } from './stamp'
 
 import { drawingLook, pictureLook, type LookName } from './viewNames'
+import { onPaper } from './planPaper'
+import type { PaperName } from '../sheet/drawingPapers'
 
 /** SHT-10: a picture for an agent is always on light paper (`pictureLook`); VEW-76's looks for people are for plans. */
 function lookOf(look: LookName): 'working' | 'technical' | 'simple' | 'large' {
@@ -51,6 +53,8 @@ export interface PlanView {
   /** Plan views: the plan's metres the picture covers, y up as the plan states it (VEW-62). */
   readonly bounds?: WorldBounds
   readonly pixelToMetres?: PixelTransform
+  /** VEW-105: a plan at a paper scale: how it was drawn, the paper and its print size, in English. */
+  readonly paperLines?: readonly string[]
 }
 
 /** VEW-62: the part of the plan, in metres, that a plan picture covers. */
@@ -80,6 +84,8 @@ export interface PictureSize {
    * the sheet lays it out, with its title and a scale bar under it. Not with `width` or `aspect`.
    */
   readonly paperScale?: number
+  /** VEW-105: for a plan, the paper it is laid out for: at `paperScale`, or at the largest scale that fits it. */
+  readonly paper?: PaperName
 }
 
 /**
@@ -136,11 +142,13 @@ export async function planView(
     // VEW-85: the site faint under the floor.
     ...(options.site ? { site: true } : {}),
   }
-  // VEW-87: at the width, shape and scale asked.
-  const picture = sizedPicture(options.size, (pixels) => planPicture(plan, { floor: options.floor ?? null, look: lookOf(options.look), showDimensions: options.dimensions, ...extra, ...pixels }))
+  // VEW-87: at the width, shape and scale asked. VEW-105: or at a paper scale, on a paper.
+  const own = { floor: options.floor ?? null, look: lookOf(options.look), showDimensions: options.dimensions, ...extra }
   const scale = options.size?.scale ?? 1
+  const paper = onPaper(plan, own, options.size, scale)
+  const picture = paper?.drawn.picture ?? sizedPicture(options.size, (pixels) => planPicture(plan, { ...own, ...pixels }))
   const boxes = pixelBoxes(partBounds(plan, options.floor), picture).map((box) => scaledBox(box, scale))
-  return { ...(await scaledView(picture, 'plan', scale)), boxes, undecidedDoors: picture.undecidedDoors,
+  return { ...(await scaledView(picture, 'plan', scale)), boxes, undecidedDoors: picture.undecidedDoors, ...(paper === null ? {} : { paperLines: paper.lines }),
     // The view is in screen coordinates, y down: the plan's y runs the other way.
     bounds: { minX: picture.view.x, minY: -(picture.view.y + picture.view.height), maxX: picture.view.x + picture.view.width, maxY: -picture.view.y } }
 }

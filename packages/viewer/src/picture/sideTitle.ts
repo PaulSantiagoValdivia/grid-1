@@ -25,7 +25,7 @@ const SIDE_WAY: Readonly<Record<FacadeSide, Vec2>> = { north: { x: 0, y: 1 }, ea
 const BAND_MARGIN_PX = 16
 const BAR_PX = 6
 const BAR_PIECES = 5
-const BAR_PAPER_MM = 50
+export const BAR_PAPER_MM = 50
 /** The bar takes at most this share of the picture's width. */
 const BAR_SHARE = 0.4
 

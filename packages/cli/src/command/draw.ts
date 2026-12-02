@@ -31,6 +31,8 @@ import { withScheduleMarks } from '../quantities/schedule'
 import { withAccessMarks } from '../quantities/accessMarks'
 import type { Project } from '../fs/projectFiles'
 import { readTrace } from '../trace/traceImage'
+import { PAPER_SCALE_TEXTS, PaperDoesNotFit, planPaperLines, planPaperPicture, readPaper, readPaperScale, type PaperAsk, type PlanPaperPicture } from '../draw/planPaper'
+import { PAPER_NAMES } from '../sheet/drawingPapers'
 
 export const DRAW_OPTIONS: OptionSpecs = {
   '--png': { takesValue: false, help: 'Draw a PNG instead of an SVG.' },
@@ -55,6 +57,9 @@ export const DRAW_OPTIONS: OptionSpecs = {
   // VEW-85: the site plan, and the site faint under a floor.
   '--site': { takesValue: false, help: 'Draw the site plan instead of a floor plan: the plot, every building in solid fill with its name, storeys and height, the site\'s things with their labels, the set-back lines, the street edges, a scale bar and north. Takes --look, --png, --scale, --units, --decimal and --out.' },
   '--with-site': { takesValue: false, help: 'Draw the site faint under the floor plan, framed with it: the plot, its things, the set-back lines and every building\'s footprint.' },
+  // VEW-105: a floor plan at a stated scale, on a stated paper.
+  '--paper-scale': { takesValue: true, help: say('en', 'view.paperScale.flag') },
+  '--paper': { takesValue: true, help: say('en', 'view.paper.paperFlag') },
   ...PROJECT_OPTION,
 }
 
@@ -99,6 +104,9 @@ export interface DrawRequest {
   readonly site?: boolean
   /** VEW-85: the site faint under the floor plan. */
   readonly withSite?: boolean
+  /** VEW-105: the paper scale a floor plan is drawn at (`1:100`), and the paper it is laid out for (`A3`), as given. */
+  readonly paperScale?: string
+  readonly paper?: string
 }
 
 /** LVL-9: what `--section`, `--toward` and `--marks` ask for, read. */
@@ -124,6 +132,8 @@ export interface DrawnFile {
   readonly sectionNote?: string | null
   /** HND-10: the line on the plan's trace image, for standard error, when a floor plan is drawn and the plan names one. */
   readonly traceNote?: string | null
+  /** VEW-105: how a floor plan at a paper scale was drawn and prints, for standard error. */
+  readonly paperNote?: string | null
 }
 
 /** CMD-25: the picture asked for is a PNG, whichever kind: a floor plan, the model, a saved view, a facade or a section. */
@@ -188,6 +198,7 @@ export function checkDrawRequest(request: DrawRequest): { scale: number; look: L
     if (request.threeD && given !== undefined) throw new UsageError(`${flag} is for a floor plan, not the 3D model: leave ${flag} or --3d out.`)
   }
   drawShowOf(request)
+  paperAskOf(request)
   const { section } = sectionAsked(request)
   if (request.frame !== undefined && ((request.frame !== 'building' && request.frame !== 'floor') || request.threeD || request.facade !== undefined || section !== null)) {
     throw new UsageError(say('en', 'view.frame.refusal'))
@@ -217,6 +228,25 @@ export function checkDrawRequest(request: DrawRequest): { scale: number; look: L
     throw new UsageError(`--scale takes a number above 0 and up to ${max}${request.threeD ? ' with --3d' : ''}: got ${JSON.stringify(request.scale)}.`)
   }
   return { scale, look }
+}
+
+/**
+ * VEW-105: what `--paper-scale` and `--paper` ask for, read and checked, or null when neither is
+ * given. A floor plan only: refused by name beside a picture of another kind.
+ */
+export function paperAskOf(request: DrawRequest): PaperAsk | null {
+  if (request.paperScale === undefined && request.paper === undefined) return null
+  const flag = request.paperScale !== undefined ? '--paper-scale' : '--paper'
+  const section = request.section !== undefined && !(request.marks ?? '').split(',').map((w) => w.trim()).includes('section')
+  const others: [unknown, string][] = [[request.view, '--view'], [request.threeD || undefined, '--3d'], [request.facade, '--facade'], [section || undefined, '--section'], [request.site || undefined, '--site']]
+  for (const [given, other] of others) {
+    if (given !== undefined) throw new UsageError(say('en', 'view.paper.drawOnly', { flag, other }))
+  }
+  const scale = request.paperScale === undefined ? undefined : readPaperScale(request.paperScale)
+  if (scale === null) throw new UsageError(say('en', 'view.paper.flag', { flag: '--paper-scale', values: PAPER_SCALE_TEXTS.join(', '), given: JSON.stringify(request.paperScale) }))
+  const paper = request.paper === undefined ? undefined : readPaper(request.paper)
+  if (paper === null) throw new UsageError(say('en', 'view.paper.flag', { flag: '--paper', values: PAPER_NAMES.join(', '), given: JSON.stringify(request.paper) }))
+  return { ...(scale === undefined ? {} : { scale }), ...(paper === undefined ? {} : { paper }) }
 }
 
 /**
@@ -323,8 +353,22 @@ export async function drawFile(read: LoadedPlan, request: DrawRequest, scale: nu
   const frame = shared
     ? buildingPictureFrame(loaded.plan, { look, ...labels, ...site, ...(buildingTrace ? { trace: buildingTrace } : {}) })
     : undefined
-  const picture = planPicture(loaded.plan, { floor, look, faults, ...labels, ...site, ...(trace?.picture ? { trace: trace.picture } : {}), ...(frame ? { frame } : {}) })
-  return { ...await render(picture, 'plan'), undecidedDoors: picture.undecidedDoors, traceNote: trace?.line ?? null }
+  const options = { floor, look, faults, ...labels, ...site, ...(trace?.picture ? { trace: trace.picture } : {}), ...(frame ? { frame } : {}) }
+  // VEW-105: at a paper scale, on a paper, with its band; refused, naming what fits, when the paper is too small.
+  const paper = paperAskOf(request)
+  const onPaper = paper === null ? null : paperPicture(loaded.plan, options, paper)
+  const picture = onPaper?.picture ?? planPicture(loaded.plan, options)
+  return { ...await render(picture, 'plan'), undecidedDoors: picture.undecidedDoors, traceNote: trace?.line ?? null, paperNote: onPaper === null ? null : planPaperLines(onPaper, request.png ? scale : 1).join(' ') }
+}
+
+/** VEW-105: a floor plan on a paper, a paper too small refused as the command refuses. */
+function paperPicture(plan: LoadedPlan['plan'], options: Parameters<typeof planPicture>[1], ask: PaperAsk): PlanPaperPicture {
+  try {
+    return planPaperPicture(plan, options ?? {}, ask)
+  } catch (error) {
+    if (error instanceof PaperDoesNotFit) throw new UsageError(error.message)
+    throw error
+  }
 }
 
 /** ARE-15 and SHT-27: the marks asked for, with the schedules' and the access measurements' added from the plan read. */

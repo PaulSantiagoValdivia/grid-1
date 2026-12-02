@@ -605,6 +605,8 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
       marks: textOf(parsed, '--marks'),
       site: parsed.values.has('--site'),
       withSite: parsed.values.has('--with-site'),
+      paperScale: textOf(parsed, '--paper-scale'),
+      paper: textOf(parsed, '--paper'),
     })
     const { scale, look } = checkDrawRequest(request)
     if (drawsPng(request) && request.out === undefined && io.stdoutIsTerminal) {
@@ -612,13 +614,15 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
     }
     const project = openProject(projectOption, io.cwd)
     const loaded = loadPlan(project, planFile)
-    const { file: picture, undecidedDoors, sectionNote, traceNote, pixelToMetres } = await drawFile(loaded, request, scale, look, project)
+    const { file: picture, undecidedDoors, sectionNote, traceNote, pixelToMetres, paperNote } = await drawFile(loaded, request, scale, look, project)
     warnLeftOut(io, loaded)
     const undecided = undecidedNote(undecidedDoors)
     if (undecided) io.stderr(undecided)
     if (sectionNote) io.stderr(sectionNote)
     // HND-10: what became of the plan's trace image.
     if (traceNote) io.stderr(`${traceNote}\n`)
+    // VEW-105: the scale, the paper and the print size of a floor plan at a paper scale.
+    if (paperNote) io.stderr(`${paperNote}\n`)
     if (request.out === undefined) {
       io.stdout(picture)
     } else {

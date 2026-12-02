@@ -94,7 +94,7 @@ describe('elevations and sections at a paper scale (VEW-92)', () => {
     }
     expect(await refused({ plan: 'house.json', kind: 'facade', side: 'south', paper_scale: '1:100', width: 800 })).toContain('not two of them')
     expect(await refused({ plan: 'house.json', kind: 'facade', side: 'south', paper_scale: '1:100', aspect: '1:1' })).toContain('not two of them')
-    expect(await refused({ plan: 'house.json', kind: 'plan', paper_scale: '1:100' })).toContain('kind=facade and kind=section only')
+    expect(await refused({ plan: 'house.json', kind: '3d', paper_scale: '1:100' })).toContain('kind=plan, kind=facade and kind=section only')
     const tall = await refused({ plan: 'tower.json', kind: 'facade', side: 'south', paper_scale: '1:50' })
     expect(tall).toContain(`past the ${limit('pictureLongestSide')} px`)
     expect(tall).toContain('it fits at 1:100 or 1:200')
