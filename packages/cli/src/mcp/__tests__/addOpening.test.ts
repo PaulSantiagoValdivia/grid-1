@@ -138,3 +138,30 @@ describe('grid_add_opening', () => {
     expect(taken.text).toContain('Free stretches')
   })
 })
+
+// WRT-109: with a count or a pitch, an opening pattern along the room's side, never one call per door.
+describe('grid_add_opening with count or every', () => {
+  const patternsOnDisk = (): { id: string; wall: string; count?: number; spacing?: number; margins?: { start?: number; end?: number }; opening: { type: string; width: number; kind?: string } }[] =>
+    (JSON.parse(readFileSync(join(b.folder, 'plan.json'), 'utf8')) as { patterns?: never[] }).patterns ?? []
+
+  it('writes one pattern on the wall along that side, its margins kept on the room\'s stretch', async () => {
+    const reply = await add({ type: 'door', room: 'living', side: 'south', count: 3, width: 0.9, margins: 0.2, kind: 'roller', id: 'docks' })
+    expect(reply.isError, reply.text).toBe(false)
+    const [pattern] = patternsOnDisk()
+    expect(pattern).toMatchObject({ id: 'docks', wall: 's2', count: 3, opening: { type: 'door', width: 0.9, kind: 'roller' } })
+    // s2 runs from x=5 to x=9; the living room's inside faces are 0.1 m in from each end.
+    expect(pattern!.margins!.start).toBeCloseTo(0.3, 6)
+    expect(pattern!.margins!.end).toBeCloseTo(0.3, 6)
+    expect(onDisk().map((o) => o.id)).toEqual(['front'])
+    expect(reply.text).toContain('New opening pattern "docks": 3 doors')
+  })
+
+  it('refuses one whose openings do not fit, and a count with between', async () => {
+    const tight = await add({ type: 'door', room: 'living', side: 'south', count: 6, width: 0.9 })
+    expect(tight.isError).toBe(true)
+    expect(tight.text).toContain('Nothing was written')
+    const between = await add({ type: 'door', room: 'hall', between: 'living', count: 2 })
+    expect(between.isError).toBe(true)
+    expect(between.text).toContain('give side, not between')
+  })
+})

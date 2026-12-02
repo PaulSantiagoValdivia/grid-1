@@ -15,7 +15,7 @@
  *
  * Pure: a plan in, text out.
  */
-import { heightByDefault, heightStated, safeParseFloorPlan, statedItem, statedOpening, statedWall, type FloorPlan, type Opening, type Phase, type Room, type Wall } from '../types/floorplan'
+import { heightByDefault, heightStated, safeParseFloorPlan, statedItem, statedOpening, statedWall, type FloorPlan, type Opening, type OpeningPattern, type Phase, type Room, type Wall } from '../types/floorplan'
 import { indexPlan } from '../geometry/plan'
 import { phaseReading, planHasPhases } from '../geometry/phases'
 import { planFloors } from '../geometry/floors'
@@ -45,6 +45,7 @@ import { columnLines } from './columns'
 import { gridLines } from './grids'
 import { fitOutReading, type BasePlan } from './base'
 import { GLAZED_WALL_TYPE, typesLeft, writtenGlazed } from './glazedWalls'
+import { patternSideLine } from './sidePatterns'
 
 type P = readonly [number, number]
 
@@ -882,7 +883,7 @@ function floorLine(plan: FloorPlan, floor: string): string | null {
   return [`floor ${f.id}`, quote(f.name), ...extra].join(' ')
 }
 
-function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: readonly FloorDraft[], raw: ReadonlySet<string>, why: ReadonlyMap<string, string>): string {
+function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: readonly FloorDraft[], raw: ReadonlySet<string>, why: ReadonlyMap<string, string>, local: ReadonlyMap<string, string> = new Map()): string {
   const lines = headerLines(plan, rule, name)
   for (const d of floors) {
     lines.push('')
@@ -909,6 +910,8 @@ function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: r
         const w = walls.get(o.wall)
         if (w ? floorOf(w) === d.id : d.id === floors[0]!.id) lines.push(rawLine('opening', o))
       }
+      // WRT-109: the opening patterns on its walls, as the plan file holds them.
+      lines.push(...patternsOn(plan, d.id, floors[0]!.id).map((p) => `raw pattern ${JSON.stringify(p)}`))
       continue
     }
     for (const [handle, words] of d.walls) if (words.length > 0) lines.push(`${handle} ${words.join(' ')}`)
@@ -919,6 +922,8 @@ function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: r
       lines.push(line)
     }
     lines.push(...d.raw)
+    // WRT-109: the opening patterns on its walls, each on the room's side that holds it.
+    lines.push(...patternsOn(plan, d.id, floors[0]!.id).map((p) => patternSideLine(plan, p, (id) => local.get(id) ?? id, rule.winSill)))
     lines.push(...columnsHere)
   }
   // WRT-79: a column on a floor the text writes no block for keeps its floor, raw.
@@ -951,6 +956,15 @@ function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: r
   const access = accessibleLines(plan)
   if (access.length > 0) lines.push('', ...access)
   return `${lines.join('\n')}\n`
+}
+
+/** WRT-109: the plan's opening patterns on a floor's walls (one naming no wall the plan has, on the first floor). */
+function patternsOn(plan: FloorPlan, floor: string, first: string): OpeningPattern[] {
+  const walls = new Map(plan.walls.map((w) => [w.id, w]))
+  return (plan.patterns ?? []).filter((p) => {
+    const w = walls.get(p.wall)
+    return w === undefined ? floor === first : floorOf(w) === floor
+  })
 }
 
 /** Says what the writing should say about each wall it worked out, to give back the plan's own. */
@@ -1079,7 +1093,7 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
   const why = new Map<string, string>()
   let changes: string[] = []
   if (plan.walls.length + plan.rooms.length + plan.openings.length === 0) {
-    return { text: textOf(plan, rule, options.name, drafts, raw, why), rawFloors: [], rawOpenings: [], changes: [], leftOut, kept: false, notHeld: [] }
+    return { text: textOf(plan, rule, options.name, drafts, raw, why, local), rawFloors: [], rawOpenings: [], changes: [], leftOut, kept: false, notHeld: [] }
   }
   // WRT-87: the text the plan was written from, while it still writes the plan the file holds.
   const kept = fit === null && options.base === undefined && leftOut.length === 0 && options.prefer !== 'rooms' ? keptReading(file.written?.text, plan, rule.basedOn, options.name) : null
@@ -1110,7 +1124,7 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
   // WRT-42: whether the rounds ended on a decision, not by running out.
   let decided = false
   for (let round = 0; round < SETTLE_ROUNDS; round++) {
-    const text = textOf(plan, rule, options.name, drafts, raw, why)
+    const text = textOf(plan, rule, options.name, drafts, raw, why, local)
     const compiled = writtenAgain(text)
     if (compiled === null) {
       decided = true
@@ -1209,7 +1223,7 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
   // or every floor still in rooms text when its writing is refused, is given in Grid's own terms.
   // Asked for rooms, the reading stays rooms first.
   if (!decided && options.prefer !== 'rooms') unsettled(plan, rule, options.name, drafts, raw, why, fitted(), options.base, fit?.again)
-  let text = textOf(plan, rule, options.name, drafts, raw, why)
+  let text = textOf(plan, rule, options.name, drafts, raw, why, local)
   // WRT-87: what the text does not hold, named, so a text written to another plan file loses nothing unseen.
   const compiled = compiledAgain(text, options.base)
   const held = heldBy(plan, compiled === null ? null : asFile(compiled, fit?.again))
@@ -1227,7 +1241,7 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
 // WRT-87: the text the plan was written from
 
 /** The plan's own lists a tool adds parts to that a kept text may have no line for: their lines are added at its end. */
-const ADDED_LISTS = ['grids', 'columns', 'stairs', 'buildings', 'items', 'bays', 'ramps', 'annotations', 'sketch'] as const
+const ADDED_LISTS = ['grids', 'columns', 'stairs', 'buildings', 'items', 'bays', 'ramps', 'annotations', 'sketch', 'patterns'] as const
 /** WRT-97: and the taped lengths, which have no id to pair them by, so they are added whole; WRT-107: and the marks. */
 type AddedList = (typeof ADDED_LISTS)[number] | 'taped' | 'marks' | 'accessible'
 /** WRT-107: the lists a text writes whole or not at all. */
@@ -1236,11 +1250,11 @@ const isAdded = (key: string): key is AddedList => (ADDED_LISTS as readonly stri
 
 /**
  * The plan's keys the comparison leaves to the lines that set them: the name (the `plan` line),
- * the display (compared on its own, its language and words aside) and the opening patterns, which
- * the command's read-back names itself. The rest of a part's facts on walls, openings and floors is
+ * the display (compared on its own, its language and words aside). WRT-109: the opening patterns
+ * are a list the text writes, paired by id as the others tools add to are. The rest of a part's facts on walls, openings and floors is
  * carried by id (`carryFacts`), and so left out of the comparison and named.
  */
-const NOT_COMPARED = new Set(['version', 'units', 'written', 'name', 'display', 'patterns', 'base'])
+const NOT_COMPARED = new Set(['version', 'units', 'written', 'name', 'display', 'base'])
 const CARRIED_FACTS = new Set(['walls', 'openings', 'floors'])
 /** The keys a text must write as the plan holds them, as the worked-out reading writes them. */
 const REWRITTEN = new Set(['floors', 'site', 'north', 'building'])
@@ -1409,6 +1423,7 @@ function addedLines(plan: FloorPlan, missing: ReadonlyMap<AddedList, ReadonlySet
     ramps: only('ramps', plan.ramps),
     annotations: only('annotations', plan.annotations),
     sketch: only('sketch', plan.sketch),
+    patterns: only('patterns', plan.patterns),
   }
   const has = (...keys: AddedList[]): boolean => keys.some((key) => (missing.get(key)?.size ?? 0) > 0)
   return [
@@ -1422,6 +1437,8 @@ function addedLines(plan: FloorPlan, missing: ReadonlyMap<AddedList, ReadonlySet
     ...(has('taped') ? tapedLines(plan) : []),
     ...(has('marks') ? markLines(plan) : []),
     ...(has('accessible') ? accessibleLines(plan) : []),
+    // WRT-109: on a room's side when the plan has one floor, else as the file holds them.
+    ...(has('patterns') ? extra.patterns!.map((p) => (planFloors(plan).length <= 1 ? patternSideLine(plan, p) : `raw pattern ${JSON.stringify(p)}`)) : []),
   ]
 }
 

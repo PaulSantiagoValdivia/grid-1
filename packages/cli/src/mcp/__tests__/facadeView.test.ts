@@ -121,15 +121,15 @@ describe('opening patterns through the tools', () => {
     expect((after['openings'] as { id: string }[]).map((o) => o.id)).toEqual(['front'])
   })
 
-  it('stay patterns through rooms text: read back without their openings, written again with the pattern kept', async () => {
+  it('stay patterns through rooms text: read back on the room\'s side, written again on the wall worked out (WRT-109)', async () => {
     const back = await ok('grid_describe', { plan: 'rooms.json', as: 'rooms' })
     expect(back.text).not.toContain('north-row-')
-    expect(back.text).toContain('opening pattern is not rooms text')
+    expect(back.text).toMatch(/^pattern north-row in g north, 2 windows 1\.2 x 1\.4/m)
     const wrote = await ok('grid_write_rooms', { plan: 'rooms.json', rooms: back.text })
-    expect(wrote.text).toContain("Kept the plan's opening pattern as the file has it: rooms text does not write it.")
-    expect(wrote.text).not.toContain('With the walls written now')
+    expect(wrote.text).not.toContain("Kept the plan's opening pattern")
     const after = file('rooms.json')
-    expect(after['patterns']).toEqual(house()['patterns'])
+    const patterns = after['patterns'] as { id: string; wall: string; floors?: string[] }[]
+    expect(patterns.map((p) => [p.id, p.wall, p.floors])).toEqual([['north-row', 'gn', ['first']]])
     expect((after['openings'] as { id: string }[]).map((o) => o.id)).toEqual(['front'])
     // Written again, the pattern still finds its wall, and places the same windows.
     const view = await ok('grid_view', { plan: 'rooms.json', kind: 'facade', side: 'north' })
@@ -138,11 +138,12 @@ describe('opening patterns through the tools', () => {
     expect(check.text).not.toContain('pattern/')
   })
 
-  it('are named in grid_write_rooms\'s answer when the walls written leave a pattern without its wall (WRT-4)', async () => {
+  it('follow their room\'s side when the walls written are named anew (WRT-109)', async () => {
     const back = await ok('grid_describe', { plan: 'rooms.json', as: 'rooms' })
     expect(back.text).toMatch(/\bid gn\b/)
     const wrote = await ok('grid_write_rooms', { plan: 'rooms.json', rooms: back.text.replace(/\bid gn\b/, 'id gn-new') })
-    expect(wrote.text).toContain(`Kept the plan's opening pattern as the file has it: rooms text does not write it. With the walls written now: Opening pattern "north-row" names wall "gn", which the plan does not have, so none of its openings is placed`)
-    expect(file('rooms.json')['patterns']).toEqual(house()['patterns'])
+    expect(wrote.text).not.toContain('With the walls written now')
+    expect((file('rooms.json')['patterns'] as { wall: string }[]).map((p) => p.wall)).toEqual(['gn-new'])
   })
 })
+

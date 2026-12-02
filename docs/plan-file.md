@@ -1348,7 +1348,8 @@ The wall faults leave a curved wall out: none of them is about one, and `grid ti
 
 A facade's rhythm may be stated once, in the plan's `patterns` (LVL-8): one opening, the wall it
 goes in, how many or how far apart, the margins kept clear at the wall's ends, and the floors
-above to repeat it on.
+above to repeat it on. Rooms text writes one on a room's side (`pattern dock in wh south, 60 doors
+3 x 3.2, margins 1`, WRT-109), and Grid works out the wall and its margins.
 
 ```json
 "patterns": [

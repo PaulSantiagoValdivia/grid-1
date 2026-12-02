@@ -56,6 +56,9 @@ Notes for agents and people changing this repository.
   room's sides and corners and sets them on the plan as drawn, for rooms text and for
   `grid_record_taped` (`packages/cli/src/mcp/tapedTool.ts`, its change `edit/taped.ts`); `face` on
   a wall line writes that wall by its face, last, once every step has read its centre line.
+  WRT-109: `hatches.ts` (a `hatch` line, a window of the hatch kind) and `sidePatterns.ts` (opening
+  patterns on a room's side, read back and placed by `grid_add_opening`'s `count` and `every`,
+  `cli/src/edit/patternOpening.ts`).
 - `packages/floorplan/src/geometry/patterns.ts` (LVL-8): opening patterns (`patterns`, C12 in
   `types/floorplan.ts`) expanded into plain openings (`expandPatterns`, `withPatterns`). Every
   reader expands first (`loadPlan` unless read whole, `inspectPlan`, `exportPlan`, the pictures),
