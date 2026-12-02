@@ -362,10 +362,10 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
   'packages/cli/src/mcp/siteAnswer.ts': [21, 'tools'],
-  // ARE-75: the state argument the reading tools share, and grid_view's demolition and proposed plans.
   // CMD-82: the stage argument, and the stages of the work set and listed.
   'packages/cli/src/mcp/stageArg.ts': [2, 'tools'],
   'packages/cli/src/mcp/stagesTools.ts': [51, 'tools'],
+  // ARE-75: the state argument the reading tools share, and grid_view's demolition and proposed plans.
   'packages/cli/src/mcp/stateArg.ts': [2, 'tools'],
   // ARE-75: the head of the area table of the work as CSV.
   'packages/cli/src/mcp/phaseAreasAnswer.ts': [1, 'tools'],
