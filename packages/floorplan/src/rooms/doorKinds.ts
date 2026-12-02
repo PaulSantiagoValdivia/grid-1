@@ -4,6 +4,11 @@
  *
  *   door|window ... , double acting | two-way          the `double-acting` kind: one leaf that
  *                                                      swings into the rooms on both faces
+ *   door|window ... , sliding double | double sliding | bypass
+ *                                                      the `sliding` kind: two leaves (a door's) or
+ *                                                      panes (a window's) that slide past each
+ *                                                      other, a fusuma, a shoji, a wardrobe's doors
+ *                                                      or a patio's sashes
  *
  * A phrase is matched at a word of the line, the longest first, so `double acting` is one kind
  * and not `double` and a word left over. The answer says once what the phrase was read as.
@@ -22,6 +27,14 @@ interface KindPhrase {
 const PHRASES: readonly KindPhrase[] = [
   { words: ['double', 'acting'], kind: 'double-acting' },
   { words: ['two-way'], kind: 'double-acting' },
+  { words: ['sliding', 'double'], kind: 'sliding' },
+  { words: ['double', 'sliding'], kind: 'sliding' },
+  { words: ['sliding-double'], kind: 'sliding' },
+  { words: ['double-sliding'], kind: 'sliding' },
+  { words: ['bypass'], kind: 'sliding' },
+  { words: ['by-pass'], kind: 'sliding' },
+  { words: ['bypass', 'sliding'], kind: 'sliding' },
+  { words: ['sliding', 'bypass'], kind: 'sliding' },
 ]
 
 /** The kind a phrase starting at `t[i]` names, the words it takes and the phrase as written; null when none starts there. */

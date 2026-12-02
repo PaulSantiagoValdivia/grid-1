@@ -250,6 +250,9 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   A double-acting door (WRT-104; also written `double acting` or `two-way`) swings into the
   rooms on both sides: it is hinged, its hinge guessed as one leaf's when not written, and never
   opens into one room; `opens into` on it is said and left out.
+  Two leaves that slide past each other (a fusuma, a shoji, a wardrobe's doors, a patio's sashes)
+  are the `sliding` kind, on a door or a window, also written `sliding double`, `double sliding`
+  or `bypass` (WRT-104); the answer says once that the words were read as `sliding`.
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -690,7 +693,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0
