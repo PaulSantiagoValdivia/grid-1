@@ -19,6 +19,8 @@
  *   glass for each part that opens (one, two for a pair, two passing each other for a sliding
  *   window), or only glass when it is fixed. A window that opens in part has fixed glass beside
  *   its sash.
+ * - A serving hatch (WRT-109): a frame lining its wall's whole depth round its jambs, head and sill,
+ *   and nothing in it: no sash and no glass.
  * - A doorless opening, and anything in a dividing line (no wall to hang from), has none.
  */
 
@@ -120,6 +122,8 @@ export function openingParts(opening: Opening, wall: Wall): readonly OpeningBox[
 
   // A window: its frame in the middle of the wall, a sash for each part that opens.
   const kind = windowKindOf(opening.kind)
+  // WRT-109: a serving hatch is a lined hole: its frame the wall's whole depth, nothing in it.
+  if (kind === 'hatch') return frameRound([a0, a1], [bottom, top], [-half, half], face).filter((p): p is OpeningBox => p !== null)
   const depth = Math.min(limit('frameDepth'), wall.thickness)
   const frameAcross: Range = [-depth / 2, depth / 2]
   parts.push(...frameRound([a0, a1], [bottom, top], frameAcross, face))

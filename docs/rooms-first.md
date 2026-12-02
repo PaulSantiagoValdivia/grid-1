@@ -263,6 +263,12 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   Two leaves that slide past each other (a fusuma, a shoji, a wardrobe's doors, a patio's sashes)
   are the `sliding` kind, on a door or a window, also written `sliding double`, `double sliding`
   or `bypass` (WRT-104); the answer says once that the words were read as `sliding`.
+  A serving hatch (WRT-109), a reception's hatch onto its back office or a kitchen's pass, is the
+  window kind `hatch`, or a line of its own, `hatch <id> between <room> and <room>, ...`: a lined
+  hole with its sill and head and no glass, drawn with its jambs and its board and never said to
+  be a window between rooms. `head <m>` on any door or window line is the height of its top above
+  the floor, its height then what that leaves over its sill (`hatch h1 between reception and
+  office, 2 from south, 1.2 wide, sill 0.9, head 1.5`).
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -711,7 +717,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m> or head <m> (its top above the floor), opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level, hatch (a serving hatch, no glass, between rooms by design; or a line of its own, hatch <id> ...)]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0

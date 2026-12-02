@@ -17,7 +17,9 @@
  * - garage: the door across the opening, and dashed where it lies overhead when open;
  * - windows: the two faces of the wall and the glass between them (as before CNT-14); a pair with
  *   the line where its casements meet; a sliding window's two panes overlapping; a high-level
- *   window all dashed, since it lies above the plan's cut.
+ *   window all dashed, since it lies above the plan's cut;
+ * - a serving hatch (WRT-109): its jambs across the wall and its counter board on both faces, no
+ *   glass, so it never reads as a window.
  *
  * A line marked `above` lies above the plan's cut or hidden in the wall, and is drawn dashed.
  */
@@ -238,6 +240,8 @@ function windowSymbol(opening: PlanOpening): OpeningSymbol {
   const kind = windowKindOf(opening.kind)
   const half = opening.thickness / 2
   const high = kind === 'high-level'
+  // WRT-109: a hatch is a lined hole with a board at its sill: its jambs and the board's two edges.
+  if (kind === 'hatch') return { kind, pieces: [...jambs(opening), ...alongWindow(opening, 'panel', opening.thickness / 2), ...alongWindow(opening, 'panel', -opening.thickness / 2)] }
   const faces = [...alongWindow(opening, 'face', half, 0, 1, high), ...alongWindow(opening, 'face', -half, 0, 1, high)]
   if (kind === 'sliding') {
     const by = track(opening, PANE_TRACK)

@@ -568,7 +568,7 @@ const addOpeningTool: GridTool = {
     width: { type: 'number', length: true, description: 'The width of the hole in the wall, in metres. 0.9 for a door or opening, 1.2 for a window when left out.', examples: [0.9, 1.5], minimum: 0.3, maximum: limit('openingWidest') },
     height: { type: 'number', length: true, description: 'Its height, in metres. 2.1 for a door or opening, 1.2 for a window when left out.', examples: [2.1, 1.2], minimum: 0.2, maximum: 10 },
     sill: { type: 'number', length: true, description: 'The height of its lower edge above the floor, in metres. 0.9 for a window, 0 otherwise when left out.', examples: [0.9, 0], minimum: 0, maximum: 5 },
-    kind: { type: 'string', enum: [...OPENING_KINDS], description: 'Its kind. A door: single, double, sliding, pocket, folding, roller or garage. A window: single, double, sliding, fixed or high-level.', examples: ['sliding', 'double'] },
+    kind: { type: 'string', enum: [...OPENING_KINDS], description: 'Its kind. A door: single, double, sliding, pocket, folding, roller or garage. A window: single, double, sliding, fixed, high-level or hatch (a serving hatch, no glass).', examples: ['sliding', 'double'] },
     opens_into: { type: 'string', id: true, description: 'Doors: the room id it opens into, or "outside": one of the two sides of its wall.', examples: ['hall', 'outside'] },
     hinged: { type: 'string', enum: ['left', 'right'], description: 'Doors, with opens_into: the side it is hinged on as seen from seen_from, else from the room it opens into.', examples: ['left'] },
     seen_from: { type: 'string', id: true, description: 'Doors, with hinged: the room id it is seen from, or "outside". The room it opens into when left out.', examples: ['bedroom'] },

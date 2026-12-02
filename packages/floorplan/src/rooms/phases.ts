@@ -35,10 +35,10 @@ type State = 'before' | 'after'
 export const PHASE_LINE_WORDS: readonly Phase[] = ['existing', 'demolished', 'new']
 
 /** The lines a phase goes on, by their first word: they write one room or opening, or place rooms. */
-const PART_LINES: ReadonlySet<string> = new Set(['room', 'door', 'window', 'opening', 'place', 'repeat'])
+const PART_LINES: ReadonlySet<string> = new Set(['room', 'door', 'window', 'opening', 'hatch', 'place', 'repeat'])
 
 /** The lines left out of a state that leaves out a room they name, by their first word. */
-const NAMING_LINES: ReadonlySet<string> = new Set(['door', 'window', 'opening', 'wall', 'rename', 'remove'])
+const NAMING_LINES: ReadonlySet<string> = new Set(['door', 'window', 'opening', 'hatch', 'wall', 'rename', 'remove'])
 
 /** The words a room's id follows on a line that names rooms, so `between phase and hall` names a room called phase. */
 const BEFORE_ID: ReadonlySet<string> = new Set(['between', 'and', 'of', 'in', 'into', 'until', 'near', 'inside', 'open', 'wall', 'room', 'door', 'window', 'opening', 'rename', 'remove', 'as', 'place', 'repeat', 'from', 'to', 'floor', 'copy', 'through', 'on', 'unit', 'column', 'item', 'stair', 'bay', 'ramp'])

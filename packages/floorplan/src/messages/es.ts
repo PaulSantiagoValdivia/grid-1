@@ -2384,6 +2384,7 @@ export const es: Messages = {
   'tool.schedule.kind.double-acting': "de vaivén",
   'tool.schedule.kind.fixed': "fija",
   'tool.schedule.kind.high-level': "alta",
+  'tool.schedule.kind.hatch': "pasaplatos",
   // CMD-76: las estancias y los bloques de estancias que se repiten, como tipos.
   'tool.schedule.types.heading': "Tipos: {types} tipos, {members} estancias o bloques en total.",
   'tool.schedule.types.none': "No se puede tipificar ninguna estancia: el plano no tiene ninguna estancia contada en su superficie útil.",
@@ -3520,6 +3521,9 @@ export const es: Messages = {
   'edit.flat.regrouped': 'La vivienda {flat} agrupa ahora {count} estancias: {rooms}.',
   'rooms.kindPhrase.bothWays': "Línea {line}: la puerta '{id}' es de vaivén y abre hacia las estancias a ambos lados de su muro, así que se omite hacia dónde abre; 'hinged <side>' nombra la jamba de la que cuelga.",
   'rooms.kindPhrase.fact': '; de vaivén, abre hacia ambas estancias',
+  // WRT-109
+  'rooms.head.withHeight': "Línea {line}: {kind} '{id}' da su dintel y su altura: da uno. Su dintel es a qué altura queda su parte alta sobre el suelo; su altura es eso menos su antepecho.",
+  'rooms.head.belowSill': "Línea {line}: {kind} '{id}' tiene el dintel a {head} m, que no queda por encima de su antepecho a {sill} m.",
   'rooms.overall.piece.room': '{room} {size}',
   'rooms.overall.piece.wall': 'muro {size}',
   'rooms.overall.piece.outsideWall': 'muro exterior {size}',

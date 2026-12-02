@@ -17,7 +17,7 @@ import { compileRoomsText, type CompileOptions, type RoomsProblem, type RoomsRes
 export const EVERY_PROBLEM_ROUNDS = 12
 
 /** The lines that write one part, which can be set aside and leave the others reading as they did. */
-const SET_ASIDE_WORDS: ReadonlySet<string> = new Set(['room', 'wall', 'door', 'window', 'opening', 'item'])
+const SET_ASIDE_WORDS: ReadonlySet<string> = new Set(['room', 'wall', 'door', 'window', 'opening', 'hatch', 'item'])
 
 function firstWord(line: string): string {
   return line.trim().split(/\s+/, 1)[0] ?? ''

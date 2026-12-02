@@ -67,10 +67,11 @@ function typeIsGlass(type: { readonly glazed?: boolean | undefined; readonly mat
  * eye view's window list count it. A window is, unless its type says it is not; a door only when
  * its type says it is (`glazed`, or a glass material). A doorless opening is a hole, not glass.
  */
-export function openingGlazed(plan: Pick<FloorPlan, 'types'>, opening: Pick<Opening, 'type' | 'doorType' | 'windowType'>): boolean {
+export function openingGlazed(plan: Pick<FloorPlan, 'types'>, opening: Pick<Opening, 'type' | 'doorType' | 'windowType'> & { readonly kind?: Opening['kind'] }): boolean {
   if (opening.type === 'opening') return false
   const stated = typeIsGlass(openingTypeOf(plan, opening))
-  return stated ?? opening.type === 'window'
+  // WRT-109: a serving hatch is a hole with no glass, unless its type says it is glazed.
+  return stated ?? (opening.type === 'window' && opening.kind !== 'hatch')
 }
 
 /** VEW-78: whether a wall is glass (a curtain wall, a glazed partition): its type says so. */

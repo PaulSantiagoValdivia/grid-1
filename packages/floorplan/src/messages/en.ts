@@ -2378,6 +2378,7 @@ export const en = {
   'tool.schedule.kind.double-acting': "double-acting",
   'tool.schedule.kind.fixed': "fixed",
   'tool.schedule.kind.high-level': "high-level",
+  'tool.schedule.kind.hatch': "hatch",
   // CMD-76: the rooms and blocks of rooms that repeat, as types (grid_schedule of=types, grid_areas by=type).
   'tool.schedule.types.heading': "Types: {types} types, {members} rooms or blocks in all.",
   'tool.schedule.types.none': "No room can be typed: the plan has no room counted in its net area.",
@@ -3541,6 +3542,9 @@ export const en = {
   'rooms.kindPhrase': "Line {line}: '{written}' is read as the kind {kind}, the word Grid writes for it.",
   'rooms.kindPhrase.bothWays': "Line {line}: door '{id}' is double-acting and swings into the rooms on both sides of its wall, so the side it opens into is left out; 'hinged <side>' names the jamb it hangs from.",
   'rooms.kindPhrase.fact': '; double-acting, swinging into both rooms',
+  // WRT-109: a head on a door or window line, the height of its top above the floor.
+  'rooms.head.withHeight': "Line {line}: {kind} '{id}' gives its head and its height: give one. Its head is how high its top stands above the floor; its height is that less its sill.",
+  'rooms.head.belowSill': "Line {line}: {kind} '{id}' has its head at {head} m, which is not above its sill at {sill} m.",
   'rooms.overall.piece.room': '{room} {size}',
   'rooms.overall.piece.wall': 'wall {size}',
   'rooms.overall.piece.outsideWall': 'outside wall {size}',
