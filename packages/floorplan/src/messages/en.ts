@@ -3386,6 +3386,25 @@ export const en = {
   'rooms.taped.rawJson': 'a raw taped is one JSON object on the rest of the line, as the plan file holds it in its taped list; this one could not be read.',
   'rooms.taped.raw': 'the raw taped would not be read: {why}.',
   'rooms.taped.kept': "Line {line}: taped in '{room}', {what}, kept beside the drawing as a check: nothing is drawn or placed from it.",
+  // WRT-103: a row of rooms checked against its overall (`rooms/overall.ts`).
+  'rooms.overall.atLine': 'Line {line}: {said}',
+  'rooms.overall.usage':
+    "write 'overall <room> <room> ... <east-west|north-south> <length>': the rooms in the order they stand in the row, the way it runs and the overall taped across it, then inside (the default: the end rooms' inside faces) or outside (the outside faces of the walls beyond them), and within <m> when wanted.",
+  'rooms.overall.noRoom': "the plan has no room '{room}' to measure the row by: its rooms are {rooms}.",
+  'rooms.overall.notDrawn': 'Grid cannot draw room {room}, so the row cannot be measured.',
+  'rooms.overall.notInRow': "rooms {a} and {b} do not stand side by side {way} in that order: write the row's rooms in the order they stand, from one end to the other.",
+  'rooms.overall.between': 'room {room} stands between {a} and {b} in the row: name it in the row where it stands, so its size is counted as its own and not as a wall.',
+  'rooms.overall.noEndWall': "room {room} has no wall across the row on its {side} side to measure the outside to: leave out 'outside' to measure to its inside face.",
+  'rooms.overall.differs':
+    'the row {rooms} measures {sum} m {way}, {measure}: {chain}. The overall written is {overall} m, {off} m {side}, past {within} m. Change the size or the wall that is wrong so the row adds up, or the overall if it was misread; within <m> takes a looser check.',
+  'rooms.overall.more': 'less than the row',
+  'rooms.overall.less': 'more than the row',
+  'rooms.overall.agrees': 'Line {line}: the row {rooms} adds up to {sum} m {way}, {measure} ({chain}), as its overall says. Nothing is drawn or kept from the line.',
+  'rooms.overall.inside': 'inside face to inside face',
+  'rooms.overall.outside': 'outside face to outside face',
+  'rooms.overall.piece.room': '{room} {size}',
+  'rooms.overall.piece.wall': 'wall {size}',
+  'rooms.overall.piece.outsideWall': 'outside wall {size}',
   'rooms.wallOnLine': "Line {line}: the wall between '{a}' and '{b}' stands on the line where the two rooms touch, {thickness} m thick, so each is {half} m smaller there than written. To keep both sizes, leave {thickness} m between the rooms.",
   'rooms.touching':
     "Rooms '{a}' (line {aLine}) and '{b}' (line {bLine}) touch along {along} m with no wall between them (the gap is {gap} mm). If the space is open-plan, {open}. If there is a wall, leave its thickness between the rooms, or write 'wall between {a} and {b}' to stand one on the line they share.",

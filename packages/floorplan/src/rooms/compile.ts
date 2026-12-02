@@ -209,6 +209,9 @@
  *   taped <room> <side> <length> [within <m>] [id <id>]
  *   taped <room> <corner> to <corner> <length> [within <m>] [id <id>]   raw taped { ... }
  *                                                      lengths taped on site, kept as checks (WRT-97): `taped.ts`
+ *   overall <room> <room> ... <east-west|north-south> <length> [inside|outside] [within <m>]
+ *                                                      a row of rooms and the walls between checked against
+ *                                                      the overall taped across it (WRT-103): `overall.ts`
  *
  * An opening pattern (LVL-8) is not rooms text, in a unit or out of one: a `pattern` line is
  * refused with where a pattern goes instead (`patternLine`). It lives in the plan file's
@@ -250,6 +253,7 @@ import { readRowLine, ROW_LINE_WORDS } from './rows'
 import { foldRowGuesses, ROOM_ROW_LINE_WORDS, roomRowLines, roomRowOfWords } from './roomRows'
 import { NOTE_LINE_WORDS, NoteLines } from './notes'
 import { TAPED_LINE_WORDS, TapedLines } from './taped'
+import { OVERALL_LINE_WORDS, OverallLines } from './overall'
 import { BASE_LINE_WORDS, BaseLine, restOnBase, type BasePlan } from './base'
 import { edgeWords, mirroredSide, OPEN_SIDES, outdoorWordKind, outsideEdge, type EdgeWord } from './edges'
 import { countedLabel, hasLevelMark, withLevel } from './levels'
@@ -1060,12 +1064,12 @@ class Compiler {
   display: NonNullable<FloorPlan['display']> | null = null
   /** WRT-34: how a plain number is read, from the text's display line, found before any line is read. */
   private plain: PlainNumbers = PLAIN_METRES
+  /** WRT-103: the decimal mark the write was given (`--decimal`), read where the display line names none. */
+  private readonly typedDecimal: DecimalMark | undefined
   // WRT-6 (lab AU3-6): no height until the text states one. A wall the text gives no height is
   // written with none, and the reading gives it its floor's height or Grid's default.
   // WRT-47: the walls line in force; each floor keeps the one it started with (`FloorDraft.rule`).
   private rule: WallsRule = { ...ROOMS_WALLS, height: null, kind: 'interior', line: null }
-  /** WRT-103: the decimal mark the write was given (`--decimal`), read where the display line names none. */
-  private readonly typedDecimal: DecimalMark | undefined
   private dflt = { doorH: 2.1, winSill: 0.9, winH: 1.2 }
   private tkinds = new Map<number, WallKind>()
   /** LVL-26: the rooms that rise past their storey, and every written room's line, by its id in the plan. */
@@ -1155,11 +1159,11 @@ class Compiler {
     this.lines = text.split(/\r\n|\r|\n/)
     this.assumed = assumed
     this.fills = fills
+    this.typedDecimal = options.decimal
     const places = options.places ?? 4
     const scale = 10 ** places
     this.fix = places === 4 ? r4 : (v: number): number => {
       const r = Math.round(v * scale) / scale
-    this.typedDecimal = options.decimal
       return Object.is(r, -0) || r === 0 ? 0 : r
     }
   }
@@ -1176,6 +1180,8 @@ class Compiler {
   private readonly noteLines = new NoteLines()
   /** WRT-97: the lengths taped on site, from their own lines and `raw taped`. */
   private readonly tapedLines = new TapedLines()
+  /** WRT-103: the rows of rooms checked against their overall. */
+  private readonly overallLines = new OverallLines()
   /** WRT-97: the walls written by a face, by their record, set once every step has read their centre lines. */
   private readonly byFace = new WeakMap<WrittenWall, WallFace>()
   /** WRT-75: the base plan a fit-out names (`base.ts`). */
@@ -1492,14 +1498,14 @@ class Compiler {
       const { display, numbers } = displayOfWords(wordsOf(text, i + 1), i + 1)
       plain = { display: display.length ?? 'm', numbers, ...(display.decimal === undefined ? {} : { decimal: display.decimal }) }
     })
+    // WRT-103: the write's decimal mark, when the display line names none.
+    if (plain.decimal === undefined && this.typedDecimal !== undefined) plain = { ...plain, decimal: this.typedDecimal }
     // WRT-83: the planning module, so every length written `5mod` on any line is five of it.
     let moduleLine: number | null = null
     let module: number | undefined
     this.lines.forEach((text, i) => {
       if (!/^\s*module\b/.test(text)) return
       const at = i + 1
-    // WRT-103: the write's decimal mark, when the display line names none.
-    if (plain.decimal === undefined && this.typedDecimal !== undefined) plain = { ...plain, decimal: this.typedDecimal }
       const t = wordsOf(text, at)
       if (moduleLine !== null) throw new RoomsStop('rooms/module', english(said('rooms.module.twice', { line: at, first: moduleLine })), at)
       if (t.length !== 2 || /mod/.test(t[1]!)) throw new RoomsStop('rooms/module', english(said('rooms.module.usage', { line: at })), at)
@@ -1537,6 +1543,8 @@ class Compiler {
     if (NOTE_LINE_WORDS.includes(kw)) return this.noteLines.read(quotedWordsOf(this.lines[at - 1] ?? '', at), at, this.plain, this.cur?.id ?? null)
     // WRT-97: a length taped on site (`taped.ts`), set on the rooms once they are drawn.
     if (TAPED_LINE_WORDS.includes(kw)) return this.tapedLines.read(t, at, this.plain, this.cur?.id ?? null)
+    // WRT-103: a row of rooms and its overall (`overall.ts`), checked once the rooms are drawn.
+    if (OVERALL_LINE_WORDS.includes(kw)) return this.overallLines.read(t, at, this.plain, this.cur?.id ?? null)
     // WRT-75: the base plan a fit-out is written on (`base.ts`).
     if (BASE_LINE_WORDS.includes(kw)) return this.baseLine.read(this.lines[at - 1] ?? '', at)
     // WRT-88: a bay window on a room's side (`bayWindows.ts`); a parking bay line never has 'in' after 'bay'.
@@ -5856,6 +5864,12 @@ class Compiler {
     this.emitParking(plan)
     this.emitNotes(plan)
     this.emitTaped(plan)
+    // WRT-103: each overall line checked against the rows as drawn; nothing is kept from it.
+    if (this.problems.length === 0) {
+      const checked = this.overallLines.finish(safeParseFloorPlan(plan))
+      this.problems.push(...checked.problems)
+      this.guesses.push(...checked.guesses)
+    }
     if (this.problems.length > 0) return null
     this.askSizes(plan)
     const wallIds = new Set(plan.walls.map((w) => w.id))
@@ -6478,6 +6492,11 @@ export interface CompileOptions {
   readonly offerFixes?: boolean
   /** WRT-75: the base plan the text's `base` line names, as the command read it; the rooms rest on its walls. */
   readonly base?: BasePlan
+  /**
+   * WRT-103: the decimal mark the text's lengths are typed in (`grid write --decimal`), as the
+   * edit tools take it. The text's display line, when it names one, is read first.
+   */
+  readonly decimal?: DecimalMark
 }
 
 /**
@@ -6492,11 +6511,6 @@ export function compileRoomsText(text: string, options: CompileOptions = {}): Ro
   const phased = phasedText(text)
   if (phased !== null) return compilePhased(text, phased, options, (state, o) => compiled(state, o).result)
   return compiled(text, options).result
-  /**
-   * WRT-103: the decimal mark the text's lengths are typed in (`grid write --decimal`), as the
-   * edit tools take it. The text's display line, when it names one, is read first.
-   */
-  readonly decimal?: DecimalMark
 }
 
 /**
