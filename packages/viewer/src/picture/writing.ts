@@ -9,8 +9,7 @@
  * Pure: no DOM, no React.
  */
 import type { PlanDrawing, PlanNote, PlanSketch, Vec2, WallDrawnKind } from '@ongrid/floorplan/geometry'
-import { FLOW_KINDS, flowKindOf, hatchLines, isPointKind, wallDrawnKind } from '@ongrid/floorplan/geometry'
-import { hatchLines, isPointKind, wallCuts, wallDrawnKind } from '@ongrid/floorplan/geometry'
+import { FLOW_KINDS, flowKindOf, hatchLines, isPointKind, wallCuts, wallDrawnKind } from '@ongrid/floorplan/geometry'
 import { POINT_KINDS } from '@ongrid/floorplan/types/floorplan'
 import type { RoomUse } from '@ongrid/floorplan/types/floorplan'
 import { estimateTextWidth } from '../canvas2d/labelPlacement'
