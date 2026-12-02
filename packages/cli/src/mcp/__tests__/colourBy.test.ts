@@ -20,7 +20,7 @@ function context() {
   const plan = JSON.parse(readFileSync(sample, 'utf8'))
   const rooms = plan.rooms as { properties?: Record<string, unknown> }[]
   rooms.forEach((room, i) => {
-    room.properties = { status: ['available', 'Reserved', 'sold'][i % 3] }
+    room.properties = { availability: ['available', 'Reserved', 'sold'][i % 3] }
   })
   writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan))
   return { project: openProject(dir, dir) }
@@ -31,7 +31,7 @@ const run = async (args: Record<string, unknown>) => (await view.run(readArgs(vi
 
 describe('grid_view colours', () => {
   it('draws and keys each value in the colour given, whatever its letter case', async () => {
-    const answer = await run({ colour: 'status', colours: { available: 'green', reserved: 'amber', sold: '#d00' } })
+    const answer = await run({ colour: 'availability', colours: { available: 'green', reserved: 'amber', sold: '#d00' } })
     expect(answer.text).toContain('#2e9e4f')
     expect(answer.text).toContain('#f2a900')
     expect(answer.text).toContain('#dd0000')
@@ -40,13 +40,13 @@ describe('grid_view colours', () => {
   })
 
   it('says which values keep Grid\'s own colour and which asked values no part has', async () => {
-    const answer = await run({ colour: 'status', colours: { available: 'green', void: 'red' } })
+    const answer = await run({ colour: 'availability', colours: { available: 'green', void: 'red' } })
     expect(answer.text).toContain('Left to Grid\'s own colours')
     expect(answer.text).toContain('"void"')
   })
 
   it('refuses a colour it does not know, and colours with no fact to colour by', async () => {
-    await expect(run({ colour: 'status', colours: { sold: 'mauve-ish' } })).rejects.toThrow(/not a colour Grid knows/)
+    await expect(run({ colour: 'availability', colours: { sold: 'mauve-ish' } })).rejects.toThrow(/not a colour Grid knows/)
     await expect(run({ colours: { sold: 'red' } })).rejects.toThrow(/colours goes with colour/)
   })
 })
