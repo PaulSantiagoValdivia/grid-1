@@ -828,14 +828,14 @@ export function buildScene(stated: FloorPlan, options: SceneOptions = {}): Scene
   const order = new Map(plan.openings.map((o, i) => [o.id, i] as const))
   openings.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
 
-  const massing = options.massing !== undefined ? options.massing : massingBlock(stated)
-
-  return {
-    walls, openings, slabs, dividers, stairs, columns, items, shell, bounds: computeBounds(extent), height, issues,
-    ...(parking === null ? {} : { ramps: parking.ramps, bays: parking.bays })
-  }
-  return { walls, openings, slabs, dividers, stairs, columns, items, shell, ...(massing === null ? {} : { massing }), bounds: computeBounds(extent), height, issues }
   // VEW-101: the ramps that rise from this floor and its parking bays.
   const parking = (plan.ramps ?? []).length > 0 || (plan.bays ?? []).length > 0 ? sceneParking(plan) : null
   for (const ramp of parking?.ramps ?? []) for (const piece of ramp.solid.pieces) extent.push(...piece.outline)
+
+  const massing = options.massing !== undefined ? options.massing : massingBlock(stated)
+
+  return {
+    walls, openings, slabs, dividers, stairs, columns, items, shell, ...(massing === null ? {} : { massing }), bounds: computeBounds(extent), height, issues,
+    ...(parking === null ? {} : { ramps: parking.ramps, bays: parking.bays })
+  }
 }

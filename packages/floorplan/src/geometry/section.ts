@@ -81,7 +81,6 @@ import { SQUARE_ENDS, wallAxis, wallParts, wallPointAt, wallSegments, wallSliceP
 import { brokenOnFloor } from './validate'
 import { planStairs } from './stairs'
 import { flightPieces, flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
-import { flightProfile, landingLevels, profileRing, stairWaist, type FlightProfile } from './stairSection'
 import { rampSection, rampThickness } from './parkingSolids'
 import { tryRoomShape } from './room'
 import { outdoorRoofed } from './outdoor'
