@@ -671,7 +671,8 @@ describe('the built file', () => {
     // layouts of big briefs, the typed library) took it to 1,191,671 bytes, again with no new
     // dependency, and the cards still to merge take it past 1.2 MB. Set once with room for them;
     // raised on purpose, as CMD-58 says.
-    // 1,500 kB since WRT-103: the figure packs (CMD-101, with their invented samples) and feet and
+    // 1,500 kB since WRT-109: the cards merged since and the hatch, side patterns and windows to the
+    // roof took it to 1,415,425 bytes, with no new dependency. Raised on purpose, as CMD-58 says.
     // inches, the decimal comma and the overall check in rooms text took it to 1,417,457 bytes, again
     // with no new dependency, and the cards still to merge go past 1.4 MB too. Set once with room for
     // them; raised on purpose, as CMD-58 says.
