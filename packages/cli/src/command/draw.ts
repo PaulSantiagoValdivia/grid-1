@@ -30,6 +30,7 @@ import { marksAsked, readMarks, readSectionOption, towardOf } from './section'
 import { withScheduleMarks } from '../quantities/schedule'
 import { withAccessMarks } from '../quantities/accessMarks'
 import type { Project } from '../fs/projectFiles'
+import { checkCameraOptions, drawCamera, hasCameraOption } from './drawCamera'
 import { readTrace } from '../trace/traceImage'
 import { PAPER_SCALE_TEXTS, PaperDoesNotFit, planPaperLines, planPaperPicture, readPaper, readPaperScale, type PaperAsk, type PlanPaperPicture } from '../draw/planPaper'
 import { PAPER_NAMES } from '../sheet/drawingPapers'
@@ -37,6 +38,9 @@ import { PAPER_NAMES } from '../sheet/drawingPapers'
 export const DRAW_OPTIONS: OptionSpecs = {
   '--png': { takesValue: false, help: 'Draw a PNG instead of an SVG.' },
   '--3d': { takesValue: false, help: 'Draw the 3D model as the app opens it, as a PNG of 1200 by 800 pixels.' },
+  '--from': { takesValue: true, help: 'With --3d: the side or corner of the drawing the camera stands on (north, north-east, east, south-east, south, south-west, west, north-west), or above, as grid_view\'s from does. south-east when left out.' },
+  '--tilt': { takesValue: true, help: 'With --3d: degrees the camera looks down at what it is pointed at; below 0 it looks up. 30 when left out (80 with --from above).' },
+  '--distance': { takesValue: true, help: 'With --3d: metres from the camera to what it is pointed at. As far as the whole building needs when left out.' },
   '--facade': { takesValue: true, help: 'Draw one side of the building in elevation instead of a floor plan: north, east, south or west, the sides of the drawing (north is its top). Every floor at its level. Not with --3d, --view or --floor.' },
   '--view': { takesValue: true, help: 'Draw a view saved with the plan (grid_save_view), by name: the 3D model through its camera, as a PNG of 1200 by 800 pixels.' },
   '--out': { takesValue: true, help: 'The file to write, inside the project, ending in .svg or .png: the format follows the ending when --png and --3d are left out. Standard output when left out.' },
@@ -73,6 +77,10 @@ export interface DrawRequest {
   readonly threeD?: boolean
   /** VEW-3: a saved view's name: the 3D model through its camera. */
   readonly view?: string
+  /** VEW-111: the 3D model's camera, as given: the side it stands on, its tilt and its distance. */
+  readonly from?: string
+  readonly tilt?: string
+  readonly distance?: string
   /** LVL-8: one side of the building in elevation instead of a floor plan, as given. */
   readonly facade?: string
   readonly out?: string
@@ -187,6 +195,7 @@ export function checkDrawRequest(request: DrawRequest): { scale: number; look: L
   if (request.view !== undefined && request.floor !== undefined) throw new UsageError('--view draws the floors its camera was saved with: leave --floor or --view out.')
   // A still is always a PNG, so --png would say nothing.
   if (request.threeD && request.png) throw new UsageError('--png does nothing with --3d, which always draws a PNG: leave --png out.')
+  checkCameraOptions(request, request.threeD === true, request.view !== undefined)
   if (request.facade !== undefined) checkFacadeRequest(request)
   if (request.site === true || request.withSite === true) checkSiteRequest(request)
   if (request.threeD && request.ids) throw new UsageError('--ids draws the ids on a floor plan, not on the 3D model: leave --ids or --3d out.')
@@ -332,7 +341,9 @@ export async function drawFile(read: LoadedPlan, request: DrawRequest, scale: nu
   if (request.threeD) {
     // Loaded only for a still: it brings Three and React with it.
     const { drawStill } = await import('../draw/drawStill')
-    return { file: await drawStill(loaded.plan, { focus: floor ?? null, scale, ...(language === 'en' ? {} : { language }) }), undecidedDoors: [] }
+    // VEW-111: a camera asked for (--from, --tilt, --distance) is taken as grid_view takes it.
+    const camera = hasCameraOption(request) ? { camera: drawCamera(loaded.plan, request, floor) } : {}
+    return { file: await drawStill(loaded.plan, { focus: floor ?? null, ...camera, scale, ...(language === 'en' ? {} : { language }) }), undecidedDoors: [] }
   }
   const display = request.units === undefined && request.decimal === undefined && asked === undefined ? undefined : displayFor(request.units, request.decimal, loaded.plan, language)
   const labels = { ...(request.ids || display ? { labels: { ...(request.ids ? { ids: true } : {}), ...(display ? { display } : {}) } } : {}), ...drawShowOf(request), ...(drawing.marks === null ? {} : { marks: markedFor(drawing, loaded, read.file, language, project) }) }
