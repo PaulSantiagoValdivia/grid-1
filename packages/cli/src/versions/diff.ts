@@ -12,8 +12,8 @@
  */
 import { historySay } from './words'
 import path from 'path'
-import { alikeKey, alikeTexts, compareBuildings, groupAlike, floorOf, planHasPhases, planInState, wallFloorIds, type BuildingComparison, type FloorPlan } from '@ongrid/floorplan/geometry'
-import { english } from '@ongrid/floorplan/messages'
+import { alikeKey, alikeTexts, compareBuildings, groupAlike, floorOf, phaseReading, planHasPhases, planInState, wallFloorIds, wallRebuilds, wallsAsTheyStood, type BuildingComparison, type FloorPlan } from '@ongrid/floorplan/geometry'
+import { english, name, num, said } from '@ongrid/floorplan/messages'
 import { inspectPlan } from '@ongrid/rules'
 import type { Project } from '../fs/projectFiles'
 import { loadPlan, loadPlanText, type LoadedPlan } from '../command/plan'
@@ -203,12 +203,27 @@ function diffByPhase(loaded: LoadedPlan, rooms?: readonly string[]): PlanDiffRun
     throw new MarkerRefused('The plan states no phase, so it holds no work to compare: mark it with grid_start_works before the work\'s edits, or its parts with grid_set_phase (existing, demolished or new), or compare with a marker or git.')
   }
   const after = planInState(loaded.plan, 'after')
+  // CMD-88: a wall taken down and rebuilt in its place is read before the work under the id it is rebuilt with.
+  const rebuilds = wallRebuilds(loaded.plan.walls, phaseReading(loaded.plan).wall)
   // WRT-15: a room an edit reshaped, kept as it stood, is read as the room it became.
-  const before = roomsAsTheyStood(planInState(loaded.plan, 'before'), after)
+  const before = roomsAsTheyStood(wallsAsTheyStood(planInState(loaded.plan, 'before'), rebuilds), after)
   // MSG-25: a pair here is one part before and after its work (a widened door, a room kept as it
   // stood), so its phase is the work, not a change of phase. CMD-31: its issues are judged by what
   // the work does: a door whose room it replaced is no issue, a window it leaves between rooms is.
-  const comparison = compareBuildings(before, after, { ...(rooms === undefined ? {} : { rooms }), phases: false, work: true })
+  const compared = compareBuildings(before, after, { ...(rooms === undefined ? {} : { rooms }), phases: false, work: true })
+  // CMD-88: the line of a wall rebuilt in its place says so, from its old thickness to its new.
+  const rebuilt = new Map(rebuilds.flatMap((pair) => {
+    const was = before.walls.find((w) => w.id === pair.wall)
+    const is = after.walls.find((w) => w.id === pair.wall)
+    return was === undefined || is === undefined ? [] : [[pair.wall, english(said('diff.rebuilt', { wall: name(pair.wall), before: num(was.thickness.toFixed(2)), after: num(is.thickness.toFixed(2)) }))] as const]
+  }))
+  const comparison = rebuilt.size === 0 ? compared : {
+    ...compared,
+    changes: compared.changes.map((line) => {
+      const only = line.entities.length === 1 && line.entities[0]!.type === 'wall' ? rebuilt.get(line.entities[0]!.id) : undefined
+      return only === undefined ? line : { ...line, text: only }
+    }),
+  }
   const fields = fieldChanges(before, after)
   return { comparison, earlier: { ...loaded, plan: before }, later: { ...loaded, plan: after }, since: { kind: 'phase' }, to: null, seenNew: [], fields: fields.changes, fieldsTotal: fields.total, history: [], brief: null }
 }

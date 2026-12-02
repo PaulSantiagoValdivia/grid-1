@@ -499,7 +499,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // MSG-34: the description of the language every tool takes.
   'packages/cli/src/mcp/answerLanguage.ts': [1, 'tools'],
   // WRT-73: the three phase tools, their arguments and refusals.
-  'packages/cli/src/mcp/phaseTools.ts': [26, 'tools'],
+  // CMD-88: seven more, grid_rebuild_wall's description and arguments.
+  'packages/cli/src/mcp/phaseTools.ts': [33, 'tools'],
   // CMD-44: grid_undo and grid_restore, their descriptions and argument schemas.
   'packages/cli/src/mcp/versionTools.ts': [13, 'tools'],
   // CMD-52: grid_help, its description, argument, answers and refusal; the tool groups and the refusals of --tools.
@@ -707,7 +708,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // WRT-109: four more, what roofGlazingHead and roofGlazingStep decide.
   // VEW-109: two more, what a map's pixels per metre and margin decide.
   // VEW-113: two more, what interiorElevationReach decides.
-  'packages/floorplan/src/geometry/tolerances.ts': [589, 'developer'],
+  // CMD-88: three more, what rebuiltEnds decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [592, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],

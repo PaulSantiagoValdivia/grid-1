@@ -649,6 +649,16 @@ export const TOLERANCES = {
       'was in its room when it moved along its wall by less than this beyond the room itself.',
     basis: own
   },
+  rebuiltEnds: {
+    kind: 'tolerance',
+    value: 0.01,
+    unit: 'm',
+    decides:
+      'A wall to be demolished and a new wall whose ends are this close along one line, either way ' +
+      'round, the thinner one\'s centre line inside the thicker one\'s thickness, are one wall taken down and ' +
+      'rebuilt in its place (CMD-88): a room or a door on it stands before and after the work.',
+    basis: own
+  },
 
   linkedPlace: {
     kind: 'tolerance',

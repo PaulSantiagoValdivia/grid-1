@@ -363,6 +363,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_rename_room', { plan: '@', room: 'lounge', name: 'Lounge' }), given: asIs },
     { arg: 'out', call: tool('grid_rename_room', { plan: PLAN, room: 'lounge', name: 'Lounge', out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  grid_change_rooms: [
+    { arg: 'plan', call: tool('grid_change_rooms', { plan: '@', rooms: ['bed1', 'bed2'], use: 'office' }), given: asIs },
+    { arg: 'out', call: tool('grid_change_rooms', { plan: PLAN, rooms: ['bed1', 'bed2'], use: 'office', out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // WRT-6: squaring a scan reads the plan and writes it, or another file.
   grid_square_scan: [
     { arg: 'plan', call: tool('grid_square_scan', { plan: '@', all: true }), given: asIs },
@@ -386,6 +390,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
   grid_start_works: [
     { arg: 'plan', call: tool('grid_start_works', { plan: '@' }), given: asIs },
     { arg: 'out', call: tool('grid_start_works', { plan: PLAN, out: '@.json' }), given: (p) => `${p}.json` },
+  ],
+  grid_rebuild_wall: [
+    { arg: 'plan', call: tool('grid_rebuild_wall', { plan: '@', wall: 'bedrooms', thickness: 0.2 }), given: asIs },
+    { arg: 'out', call: tool('grid_rebuild_wall', { plan: PLAN, wall: 'bedrooms', thickness: 0.2, out: '@.json' }), given: (p) => `${p}.json` },
   ],
   grid_phase_from: [
     { arg: 'before', call: tool('grid_phase_from', { before: '@', after: PLAN, out: 'works.json' }), given: asIs },

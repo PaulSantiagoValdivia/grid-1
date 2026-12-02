@@ -45,6 +45,8 @@ export const EDIT_VERBS = {
   phase: 'grid_set_phase',
   'start-works': 'grid_start_works',
   'phase-from': 'grid_phase_from',
+  // CMD-88: a wall taken down and rebuilt in its place.
+  rebuild: 'grid_rebuild_wall',
   // VEW-67: the trace image under the plan set, placed, scaled and turned.
   trace: 'grid_place_trace',
   // WRT-75: a fit-out started on a base plan.

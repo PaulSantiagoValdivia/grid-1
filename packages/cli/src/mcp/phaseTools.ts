@@ -3,6 +3,7 @@
  * existing, `grid_set_phase` marks parts by id or by room, and `grid_phase_from` writes one plan
  * with phases from two plans, the building before and after. The first two change the plan
  * through `writeChange`, as every edit does; the third reads two plans and writes a third.
+ * CMD-88: `grid_rebuild_wall` takes a wall down and rebuilds it in its place, through `writeChange`.
  */
 import { validatePlan } from '@ongrid/floorplan/geometry'
 import { FloorPlanSchema } from '@ongrid/floorplan/types/floorplan'
@@ -10,9 +11,10 @@ import { planInMetres } from '@ongrid/floorplan/types/units'
 import { PlanRefused } from '../command/plan'
 import { refusePlanTarget } from '../command/planFile'
 import { PHASES, phasedPlanFrom, setPhase, startWorks } from '../edit/phaseMarks'
+import { rebuildWall } from '../edit/rebuild'
 import { EditRefused } from '../edit/refused'
 import { PATH_MAX, PathRefused } from '../fs/projectFiles'
-import { listSchema, NUMBER, objectSchema, PLAN_ARG, projectOf, readPlan, roomIdOr, STRING, ToolRefusal, type GridTool } from './toolkit'
+import { listSchema, NUMBER, objectSchema, PLAN_ARG, projectOf, readPlan, roomIdOr, STRING, ToolRefusal, wallArg, type GridTool } from './toolkit'
 import { EDIT_OUTPUT, OUT_ARG, writeChange } from './writeTools'
 
 const START_WORKS_TOOL: GridTool = {
@@ -137,4 +139,33 @@ const PHASE_FROM_TOOL: GridTool = {
   },
 }
 
-export const PHASE_TOOLS: readonly GridTool[] = [SET_PHASE_TOOL, START_WORKS_TOOL, PHASE_FROM_TOOL]
+const REBUILD_WALL_TOOL: GridTool = {
+  name: 'grid_rebuild_wall',
+  title: 'Take a wall down and rebuild it in its place',
+  hint: 'change-plan',
+  description:
+    'Use this when the person says a wall that stands is taken down and built again where it was, often thicker: "rebuild the rear wall at 300 mm", "the gable is taken down and rebuilt like for like". '
+    + 'The wall with its id becomes new, at thickness (its own when none is given), and its old self is kept beside it as "<id>-before", to be demolished, so plans draw it new over its old faces, dashed. The rooms on it stay existing, with their ids, in both states and every check, and its doors and windows stay existing in it. Its centre line stays, or the face toward the room named in keep; the take-off lists it as taken down and rebuilt, and grid_diff since=phase says so. '
+    + 'Do not use to change the thickness of a wall as it stands with no work (grid_change_wall with correction), to take a wall out (the room edits, or grid_set_phase demolished), on a new or curved wall, or on a fit-out\'s base. It replaces the plan file unless out is given. Lengths are metres, or text with their unit (300 mm).',
+  args: {
+    plan: PLAN_ARG,
+    wall: { type: 'string', required: true, description: 'The wall taken down and rebuilt, by id.', examples: ['w-rear'], id: true },
+    thickness: { type: 'number', length: true, description: 'The thickness it is rebuilt at, in metres; its own when left out.', examples: [0.3, 0.215], minimum: 0.01, maximum: 3 },
+    keep: { type: 'string', description: 'A room on one face of the wall whose face stays where it is; the change of thickness goes to the other side. Left out, the centre line stays.', examples: ['kitchen'], id: true },
+    out: OUT_ARG,
+  },
+  outputSchema: EDIT_OUTPUT,
+  run(args, context) {
+    const { loaded } = readPlan(context, args['plan'], { whole: true, leftOutKept: true })
+    const wall = wallArg(loaded.plan, args['wall'])
+    return writeChange(context, args, (survey, _problems, stated) =>
+      rebuildWall(survey, stated, {
+        wall,
+        ...(args['thickness'] === undefined ? {} : { thickness: args['thickness'] as number }),
+        ...(args['keep'] === undefined ? {} : { keep: args['keep'] as string }),
+      })
+    )
+  },
+}
+
+export const PHASE_TOOLS: readonly GridTool[] = [SET_PHASE_TOOL, START_WORKS_TOOL, PHASE_FROM_TOOL, REBUILD_WALL_TOOL]

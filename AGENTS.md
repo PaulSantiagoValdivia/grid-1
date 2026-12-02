@@ -155,7 +155,9 @@ Notes for agents and people changing this repository.
   ARE-75: the reading tools' `state` (`src/mcp/stateArg.ts`) reads the building before or after
   the work as a plan of that state alone (`planAsItStands`, `packages/cli/src/quantities/phaseState.ts`,
   kept with the frozen plan, never changing it), and `phaseAreas` there is `grid_areas state=both`'s
-  area table of the work.
+  area table of the work. CMD-88: `geometry/rebuilds.ts` reads a demolished wall and a new wall in
+  its place as one wall rebuilt, so the rooms and doors on it stand in both states;
+  `grid_rebuild_wall` (`cli/src/edit/rebuild.ts`, in `phaseTools.ts`) makes one.
 - A survey drawn from its own numbers (HND-11): a wall may be placed by a face (`face` in
   `types/floorplan.ts`); the reading moves it to its centre line and records `placedBy`, and
   `statedWall` writes the face back. Every change that moves a wall end goes through

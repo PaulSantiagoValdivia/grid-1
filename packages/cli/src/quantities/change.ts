@@ -14,6 +14,11 @@
  * ARE-71: a new opening in a wall that stays is cut through it: the hole taken out
  * (`demolish:cut:<kind>:<thickness>`), its reveals and a lintel (`new:lintel:<kind>:<thickness>`,
  * in metres, assumed: the plan holds no lintels).
+ *
+ * CMD-88: a wall taken down and rebuilt in its place (`wallRebuilds`) is two lines of their own,
+ * under the keys of the walls demolished and new with `:rebuilt` after them, so a rates file's
+ * shorter keys still price them: the wall taken down, less the openings kept in it, with no floor
+ * made good where it stood, and the wall rebuilt.
  */
 import {
   dot,
@@ -24,6 +29,7 @@ import {
   tolerance,
   validatePlan,
   wallCurve,
+  wallRebuilds,
   wallLength,
   wallRise,
   wallSegments,
@@ -32,7 +38,7 @@ import {
   type Opening,
   type Wall,
 } from '@ongrid/floorplan/geometry'
-import { say } from '@ongrid/floorplan/messages'
+import { english, num, said, say } from '@ongrid/floorplan/messages'
 import { FloorPlanSchema, type Phase } from '@ongrid/floorplan/types/floorplan'
 import { phasedPlanFrom } from '../edit/phaseMarks'
 import { EditRefused } from '../edit/refused'
@@ -55,6 +61,8 @@ export const CHANGE_RULES = {
   newWall: 'Each new wall, by the kind and thickness the plan states: its centre-line length times its height, less the openings in it.',
   newOpening: 'Each new door, window and doorless opening, counted once by the size of its hole.',
   lintel: `Assumed: a lintel over each new door, window and doorless opening cut through a wall that stays whose head is below the wall's top, by the wall's kind and thickness, its width and ${limit('lintelBearing')} m bearing at each end, because the plan holds no lintels.`,
+  rebuiltDown: say('en', 'takeoff.rebuilt.downRule'),
+  rebuiltUp: say('en', 'takeoff.rebuilt.upRule'),
 } as const
 
 /** A line of a change: an estimate line with the list it is in. */
@@ -128,6 +136,10 @@ export function planChange(plan: FloorPlan, options: { floors?: readonly string[
   const openings = plan.openings.filter((o) => !broken.has(o.id) && byId.has(o.wall))
   const inWall = (wall: Wall): Opening[] => openings.filter((o) => o.wall === wall.id)
   const notes: string[] = []
+  // CMD-88: each wall taken down and rebuilt in its place, by either wall of the pair.
+  const rebuilds = wallRebuilds(walls, (w) => phase(w.id) ?? 'existing')
+  const rebuiltBy = new Map(rebuilds.map((pair) => [pair.old, pair.wall] as const))
+  const rebuilding = new Set(rebuilds.map((pair) => pair.wall))
 
   type Bucket = { key: string; what: string; quantity: number; unit: QuantityUnit; rule: string; list: ChangeList; order: readonly (number | string)[]; assumed?: true }
   const buckets = new Map<string, Bucket>()
@@ -150,7 +162,19 @@ export function planChange(plan: FloorPlan, options: { floors?: readonly string[
     if (length < tolerance('noLength')) continue
     const holes = inWall(wall).reduce((sum, o) => sum + hole(o, rise(wall)), 0)
     const p = phase(wall.id)
-    if (p === 'demolished') {
+    const rebuiltAs = rebuiltBy.get(wall.id)
+    const rebuiltLine = (list: ChangeList, prefix: string, key: 'takeoff.rebuilt.down' | 'takeoff.rebuilt.up', rule: string, quantity: number): void => {
+      const what = english(said(key, { kind: wall.kind, thickness: num(metres(wall.thickness)) }))
+      add({ key: `${prefix}:${wall.kind}:${size(wall.thickness)}:rebuilt`, what, unit: 'm2', rule, list, order: [KIND_ORDER[wall.kind], wall.thickness, 'rebuilt'] }, quantity)
+    }
+    if (p === 'demolished' && rebuiltAs !== undefined) {
+      // The openings kept in it stand in the wall that rebuilds it: they are holes in it before the work too.
+      const partner = byId.get(rebuiltAs)
+      const kept = (partner === undefined ? [] : inWall(partner)).filter((o) => phase(o.id) !== 'new').reduce((sum, o) => sum + hole(o, rise(wall)), 0)
+      rebuiltLine('demolish', 'demolish:wall', 'takeoff.rebuilt.down', CHANGE_RULES.rebuiltDown, Math.max(0, length * rise(wall) - holes - kept))
+    } else if (p === 'new' && rebuilding.has(wall.id)) {
+      rebuiltLine('new', 'new:wall', 'takeoff.rebuilt.up', CHANGE_RULES.rebuiltUp, Math.max(0, length * rise(wall) - holes))
+    } else if (p === 'demolished') {
       wallLine('demolish', 'demolish:wall', wall, CHANGE_RULES.demolishWall, 'Walls to be demolished', Math.max(0, length * rise(wall) - holes))
       add({ key: 'make_good:floor', what: 'Floor made good where walls are demolished', unit: 'm2', rule: CHANGE_RULES.floor, list: 'make good', order: [0] }, length * wall.thickness)
       // A whole circle (CNT-18) has no ends.

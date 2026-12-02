@@ -2171,6 +2171,22 @@ What Grid does with each state:
   building `before` and `after` the work, pairing parts by id: only in the first is demolished,
   only in the second new, the same in both existing, and a part that changed is new beside
   `<id>-before`, demolished. Fixtures, stairs and everything else are the second plan's.
+- **A wall rebuilt in its place (CMD-88).** A wall to be demolished and a new wall in its place,
+  their ends within `rebuiltEnds` of each other along one line, either way round, the thinner
+  one's centre line inside the thicker one's thickness, both straight and solid and on one floor,
+  are one wall taken down and rebuilt. No field says so. A room or a door on either stands
+  before and after the work: each state reads it against the wall of the pair that stands then,
+  so a room on it stays existing, in every check and every area, and is no `room/phase-wall`.
+  The drawing shows the new wall over the old one's faces, dashed; `grid diff --since phase`
+  says the wall is taken down and rebuilt, from its old thickness to its new; the take-off lists
+  it under `demolish:wall:<kind>:<thickness>:rebuilt` ("Walls taken down to be rebuilt", less
+  the openings kept in it, with no floor made good) and `new:wall:<kind>:<thickness>:rebuilt`
+  ("Walls rebuilt in place"), which the shorter `demolish:wall` and `new:wall` keys still price.
+  `grid_rebuild_wall` (`grid edit rebuild`) makes one from a wall that stands: the wall keeps its
+  id, becomes new at `thickness` and keeps its centre line or the face toward the room in
+  `keep`; its old self is kept as `<id>-before`, demolished; the doors and windows in it that
+  state no phase are marked existing. `grid_phase_from` reads a wall that changed only in its
+  place (its thickness) the same way, and keeps the rooms and doors on it existing.
 - **Corrections.** To fix the survey rather than make work, pass `correction` (`--correction`) to
   a change of an opening or a wall, a side moved, a stretch, a mirror or turn, a merge, a split, a
   room or opening added, or a scan squared. The change is made in place and no part's phase
