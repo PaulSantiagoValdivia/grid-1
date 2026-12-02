@@ -86,7 +86,7 @@ describe('handing in the person\'s terms through grid_change_opening (done when 
     b.write('plan.json', twoRooms())
     const garage = await b.call('grid_change_opening', { plan: 'plan.json', opening: 'win', kind: 'garage' })
     expect(garage.isError).toBe(true)
-    expect(garage.text).toContain('A window cannot be garage: a window is single, double, sliding, fixed, high-level.')
+    expect(garage.text).toContain('A window cannot be garage: a window is single, double, sliding, fixed, high-level, hatch.')
     const hinged = await b.call('grid_change_opening', { plan: 'plan.json', opening: 'win', hinged: 'left' })
     expect(hinged.isError).toBe(true)
   })
