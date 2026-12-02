@@ -19,6 +19,8 @@ import { missingDefaultPlan, projectPlanFile } from '../command/init'
 import { UsageError } from '../command/options'
 import { PlanRefused, type LoadedPlan, type LoadOptions } from '../command/plan'
 import { cachedPlan } from './planCache'
+import { loadedAtStage } from '../stages/read'
+import { StagesRefused } from '../stages/model'
 import { ID_MAX as PLAN_ID_MAX, UNSAFE_TEXT } from '../command/planText'
 import { budgetArgs, LEFT_OUT_SCHEMA } from './budget'
 import { REVISION_DATA_NAME, REVISION_SCHEMA, revisionArgs } from './revisions'
@@ -183,6 +185,8 @@ export interface ToolContext {
   readonly progress?: (progress: number, total: number, message: string) => void
   /** CMD-52: every tool, the names this server lists and the groups it was started with (null for every group), for grid_help. */
   readonly tools?: { readonly all: readonly GridTool[]; readonly listed: ReadonlySet<string>; readonly groups: readonly string[] | null }
+  /** CMD-82: the stage of the work a reading call asked for (`mcp/stageArg.ts`); every plan it reads is seen from it. */
+  readonly stage?: string
 }
 
 const HINTS: Record<Hint, Record<string, boolean>> = {
@@ -483,7 +487,9 @@ export function readPlan(context: ToolContext, plan: unknown, options: LoadOptio
   if (typeof plan !== 'string' && !project.exists(file)) throw new ToolRefusal(missingDefaultPlan(project, file), { code: 'call/no-plan' })
   try {
     // CMD-51: the plan kept for this version, when the server read it before.
-    const loaded = cachedPlan(project, file, options)
+    const read = cachedPlan(project, file, options)
+    // CMD-82: seen from the stage of the work the call asked for.
+    const loaded = context.stage === undefined ? read : loadedAtStage(project, file, read, context.stage).loaded
     // MSG-34: the plan's display, so the answer is in its language when the call asks none.
     heardPlan(context, loaded.plan.display)
     return { project, file, loaded }
@@ -494,7 +500,7 @@ export function readPlan(context: ToolContext, plan: unknown, options: LoadOptio
 
 /** The command's own refusals, as a tool refusal; anything else is thrown on. */
 export function asRefusal(error: unknown): unknown {
-  if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof UsageError) return new ToolRefusal(error.message, { cause: error })
+  if (error instanceof PathRefused || error instanceof PlanRefused || error instanceof UsageError || error instanceof StagesRefused) return new ToolRefusal(error.message, { cause: error })
   return error
 }
 

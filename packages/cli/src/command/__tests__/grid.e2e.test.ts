@@ -675,6 +675,9 @@ describe('the built file', () => {
     // inches, the decimal comma and the overall check in rooms text took it to 1,417,457 bytes, again
     // with no new dependency, and the cards still to merge go past 1.4 MB too. Set once with room for
     // them; raised on purpose, as CMD-58 says.
-    expect(statSync(bundle).size).toBeLessThan(1_500_000)
+    // 1,600 kB since CMD-82: the merged tools since (grid_change_rooms, grid_rebuild_wall, the stages
+    // of the work) took it to 1,511,634 bytes, again with no new dependency, and the cards still to
+    // merge add more. Set once with room for them; raised on purpose, as CMD-58 says.
+    expect(statSync(bundle).size).toBeLessThan(1_600_000)
   })
 })

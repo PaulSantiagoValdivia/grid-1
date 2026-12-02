@@ -198,7 +198,7 @@ export function diffSince(project: Project, planFile: string, since: string | un
  * was added, and a widened door is a door that changed. The checks' notes are not compared: each
  * state is checked as the plan's own (`grid check`).
  */
-function diffByPhase(loaded: LoadedPlan, rooms?: readonly string[]): PlanDiffRun {
+export function diffByPhase(loaded: LoadedPlan, rooms?: readonly string[]): PlanDiffRun {
   if (!planHasPhases(loaded.plan)) {
     throw new MarkerRefused('The plan states no phase, so it holds no work to compare: mark it with grid_start_works before the work\'s edits, or its parts with grid_set_phase (existing, demolished or new), or compare with a marker or git.')
   }

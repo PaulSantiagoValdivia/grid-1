@@ -71,6 +71,7 @@ import { VERSION_TOOLS } from './versionTools'
 import { helpTool } from './helpTool'
 import { respaceRowTool } from './roomRowTool'
 import { mapTool } from './mapTool'
+import { setStagesTool, stagesTool } from './stagesTools'
 import { commonArgDescriptions, listedDefinition } from './toolList'
 import { REFUSAL_DATA_NAME, refusalRecord } from '../refusal/record'
 import { inGroups, type ToolGroup } from './toolGroups'
@@ -90,6 +91,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   ...READ_TOOLS.slice(1),
   // ARE-95: the lots of a community, their facts and the houses on them.
   lotsTool,
+  // CMD-82: the stages of the work, each with what it builds and takes out and the area after it.
+  stagesTool,
   // CMD-13: the last of the reading tools, for the rarest request: telling Grid's makers.
   reportProblemTool,
   // VEW-4: the preview the person and the agent share, then the page's own call (visibility app).
@@ -104,6 +107,8 @@ export const GRID_TOOLS: readonly GridTool[] = [
   markSeenTool,
   // BRF-1: writes the brief beside the plan, never the plan: written before the first room.
   writeBriefTool,
+  // CMD-82: writes the stages of the work beside the plan, never the plan.
+  setStagesTool,
   // MSG-24: writes Grid's words in the person's language into the plan's display, never the building.
   wordsTool,
   // CMD-44: the plan put back as it was, the last change undone or an earlier version restored, before the changes that make one.
