@@ -114,12 +114,11 @@ export const diffTool: GridTool = {
     let stage: StageRead | null = null
     try {
       if (args['stage'] !== undefined) {
-        if (args['since'] !== undefined || args['to'] !== undefined) throw new ToolRefusal('stage compares one stage\'s work, before it against after it: leave out since and to.')
+        if (args['since'] !== undefined || args['to'] !== undefined || args['against'] !== undefined) throw new ToolRefusal('stage compares one stage\'s work, before it against after it: leave out since, to and against.')
         const staged = loadedAtStage(project, file, readPlan(context, args['plan']).loaded, args['stage'] as string)
         stage = staged.read
         run = diffByPhase(staged.loaded, args['rooms'] as string[] | undefined)
-      } else run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined)
-      run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined, args['against'] as string | undefined)
+      } else run = diffSince(project, file, args['since'] as string | undefined, args['rooms'] as string[] | undefined, args['to'] as string | undefined, args['against'] as string | undefined)
     } catch (error) {
       throw refused(error)
     }

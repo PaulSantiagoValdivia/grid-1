@@ -128,6 +128,6 @@ describe('grid_diff stage (CMD-82)', () => {
   })
 
   it('refuses stage with since', async () => {
-    expect(await refused('grid_diff', { plan: 'refurb.json', stage: 'study', since: 'phase' })).toContain('leave out since and to')
+    expect(await refused('grid_diff', { plan: 'refurb.json', stage: 'study', since: 'phase' })).toContain('leave out since, to and against')
   })
 })
