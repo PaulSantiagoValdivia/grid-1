@@ -483,16 +483,6 @@ from dxf-layers.json.`). A category the file leaves out keeps Grid's pen:
   (`$INSUNITS` 1) and its dimensions read `39'-4 1/2"`. The `GRID` dimension style reads and
   prints in the same unit, and text and dimension sizes, line type dashes and the sheet's scale
   stay as they were on paper. `in` is the same file with plain inches in its dimensions.
-- The categories: `walls-outside`, `walls-inside`, `dividing-lines`, `wall-fill`, `rooms`,
-  `room-tags`, `doors`, `door-swings`, `windows`, `openings`, `openings-above`, `walls-existing`,
-  `walls-new`, `walls-demolished`, `wall-fill-new`, `openings-demolished`, `doors-new`,
-  `windows-new`, `openings-new` (CNT-10, VEW-104: a plan with phases), `fixtures`,
-  `fixtures-above` (CNT-55: an item hung above the cut, dashed), `stairs`, `stair-treads`,
-  `stair-walking-line`, `stair-arrows`, `stair-cut`, `stairs-above`, `stair-treads-above`,
-  `stair-walking-line-above`, `lift-shafts`, `voids` (VEW-100), `site-boundary`, `setbacks`,
-  `paving`, `paths`, `fences`, `pools`, `trees`, `massing` (CMD-56), `dimensions`, `notes`,
-  `sketch` (a prefix: each category goes on it, a dash and its name), `facts`, `left-out`,
-  `label`, `sheet` and `viewport`.
 - The categories, 51 of them, each with the layer Grid gives it when the file says nothing
   (`layers.<category>`):
 
