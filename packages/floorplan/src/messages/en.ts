@@ -4740,6 +4740,8 @@ export const en = {
   'edit.stretch.turned': 'wall {wall} by {degrees}°',
   'drawing.section.ground': '{level} Ground',
   'drawing.section.height': '{height} m',
+  // VEW-113: an interior elevation's title: the room, and the way its wall looks out of it.
+  'drawing.interior.title': '{room}, {way} wall: interior elevation',
   'drawing.section.taken.slab': 'The slab under {floor} is taken as {thickness} m thick: the floor states no slab.',
   'drawing.section.taken.roof.none': 'The roof over {floor} is taken as flat and {thickness} m thick, on its walls: the plan states no roof.',
   'drawing.section.taken.roof.flat': 'The roof over {floor} is drawn flat at its eaves, as the floor states it, and taken as {thickness} m thick.',

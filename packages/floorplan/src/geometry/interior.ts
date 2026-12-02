@@ -99,8 +99,8 @@ function piecesOf(pieces: MultiPolygon): InteriorPiece[] {
   })
 }
 
-/** The room's straight wall whose face the side from `a` to `b` lies on, or null. */
-function wallOfSide(a: Vec2, b: Vec2, walls: readonly Wall[]): Wall | null {
+/** The room's straight wall whose face the side from `a` to `b` lies on, or null. VEW-113: an interior elevation finds its walls by it. */
+export function wallOfSide(a: Vec2, b: Vec2, walls: readonly Wall[]): Wall | null {
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   if (length < tolerance('noLength')) return null
   const reach = tolerance('liningOnFace')
@@ -141,8 +141,8 @@ function behindItem(a: Vec2, b: Vec2, item: Item): readonly [number, number] | n
   return span[1] > span[0] ? span : null
 }
 
-/** The room's linings, its own and its bands'. */
-function roomLinings(room: Room, slab: SceneSlab, index: PlanIndex, drawn: ReadonlySet<string>, ceiling: number): SceneLining[] {
+/** The room's linings, its own and its bands'. VEW-113: an interior elevation draws one face's. */
+export function roomLinings(room: Room, slab: SceneSlab, index: PlanIndex, drawn: ReadonlySet<string>, ceiling: number): SceneLining[] {
   const finishes = roomFinishes(room)
   const faces = new Map((room.finishes?.faces ?? []).map((f) => [f.wall, f.finish] as const))
   const bands = room.finishes?.bands ?? []

@@ -15,6 +15,8 @@ import { planFacade, planFloors, planSection, resolveFloor, type BuildingCompari
 import { el, toSvg } from '@ongrid/viewer/src/picture/svgNode'
 import { sectionFraming, sectionPicture } from '@ongrid/viewer/src/picture/section'
 import type { LimitLineInput } from '@ongrid/viewer/src/picture/limitLines'
+import { interiorElevationPicture } from '@ongrid/viewer/src/picture/interiorElevation'
+import type { InteriorElevation } from '@ongrid/floorplan/geometry/interiorElevation'
 import { facadeFraming } from '@ongrid/viewer/src/picture/facade'
 import { FRAME_MARGIN } from '@ongrid/viewer/src/canvas2d/viewport'
 import { DRAWING_PIXEL_PT, drawnPixels, pointsPerMetre } from '../sheet/sideDrawings'
@@ -178,6 +180,13 @@ export async function sectionView(plan: FloorPlan, line: SectionLine, look: Look
     ? sizedPicture(size, (pixels) => sectionPicture(plan, line, { ...own, ...pixels }))
     : sectionPicture(plan, line, { ...own, ...sectionPaperPixels(plan, line, paper, own), paperScale: paper, heading: { scale: paper } })
   return { ...(await scaledView(picture, 'section', size?.scale)), section: picture.section, chains: picture.chains }
+}
+
+/** VEW-113: one wall of a room seen square on from inside, with the elevation it was drawn from. */
+export async function interiorView(plan: FloorPlan, room: string, wall: string, look: LookName, language?: Language, display?: Display, size?: PictureSize, dimensions = true): Promise<PlanView & { readonly elevation: InteriorElevation }> {
+  const own = { look: drawingLook(look), ...(language === undefined ? {} : { language }), ...(display === undefined ? {} : { display }), ...(dimensions ? {} : { dimensions: false }) }
+  const picture = sizedPicture(size, (pixels) => interiorElevationPicture(plan, room, wall, { ...own, ...pixels }))
+  return { ...(await scaledView(picture, 'facade', size?.scale)), elevation: picture.elevation }
 }
 
 /** VEW-92: an elevation's pixels at 1:N, its frame's margin included, as the sheet sizes it. */

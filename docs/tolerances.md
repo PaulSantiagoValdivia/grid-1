@@ -197,6 +197,7 @@ is not asked whether it was typed in feet.
 | `cameraNear` | limit | 0.05 m | How near a GLB's camera, made from a saved view, starts to see: its near plane (VEW-82) |
 | `liningOnFace` | tolerance | 0.02 m | How far a side of a room's inside outline may be from a wall's face and still be drawn as that face, tinted by the room's wall finish in 3D (VEW-78) |
 | `liningOffset` | limit | 0.002 m | How far into the room a wall finish is drawn off its wall's face in 3D, and a ceiling under the slab above, so each shows over what it covers; a band twice as far (VEW-78) |
+| `interiorElevationReach` | limit | 0.3 m | How far from a wall's face inside a room a fixture or piece of furniture may stand and still be drawn on that wall's interior elevation; an island further out is left off (VEW-113) |
 | `sillProjection` | limit | 0.03 m | How far a window's sill stands out from each face of its wall, and past each side of its hole, on a plan drawn in detail (SHT-10) |
 | `facadeFacing` | tolerance | 0.0175 sine | A face of the building is drawn on a facade when it turns at least this much (about one degree) toward the side the facade is seen from (LVL-8) |
 | `facadeOnFace` | tolerance | 0.01 m | A wall whose outside face lies within this of a stretch of the floor's outline is the wall that stretch of a facade shows, with its height and openings (LVL-8) |

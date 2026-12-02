@@ -854,6 +854,28 @@ clear floor and the answer says from what, and a `stand_at` inside one is refuse
 walls of the room stand their full height round the eye, though its floor is drawn as a
 cutaway. `from` is for kind=3d; kind=eye refuses it and names `at`.
 
+### One wall of a room from inside: kind=elevation
+
+Read this when the person asks for an interior elevation: a kitchen's or a bathroom's wall drawn
+square on ("the kitchen's east wall", "the splashback wall"), not the outside of the building
+(that is `kind=facade`). `grid_view kind=elevation` takes `room` (an id or a name) and `wall`:
+the way the wall looks out of the room (`north` to `north-west`, by the north the plan states,
+else the top of the drawing) or a wall id (VEW-113). The face is the longest side of the room's
+inside outline that looks within 45° of that way, with every side on its line; a way between two
+walls, or a wall not round the room, is refused with the ways the room's walls look.
+
+The picture is drawn in the technical look unless `look` asks for the working one. It shows the
+face from the room's floor to its ceiling (its stated height, else its storey's) and from corner
+to corner as seen standing in the room; each door, window and opening in it; each fixture and
+piece of furniture standing within `interiorElevationReach` (0.3 m) of it, named; the room's
+finish on it and each finish band over its height, named; and dimension chains up its left side
+(the floor, each sill and head, each band's edges, the ceiling, then the whole height) and under
+it (the corners and each opening's sides, then the whole width), left off with `dimensions`
+false. The text and `elevation` give the same: the face's ends on the plan, its width, height
+(`heightStated`) and walls, each opening, item and finish with its span across (`u0`, `u1`, from
+the face's left end) and up (`bottom`, `top`, from the room's floor), and each chain's figures.
+A sloped roof over the room is not followed, and a curved wall's face is not drawn.
+
 ## The preview, shared with the person
 
 Read this when the person should see the plan while you talk ("show me", "where is that?"), or

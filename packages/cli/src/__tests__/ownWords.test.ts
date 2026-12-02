@@ -350,7 +350,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // CMD-101: one more, grid_measure what=figures's refusal of a name that is no sample pack.
   // VEW-99: one more, grid_view's colours refused without a fact to colour by.
   // VEW-105: two more, grid_view's paper and the longer paper_scale description.
-  'packages/cli/src/mcp/readTools.ts': [478, 'tools'],
+  // VEW-113: two more, grid_view's wall argument and the refusal of an elevation with no room or wall.
+  'packages/cli/src/mcp/readTools.ts': [480, 'tools'],
   'packages/cli/src/mcp/repeatsAnswer.ts': [1, 'tools'],
   // VEW-85: grid_view kind=site's answer.
   // VEW-88: one fewer, the street edges' line now names each street.
@@ -377,6 +378,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   'packages/cli/src/mcp/sectionAnswer.ts': [7, 'tools'],
   // ARE-98: the table of routes' arguments on grid_measure.
   'packages/cli/src/mcp/routeTableAnswer.ts': [8, 'tools'],
+  // VEW-113: grid_view kind=elevation's answer and refusals.
+  'packages/cli/src/mcp/interiorAnswer.ts': [11, 'tools'],
   'packages/cli/src/mcp/seenTool.ts': [16, 'tools'],
   // CMD-38: two more, the rooms grammar resource's title and description.
   // MSG-34: one more, the refusal of a language that is no language tag.
@@ -696,7 +699,8 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // VEW-103: seven more, what the robot map's resolution, margin, cells and thresholds decide.
   // WRT-109: four more, what roofGlazingHead and roofGlazingStep decide.
   // VEW-109: two more, what a map's pixels per metre and margin decide.
-  'packages/floorplan/src/geometry/tolerances.ts': [587, 'developer'],
+  // VEW-113: two more, what interiorElevationReach decides.
+  'packages/floorplan/src/geometry/tolerances.ts': [589, 'developer'],
   'packages/floorplan/src/geometry/itemKinds.ts': [2, 'developer'],
   // CNT-52: the point kinds' words (fire alarm call point, first aid point, you are here).
   'packages/floorplan/src/geometry/pointKinds.ts': [3, 'notYet'],
