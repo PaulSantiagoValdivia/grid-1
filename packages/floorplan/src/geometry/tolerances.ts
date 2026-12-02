@@ -2257,6 +2257,21 @@ export const TOLERANCES = {
     decides: 'On the picture of a site-sized floor, its flats are drawn as one footprint each, with their names and types, when the middle flat in size is no longer than this share of the longer side drawn.',
     basis: own
   },
+  // VEW-109: a minimap or a bare map of one floor, for a program to read.
+  minimapPxPerMetre: {
+    kind: 'limit',
+    value: 20,
+    unit: 'count',
+    decides: 'The pixels per metre a minimap or a bare map is drawn at when the call names none: a 10 m floor is 200 px across, a wall 0.1 m thick 2 px.',
+    basis: own
+  },
+  minimapMargin: {
+    kind: 'limit',
+    value: 0.5,
+    unit: 'm',
+    decides: 'The plan kept round the outside walls of a minimap or a bare map on every side, so its outermost walls do not touch the picture\'s edge.',
+    basis: own
+  },
 
   // ── Limits: plausibility questions ────────────────────────────────────────────────────────
   wallThinnest: {

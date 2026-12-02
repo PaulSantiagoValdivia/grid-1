@@ -25,6 +25,9 @@ const ALLOWED: ReadonlyArray<readonly [file: string, text: string, why: string]>
   ['cli/src/edit/fill.ts', 'Math.abs(o - t) < 1e-6', 'degrees, not a length: two tried turns that are the same'],
   ['cli/src/edit/fill.ts', 'Math.abs(back.x) > 1 - 1e-9', 'a cosine, not a length: a turn that faces an axis'],
   ['cli/src/edit/fill.ts', 'best.turn) - 180) > 1e-6', 'degrees, not a length: a turn that is the best one turned round'],
+  // VEW-109: a map's size in whole pixels.
+  ['viewer/src/picture/minimap.ts', 'Math.ceil(frame.width * px - 1e-9)', 'a rounding guard on counting pixels (Math.ceil of metres times pixels per metre), not a tolerance of the drawing'],
+  ['viewer/src/picture/minimap.ts', 'Math.ceil(frame.height * px - 1e-9)', 'a rounding guard on counting pixels (Math.ceil of metres times pixels per metre), not a tolerance of the drawing'],
 ]
 
 const SMALL = /(?<![\w.])\d+(?:\.\d+)?e-\d+\b/
