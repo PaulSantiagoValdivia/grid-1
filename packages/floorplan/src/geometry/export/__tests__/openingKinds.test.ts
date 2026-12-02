@@ -65,6 +65,11 @@ describe('OBJ and GLB', () => {
     const leaves = (door: Partial<Opening>): number => buildScene(plan(door)).openings[0]!.parts.filter((p) => p.part === 'leaf').length
     expect(leaves({ width: 1.6, kind: 'double' })).toBe(2)
     expect(leaves({ width: 2.4, kind: 'sliding' })).toBe(2)
+    // WRT-104: a double-acting door's one leaf hangs in the middle of the wall, whatever face is said.
+    const both = buildScene(plan({ kind: 'double-acting' })).openings[0]!.parts.filter((p) => p.part === 'leaf')
+    expect(both).toHaveLength(1)
+    const ys = both[0]!.outline.map((p) => p.y)
+    expect(Math.min(...ys) + Math.max(...ys)).toBeCloseTo(0, 9)
     const fixed = buildScene(plan({}, { kind: 'fixed' })).openings[1]!
     expect(fixed.parts.map((p) => p.part)).toEqual(['frame', 'frame', 'frame', 'frame', 'glass'])
   })
@@ -98,6 +103,11 @@ describe('IFC', () => {
     expect([str(roller.args[2]), en(roller.args[8])]).toEqual(['Door 3 x 2.1 m, roller, rolling up', 'ROLLINGUP'])
     // A door that states no kind is typed as before.
     expect(str(ofType(doc(plan()), 'IFCDOORSTYLE')[0]!.args[7])).toBe('door:0.9x2.1')
+    // WRT-104: a double-acting door swings both ways from its hinge.
+    for (const [hinge, operation] of [['start', 'DOUBLE_SWING_LEFT'], ['end', 'DOUBLE_SWING_RIGHT']] as const) {
+      const both = ofType(doc(plan({ kind: 'double-acting', hinge, swing: undefined })), 'IFCDOORSTYLE')[0]!
+      expect(en(both.args[8])).toBe(operation)
+    }
   })
 })
 

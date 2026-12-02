@@ -3,6 +3,7 @@
  *
  *   room <id> ... edge open|railing <h>|wall [<h>]   the room's outside edges: open, a railing of
  *                                                    that height, or a wall (of its own height)
+ *   room <id> ... edge glazed [<h>]                  WRT-104: a wall of glass (`glazedWalls.ts`)
  *   room <id> ... open <north|south|east|west>       that side open onto whatever is there
  *   wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]   one outside side, as before
  *
@@ -19,9 +20,10 @@
 import { OUTDOOR_KINDS, type OutdoorKind, type RoomUse, type WallKind } from '../types/floorplan'
 import { english, said } from '../messages/say'
 import { isNumberWord, numberOf, RoomsStop, type PlainNumbers } from './words'
+import { isGlazedWord } from './glazedWalls'
 
 /** What a room line's `edge` says about the room's outside edges. */
-export type EdgeWord = { readonly kind: 'open' } | { readonly kind: 'railing'; readonly height: number } | { readonly kind: 'wall'; readonly height: number | null }
+export type EdgeWord = { readonly kind: 'open' } | { readonly kind: 'railing'; readonly height: number } | { readonly kind: 'wall'; readonly height: number | null; readonly glazed?: true }
 
 /** The compass sides `open <side>` takes. */
 export const OPEN_SIDES: readonly string[] = ['north', 'south', 'east', 'west']
@@ -52,14 +54,16 @@ export function edgeWords(t: readonly string[], i: number, at: number, plain: Pl
     if (height <= 0) refuse()
     return { edge: { kind: 'railing', height }, next: i + 3 }
   }
-  if (kind === 'wall') {
+  if (kind === 'wall' || isGlazedWord(kind)) {
+    // WRT-104: 'edge glazed', a wall of glass.
+    const glass = kind === 'wall' ? {} : { glazed: true as const }
     const h = t[i + 2]
     if (h !== undefined && isNumberWord(h)) {
       const height = numberOf(h, at, plain)
       if (height <= 0) refuse()
-      return { edge: { kind: 'wall', height }, next: i + 3 }
+      return { edge: { kind: 'wall', height, ...glass }, next: i + 3 }
     }
-    return { edge: { kind: 'wall', height: null }, next: i + 2 }
+    return { edge: { kind: 'wall', height: null, ...glass }, next: i + 2 }
   }
   return refuse()
 }

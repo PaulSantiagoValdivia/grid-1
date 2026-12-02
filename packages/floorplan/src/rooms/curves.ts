@@ -254,6 +254,8 @@ export interface PieceJson {
   kind: string
   virtual?: boolean
   railing?: boolean
+  /** WRT-104: the type it names: Grid's glazed type for a glass wall. */
+  wallType?: string
   arc?: { centre: [number, number]; sweep: number }
 }
 
@@ -337,7 +339,7 @@ export function curveWalls<W extends PieceWall<W>>(walls: W[], edges: readonly P
     const turnsLeft = (w.start[0] - c[0]) * (w.end[1] - c[1]) - (w.start[1] - c[1]) * (w.end[0] - c[0]) > 0
     const [a, b] = turnsLeft ? [w.start, w.end] : [w.end, w.start]
     const rooms = [...new Set(w.sidesRooms.flat())].sort().join(',')
-    const key = [fix(c[0]), fix(c[1]), Math.round(rho * 1e5), Math.round(t * 1e5), w.kind, w.virtual, w.height, w.railing === true, w.ext, rooms].join('\u0000')
+    const key = [fix(c[0]), fix(c[1]), Math.round(rho * 1e5), Math.round(t * 1e5), w.kind, w.virtual, w.height, w.railing === true, w.ext, rooms, w.json.wallType ?? ''].join('\u0000')
     pieces.push({ wall: w, c, rho, t, a, b, key })
   }
   if (pieces.length === 0) return { walls, curved }

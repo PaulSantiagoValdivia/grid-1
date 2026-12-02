@@ -225,6 +225,8 @@
  */
 import { BUILDING_TYPES, DEFAULT_FLOOR_ID, DOOR_KINDS, OPENING_KINDS, OUTDOOR_KINDS, ROOM_TENURES, ROOM_USES, WALL_DEFAULTS, WINDOW_KINDS, WallKindSchema, faceFromCentre, readBuilding, readUse, type BuildingType, type FloorPlan, type Opening, type OpeningKind, type Room, type OutdoorKind, type RoomTenure, type RoomUse, type Wall, type WallFace, type WallKind, factKey, safeParseFloorPlan } from '../types/floorplan'
 import { doorKindOf, kindFits, sweepsFloor } from '../geometry/openingKinds'
+import { kindPhrase, kindPhraseSaid, swingsBothWaysSaid } from './doorKinds'
+import { GLAZED_WALL_TYPE, glazedSide, isGlazedWord, withGlazedType } from './glazedWalls'
 import { hingeSeenFrom } from '../geometry/handing'
 import { indexPlan } from '../geometry/plan'
 import { pointInPolygon } from '../geometry/innerPoint'
@@ -345,7 +347,7 @@ type Box = readonly [number, number, number, number]
 
 const KINDS: readonly WallKind[] = WallKindSchema.options
 /** WRT-89: the words a wall line knows besides a kind and a thickness, so a word after 'retaining' that is none of them names a room. */
-const WALL_SAY_WORDS: ReadonlySet<string> = new Set(['virtual', 'railing', 'height', 'top', 'to', 'id', 'reversed', 'retaining', 'face'])
+const WALL_SAY_WORDS: ReadonlySet<string> = new Set(['virtual', 'railing', 'height', 'top', 'to', 'id', 'reversed', 'retaining', 'face', 'glazed', 'glass', 'curtain-wall'])
 const USES: readonly string[] = ROOM_USES
 const TENURES: readonly string[] = ROOM_TENURES
 const BUILDINGS: readonly string[] = BUILDING_TYPES
@@ -635,6 +637,8 @@ interface WallSay {
   retaining?: string | true
   /** WRT-97: the wall is placed by its face toward the room named (the line's first room with none, `true`). */
   face?: string | true
+  /** WRT-104: the wall is glass along its length (`glazed`, `glazedWalls.ts`). */
+  glazed?: boolean
   line: number
 }
 
@@ -1014,6 +1018,8 @@ interface RawWall {
   earth?: P
   /** WRT-97: the way toward the face it is placed by, across it. */
   faced?: P
+  /** WRT-104: glass along its length. */
+  glazed?: true
   wantId: string | null
   reversed: boolean
   rooms: RoomDraft[]
@@ -1041,6 +1047,8 @@ interface DerivedWall {
   heightTo?: number
   earth?: P
   faced?: P
+  /** WRT-104: glass along its length. */
+  glazed?: true
   base: P
   a: P
   b: P
@@ -2808,6 +2816,10 @@ class Compiler {
       } else if (w === 'reversed') {
         say.reversed = true
         i++
+      } else if (isGlazedWord(w)) {
+        // WRT-104: 'glazed', the wall glass along its length.
+        say.glazed = true
+        i++
       } else if (isNumberWord(w)) {
         say.t = numberOf(w, at, this.plain)
         this.statedT.add(say.t)
@@ -2818,6 +2830,7 @@ class Compiler {
     }
     if (say.retaining !== undefined && (say.kind === 'virtual' || say.railing === true)) this.stop('rooms/syntax', at, english(said('rooms.wall.retainingOpen', { line: at })))
     if (say.face !== undefined && say.kind === 'virtual') this.stop('rooms/syntax', at, english(said('rooms.wall.faceOpen', { line: at })))
+    if (say.glazed === true && (say.kind === 'virtual' || say.railing === true)) this.stop('rooms/syntax', at, english(said('rooms.wall.glazedOpen', { line: at })))
     return say
   }
 
@@ -4197,6 +4210,8 @@ class Compiler {
           ...(spec !== undefined && !virtual && spec.retaining !== undefined ? { earth: this.earthBetween(spec, A, B, e.n)! } : {}),
           // WRT-97: toward the room it is placed by the face of: A lies against the side's inward way.
           ...(spec?.face !== undefined && spec.face !== true && !virtual ? { faced: spec.face === A.id ? mul(e.n, -1) : e.n } : {}),
+          // WRT-104: a glass partition.
+          ...(spec?.glazed === true && !virtual ? { glazed: true as const } : {}),
           wantId: spec?.id ?? null,
           reversed: spec?.reversed ?? false,
           rooms: [A, B],
@@ -4230,6 +4245,9 @@ class Compiler {
         height,
       })
       const T = side.t
+      // WRT-104: glass along this side, by its wall line (on a curve too, by the side the line
+      // names), or by the room's 'edge glazed'.
+      const glazed = !side.virtual && !side.railing && (say?.glazed === true || glazedSide(fl.extover, { id: A.id, poly: A.poly, ...(A.curves !== undefined ? { curves: A.curves } : {}) }, onCurve) || (A.edge?.kind === 'wall' && A.edge.glazed === true))
       for (const [a0, b0] of gaps) {
         const whole = a0 < eps() && b0 > e.L - eps()
         if (b0 - a0 <= junc && !whole) continue // the end of a wall that meets this face
@@ -4247,6 +4265,7 @@ class Compiler {
           ...(say?.retaining !== undefined && !side.virtual ? { earth: e.n } : {}),
           // WRT-97: an outside wall placed by its face is placed by the room's own.
           ...(say?.face !== undefined && !side.virtual ? { faced: mul(e.n, -1) } : {}),
+          ...(glazed ? { glazed: true as const } : {}),
           wantId: say?.id ?? null,
           reversed: say?.reversed ?? false,
           rooms: [A],
@@ -4547,7 +4566,7 @@ class Compiler {
       if (d[0] < -tolerance('noLength') || (Math.abs(d[0]) < tolerance('noLength') && d[1] < 0)) d = [-d[0], -d[1]]
       r.d = d
       const off = cross(d, r.a)
-      const key = [Math.atan2(d[1], d[0]).toFixed(6), off.toFixed(4), r.t.toFixed(4), r.kind, r.virtual, r.railing === true, r.height === null ? '-' : r.height.toFixed(4), r.heightTo === undefined ? '-' : r.heightTo.toFixed(4), r.earth === undefined ? '-' : cross(d, r.earth) > 0 ? 'l' : 'r'].join('|')
+      const key = [Math.atan2(d[1], d[0]).toFixed(6), off.toFixed(4), r.t.toFixed(4), r.kind, r.virtual, r.railing === true, r.height === null ? '-' : r.height.toFixed(4), r.heightTo === undefined ? '-' : r.heightTo.toFixed(4), r.earth === undefined ? '-' : cross(d, r.earth) > 0 ? 'l' : 'r', r.glazed === true].join('|')
       const list = groups.get(key)
       if (list) list.push(r)
       else groups.set(key, [r])
@@ -4611,7 +4630,7 @@ class Compiler {
           curId = curId ?? r.wantId
         } else {
           curId = r.wantId
-          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), ...(r.heightTo !== undefined ? { heightTo: r.heightTo } : {}), ...(r.earth !== undefined ? { earth: r.earth } : {}), ...(r.faced !== undefined ? { faced: r.faced } : {}), base: rs[0]!.a } as DerivedWall
+          cur = { lo: r.lo!, hi: r.hi!, raws: [r], d, t: r.t, kind: r.kind, virtual: r.virtual, height: r.height, ...(r.railing === true ? { railing: true } : {}), ...(r.heightTo !== undefined ? { heightTo: r.heightTo } : {}), ...(r.earth !== undefined ? { earth: r.earth } : {}), ...(r.faced !== undefined ? { faced: r.faced } : {}), ...(r.glazed === true ? { glazed: true } : {}), base: rs[0]!.a } as DerivedWall
           walls.push(cur)
         }
       }
@@ -4741,6 +4760,8 @@ class Compiler {
         kind: w.kind,
         ...(w.virtual ? { virtual: true } : {}),
         ...(w.railing === true ? { railing: true } : {}),
+        // WRT-104: a glass wall names Grid's glazed wall type, which the plan holds (`withGlazedType`).
+        ...(w.glazed === true && !w.virtual ? { wallType: GLAZED_WALL_TYPE.id } : {}),
         ...(this.explicitFloors ? { floor: fl.id } : {}),
         ...Compiler.wallTop(w, fix),
       }
@@ -5070,13 +5091,17 @@ class Compiler {
           seenFrom = t[i + seen]!
           i += seen + 1
         }
-      } else if ((OPENING_KINDS as readonly string[]).includes(w)) {
-        if (kind === 'opening' || !kindFits(kind, w)) {
-          this.stop('rooms/syntax', at, `line ${at}: a ${kind === 'opening' ? 'doorless opening' : kind} cannot be '${w}'. ${kind === 'window' ? `A window is ${WINDOW_KINDS.join(', ')}` : kind === 'door' ? `A door is ${DOOR_KINDS.join(', ')}` : 'An opening has no kind'}.`)
+      } else if (kindPhrase(t, i) !== null || (OPENING_KINDS as readonly string[]).includes(w)) {
+        // WRT-104: a kind written in other words (`double acting`) is read as Grid's word for it.
+        const phrase = kindPhrase(t, i)
+        const named = phrase?.kind ?? (w as OpeningKind)
+        if (kind === 'opening' || !kindFits(kind, named)) {
+          this.stop('rooms/syntax', at, `line ${at}: a ${kind === 'opening' ? 'doorless opening' : kind} cannot be '${phrase?.written ?? w}'. ${kind === 'window' ? `A window is ${WINDOW_KINDS.join(', ')}` : kind === 'door' ? `A door is ${DOOR_KINDS.join(', ')}` : 'An opening has no kind'}.`)
         }
-        if (openingKind !== null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' is given two kinds, '${openingKind}' and '${w}'.`)
-        openingKind = w as OpeningKind
-        i++
+        if (openingKind !== null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' is given two kinds, '${openingKind}' and '${phrase?.written ?? w}'.`)
+        openingKind = named
+        if (phrase !== null) this.guesses.push(kindPhraseSaid(at, phrase.written, named))
+        i += phrase?.taken ?? 1
       } else if (w === 'part' && i + 1 < t.length) {
         part = { width: numberOf(t[i + 1]!, at, this.plain) }
         i += 2
@@ -5094,6 +5119,11 @@ class Compiler {
     }
     if (width === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' has no width. Write for example '0.9 wide'.`)
     if (pos === null) this.stop('rooms/syntax', at, `line ${at}: ${kind} '${oid}' does not say where along the wall. Write 'centred' or '<m> from <side>'.`)
+    // WRT-104: a double-acting door opens to both faces: the face a line names is said and left out.
+    if (kind === 'door' && openingKind === 'double-acting' && opens !== null && opens !== '<none') {
+      this.warn('rooms/swings-both-ways', at, swingsBothWaysSaid(at, oid))
+      opens = null
+    }
     return { pos, width, sill, height, opens, hinged, openingKind, seenFrom, part }
   }
 
@@ -5385,13 +5415,15 @@ class Compiler {
     if (part !== null) item.opens = { width: r4(part.width), ...(part.height !== undefined ? { height: r4(part.height) } : {}) }
     // CNT-14: a door that slides, rolls or lifts needs no swing: nothing is guessed for it.
     const swingless = kind === 'door' && !sweepsFloor(doorKindOf(openingKind))
+    // WRT-104: a double-acting door swings, from the jamb it hangs from, to no one face.
+    const faceless = swingless || openingKind === 'double-acting'
     let swing = ''
     if (kind === 'door' && opens === '<none') swing = '; no swing stated (Grid does not check its sweep; a drawing sheet marks it with a dashed line and "?", the working picture leaves a plain gap)'
     else if (kind === 'door' && swingless && opens === null && hinged === null) swing = `; ${openingKind}, which sweeps nothing`
     else if (kind === 'door') {
       const guessed: string[] = []
       let target: string | null
-      if (opens === null && swingless) {
+      if (opens === null && faceless) {
         target = null
       } else if (opens === null) {
         target = between ? between.B : e.room.id
@@ -5418,7 +5450,7 @@ class Compiler {
         const tp = room === null ? add(mid, mul(e.n, 1)) : room === e.room.id ? sub(mid, mul(e.n, step)) : add(mid, mul(e.n, r.t + step))
         return sideOf(tp) > 0 ? 'left' : 'right'
       }
-      const stated = !(opens === null && swingless)
+      const stated = !(opens === null && faceless)
       if (stated) item.swing = faceOf(target)
       let hp: P | null
       if (hinged === null) {
@@ -5451,7 +5483,7 @@ class Compiler {
       }
       if (hp !== null) item.hinge = Math.abs(param(hp) - offset) < eps() ? 'start' : 'end'
       if (guessed.length > 0) this.guesses.push(`Line ${at}: door '${oid}' did not say everything, so: ${guessed.join('; ')}.`)
-      swing = stated ? `; opens into ${target ?? 'the outside'}` : `; ${openingKind}, which sweeps nothing`
+      swing = stated ? `; opens into ${target ?? 'the outside'}` : swingless ? `; ${openingKind}, which sweeps nothing` : english(said('rooms.kindPhrase.fact'))
     }
     const joins = other.length > 0 ? `${e.room.id} and ${other[0]!.id}` : `${e.room.id} and the outside`
     const loName = compassOf([-u[0], -u[1]], DIRS)
@@ -5587,13 +5619,15 @@ class Compiler {
     const onIt = (room: string): boolean => onWall.some((r) => r.id === room)
     let note: Said | null = null
     const swingless = kind === 'door' && !sweepsFloor(doorKindOf(openingKind))
+    // WRT-104: a double-acting door swings, from the jamb it hangs from, to no one face.
+    const faceless = swingless || openingKind === 'double-acting'
     if (kind === 'door' && opens === '<none') note = said('rooms.rawRoom.noSwing')
     else if (kind === 'door' && swingless && opens === null && hinged === null) note = said('rooms.rawRoom.sweepsNothing', { kind: String(openingKind) })
     else if (kind === 'door') {
       const guessed: Said[] = []
       const others = onWall.filter((r) => r.id !== first).map((r) => r.id)
       let target: string | null = null
-      if (opens === null && !swingless) {
+      if (opens === null && !faceless) {
         target = pid(between ? named[1]! : named[0]!)
         guessed.push(said('rooms.rawRoom.guess.opens', { room: target }))
       } else if ((opens === '<out' || opens === '<in') && between) {
@@ -5610,7 +5644,7 @@ class Compiler {
         target = pid(opens)
         if (!onIt(target)) this.stop('rooms/door-side', at, english(said('rooms.rawRoom.doorSide', { line: at, id: oid, target: opens, wall: wall.id, rooms: joins })))
       }
-      const stated = !(opens === null && swingless)
+      const stated = !(opens === null && faceless)
       if (stated) item.swing = faceOf(target)
       if (hinged === null) {
         // A pair hangs from both jambs and a door that slides, rolls or lifts from neither: no guess.
@@ -5630,7 +5664,7 @@ class Compiler {
         item.hinge = dot(chord, COMPASS[hinged]!) > 0 ? 'end' : 'start'
       }
       if (guessed.length > 0) this.guesses.push(english(said('rooms.rawRoom.guessed', { line: at, id: oid, list: joined(guessed, 'join.semicolon') })))
-      note = stated ? said('rooms.rawRoom.opensInto', { room: target ?? outside }) : said('rooms.rawRoom.sweepsNothing', { kind: String(openingKind) })
+      note = stated ? said('rooms.rawRoom.opensInto', { room: target ?? outside }) : swingless ? said('rooms.rawRoom.sweepsNothing', { kind: String(openingKind) }) : said('rooms.kindPhrase.fact')
     }
     this.openingFacts.push(english(said('rooms.rawRoom.fact', { id: oid, kind, width: num(f2(width)), wall: wall.id, joins, from: num(f2(offset)), to: num(f2(L - offset - width)), said: note ?? '' })))
     return item
@@ -5854,6 +5888,8 @@ class Compiler {
     const twice = [...new Set(all.filter((x, k) => all.indexOf(x) !== k))].sort()
     for (const id of twice) this.problem('rooms/duplicate-id', null, `The id '${id}' would name two things in the plan (walls, rooms and openings share one set of ids). Rename one.`)
     this.rawOpeningFloors(plan.walls)
+    // WRT-104: the glazed wall type, when a wall names it.
+    withGlazedType(plan)
     this.emitBuildings(plan)
     this.emitSite(plan)
     this.emitStairs(plan)

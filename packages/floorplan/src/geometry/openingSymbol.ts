@@ -8,6 +8,7 @@
  * - one leaf: the jambs, the open leaf and its swing (as before CNT-14); beside a fixed panel when
  *   only part of it opens;
  * - a pair: a leaf and a swing from each jamb, meeting where the leaves meet;
+ * - double-acting (WRT-104): one leaf, open, and its swing on each face of the wall;
  * - folding: its panels folded back in a zig-zag on the face it opens to, from the end it hangs from;
  * - sliding: two panels in the thickness of the wall, overlapping in the middle, each a thin
  *   rectangle with its glass down the middle, and an arrow for the way each slides;
@@ -149,13 +150,13 @@ function doorSymbol(opening: PlanOpening, values: DoorValues): OpeningSymbol | n
   // Along the opening from the end it hangs from (or opens toward): 0 there, 1 at the other end.
   const t = (s: number): number => (startHung ? s : 1 - s)
 
-  if (kind === 'single' || kind === 'double') {
+  if (kind === 'single' || kind === 'double' || kind === 'double-acting') {
     const sweeps = doorSweeps(opening, values)
     if (sweeps === null || sweeps.length === 0) return null
     const pieces: SymbolPiece[] = [...jambs(opening)]
     for (const sweep of sweeps) if (sweep.shape === 'arc') pieces.push(...leafAndArc(sweep.swing))
     // One leaf beside a fixed panel: the panel is drawn across the rest of the opening.
-    if (kind === 'single' && values.opens) {
+    if ((kind === 'single' || kind === 'double-acting') && values.opens) {
       const leaf = partWidth(width, values.opens) / width
       if (leaf < 1) pieces.push(across(opening, 'panel', 0, Math.min(t(leaf), t(1)), Math.max(t(leaf), t(1))))
     }

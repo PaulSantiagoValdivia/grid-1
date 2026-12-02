@@ -22,6 +22,7 @@
  * A text with no phase word is not phased and is written as it always was. A fit-out (`base`) is
  * the work itself, so it takes none. Pure: text in, a plan and a report out.
  */
+import { withGlazedType } from './glazedWalls'
 import type { Opening, Phase, Room } from '../types/floorplan'
 import { english, name, said } from '../messages/say'
 import { baseNamedIn } from './base'
@@ -363,7 +364,9 @@ export function compilePhased(text: string, phased: PhasedText, options: Compile
     for (const id of wallsNamed(line.text, after.walls)) phaseOf.set(id, line.phase)
     for (const id of wallsNamed(line.text, before.walls)) phaseOf.set(merged.walls.get(id) ?? id, line.phase)
   })
-  const plan: WrittenPlan = phaseOf.size === 0 ? merged.plan : { ...merged.plan, walls: merged.plan.walls.map((w) => (phaseOf.has(w.id) ? { ...w, phase: phaseOf.get(w.id)! } : w)) }
+  const plan: WrittenPlan = phaseOf.size === 0 ? { ...merged.plan } : { ...merged.plan, walls: merged.plan.walls.map((w) => (phaseOf.has(w.id) ? { ...w, phase: phaseOf.get(w.id)! } : w)) }
+  // WRT-104: a glass wall only the building before the work has still names the glazed type.
+  withGlazedType(plan)
   const afterWalls = new Set(after.walls.map((w) => w.id))
   const afterRooms = new Set(after.rooms.map((r) => r.id))
   return {

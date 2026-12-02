@@ -26,7 +26,7 @@ export type LeafMotion = 'swings' | 'slides' | 'folds' | 'rolls'
 
 export function leafMotion(opening: Pick<SceneOpening, 'kind'>): LeafMotion {
   const kind = doorKindOf(opening.kind)
-  if (kind === 'single' || kind === 'double') return 'swings'
+  if (kind === 'single' || kind === 'double' || kind === 'double-acting') return 'swings'
   if (kind === 'sliding' || kind === 'pocket') return 'slides'
   if (kind === 'folding') return 'folds'
   return 'rolls'

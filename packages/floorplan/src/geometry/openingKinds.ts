@@ -6,7 +6,7 @@
  *
  * - a door that states no kind, or a kind only a window takes, is one swinging leaf, as every
  *   door was before CNT-14; a window that states none is drawn and measured as before;
- * - how each kind of door moves: it swings (`single`, `double`), folds (`folding`), slides
+ * - how each kind of door moves: it swings (`single`, `double`, `double-acting`), folds (`folding`), slides
  *   (`sliding`, `pocket`) or lifts (`roller`, `garage`). Only a door that swings or folds sweeps
  *   the floor, so only those need their swing stated before the sweep can be checked;
  * - how wide the part that opens is, and the leaves of a pair.
@@ -70,7 +70,8 @@ export const DOOR_MOTION: Readonly<Record<DoorKind, DoorMotion>> = {
   sliding: 'slide',
   pocket: 'slide',
   roller: 'lift',
-  garage: 'lift'
+  garage: 'lift',
+  'double-acting': 'swing'
 }
 
 /** Whether a door of this kind sweeps the floor as it opens: one that swings or folds. A sliding, roller or garage door sweeps nothing. */
@@ -82,10 +83,12 @@ export function sweepsFloor(kind: DoorKind): boolean {
 /**
  * What a door of this kind needs stated for its sweep to be drawn and checked. A single leaf and
  * a folding door need both the end they hang from and the face they open to; a pair hangs from
- * both ends, so it needs only the face. A door that sweeps nothing needs neither.
+ * both ends, so it needs only the face. A double-acting door (WRT-104) opens to both faces, so it
+ * needs only the end it hangs from. A door that sweeps nothing needs neither.
  */
 export function swingNeeds(kind: DoorKind): { readonly hinge: boolean; readonly swing: boolean } {
   if (kind === 'single' || kind === 'folding') return { hinge: true, swing: true }
+  if (kind === 'double-acting') return { hinge: true, swing: false }
   if (kind === 'double') return { hinge: false, swing: true }
   return { hinge: false, swing: false }
 }

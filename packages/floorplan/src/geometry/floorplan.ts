@@ -50,6 +50,7 @@ import { isLabelledKind, itemKindWord } from './itemKinds'
 import { planMarks } from './marks'
 import type { MarkedPart, OpeningKind, OpeningPart, Phase } from '../types/floorplan'
 import { statedKind } from './openingKinds'
+import { glassLines } from './glassWalls'
 import { planSite, siteExtent, type PlanSite } from './plot'
 import { siteFloors } from './site'
 import { flatOutlines, type PlanFlatOutline } from './flats'
@@ -99,6 +100,12 @@ export interface PlanWall {
   readonly partition?: true
   /** SHT-10: the material of the wall's type (CNT-15, C24), as the person names it, for a detailed drawing's hatch. Left out with none. */
   readonly material?: string
+  /**
+   * WRT-104: the wall is glass (its type is glazed, `wallGlazed`): a curtain wall or a glazed
+   * partition, drawn as glass with these glass lines along its middle, one per solid run
+   * (`glassLines`). Left out for every other wall.
+   */
+  readonly glass?: readonly (readonly Vec2[])[]
   /**
    * CNT-26: a garden or boundary wall, standing apart from the building (`landscapeWalls`), so a
    * drawing draws it lighter than an outside wall and keys it apart. Left out for every other wall.
@@ -540,6 +547,7 @@ function buildDrawing(plan: FloorPlan, index: ReturnType<typeof indexPlan>, issu
     const path = wallPath(wall)
     const exposure = wallExposure(index, wall.id)
     const material = typeMaterial(wallTypeOf(plan, wall))
+    const glass = glassLines(plan, wall, usable)
     const sides = wallSides(index, wall.id)
     const listedBy = index.roomsByWall.get(wall.id) ?? []
     const openEdge = wall.virtual === true && listedBy.length > 0 && listedBy.every(isOutdoor) &&
@@ -573,6 +581,7 @@ function buildDrawing(plan: FloorPlan, index: ReturnType<typeof indexPlan>, issu
       // SHT-10: a stated partition standing inside, and its type's material, for the drawing's detail.
       ...(wall.kind === 'partition' && !wall.virtual && exposure === 'interior' && { partition: true as const }),
       ...(material !== null && !wall.virtual && { material }),
+      ...(glass !== null && { glass }),
       ...(sides?.landscape === true && { landscape: true as const })
     })
 

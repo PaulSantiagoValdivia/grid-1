@@ -137,6 +137,8 @@ export type DoorSweep =
  * - one leaf (a door with no kind, or `single`): its quarter disc, as wide as the part that opens;
  * - a pair (`double`): a quarter disc from each jamb, the main leaf (the part that opens, else
  *   half) at the end it hangs from (`start` when unstated);
+ * - `double-acting` (WRT-104): one leaf's quarter disc on each face, from the end it hangs from;
+ *   the face it is said to open to is not read;
  * - `folding`: a strip along the part that folds, on the face it opens to, one panel deep;
  * - `sliding`, `pocket`, `roller`, `garage`: nothing (an empty list).
  */
@@ -148,6 +150,12 @@ export function doorSweeps(opening: PlanOpening, values: DoorValues): readonly D
   if (kind === 'single') {
     const swing = doorSwing(opening, hinge, side, values.opens ? partWidth(width, values.opens) : undefined)
     return swing === null ? null : [{ shape: 'arc', swing }]
+  }
+  if (kind === 'double-acting') {
+    if (hinge === null) return null
+    const leaf = values.opens ? partWidth(width, values.opens) : undefined
+    const both = [doorSwing(opening, hinge, 'left', leaf), doorSwing(opening, hinge, 'right', leaf)]
+    return both.filter((swing): swing is DoorSwing => swing !== null).map((swing) => ({ shape: 'arc', swing }))
   }
   if (kind === 'double') {
     if (side === null) return null

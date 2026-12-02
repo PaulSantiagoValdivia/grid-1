@@ -178,6 +178,16 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   On an outdoor room, `height` sets headroom. Put a parapet or railing height after `edge` (WRT-76).
   Write an access gallery as `corridor … outdoor other` or an outside stair room as
   `stair … outdoor other` to use the same open edges.
+- A wall all of glass, a curtain wall or a glass partition, needs no row of windows (WRT-104):
+  `glazed` (or `glass`, `curtain-wall`) on its wall line makes it glass along its whole length:
+  `wall lobby south glazed`, `wall between lobby and office glazed`, and on a curved side
+  `wall lounge north curve radius 45 glazed`, which is one curved wall of glass. A round end
+  (`arc ... east of nave`) is reached by the side it faces (`wall apse east glazed`), and
+  `edge glazed [<h>]` on a room line glazes every side no room faces. The wall keeps the
+  thickness, height and kind its line and rooms give it, and names Grid's wall type `glazed`
+  ([part types](plan-file.md)), which the plan then holds; the plan draws it as glass, and the
+  3D view, the section and the exports show it as glass. A door or window in it is written as
+  in any wall. `glazed` on a dividing line or a railing is refused.
 - `*` stretches a side as far as the room named after `until`: to that room's far face, or to its
   near face less the wall between when that room stands in the way of the stretch, or the line
   says `until near <room>` (WRT-55). A `*` along the room it is placed beside, with no `until`
@@ -241,12 +251,18 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
   room cut out of a corner (`inside living corner ne open`), `open` opens it to the room it is cut
   out of, with no wall between: a stair or a closet that is part of the room.
 - A door or window line may say its kind (CNT-14): `sliding`, `double`, `folding`, `pocket`,
-  `roller`, `garage` or `single` for a door, `single`, `double`, `sliding`, `fixed` or
+  `roller`, `garage`, `double-acting` or `single` for a door, `single`, `double`, `sliding`, `fixed` or
   `high-level` for a window; `part 0.9` (or `part 0.6 x 1.0`) for the part that opens. A door
   is hinged on a side of the drawing (`hinged east`) or, as a person says it, on the left or
   the right seen from the room it opens into, or from another (`hinged left`, `hinged right seen
   from bedroom`). A sliding, pocket, roller or garage door needs no swing, and none is guessed
   for it ([Kinds of door and window](plan-file.md#kinds-of-door-and-window-their-handing-and-the-part-that-opens)).
+  A double-acting door (WRT-104; also written `double acting` or `two-way`) swings into the
+  rooms on both sides: it is hinged, its hinge guessed as one leaf's when not written, and never
+  opens into one room; `opens into` on it is said and left out.
+  Two leaves that slide past each other (a fusuma, a shoji, a wardrobe's doors, a patio's sashes)
+  are the `sliding` kind, on a door or a window, also written `sliding double`, `double sliding`
+  or `bypass` (WRT-104); the answer says once that the words were read as `sliding`.
 
   ```
   door d-patio in living south, centred, 2.4 wide, sliding
@@ -687,7 +703,7 @@ room office "Office" office 3.0 x 3.0 west of living number "2.03" facts departm
 
 ### Openings
 
-door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding, pocket, folding, roller, garage, fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south.
+door|window|opening <id> ["<name>"] between <room> and <room> | in <room> <side>, centred | <m> from <side> [of <room>], <w> wide [, sill <m>, height <m>, opens into <room>|in|out, hinged <direction>, a kind: single, double, sliding (or sliding double, bypass: two leaves passing), pocket, folding, roller, garage, double-acting (swings both ways), fixed, high-level]. An opening has no leaf. A side faced by several of a room's sides is <side>.<k>, counted from the west, then the south. A wall all of glass (a curtain wall, a glass partition) takes no windows: glazed on its wall line (wall lobby south glazed, wall between lobby and office glazed, or after curve radius <r>), or edge glazed on a room line for every side no room faces.
 
 ```rooms
 room living "Living room" living 5.0 x 4.0 at 0,0

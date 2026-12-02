@@ -2359,6 +2359,7 @@ export const en = {
   'tool.schedule.kind.folding': "folding",
   'tool.schedule.kind.roller': "roller",
   'tool.schedule.kind.garage': "garage",
+  'tool.schedule.kind.double-acting': "double-acting",
   'tool.schedule.kind.fixed': "fixed",
   'tool.schedule.kind.high-level': "high-level",
   // CMD-76: the rooms and blocks of rooms that repeat, as types (grid_schedule of=types, grid_areas by=type).
@@ -3265,7 +3266,7 @@ export const en = {
     "Line {line}: '{word}' is not a room use. Outdoor space is a room whose use is '-' (or a use, such as 'parking' for a carport), with 'outdoor <kind>' after its size and place: one of {kinds}.{offer}",
   'rooms.room.outdoorUse.offer': " Write '{written}'.",
   // WRT-76: the edges of outdoor space, and what 'walls' and 'height' on a room line set.
-  'rooms.edge.form': "Line {line}: 'edge {word}' is not understood. Write 'edge open' (no wall on the sides no room faces), 'edge railing <h>' (a railing that high there) or 'edge wall [<h>]' (a wall as thick as the room's own 'walls <t>', as high as the storey or <h>).",
+  'rooms.edge.form': "Line {line}: 'edge {word}' is not understood. Write 'edge open' (no wall on the sides no room faces), 'edge railing <h>' (a railing that high there), 'edge wall [<h>]' (a wall as thick as the room's own 'walls <t>', as high as the storey or <h>) or 'edge glazed [<h>]' (the same wall, all of glass).",
   'rooms.walls.unused.outdoor': "Line {line}: 'walls {thickness}' on outdoor space '{room}' sets no wall: it is open where no room faces it, and the wall between it and the building is the building's outside wall. Write 'edge railing <h>' or 'edge wall [<h>]' for edges that thick.",
   'rooms.walls.unused': "Line {line}: 'walls {thickness}' on '{room}' sets no wall: it sets the walls between the room and the rooms placed beside it, and its outside walls are the floor's {outside} m. Write 'edge wall' on its line to give its outside walls {thickness} m too.",
   'rooms.outdoor.height': "Line {line}: 'height {height}' on outdoor space '{room}' is its headroom, to a roof or a ceiling over it, not the height of its edges. For low edges write 'edge wall {height}' or 'edge railing {height}'.",
@@ -3357,6 +3358,8 @@ export const en = {
   'rooms.wall.retainingLevel': "Line {line}: the wall between '{a}' and '{b}' holds earth back, but both rooms' floors stand at one level, so Grid cannot tell which side the earth is on. Write 'retaining <room>' with the room on the earth's side.",
   // WRT-97: a wall placed by its face, and the lengths taped on site, in rooms text and through grid_record_taped.
   'rooms.wall.faceOpen': "Line {line}: a dividing line has no faces to place it by. Leave out 'face', or make it a wall.",
+  // WRT-104: a wall of glass (`rooms/glazedWalls.ts`).
+  'rooms.wall.glazedOpen': "Line {line}: a dividing line or a railing is not a wall, so it cannot be glazed. Leave out 'glazed', or make it a wall.",
   'rooms.wall.faceRoom': "Line {line}: 'face {room}' names a room this wall does not stand beside. Name '{a}' or '{b}', the room whose side the wall was measured from.",
   'rooms.wall.faceOwn': "Line {line}: an outside wall of '{own}' is placed by its face toward '{own}': write 'face' alone, or 'face {own}'.",
   'edit.taped.nothing': 'Give what to record (lines, or room with side, or with from and to, and length) or what to take off (remove, or replace).',
@@ -3402,6 +3405,10 @@ export const en = {
   'rooms.overall.agrees': 'Line {line}: the row {rooms} adds up to {sum} m {way}, {measure} ({chain}), as its overall says. Nothing is drawn or kept from the line.',
   'rooms.overall.inside': 'inside face to inside face',
   'rooms.overall.outside': 'outside face to outside face',
+  // WRT-104: a door's or window's kind written in other words, and the double-acting door (`rooms/doorKinds.ts`).
+  'rooms.kindPhrase': "Line {line}: '{written}' is read as the kind {kind}, the word Grid writes for it.",
+  'rooms.kindPhrase.bothWays': "Line {line}: door '{id}' is double-acting and swings into the rooms on both sides of its wall, so the side it opens into is left out; 'hinged <side>' names the jamb it hangs from.",
+  'rooms.kindPhrase.fact': '; double-acting, swinging into both rooms',
   'rooms.overall.piece.room': '{room} {size}',
   'rooms.overall.piece.wall': 'wall {size}',
   'rooms.overall.piece.outsideWall': 'outside wall {size}',
@@ -5081,6 +5088,7 @@ export const en = {
   'sheet.kind.door.folding': 'folding door',
   'sheet.kind.door.roller': 'roller door',
   'sheet.kind.door.garage': 'garage door',
+  'sheet.kind.door.double-acting': 'double-acting door',
   'sheet.kind.window.single': 'single window',
   'sheet.kind.window.double': 'double window',
   'sheet.kind.window.sliding': 'sliding window',
