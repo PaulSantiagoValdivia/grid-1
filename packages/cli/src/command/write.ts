@@ -32,7 +32,7 @@ import starterPlan from './starter-plan.json'
 import { loadBase, loadPlan, PlanRefused } from './plan'
 import { refuseGridFile } from './planFile'
 import { nameNotes, PLAN_FILE_MAX_BYTES, planTextProblem } from './planText'
-import { PROJECT_OPTION, type OptionSpecs } from './options'
+import { PROJECT_OPTION, UsageError, type OptionSpecs } from './options'
 import { droppedWords, floorsDropped, type DroppedFloor } from './writeLoss'
 import { levelLines } from '../edit/levels'
 
@@ -70,8 +70,20 @@ export const WRITE_OPTIONS: OptionSpecs = {
     takesValue: false,
     help: 'Compile the rooms text against the plan and answer as the write would, writing nothing: no plan file, no change log entry. Rooms text only.',
   },
+  // WRT-103: the decimal mark of the rooms text's lengths, as grid edit takes it.
+  '--decimal': {
+    takesValue: true,
+    help: 'The decimal mark the rooms text\'s lengths are typed in: point (3.20) or comma (3,20 x 2,80). The text\'s display line, else point, when left out. A point is x,y either way.',
+  },
   '--json': { takesValue: false, help: 'Print the answer as JSON.' },
   ...PROJECT_OPTION,
+}
+
+/** WRT-103: `--decimal` read, as the option to write rooms text with; nothing when left out. */
+export function decimalOfWrite(given: string | undefined): { readonly decimal?: 'point' | 'comma' } {
+  if (given === undefined) return {}
+  if (given !== 'point' && given !== 'comma') throw new UsageError('--decimal takes point or comma.')
+  return { decimal: given }
 }
 
 /** Why rooms text was not written: its problems, or a plan that would lose a change. The message is one line. */
@@ -320,7 +332,7 @@ function baseOfText(project: Project, text: string, planFile: string): BasePlan 
   }
 }
 
-export function writeRoomsIntoProject(project: Project, text: string, planFile: string, options: { readonly replace?: boolean; readonly brief?: boolean; readonly facts?: PartFacts; readonly language?: string; readonly dryRun?: boolean } = {}): WriteDone {
+export function writeRoomsIntoProject(project: Project, text: string, planFile: string, options: { readonly replace?: boolean; readonly brief?: boolean; readonly facts?: PartFacts; readonly language?: string; readonly dryRun?: boolean; readonly decimal?: 'point' | 'comma' } = {}): WriteDone {
   // CMD-54: a dry run works everything out as the write does and leaves out only the writing.
   const dryRun = options.dryRun === true
   if (!planFile.toLowerCase().endsWith('.json')) throw new RoomsRefused('rooms/plan-file', `The plan to write must be a .json file: got ${JSON.stringify(planFile)}.`)
@@ -333,10 +345,12 @@ export function writeRoomsIntoProject(project: Project, text: string, planFile: 
   // CMD-30: names in one form (NFC), so a letter typed with a combining accent is the one the plan holds.
   // WRT-87: a display line's language words are the plan's language, taken out before the text is compiled.
   const spoken = languageOfText(text.normalize('NFC'))
-  const result = compileRoomsText(spoken.text, base === null ? {} : { base })
+  // WRT-103: the write's decimal mark, for a text whose display line names none.
+  const compileWith = { ...(base === null ? {} : { base }), ...(options.decimal === undefined ? {} : { decimal: options.decimal }) }
+  const result = compileRoomsText(spoken.text, compileWith)
   if (result.plan === null) {
     // MSG-33: every independent problem of the text, not only the first the compiler stopped at.
-    const lines = problemLines(everyProblem(spoken.text, result, base === null ? {} : { base }))
+    const lines = problemLines(everyProblem(spoken.text, result, compileWith))
     const more = lines.length > 1 ? ` (${lines.length - 1} more: ${lines.slice(1).join(' | ')})` : ''
     throw new RoomsRefused(result.problems[0]?.code ?? 'rooms/syntax', `The rooms text was not written, and the plan is as it was: ${lines[0] ?? 'it could not be read'}${more}`, lines, result.problems[0]?.line ?? null)
   }

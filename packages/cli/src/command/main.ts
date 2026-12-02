@@ -63,7 +63,7 @@ import { floorOption, loadPlan, PlanRefused, type LoadedPlan } from './plan'
 import { refusePlanTarget } from './planFile'
 import { SHEET_OPTIONS } from './sheet'
 import { checkTidyRequest, TIDY_OPTIONS, tidyAppliedText, tidyFile, tidyList, tidyListText } from './tidy'
-import { readRoomsFile, RoomsRefused, WRITE_OPTIONS, writeRoomsIntoProject } from './write'
+import { decimalOfWrite, readRoomsFile, RoomsRefused, WRITE_OPTIONS, writeRoomsIntoProject } from './write'
 import { writeLayout } from '../brief/layout'
 import { LAYOUT_SHAPES, type LayoutShape } from '@ongrid/floorplan/rooms'
 import { writeScanIntoProject } from './scan'
@@ -466,11 +466,13 @@ async function runCommand(name: CommandName, args: readonly string[], io: Comman
     const project = openProject(projectOption, io.cwd)
     const target = textOf(parsed, '--plan') ?? projectPlanFile(project)
     const options = { replace: parsed.values.has('--replace') }
+    // WRT-103: the decimal mark the rooms text's lengths are typed in, as grid edit takes it.
+    const decimal = decimalOfWrite(textOf(parsed, '--decimal'))
     // CMD-54: a dry run writes nothing, so there is no change to log.
     const dryRun = parsed.values.has('--dry-run')
-    const { laid, done } = dryRun ? { laid: null, done: writeRoomsIntoProject(project, readRoomsFile(project, roomsFile!), target, { ...options, dryRun }) } : await recorded(project, target, { tool: shape === undefined ? 'write' : 'write --layout', via: 'grid write' }, () => {
+    const { laid, done } = dryRun ? { laid: null, done: writeRoomsIntoProject(project, readRoomsFile(project, roomsFile!), target, { ...options, ...decimal, dryRun }) } : await recorded(project, target, { tool: shape === undefined ? 'write' : 'write --layout', via: 'grid write' }, () => {
       const laid = shape === undefined ? null : writeLayout(project, target, shape as LayoutShape, options)
-      return { laid, done: laid?.done ?? writeRoomsIntoProject(project, readRoomsFile(project, roomsFile!), target, options) }
+      return { laid, done: laid?.done ?? writeRoomsIntoProject(project, readRoomsFile(project, roomsFile!), target, { ...options, ...decimal }) }
     })
     if (parsed.values.has('--json')) {
       const r = done.result

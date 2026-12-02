@@ -5,11 +5,12 @@
  *
  * A section is a line on the plan, from one point to another, and the side of it the section looks
  * toward, walking from the first point to the second: `left` (the default) or `right`. The command
- * writes the line as `x1,y1:x2,y2`, in metres in the plan's coordinates.
+ * writes the line as `x1,y1:x2,y2`, in metres in the plan's coordinates, or each length with its unit.
  */
 import type { SectionLine, SectionToward } from '@ongrid/floorplan/geometry/section'
 import type { DrawingMarksAsked } from '@ongrid/floorplan/geometry/drawingMarks'
 import { limit, tolerance } from '@ongrid/floorplan/geometry/tolerances'
+import { LengthRefused, readLength } from '@ongrid/floorplan/types/units'
 import { UsageError } from './options'
 
 /** What `--marks` and `marks` may name. */
@@ -37,13 +38,24 @@ export function sectionLineOf(from: readonly [number, number], to: readonly [num
   return { from: { x: from[0], y: from[1] }, to: { x: to[0], y: to[1] }, toward }
 }
 
+/** One of `--section`'s four lengths: metres, or with its unit as every length is typed (WRT-103: `8'-6 1/2"`). */
+function sectionLength(value: string): number | null {
+  if (NUMBER.test(value)) return Number(value)
+  try {
+    return readLength(value)
+  } catch (error) {
+    if (error instanceof LengthRefused) return null
+    throw error
+  }
+}
+
 /** `--section x1,y1:x2,y2`, read. */
 export function readSectionOption(text: string, toward: SectionToward): SectionLine {
-  const points = text.split(':').map((point) => point.split(',').map((v) => v.trim()))
-  if (points.length !== 2 || points.some((p) => p.length !== 2 || p.some((v) => !NUMBER.test(v)))) {
-    throw new UsageError(`--section takes the line to cut along as x1,y1:x2,y2, in metres, for example 0,2.5:9,2.5: got ${JSON.stringify(text)}.`)
+  const points = text.split(':').map((point) => point.split(',').map((v) => sectionLength(v.trim())))
+  if (points.length !== 2 || points.some((p) => p.length !== 2 || p.some((v) => v === null))) {
+    throw new UsageError(`--section takes the line to cut along as x1,y1:x2,y2, in metres or each with its unit, for example 0,2.5:9,2.5 or 0,8'6":30',8'6": got ${JSON.stringify(text)}.`)
   }
-  const [a, b] = points.map((p) => [Number(p[0]), Number(p[1])] as [number, number])
+  const [a, b] = points.map((p) => [p[0]!, p[1]!] as [number, number])
   return sectionLineOf(a!, b!, toward)
 }
 

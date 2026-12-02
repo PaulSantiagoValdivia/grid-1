@@ -21,7 +21,13 @@ window w-living in living south, centred, 1.8 wide, sill 0.6, height 1.5
 
 - Lengths are in the person's units. A plain number is metres; a length may carry its unit in
   one word, with no space: `360cm`, `3600mm`, `12ft`, `12ft6in`, `12'6"`, `150in`, so
-  `room living "Living room" living 14ft x 12'6"` is as good as `4.267 x 3.81`. A `display` line
+  `room living "Living room" living 14ft x 12'6"` is as good as `4.267 x 3.81`. Feet and inches
+  are read as US drawings write them too, the space and the dash included: `23'-7 1/2"`,
+  `23'7-1/2"`, `23' 7 1/2"`, `7 1/2"`, `23'-7½"`, in a size, `at`, a polygon's points or a height
+  (WRT-103). Under `display ... decimal comma`, or `grid write --decimal comma` (`decimal` on
+  `grid_write_rooms`, as the edit tools take it), `3,20 x 2,80` is read with its comma; without
+  either, `3,20` is refused as `rooms/units` with one line naming the decimal comma and both fixes.
+  A point stays `x,y`, its lengths written with a decimal point (`at 3.2,0.5`). A `display` line
   (`display ft-in`, `display mm`, `display m decimal comma`) records how the person reads lengths
   and areas: the drawings, the figures and the sheet follow it, so do the answer to a write and
   to the common edits (MSG-37; a wall's thickness in feet and inches in inches, `4 1/2"`), and
@@ -1095,7 +1101,7 @@ door d1 between front and back, centred, 0.9 wide, opens into back
 
 ### Survey
 
-taped <room> <side> <length> keeps a length taped on site along a room's side, its whole inside face corner to corner; taped <room> <corner> to <corner> <length> one between two corners, a diagonal or any corner to any corner. A side is north, south, east or west (ne and the like for an angled side), <side>.<k> when more than one of the room's sides faces that way, counted from the west, then the south; a corner is ne, nw, se or sw, or the two sides that meet there with a slash (north.2/east). within <m> is how far the drawing may be from it and agree, id <id> its own name. A taped length is a check, never geometry: nothing is drawn or placed from it, and every write, every change and grid_check give each one taped against drawn. raw taped {...} takes Grid's own JSON for one, its walls by id. face [<room>] on a wall line places that wall by its face toward the room (on wall <room> <side> the room's own; on wall between, the room named first unless one is named): that face stays where the tape put it, so a thickness written or changed later grows away from the room. grid_record_taped records taped lengths in a plan already written; grid_describe as=rooms writes both back.
+taped <room> <side> <length> keeps a length taped on site along a room's side, its whole inside face corner to corner; taped <room> <corner> to <corner> <length> one between two corners, a diagonal or any corner to any corner. A side is north, south, east or west (ne and the like for an angled side), <side>.<k> when more than one of the room's sides faces that way, counted from the west, then the south; a corner is ne, nw, se or sw, or the two sides that meet there with a slash (north.2/east). within <m> is how far the drawing may be from it and agree, id <id> its own name. A taped length is a check, never geometry: nothing is drawn or placed from it, and every write, every change and grid_check give each one taped against drawn. raw taped {...} takes Grid's own JSON for one, its walls by id. face [<room>] on a wall line places that wall by its face toward the room (on wall <room> <side> the room's own; on wall between, the room named first unless one is named): that face stays where the tape put it, so a thickness written or changed later grows away from the room. grid_record_taped records taped lengths in a plan already written; grid_describe as=rooms writes both back. overall <room> <room> ... <east-west|north-south> <length> [inside|outside] [within <m>] checks a row of rooms, written in the order they stand, and the walls between them against the overall taped across it, to the end rooms' inside faces or with outside to the outside faces of the walls beyond them: a row that does not add up is refused with its chain written out, and nothing is kept from the line.
 
 ```rooms
 walls outside 0.3 inside 0.1 height 2.7
@@ -1108,11 +1114,12 @@ wall between kitchen and hall face kitchen
 taped kitchen north 4.2
 taped kitchen sw to ne 5.53 within 0.01 id d1
 taped hall east 3.6
+overall kitchen hall east-west 5.5
 ```
 
 ### Other lines
 
-One statement a line, # starts a comment. A plain number is metres; a length may carry its unit in one word (360cm, 12ft6in). plan "<name>"; building <kind>; display <m|cm|mm|ft-in> [...]; walls outside <t> inside <t> [kind] height <h> (before the rooms of its floor); walltype <t> <kind> [height <h>]; sizes inside|centre|outside; doors height <h>; windows sill <s> height <h>; wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>]; wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]; rename <room> <new id> "<name>" [use]; remove <id>; copy <floor> [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>]; repeat floors <n> from <floor> [...] [rise <m>].
+One statement a line, # starts a comment. A plain number is metres; a length may carry its unit in one word (360cm, 12ft6in), and feet and inches may be written as drawings write them (23'-7 1/2", 23'7-1/2"). Under display ... decimal comma, or the write's decimal, 3,20 x 2,80 is read with its comma; a point stays x,y with a decimal point. plan "<name>"; building <kind>; display <m|cm|mm|ft-in> [...]; walls outside <t> inside <t> [kind] height <h> (before the rooms of its floor); walltype <t> <kind> [height <h>]; sizes inside|centre|outside; doors height <h>; windows sill <s> height <h>; wall between <room> and <room> [<side>] [<t>] [kind|virtual|railing] [height <h>] [id <id>]; wall <room> <side> [<t>] [kind|virtual|railing] [height <h>]; rename <room> <new id> "<name>" [use]; remove <id>; copy <floor> [with openings] [turn <deg>] [about x,y] [move dx,dy] [scale <s>]; repeat floors <n> from <floor> [...] [rise <m>].
 
 ```rooms
 plan "Corner shop"

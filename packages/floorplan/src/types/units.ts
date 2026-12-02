@@ -3,8 +3,9 @@
  * person or an agent types, and the one writer of a length or an area they read.
  *
  * The plan file always stores metres. A length comes in as a bare number in metres, or as text
- * with its unit: `3.81`, `3.81 m`, `381 cm`, `3810 mm`, `12'6"`, `12 ft 6 in`, `150"`, and with
- * the decimal comma chosen, `3,81`. It goes out in the person's display: metres, centimetres,
+ * with its unit: `3.81`, `3.81 m`, `381 cm`, `3810 mm`, `12'6"`, `12 ft 6 in`, `150"`, the
+ * inches as US drawings write them (`23'-7 1/2"`, `23'7-1/2"`, `7½"`, WRT-103), and with the
+ * decimal comma chosen, `3,81`. It goes out in the person's display: metres, centimetres,
  * millimetres or feet and inches, with a decimal point or comma.
  *
  * ARE-109: Japanese measures too. A length may be typed in shaku or ken (`9 shaku`, `3ken`, `9尺`,
@@ -93,6 +94,9 @@ export function readMat(value: unknown): Mat | null {
   return m2 > 0 ? m2 : null
 }
 
+/** WRT-103: the fractions of an inch written as one character, as typed fractions. */
+const INCH_PARTS: Readonly<Record<string, string>> = { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' }
+
 /** Why a length could not be read, in words, naming what was meant. Never the text sent. */
 export class LengthRefused extends Error {
   override readonly name = 'LengthRefused'
@@ -111,10 +115,10 @@ function numberOf(text: string, decimal: DecimalMark): number | null {
   return null
 }
 
-/** Whole and fractional inches: `6`, `6.5`, `6 1/2`, `1/2`. */
+/** Whole and fractional inches: `6`, `6.5`, `6 1/2`, `1/2`, and as US drawings write them, `6-1/2` (WRT-103). */
 function inchesOf(text: string, decimal: DecimalMark): number | null {
   const t = text.trim()
-  const frac = /^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(t)
+  const frac = /^(?:(\d+)(?:\s+|\s*-\s*))?(\d+)\/(\d+)$/.exec(t)
   if (frac) {
     const whole = frac[1] === undefined ? 0 : Number(frac[1])
     const below = Number(frac[3])
@@ -134,10 +138,17 @@ export function readLength(value: unknown, decimal: DecimalMark = 'point'): numb
     if (!Number.isFinite(value)) throw new LengthRefused('is not a finite number')
     metres = value
   } else if (typeof value === 'string') {
-    const t = value.trim().toLowerCase().replace(/[’′]/g, "'").replace(/[”″]/g, '"').replace(/''/g, '"')
+    const t = value
+      .trim()
+      .toLowerCase()
+      .replace(/[’′]/g, "'")
+      .replace(/[”″]/g, '"')
+      .replace(/''/g, '"')
+      // WRT-103: an inch's fraction as one character, 7½" or ½", read as 7 1/2" and 1/2".
+      .replace(/(\d?)([½¼¾⅛⅜⅝⅞])/g, (_, whole: string, part: string) => `${whole}${whole === '' ? '' : ' '}${INCH_PARTS[part]}`)
     if (t === '') throw new LengthRefused('is empty: write a length, such as 3.81 or 381 cm')
-    const feetInches = /^([-+]?\d+(?:[.,]\d+)?)\s*(?:'|ft|feet|foot)\s*-?\s*(?:([\d./ ,]+?)\s*(?:"|in|inch|inches))?$/.exec(t)
-    const inchesOnly = /^([-+]?[\d./ ,]+?)\s*(?:"|in|inch|inches)$/.exec(t)
+    const feetInches = /^([-+]?\d+(?:[.,]\d+)?)\s*(?:'|ft|feet|foot)\s*-?\s*(?:([\d./ ,-]+?)\s*(?:"|in|inch|inches))?$/.exec(t)
+    const inchesOnly = /^([-+]?[\d./ ,-]+?)\s*(?:"|in|inch|inches)$/.exec(t)
     const withUnit = /^([-+]?[\d.,]+)\s*(mm|cm|km|m|millimetres?|centimetres?|kilometres?|metres?|millimeters?|centimeters?|kilometers?|meters?)$/.exec(t)
     // ARE-109: shaku and ken, in their words or their characters.
     const japanese = /^([-+]?[\d.,]+)\s*(shaku|ken|尺|間)$/.exec(t)
