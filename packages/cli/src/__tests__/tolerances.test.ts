@@ -28,6 +28,8 @@ const ALLOWED: ReadonlyArray<readonly [file: string, text: string, why: string]>
   // VEW-109: a map's size in whole pixels.
   ['viewer/src/picture/minimap.ts', 'Math.ceil(frame.width * px - 1e-9)', 'a rounding guard on counting pixels (Math.ceil of metres times pixels per metre), not a tolerance of the drawing'],
   ['viewer/src/picture/minimap.ts', 'Math.ceil(frame.height * px - 1e-9)', 'a rounding guard on counting pixels (Math.ceil of metres times pixels per metre), not a tolerance of the drawing'],
+  // VEW-110: the page's own 3D view is written into the page as its own text and can import nothing, the table included.
+  ['viewer/src/page/live3d.ts', '(given!.target.point[i] ?? 0)) > 1e-6', 'a float guard on a camera target the person did not move, not a length of the plan'],
 ]
 
 const SMALL = /(?<![\w.])\d+(?:\.\d+)?e-\d+\b/
