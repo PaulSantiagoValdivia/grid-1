@@ -203,6 +203,8 @@ const COMMAND_SLOTS: Readonly<Record<string, readonly CommandSlot[]>> = {
   preview: [{ label: 'the plan', args: (p) => ['preview', p, '--port', '0'], given: asIs }],
   // The tool server: its tools' paths are below. --project is the project folder itself.
   serve: [],
+  // CMD-98: grid batch runs the tool server's tools; their paths are below.
+  batch: [],
   mcp: [],
 }
 
