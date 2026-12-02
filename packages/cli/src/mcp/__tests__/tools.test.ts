@@ -265,9 +265,9 @@ describe('tools/list', () => {
     // for in Grid, taking its exports for drawings and models only.
     // 89 since CMD-91: one change over many rooms, which agents made one room a call, or by
     // writing the whole plan again.
-    // 89 since CMD-88: a wall taken down and rebuilt in its place, which agents did by hand-editing
+    // 90 since CMD-88: a wall taken down and rebuilt in its place, which agents did by hand-editing
     // the file into a wall demolished and one new, and the rooms on it fell out of every check.
-    expect((await listed()).length).toBeLessThanOrEqual(89)
+    expect((await listed()).length).toBeLessThanOrEqual(90)
   })
 
   it('gives its own example of rooms text, which writes a plan', async () => {
