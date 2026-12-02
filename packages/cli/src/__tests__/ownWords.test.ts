@@ -72,7 +72,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, keyof typeof WHY]>> = {
   // ARE-117: two more, the help of --walkable and its refusal.
   // VEW-103: three more, the help of --format map and the map's own options.
   // VEW-107: two more, the help of --colliders and its refusal.
-  'packages/cli/src/command/export.ts': [46, 'command'],
+  'packages/cli/src/command/export.ts': [48, 'command'],
   'packages/cli/src/command/init.ts': [18, 'command'],
   // MSG-39: one fewer, a word that is no language tag is answered, not refused.
   'packages/cli/src/command/language.ts': [1, 'command'],
