@@ -420,6 +420,10 @@ const TOOL_SLOTS: Readonly<Record<string, readonly ToolSlot[]>> = {
     { arg: 'plan', call: tool('grid_mark_source', { plan: '@', parts: ['lounge'], source: 'assumed' }), given: asIs },
     { arg: 'out', call: tool('grid_mark_source', { plan: PLAN, parts: ['lounge'], source: 'assumed', out: '@.json' }), given: (p) => `${p}.json` },
   ],
+  grid_mark_accessible: [
+    { arg: 'plan', call: tool('grid_mark_accessible', { plan: '@', rooms: ['lounge'] }), given: asIs },
+    { arg: 'out', call: tool('grid_mark_accessible', { plan: PLAN, rooms: ['lounge'], out: '@.json' }), given: (p) => `${p}.json` },
+  ],
   // CNT-51: the finishes of many rooms, written into the plan.
   grid_set_finishes: [
     { arg: 'plan', call: tool('grid_set_finishes', { plan: '@', rooms: ['lounge'], floor_finish: 'Oak boards' }), given: asIs },

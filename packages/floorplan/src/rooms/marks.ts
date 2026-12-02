@@ -189,7 +189,8 @@ export class MarkLines<F> {
     const marks: Mark[] = []
     for (const entry of [...this.entries].sort((a, b) => a.line - b.line)) {
       let id = entry.floor !== null ? idOf(entry.floor, entry.id) : entry.id
-      if (entry.floor === null && !ids[entry.part].has(id) && entry.blockFloor !== null && ids[entry.part].has(`${entry.blockFloor}-${id}`)) id = `${entry.blockFloor}-${id}`
+      // The plan's id as written; else, a part written on the floor of the block the line is under, under the id that floor gave it.
+      if (entry.floor === null && entry.blockFloor !== null && !ids[entry.part].has(id) && ids[entry.part].has(`${entry.blockFloor}-${id}`)) id = `${entry.blockFloor}-${id}`
       if (!ids[entry.part].has(id)) warnings.push({ code: 'rooms/mark', line: entry.line, message: english(said('rooms.mark.noPart', { line: entry.line, part: entry.part, id })) })
       try {
         marks.push(...markRecords(entry.part, id, entry.mark, entry.line))

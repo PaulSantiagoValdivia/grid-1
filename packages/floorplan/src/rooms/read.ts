@@ -39,6 +39,7 @@ import { parkingLines } from './parking'
 import { noteLines } from './notes'
 import { tapedLines } from './taped'
 import { markLines } from './marks'
+import { accessibleLines } from './accessible'
 import { roofHasLines, roofLines } from './roofs'
 import { columnLines } from './columns'
 import { gridLines } from './grids'
@@ -946,6 +947,9 @@ function textOf(plan: FloorPlan, rule: Rule, name: string | undefined, floors: r
   // WRT-107: where values came from, after every part they name.
   const marks = markLines(plan)
   if (marks.length > 0) lines.push('', ...marks)
+  // WRT-107: what needs to be accessible, after every room it names.
+  const access = accessibleLines(plan)
+  if (access.length > 0) lines.push('', ...access)
   return `${lines.join('\n')}\n`
 }
 
@@ -1225,9 +1229,9 @@ export function readRoomsText(file: FloorPlan, options: ReadOptions = {}): Rooms
 /** The plan's own lists a tool adds parts to that a kept text may have no line for: their lines are added at its end. */
 const ADDED_LISTS = ['grids', 'columns', 'stairs', 'buildings', 'items', 'bays', 'ramps', 'annotations', 'sketch'] as const
 /** WRT-97: and the taped lengths, which have no id to pair them by, so they are added whole; WRT-107: and the marks. */
-type AddedList = (typeof ADDED_LISTS)[number] | 'taped' | 'marks'
+type AddedList = (typeof ADDED_LISTS)[number] | 'taped' | 'marks' | 'accessible'
 /** WRT-107: the lists a text writes whole or not at all. */
-const WHOLE_LISTS: ReadonlySet<string> = new Set(['taped', 'marks'])
+const WHOLE_LISTS: ReadonlySet<string> = new Set(['taped', 'marks', 'accessible'])
 const isAdded = (key: string): key is AddedList => (ADDED_LISTS as readonly string[]).includes(key)
 
 /**
@@ -1286,7 +1290,9 @@ function heldBy(plan: FloorPlan, written: FloorPlan | null): Held | null {
     // some writes them as the plan keeps them.
     if (WHOLE_LISTS.has(key)) {
       if (y === undefined) {
+        // WRT-107: what needs to be accessible is one record, added whole too.
         if (listed.length > 0) missing.set(key as AddedList, new Set(listed.map((_, k) => String(k))))
+        else if (x !== undefined && !Array.isArray(x)) missing.set(key as AddedList, new Set(['whole']))
       } else if (canonical(x) !== canonical(y)) holds = false
       continue
     }
@@ -1415,6 +1421,7 @@ function addedLines(plan: FloorPlan, missing: ReadonlyMap<AddedList, ReadonlySet
     ...(has('annotations', 'sketch') ? noteLines(extra, last) : []),
     ...(has('taped') ? tapedLines(plan) : []),
     ...(has('marks') ? markLines(plan) : []),
+    ...(has('accessible') ? accessibleLines(plan) : []),
   ]
 }
 
